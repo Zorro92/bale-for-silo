@@ -2715,7 +2715,8 @@ matching counts the same entries, so a 4K display now prefers a 4K AV1 version w
   `av1-claim` (2160 carries rav1g's entry) and keep the switch's own trigger: `bale-debug.sh av1-decoder rav1g` asks at
   once. Skipped when the pinned wrapper is older than bale.48 (`Rav1gPolicy.PrewarmSupported`) or rav1g.dll is not
   packaged; a missing export is caught. The log reads `player: rav1g prewarm started (return 0)`, `already started
-  (return 1)` or `failed (could not start its thread) (return -1)`, then (debug FFmpeg log provider) the fork's
+  (return 1)` or `failed (could not start its thread) (return -1)`, then (debug FFmpeg log provider, installed at launch
+  since 2026-11-28 so a Detail-page prewarm logs before any player opens) the fork's
   `ffmpeg: Bale rav1g: prewarm ready ms=N (device ms=D pipelines=S)` (wrapper bale.85+: N lasts until every pipeline
   state exists, S is the wait's status, 0 = OK; before bale.85 N stopped at device creation and missed the compiles). **Prepare bits (wrapper bale.86, rav1g 0.9.0-alpha.1, interface 4):** with a
   known bit depth the Detail page calls `bale_rav1g_prewarm_prepare(prepare)` instead, which compiles only the

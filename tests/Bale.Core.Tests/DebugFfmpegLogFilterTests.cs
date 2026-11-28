@@ -64,5 +64,18 @@ public class DebugFfmpegLogFilterTests
         Assert.DoesNotContain("ex.Message", logging);
     }
 
+    [Fact]
+    public void DebugBuildsInstallTheProviderAtLaunchBeforeAnyPrewarm()
+    {
+        var app = Read("App.cs.txt");
+        var debugStart = app.IndexOf("#if DEBUG_SERVER\n        if (_debugServer is null)", StringComparison.Ordinal);
+        var end = app.IndexOf("#endif", debugStart, StringComparison.Ordinal);
+        Assert.True(debugStart >= 0);
+        var block = app[debugStart..end];
+        Assert.True(block.IndexOf("FfmpegLogging.Configure();", StringComparison.Ordinal)
+            < block.IndexOf("_debugServer = new DebugServer();", StringComparison.Ordinal));
+        Assert.Equal(1, app.Split("FfmpegLogging.Configure();").Length - 1);
+    }
+
     private static string Read(string file) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, file));
 }
