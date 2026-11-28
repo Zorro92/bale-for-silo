@@ -157,6 +157,7 @@ internal static class DebugRav1gTuning
     private static int? _outputTextures;
     private static int? _outputImages;
     private static bool? _display;
+    private static bool? _flush;
 
     /// <summary>Applies one key=value; "default" clears it. False (and no change) for an unknown key or bad value.</summary>
     internal static bool TrySet(string key, string? value)
@@ -195,6 +196,12 @@ internal static class DebugRav1gTuning
                     if (value is not ("on" or "off")) return false;
                     _display = value == "on";
                     return true;
+                case "flush":
+                    // bale_rav1g_flush (fork bale.87, diagnostics): off = drain only after a seek, as before bale.86.
+                    if (clear) { _flush = null; return true; }
+                    if (value is not ("on" or "off")) return false;
+                    _flush = value == "on";
+                    return true;
                 case "parse":
                     if (clear) { _parse = null; return true; }
                     if (value is not ("1" or "2")) return false;
@@ -224,6 +231,7 @@ internal static class DebugRav1gTuning
             if (_outputTextures is { } textures) options.Add(new("bale_gpu_output_textures", textures.ToString(System.Globalization.CultureInfo.InvariantCulture)));
             if (_outputImages is { } images) options.Add(new("bale_gpu_output_images", images.ToString(System.Globalization.CultureInfo.InvariantCulture)));
             if (_display is { } display) options.Add(new("bale_rav1g_display", display ? "1" : "0"));
+            if (_flush is { } flush) options.Add(new("bale_rav1g_flush", flush ? "1" : "0"));
             return options;
         }
     }
@@ -236,7 +244,8 @@ internal static class DebugRav1gTuning
                 + " parse=" + (_parse?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "default")
                 + " outtex=" + (_outputTextures?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "default")
                 + " images=" + (_outputImages?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "default")
-                + " display=" + (_display is { } display ? display ? "on" : "off" : "default");
+                + " display=" + (_display is { } display ? display ? "on" : "off" : "default")
+                + " flush=" + (_flush is { } flush ? flush ? "on" : "off" : "default");
     }
 }
 #endif
