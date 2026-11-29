@@ -252,7 +252,7 @@ Items from the upstream reviews in `docs/upstream-log.md` (Open items there has 
 
 ### To review or check
 
-- [ ] API contract: bump `SILO_REF` past server `08af5257d`, regenerate and check (`episode_labels` / `air_date` on card and detail schemas, `video_frames` on markers `10d3734c6`, `MediaRequest.poster_url`, `StreamV3.parallel_range_url`). Server `08af5257d`, `10d3734c6`, `6633874`, `4eb4d4a`. `SILO_REF` is `faa406d` since `0eae2c1` (2026-11-24), which brought `CatalogSearchCapabilities.item_collections`; `e17bfa1`'s 1–10 ratings changed only doc comments (`UserRating` stays an integer)
+- [ ] API contract: bump `SILO_REF` past server `08af5257d` (or `73a6b7d9a`), regenerate and check (optional `media_transport` on start/replan and required on `PlaybackPlan`, Bale sends none so it plans as `regular`; `episode_labels` / `air_date` on card and detail schemas, `video_frames` on markers `10d3734c6`, `MediaRequest.poster_url`, `StreamV3.parallel_range_url`). Server `08af5257d`, `10d3734c6`, `6633874`, `4eb4d4a`. `SILO_REF` is `faa406d` since `0eae2c1` (2026-11-24), which brought `CatalogSearchCapabilities.item_collections`; `e17bfa1`'s 1–10 ratings changed only doc comments (`UserRating` stays an integer)
 - [ ] Sidecar subtitle pick answered with burn-in: the menu checks the picked row and an Auto burn-in isn't saved (console). Android `c89bdf34b`
 - [x] Edition labels after the server's rescan changes (one key for spellings within 5 s; edition from filename tags first) still read right on Detail (console). Server `0e9cf1f`, `b3d25aa` — console 2026-11-25 (0.1.769): a two-edition title reads "Open Matte · 1080P · AV1 · OPUS" and "Standard · 4K · VP9 · EAC3" in the Edition picker, Standard selected; label spellings come from the server
 - [x] Search ordering (episodes after same-titled movies and series) and Date Viewed on a TV library (console). Server `3e11909`, `b1d07ad` — 2026-11-25: search for a title shared by movies, a series and episodes lists the movies and series first, episodes after (bale-cli, same Core path as the console). Date Viewed not checked: the sort is server-side and Bale sends `date_viewed`
@@ -268,6 +268,7 @@ Items from the upstream reviews in `docs/upstream-log.md` (Open items there has 
 - [ ] Titles opened from a title page's collection row open without a library scope (console). Apple `fd83eb46`
 - [ ] A release with many attached fonts renders its ASS subtitles right now the server's font bundle (32 fonts / 32 MiB) puts the script's named fonts first (console). Server `23b0d9b72`
 - [ ] Promoting an account to admin now signs it out everywhere: Bale returns to sign-in on the refused refresh (console or bale-cli). Server `0a631fb9c`
+- [ ] A resume or seek within 60 s of a transcode's end, past the last video keyframe, now starts at that keyframe's segment (`timeline.source_start_seconds` earlier than asked): it settles (`PlaybackReplanSeek.StartsAt`, 1 s tolerance) and ends cleanly (console). Server `8885f0dbc`
 
 ### Held (2026-11-18 onward)
 
@@ -288,3 +289,6 @@ Items from the upstream reviews in `docs/upstream-log.md` (Open items there has 
 - [ ] Sleep Timer in the player's Video tab (Off, 5, 15, 30, 45, 60, 120 min, time left shown; on expiry pauses as a Pause press does and cancels Up Next's automatic advance). Apple `8b41df2e`; take these rules when Bale builds it
 - [ ] tvOS look changes held until Android TV follows: the smaller buffering card (one-line title, 54 pt buttons, `058a8eb7`), the centred playback error card (`3839762f`), Up Next's "Play Next Up" / "Exit Playback" labels (`4d661fe1`; rename when Android TV's catalog sync brings the shared key, Roku `c4f2ddb`)
 - [ ] Demo sign-in (`GET /api/v2/auth/demo/capability`, `POST /api/v2/auth/demo`). Server `dfe6da931`, Roku `c4f2ddb`; waits until Android TV or tvOS offers it
+- [ ] Direct UDP media path (`media_transport: direct`, `/direct-connections/*`, `connection_receipt`). Server `73a6b7d9a`; needs a client UDP engine, take only if the TV apps adopt it
+- [ ] TrueHD in the progressive remux: the server now converts it to AAC (5.1 when TrueHD decode is claimed) instead of failing; add TrueHD to `PlaybackProgressive.AudioCodecs` once the server floor includes `255894331`
+- [ ] Watch Party (when built): the picker's series focus and Back keeping its shelves and focused card. Apple `8e2d5399`, `b4da090b`
