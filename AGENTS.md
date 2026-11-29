@@ -138,6 +138,7 @@ changes are covered by the debug build and the tests. Then, with `XBOX_HOST` set
 ```sh
 ./scripts/deploy-xbox.sh        # install the CI build of HEAD (waits for CI) and launch it
 ./scripts/xbox-signin.sh        # sign the console user back in after a restart/dev-mode update (deploy runs it; launch 400 = signed out)
+./scripts/export-logo.sh        # regenerate the package logo PNGs from assets/logo/*.svg (needs resvg; PNGs are committed)
 ./scripts/bale-debug.sh log     # follow the live log
 ./scripts/bale-debug.sh press down down a     # real gamepad input: up down left right a b menu view lb rb lt rt
 ./scripts/bale-debug.sh key escape            # real keystrokes
