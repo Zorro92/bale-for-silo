@@ -155,6 +155,8 @@ b64uri() { printf %s "$1" | base64 -w0 | jq -sRr @uri; }
 APPID="$(b64uri "$(jq -r .PackageRelativeId <<<"$PACKAGE")")"
 FULLNAME="$(b64uri "$(jq -r .PackageFullName <<<"$PACKAGE")")"
 
+# A restart or a dev-mode update signs the console out, and the launch then fails with HTTP 400 (0x8004090a).
+XBOX_HOST="$XBOX_HOST" "$(dirname "$0")/xbox-signin.sh" || echo "Warning: could not sign the console user in; the launch may fail." >&2
 "${CURL[@]}" -f -o /dev/null --data '' -H "X-CSRF-Token: $CSRF" \
   "$BASE/api/taskmanager/app?appid=$APPID&package=$FULLNAME"
 echo "Launched Bale $INSTALLED_VERSION."
