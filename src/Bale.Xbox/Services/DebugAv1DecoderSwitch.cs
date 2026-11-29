@@ -158,6 +158,7 @@ internal static class DebugRav1gTuning
     private static int? _outputImages;
     private static bool? _display;
     private static bool? _flush;
+    private static bool? _round;
 
     /// <summary>Applies one key=value; "default" clears it. False (and no change) for an unknown key or bad value.</summary>
     internal static bool TrySet(string key, string? value)
@@ -202,6 +203,12 @@ internal static class DebugRav1gTuning
                     if (value is not ("on" or "off")) return false;
                     _flush = value == "on";
                     return true;
+                case "round":
+                    // bale_rav1g_round_size (fork bale.89, A/B): on = the decoder is created for the size rounded up to 128.
+                    if (clear) { _round = null; return true; }
+                    if (value is not ("on" or "off")) return false;
+                    _round = value == "on";
+                    return true;
                 case "parse":
                     if (clear) { _parse = null; return true; }
                     if (value is not ("1" or "2")) return false;
@@ -232,6 +239,7 @@ internal static class DebugRav1gTuning
             if (_outputImages is { } images) options.Add(new("bale_gpu_output_images", images.ToString(System.Globalization.CultureInfo.InvariantCulture)));
             if (_display is { } display) options.Add(new("bale_rav1g_display", display ? "1" : "0"));
             if (_flush is { } flush) options.Add(new("bale_rav1g_flush", flush ? "1" : "0"));
+            if (_round is { } round) options.Add(new("bale_rav1g_round_size", round ? "1" : "0"));
             return options;
         }
     }
@@ -245,7 +253,8 @@ internal static class DebugRav1gTuning
                 + " outtex=" + (_outputTextures?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "default")
                 + " images=" + (_outputImages?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "default")
                 + " display=" + (_display is { } display ? display ? "on" : "off" : "default")
-                + " flush=" + (_flush is { } flush ? flush ? "on" : "off" : "default");
+                + " flush=" + (_flush is { } flush ? flush ? "on" : "off" : "default")
+                + " round=" + (_round is { } round ? round ? "on" : "off" : "default");
     }
 }
 #endif
