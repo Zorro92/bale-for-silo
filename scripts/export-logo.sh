@@ -4,8 +4,8 @@
 #
 #   scripts/export-logo.sh            writes src/Bale.Xbox/Assets/*.scale-*.png and *.targetsize-*.png
 #
-# Sources: bale-symbol.svg (32 px and up), bale-symbol-small.svg (16-24 px), and the "Bale" wordmark in Inter Tight
-# Black from src/Bale.Xbox/Assets/Fonts. Tiles are transparent; the manifest's BackgroundColor (#17150f) plates them.
+# Sources: bale-symbol.svg (32 px and up), bale-symbol-small.svg (16-24 px), and the wordmark as the app's top bar draws
+# it: "BALE" in Inter Black, letter spacing 0.34 em (CharacterSpacing="340"), from src/Bale.Xbox/Assets/Fonts. Tiles are transparent; the manifest's BackgroundColor (#17150f) plates them.
 # The generated PNGs are committed, so CI and Windows builds do not need resvg.
 set -euo pipefail
 
@@ -22,7 +22,9 @@ body() { sed -n '/<svg/,/<\/svg>/p' "$1" | sed '1s/.*<svg[^>]*>//; $s/<\/svg>.*/
 SYMBOL="$(body "$LOGO/bale-symbol.svg")"
 SMALL="$(body "$LOGO/bale-symbol-small.svg")"
 GOLD="#E3B54B"
-WORD='font-family="Inter Tight" font-weight="900"'
+WORD='font-family="Inter Variable" font-weight="900"'
+# Positions below centre the visible bale (x 9-91, y 15-85 of its 100-unit box) and "BALE" measured in Inter Black with
+# 0.34 em tracking (30 px: 109.8 wide, caps 22; 40 px: 146.5, caps 29; 64 px: 234.3, caps 47).
 
 # Square symbol at a given share of the canvas (tiles leave room around it, as Windows' tile guidance does).
 square() { # name, inner (0-1), body
@@ -33,16 +35,16 @@ square icon 1 "$SYMBOL"
 square icon-small 1 "$SMALL"
 square tile 0.66 "$SYMBOL"
 square store 1 "$SYMBOL"
-# Wide tile and splash screen: symbol and wordmark side by side (310x150 / 620x300, 2.07:1).
+# Wide tile and splash screen: symbol and wordmark side by side (310x150 / 620x300).
 cat > "$WORK/wide.svg" <<EOF
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 150"><g transform="translate(40,33) scale(0.84)">$SYMBOL</g><text x="134" y="96" $WORD font-size="58" fill="$GOLD">Bale</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 150"><g transform="translate(47.1,30) scale(0.9)">$SYMBOL</g><text x="145" y="86" $WORD font-size="30" letter-spacing="10.2" fill="$GOLD">BALE</text></svg>
 EOF
 cat > "$WORK/splash.svg" <<EOF
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 300"><g transform="translate(140,90) scale(1.2)">$SYMBOL</g><text x="276" y="186" $WORD font-size="80" fill="$GOLD">Bale</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 300"><g transform="translate(86.8,60) scale(1.8)">$SYMBOL</g><text x="282.6" y="173.5" $WORD font-size="64" letter-spacing="21.76" fill="$GOLD">BALE</text></svg>
 EOF
 # Large tile: symbol above the wordmark.
 cat > "$WORK/large.svg" <<EOF
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 310"><g transform="translate(75,48) scale(1.6)">$SYMBOL</g><text x="155" y="252" text-anchor="middle" $WORD font-size="58" fill="$GOLD">Bale</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 310"><g transform="translate(70,42.5) scale(1.7)">$SYMBOL</g><text x="81.75" y="242" $WORD font-size="40" letter-spacing="13.6" fill="$GOLD">BALE</text></svg>
 EOF
 
 render() { # source, width, height, output
