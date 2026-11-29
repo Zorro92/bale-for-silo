@@ -14,14 +14,19 @@ public sealed partial class PlayerPage
 {
     private PlaybackStats _hudStats = new();
 
-    private static PlaybackStats PlanStats(Attempt? attempt, bool? isHls = null) => (attempt is { Plan: { } plan }
-        // The title's versions name a version swap in the Diagnostics rows.
-        ? PlaybackStats.FromPlan(plan, isHls, attempt.Request.Detail.Versions)
-        : new PlaybackStats()) with
+    private static PlaybackStats PlanStats(Attempt? attempt, bool? isHls = null)
     {
-        // The route is decided before the mount opens: name Bale's engine (the FFmpeg route) from the start, not after the first refresh.
-        BackendDisplayName = attempt?.Media?.Route is { UseFfmpeg: true } ? "Bale Engine" : "Windows MediaPlayer",
-    };
+        // The title's versions name a version swap in the Diagnostics rows.
+        var stats = attempt is { Plan: { } plan } ? PlaybackStats.FromPlan(plan, isHls, attempt.Request.Detail.Versions) : new PlaybackStats();
+        // Name the backend once the mount has its route (Bale's engine for the FFmpeg route, from the start, not after the
+        // first refresh). Before that nothing is decided: guessing Windows MediaPlayer, or the plan's Native Direct/HLS,
+        // showed the wrong engine for a moment as every video started.
+        if (attempt?.Media?.Route is not { } route) return stats with { BackendDisplayName = null, BackendRoute = null };
+        // Bale's engine names its own route (ReadFfmpegStats) once its source exists; the plan's guess is MediaPlayer's.
+        return route.UseFfmpeg
+            ? stats with { BackendDisplayName = "Bale Engine", BackendRoute = null }
+            : stats with { BackendDisplayName = "Windows MediaPlayer" };
+    }
 
     /// <summary>
     /// Reads the plan and the opened mount into <see cref="_hudStats"/>. The throughput meter wants one sample a

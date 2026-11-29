@@ -177,6 +177,9 @@ public class DebugFfmpegPlaybackTests
             "bandwidth = media.Throughput.Sample(stream.DownloadedBytes, stream.DownloadTime)",
         ];
         foreach (var text in official) Assert.Contains(text, hud);
+        // Nothing is named before the mount has its route: no Windows MediaPlayer or Native Direct guess as a video starts.
+        Assert.Contains("if (attempt?.Media?.Route is not { } route) return stats with { BackendDisplayName = null, BackendRoute = null };", hud);
+        Assert.Contains("? stats with { BackendDisplayName = \"Bale Engine\", BackendRoute = null }", hud);
         Assert.DoesNotContain("ex.Message", hud);
         string[] required =
         [
