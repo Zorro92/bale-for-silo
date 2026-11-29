@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo/bale-symbol.svg" alt="Bale logo" width="128"></p>
+
 # Bale
 
 A native Xbox client for [Silo](https://siloserver.org), the self-hosted media server.
