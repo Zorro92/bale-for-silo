@@ -1,6 +1,4 @@
-<p align="center"><img src="assets/logo/bale-symbol.svg" alt="Bale logo" width="128"></p>
-
-# Bale
+<h1 align="center"><img src="assets/logo/bale-lockup.svg" alt="Bale" width="320"></h1>
 
 A native Xbox client for [Silo](https://siloserver.org), the self-hosted media server.
 

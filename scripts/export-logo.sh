@@ -2,7 +2,8 @@
 # Renders Bale's package images from the logo sources in assets/logo with resvg
 # (https://github.com/linebender/resvg; `cargo install resvg --locked`).
 #
-#   scripts/export-logo.sh            writes src/Bale.Xbox/Assets/*.scale-*.png and *.targetsize-*.png
+#   scripts/export-logo.sh            writes src/Bale.Xbox/Assets/*.scale-*.png and *.targetsize-*.png,
+#                                     and assets/logo/bale-lockup.svg (README; letters as outlines, via usvg from the same project)
 #
 # Sources: bale-symbol.svg (32 px and up), bale-symbol-small.svg (16-24 px), and the wordmark as the app's top bar draws
 # it: "BALE" in Inter Black, letter spacing 0.34 em (CharacterSpacing="340"), from src/Bale.Xbox/Assets/Fonts. Tiles are transparent; the manifest's BackgroundColor (#17150f) plates them.
@@ -15,6 +16,7 @@ LOGO="$ROOT/assets/logo"
 OUT="$ROOT/src/Bale.Xbox/Assets"
 FONTS="$ROOT/src/Bale.Xbox/Assets/Fonts"
 command -v resvg >/dev/null || { echo "resvg not found (cargo install resvg --locked)" >&2; exit 1; }
+command -v usvg >/dev/null || { echo "usvg not found (cargo install usvg --locked)" >&2; exit 1; }
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -68,4 +70,9 @@ for t in 16 24 32 48 256; do
   render "$src" "$t" "$t" "Square44x44Logo.targetsize-$t.png"
   render "$src" "$t" "$t" "Square44x44Logo.targetsize-${t}_altform-unplated.png"
 done
+# README lockup: the wide tile's layout trimmed to the artwork, letters outlined so GitHub needs no Inter.
+cat > "$WORK/lockup.svg" <<EOF
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="51 39 212 72"><g transform="translate(47.1,30) scale(0.9)">$SYMBOL</g><text x="145" y="86" $WORD font-size="30" letter-spacing="10.2" fill="$GOLD">BALE</text></svg>
+EOF
+usvg --use-fonts-dir "$FONTS" "$WORK/lockup.svg" "$LOGO/bale-lockup.svg"
 echo "Wrote $(ls "$OUT"/*.scale-*.png "$OUT"/*.targetsize-*.png | wc -l) images to src/Bale.Xbox/Assets."
