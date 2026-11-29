@@ -48,6 +48,13 @@ public class PlaybackTrackFormattingTests
     public void AudioNormalizesCodecAndChannelCount(string codec, long channels, string expected) =>
         Assert.Equal(expected, PlaybackFormatting.AudioValueLabel(new FileVersion { AudioTracks = [new AudioTrack { Codec = codec, Channels = channels }] }, 0));
 
+    [Theory]
+    [InlineData("iv")]
+    [InlineData("IV")]
+    [InlineData("und")]
+    public void AudioOmitsTheInvariantCultureAsALanguage(string language) =>
+        Assert.Equal("AAC · Stereo", PlaybackFormatting.AudioValueLabel(new FileVersion { AudioTracks = [new AudioTrack { Language = language, Codec = "aac", Channels = 2 }] }, 0));
+
     [Fact]
     public void AudioFallsBackToUsefulTitleThenTrackNumber()
     {

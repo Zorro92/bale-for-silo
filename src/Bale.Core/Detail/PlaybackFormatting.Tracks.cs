@@ -189,9 +189,13 @@ public static partial class PlaybackFormatting
         var primary = trimmed.ToLowerInvariant().Replace('_', '-').Split('-')[0];
         if (primary.Length > 3) return CapitalizeWords(trimmed);
         var code = LanguageAliases.GetValueOrDefault(primary, primary);
+        // "und" is ISO 639's "undetermined"; "iv" names .NET's invariant culture ("Invariant Language" on Windows).
+        if (code is "und" or "iv") return null;
         try
         {
-            var display = CultureInfo.GetCultureInfo(code).EnglishName;
+            var culture = CultureInfo.GetCultureInfo(code);
+            if (culture.Name.Length == 0) return null;
+            var display = culture.EnglishName;
             return display.Length > 0 && !display.Equals(code, StringComparison.OrdinalIgnoreCase)
                 ? CapitalizeWords(display) : trimmed.ToUpperInvariant();
         }
