@@ -68,7 +68,8 @@
         <Grid Width="{StaticResource SkylineDetailTrailerWidth}" Height="{StaticResource SkylineDetailTrailerHeight}">
           <Grid CornerRadius="{StaticResource SkylineDetailTrailerRadius}" Background="{StaticResource SkylineSurfaceElevated}">
             <FontIcon Glyph="&#xE8B2;" Style="{StaticResource SkylineDetailTrailerPlaceholderStyle}" Visibility="{x:Bind PlaceholderVisibility}" />
-            <Image Source="{x:Bind Thumbnail}" Stretch="UniformToFill" />
+            <!-- Centred: YouTube's hqdefault is 4:3 with black bands; an over-sized image pins top-left, showing the top band. -->
+            <Image Source="{x:Bind Thumbnail}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
             <Border x:Name="PlayScrim" Style="{StaticResource SkylineDetailTrailerPlayStyle}" />
             <FontIcon Glyph="&#xF5B0;" Style="{StaticResource SkylineDetailTrailerPlayIconStyle}" />
           </Grid>
