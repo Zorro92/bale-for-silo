@@ -19,8 +19,8 @@ public sealed partial class PlayerPage
         ? PlaybackStats.FromPlan(plan, isHls, attempt.Request.Detail.Versions)
         : new PlaybackStats()) with
     {
-        // The route is decided before the mount opens: name FFmpeg from the start, not after the first refresh.
-        BackendDisplayName = attempt?.Media?.Route is { UseFfmpeg: true } ? "FFmpegInteropX" : "Windows MediaPlayer",
+        // The route is decided before the mount opens: name Bale's engine (the FFmpeg route) from the start, not after the first refresh.
+        BackendDisplayName = attempt?.Media?.Route is { UseFfmpeg: true } ? "Bale Engine" : "Windows MediaPlayer",
     };
 
     /// <summary>
@@ -94,8 +94,8 @@ public sealed partial class PlayerPage
     {
         stats = stats with
         {
-            BackendDisplayName = "FFmpegInteropX",
-            BackendRoute = media.Progressive is null ? "FFmpeg Direct" : media.Transport.IsHls ? "FFmpeg HLS" : "FFmpeg Progressive",
+            BackendDisplayName = "Bale Engine",
+            BackendRoute = media.Progressive is null ? "Bale Direct" : media.Transport.IsHls ? "Bale HLS" : "Bale Progressive",
         };
         if (media.FfmpegStreams is not { } streams) return stats;
         if (media.Opened) streams.RequestRefresh();

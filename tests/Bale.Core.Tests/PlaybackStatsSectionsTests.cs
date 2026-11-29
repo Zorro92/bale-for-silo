@@ -10,8 +10,8 @@ public class PlaybackStatsSectionsTests
 {
     private static PlaybackStats Full() => new()
     {
-        BackendDisplayName = "FFmpegInteropX",
-        BackendRoute = "FFmpeg Direct",
+        BackendDisplayName = "Bale Engine",
+        BackendRoute = "Bale Direct",
         PlayMethod = "Direct play",
         Container = "MKV",
         Notes = ["container not supported"],
@@ -78,9 +78,9 @@ public class PlaybackStatsSectionsTests
     {
         Assert.Equal(new (string, string)[]
         {
-            ("Route", "FFmpeg Direct"),
+            ("Route", "Bale Direct"),
             ("Delivery", "Server Remux HLS"),
-            ("Backend", "FFmpegInteropX"),
+            ("Backend", "Bale Engine"),
             ("Video", "Media Foundation (FullySupported)"),
             ("Audio", "FFmpeg (AAC)"),
         }, Section(Full().OfficialSections(), "engine"));

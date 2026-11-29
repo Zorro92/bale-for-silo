@@ -170,8 +170,8 @@ public class DebugFfmpegPlaybackTests
         string[] official =
         [
             "if (media.FfmpegSource is not null)", "stats = ReadFfmpegStats(stats, media)",
-            "else if (media is { Opened: true, Item: { } item })", "BackendDisplayName = \"FFmpegInteropX\"",
-            "BackendRoute = media.Progressive is null ? \"FFmpeg Direct\" : media.Transport.IsHls ? \"FFmpeg HLS\" : \"FFmpeg Progressive\"", "CurrentVideoStream", "CurrentAudioStream",
+            "else if (media is { Opened: true, Item: { } item })", "BackendDisplayName = \"Bale Engine\"",
+            "BackendRoute = media.Progressive is null ? \"Bale Direct\" : media.Transport.IsHls ? \"Bale HLS\" : \"Bale Progressive\"", "CurrentVideoStream", "CurrentAudioStream",
             "VideoDecoderName = FfmpegSource.DecoderName(video.DecoderEngine, media.Rav1gRoute)",
             "AudioDecoderName = FfmpegSource.DecoderName(audio.DecoderEngine)",
             "bandwidth = media.Throughput.Sample(stream.DownloadedBytes, stream.DownloadTime)",

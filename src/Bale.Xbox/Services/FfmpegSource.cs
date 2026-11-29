@@ -384,7 +384,7 @@ internal static class FfmpegSource
     /// frozen), so that engine is rav1g there; the open-time dav1d fallback reports FFmpeg software.</param>
     internal static string DecoderName(DecoderEngine engine, bool rav1g = false) => engine switch
     {
-        DecoderEngine.SystemDecoder => "system",
+        DecoderEngine.SystemDecoder => "System Decoder",
         DecoderEngine.FFmpegSoftwareDecoder => "FFmpeg software",
         DecoderEngine.FFmpegD3D11HardwareDecoder => rav1g ? "rav1g" : "FFmpeg D3D11",
         _ => "unknown",
