@@ -285,4 +285,43 @@ public class HomeFeedStateTests
         Assert.False(state.IsShown);
         Assert.True(state.OnShown()!.Quiet);
     }
+
+    [Fact]
+    public void RowsReadAfterPlaybackStandInForTheReturnRefresh()
+    {
+        var state = Loaded(Row());
+        state.OnHidden();
+        // Detail return: the refresh waits for focus restoration; prefetched rows replace it.
+        Assert.Null(state.OnShown(deferUntilFocusRestored: true));
+        Assert.True(state.ApplyPrefetched([Row("continue")]));
+        Assert.Equal("continue", Assert.Single(state.Rows).Id);
+        Assert.Null(state.OnFocusRestored());
+        // A later freshness signal (the events socket) still reads.
+        Assert.NotNull(state.RequestRefresh());
+    }
+
+    [Fact]
+    public void PrefetchedRowsNeverReplaceTheFirstLoadOrARunningRead()
+    {
+        var fresh = new HomeFeedState();
+        Assert.False(fresh.ApplyPrefetched([Row()]));
+        var state = Loaded(Row());
+        var read = state.RequestRefresh()!;
+        Assert.False(state.ApplyPrefetched([Row("continue")]));
+        Assert.True(state.Apply(read, [Row()]));
+    }
+
+    [Fact]
+    public void ThePlayerStartsTheReadAfterItsStopAndHomeAppliesItBeforeFocus()
+    {
+        string Source(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", name));
+        var player = Source("PlayerPage.xaml.cs");
+        Assert.True(player.IndexOf("Reporter.StopAsync(attempt.SessionId!", StringComparison.Ordinal)
+            < player.IndexOf("HomePrefetch.Start(Session.Client);", StringComparison.Ordinal));
+        var home = Source("BrowsePage.Home.cs");
+        Assert.Contains("ApplyHomeSectionLayout();\n            ApplyPrefetchedHome();\n            FocusContent();", home);
+        var prefetch = Source(Path.Combine("Services", "HomePrefetch.cs"));
+        Assert.Contains("entry.Rows.IsCompletedSuccessfully ? entry.Rows.Result : null", prefetch);
+        Assert.Contains("Interlocked.Exchange(ref _entry, null)", prefetch);
+    }
 }

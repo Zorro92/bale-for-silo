@@ -303,6 +303,25 @@ public sealed partial class BrowsePage
         }
     }
 
+    /// <summary>
+    /// Rows read in the background after playback (<see cref="HomePrefetch"/>) replace the stale ones before return
+    /// focus is restored, so focus resolves to the title's new place and Back shows no reshuffle.
+    /// </summary>
+    private void ApplyPrefetchedHome()
+    {
+        if (Session.Client is not { } client || !ReferenceEquals(client, _homeClient) || client.ProfileId != _homeProfile
+            || HomePrefetch.TakeReady(client, client.ProfileId) is not { } rows || !_homeState.ApplyPrefetched(rows)) return;
+        Log.Info("Home: applied rows read after playback");
+        RememberHomeRows();
+        UpdateRows(_homeState.Rows, preserveFocus: false);
+        if (_rows.Count == 0) ShowEmpty(focus: false);
+        else
+        {
+            VisualStateManager.GoToState(this, "Content", false);
+            ShowMarquee((_lastCard?.Card as CardView) ?? _rows[0].Cards.OfType<CardView>().First(), refresh: true);
+        }
+    }
+
     private async Task RestoreHomeFocusAsync()
     {
         var version = ++_homeReturnVersion;
@@ -311,6 +330,7 @@ public sealed partial class BrowsePage
             // TvMainShell.kt restores the launch card before allowing resume refreshes. PageFrame
             // waits on these same FocusRetry moves while the incoming shell is still transparent.
             ApplyHomeSectionLayout();
+            ApplyPrefetchedHome();
             FocusContent();
             await FocusRetry.WhenSettledAsync(this, CancellationToken.None);
             if (version != _homeReturnVersion || !_homeActive || !_isLoaded) return;
