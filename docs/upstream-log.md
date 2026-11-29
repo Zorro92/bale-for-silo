@@ -17,8 +17,8 @@ part Bale hasn't built yet; check when building it), **deviation** (Bale differs
 | Repo | Commit | Reviewed |
 |---|---|---|
 | silo-android | `b7c0412af6b4` | 2026-11-24 |
-| silo-apple | `4d661fe17de0` | 2026-11-27 |
-| silo-server | `0a631fb9cba8` | 2026-11-27 |
+| silo-apple | `b4da090b80b9` | 2026-11-29 |
+| silo-server | `5d0006f6b26a` | 2026-11-29 |
 | silo-roku | `1b1e31f8e848` | 2026-11-27 |
 
 The first review (2026-11-10) started from the commit each local clone was made at.
@@ -271,6 +271,66 @@ Deferred for now: playback comes first (2026-11-10). Grouped by area, newest rev
   neither TV app Bale copies has it; add both paths to `scripts/generate-api.sh` when building it).
 
 ## Reviews
+### 2026-11-29
+
+No act items. The server adds an opt-in direct UDP media path for native clients (`media_transport` on start,
+replan and the plan; Bale doesn't enroll, so it keeps `regular`), converts TrueHD to AAC in the progressive
+remux instead of failing, keeps the playback session when a local transcode crashes, and starts a resume past
+the last video keyframe at that keyframe. Apple's commits are Watch Party and iOS only.
+
+#### silo-android
+
+No new commits.
+
+#### silo-apple (`4d661fe17de0..b4da090b80b9`, 3 commits, 1 none)
+
+- `8e2d5399` later: in the tvOS Watch Party picker, a series opens with its episode browser's placeholder
+  keeping focus until episodes load, then the rail claims the resume episode and re-asserts it for about a
+  second (cancelled once the viewer moves to the season row); the series page's anchored rail is unchanged.
+  Bale has no Watch Party.
+- `b4da090b` later: going back to the Watch Party title picker keeps its shelves and the focused card,
+  reloading only when the picker read itself failed or no full load landed. For a future Watch Party.
+
+None for Bale: `dfa6e492` (iOS profile menu loses its Customize items).
+
+#### silo-server (`0a631fb9cba8..5d0006f6b26a`, 54 commits, 50 none)
+
+- `73a6b7d9a` later: direct UDP path for native clients, off unless the server enables it. New
+  `/capabilities/direct-connections` and `/direct-connections/{enrollment,netmap,registration,signal}`; an
+  optional `media_transport` (`regular` / `direct`) on `PlaybackStartBody`, `PlaybackReplanBody` and the
+  bandwidth probe, and a required `media_transport` on every `PlaybackPlan`; an enrolled device must send
+  `connection_receipt` with probe results. Bale never enrolls, so an omitted field plans as `regular`.
+  Regenerate and check at the next pin move (additive on `/playback/start` and `/playback/{session_id}/replan`).
+  Take the direct path only if the TV apps adopt it; it needs a client UDP engine.
+- `255894331` later: the progressive MP4 remux converts TrueHD to AAC (5.1 when the client claims TrueHD
+  decode on that delivery, else stereo) instead of copying it, which made FFmpeg's muxer fail. Bale leaves
+  TrueHD out of `PlaybackProgressive.AudioCodecs`, so it never hit the failure; claiming it there would give
+  5.1 AAC, but older servers would still copy and fail, so hold until the server floor moves. DTS and PCM are
+  still copied; Bale's exclusion stays.
+- `8885f0dbc` later: an encoded transcode starting or reanchoring within 60 s of the stored end, past the last
+  video keyframe, starts at the segment holding that keyframe, so `timeline.source_start_seconds` can be
+  earlier than asked. Bale reads the plan's timeline and ends an empty tail; worth a console check that a
+  resume or seek into such a tail settles (`PlaybackReplanSeek.StartsAt`, 1 s tolerance) and ends cleanly.
+- `fe5886bfe` later: a crashed local FFmpeg closes only the transcode; the session stays, so a replan no
+  longer answers 404 "Playback session not found". Server-side gain for Bale's single failure replan on HLS.
+
+None for Bale: 50 commits. Checked and none: `1dde5f2f2` (the singular `credits` marker now names the end
+credits; Bale's `FinalCreditsStart` already takes the last range), `2b6f5d165` (favorite/watchlist/collection
+episode cards gain series and episode numbers; `BrowseFeed.ToCard` already prefers `SeriesTitle`),
+`48a1a2537` (an unrelated `library_id` no longer 404s an item read; Bale doesn't send it there), `509ea908b`
+and `dca7034fc` (web player), `f6c7de835`, `b789b2343`, `a2748a34d` (a completed play sharing a second with a
+partial one), `fb6718e47`, `ea49d3ac7` (better intro/credits detection, same payloads), `d279c0a92` and the
+episode-row query planning (`5852763ab`, `6a0f257bb`, `254d4adff`). The rest are web UI, Jellyfin
+compatibility, notifications, plugins, scanners, MDBList collection sync, backup, downloads and admin.
+
+Contract changes on generated paths: additive only (`media_transport` above). New and ungenerated: the
+direct-connections paths, MDBList list paths (`/admin/collections/mdblist/lists`,
+`/collections/import/mdblist/mine`) and an admin `stereo` intro-marker flag.
+
+#### silo-roku
+
+No new commits.
+
 ### 2026-11-27
 
 Two act items, both from Apple TV (one also on Roku): Skip Recap and Skip Credits become timed one-press
