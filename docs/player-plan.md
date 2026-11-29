@@ -2730,6 +2730,10 @@ matching counts the same entries, so a 4K display now prefers a 4K AV1 version w
   Logs: Bale's `player: rav1g prewarm started prepare=0x.. (return 0)`, the fork's `Bale rav1g: prewarm started
   (prepare=0x..)`, `prewarm ready ms=N (device ms=D pipelines=S prepare=0x..)`. Without any prewarm, the first AV1 stream
   creates the device with only its own states on 4 threads (`Bale rav1g: device created (threads=N prepare=0x.. ok=N)`).
+  **Resume fix (bale.90):** a sample request cancelled around a seek used to disable the GPU stream while the
+  reader dropped video packets, so the decoder ran on after a gap of units and its parse desynced (the 600 s resume
+  fell back to dav1d). The feeder now pauses on a cancel and keeps its packets; a unit still lost forces drain +
+  flush + wait for a key frame (`resync (units lost)`), and a corrupt frame resyncs the same way instead of failing.
   **Seek flush (bale.86):** after a seek's drain the fork calls `rav1g_decoder_flush`, which drops the frames in flight
   and every reference, so a resume's first frames never name a cancelled frame (0.2.810's first-open
   `CORRUPT_FRAME`, hr=0x80042B27); `Bale rav1g: flush failed (hr=..)` only on error. **Memory:** the device and pipelines stay resident for the process (the

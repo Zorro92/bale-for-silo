@@ -605,15 +605,15 @@ internal sealed partial class DebugServer
 
             case ("GET", "/rav1g-tune"):
                 if (query.Count != 0)
-                    return ("400 Bad Request", "usage: GET /rav1g-tune or POST /rav1g-tune?inflight={1-8|default}&perf={on|off|default}&parse={1|2|default}&outtex={0-64|default}&images={0-16|default}&display={on|off|default}&flush={on|off|default}&round={on|off|default}\n");
+                    return ("400 Bad Request", "usage: GET /rav1g-tune or POST /rav1g-tune?inflight={1-8|default}&perf={on|off|default}&parse={1|2|default}&outtex={0-64|default}&images={0-16|default}&display={on|off|default}&flush={on|off|default}\n");
                 return ("200 OK", DebugRav1gTuning.Describe() + "\n");
 
             case ("POST", "/rav1g-tune"):
-                if (query.Count == 0 || query.Keys.Any(key => key is not ("inflight" or "perf" or "parse" or "outtex" or "images" or "display" or "flush" or "round")))
-                    return ("400 Bad Request", "keys: inflight=1-8, perf=on|frames|off, parse=1|2, outtex=0-64, images=0-16, display=on|off, flush=on|off, round=on|off (each also default)\n");
+                if (query.Count == 0 || query.Keys.Any(key => key is not ("inflight" or "perf" or "parse" or "outtex" or "images" or "display" or "flush")))
+                    return ("400 Bad Request", "keys: inflight=1-8, perf=on|frames|off, parse=1|2, outtex=0-64, images=0-16, display=on|off, flush=on|off (each also default)\n");
                 foreach (var (key, value) in query)
                     if (!DebugRav1gTuning.TrySet(key, value))
-                        return ("400 Bad Request", $"bad value for {key}; inflight=1-8, perf=on|frames|off, parse=1|2, outtex=0-64, images=0-16, display=on|off, flush=on|off, round=on|off (each also default)\n");
+                        return ("400 Bad Request", $"bad value for {key}; inflight=1-8, perf=on|frames|off, parse=1|2, outtex=0-64, images=0-16, display=on|off, flush=on|off (each also default)\n");
                 Log.Info($"Debug {DebugRav1gTuning.Describe()}; applies to the next rav1g playback attempt");
                 return ("200 OK", DebugRav1gTuning.Describe() + "\n");
 
