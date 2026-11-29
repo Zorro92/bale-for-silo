@@ -315,8 +315,14 @@ internal sealed class Rail
     private IEnumerable<DependencyObject> Containers() =>
         _list.ItemsPanelRoot?.Children.Cast<DependencyObject>() ?? [];
 
+    /// <summary>
+    /// The item's live container. Ask the list, not the panel: a recycled container keeps its last Content, so after a
+    /// Move (Continue Watching after playback) a scan found a stale container and focus fell to a neighbour.
+    /// </summary>
     private DependencyObject? ContainerFor(object item) =>
-        Containers().FirstOrDefault(container => ReferenceEquals(ItemOf(container), item));
+        _list.ContainerFromItem(item) is DependencyObject container && Containers().Contains(container)
+            ? container
+            : null;
 
     private object? ItemOf(DependencyObject container)
     {

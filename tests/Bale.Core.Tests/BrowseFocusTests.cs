@@ -86,6 +86,9 @@ public class BrowseFocusTests
         var rail = source(Path.Combine("Services", "Rail.cs"));
         Assert.Contains("if (ContainerFor(item) is null && _list is ListViewBase view && view.Items.Contains(item))", rail);
         Assert.Contains("view.ScrollIntoView(item, ScrollIntoViewAlignment.Leading);", rail);
+        // A recycled container keeps its old Content: the live container comes from the list, never a panel scan.
+        Assert.Contains("_list.ContainerFromItem(item) is DependencyObject container && Containers().Contains(container)", rail);
+        Assert.DoesNotContain("Containers().FirstOrDefault(container => ReferenceEquals(ItemOf(container), item))", rail);
         // The Detail page's collection row restores focus after a reload the same way.
         Assert.Contains("CollectionsRail.Reveal(target);", source("DetailPage.Collections.cs"));
     }
