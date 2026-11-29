@@ -7,6 +7,7 @@
 # Sources: bale-symbol.svg (32 px and up), bale-symbol-small.svg (16-24 px), and the wordmark as the app's top bar draws
 # it: "BALE" in Inter Black, letter spacing 0.34 em (CharacterSpacing="340"), from src/Bale.Xbox/Assets/Fonts. Tiles are transparent; the manifest's BackgroundColor (#17150f) plates them.
 # The generated PNGs are committed, so CI and Windows builds do not need resvg.
+# The logo and the images this writes are all rights reserved, not AGPL: see assets/logo/NOTICE and TRADEMARK.md.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
