@@ -68,4 +68,22 @@ public class BrowseFocusTests
         Assert.Null(BrowseFocus.Resolve([], new("recent", "m1", 0, 0)));
         Assert.Equal(new BrowseReturnPosition(0, 0), BrowseFocus.Resolve([Row("recent", "m1")], null));
     }
+
+    [Fact]
+    public void ATitleMovedToTheFrontAfterPlaybackKeepsFocusAndIsScrolledIntoView()
+    {
+        // Continue Watching puts the title just played first; focus follows it by identity...
+        var rows = new[] { Row("continue_watching", "m8", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m9") };
+        Assert.Equal(new BrowseReturnPosition(0, 0), BrowseFocus.Resolve(rows, new("continue_watching", "m8", 0, 7)));
+        // ...and a card the row scrolled away from has no container yet, so Home reveals it before focusing it.
+        var source = (string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", name));
+        var browse = source("BrowsePage.xaml.cs");
+        Assert.Contains("if (!focused) rail.Reveal(last.Card);", browse);
+        Assert.True(browse.IndexOf("focused = rail.FocusItem(last.Card", StringComparison.Ordinal) < browse.IndexOf("rail.Reveal(last.Card)", StringComparison.Ordinal));
+        var rail = source(Path.Combine("Services", "Rail.cs"));
+        Assert.Contains("if (ContainerFor(item) is null && _list is ListViewBase view && view.Items.Contains(item))", rail);
+        Assert.Contains("view.ScrollIntoView(item, ScrollIntoViewAlignment.Leading);", rail);
+        // The Detail page's collection row restores focus after a reload the same way.
+        Assert.Contains("CollectionsRail.Reveal(target);", source("DetailPage.Collections.cs"));
+    }
 }

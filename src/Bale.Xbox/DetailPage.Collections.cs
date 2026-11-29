@@ -124,8 +124,15 @@ public sealed partial class DetailPage
         {
             var target = key is null ? null : CollectionsView(row, row.ReturnIndex(key));
             var generation = ++_focusGeneration;
-            FocusRetry.Until(PageContent, () => !_active || generation != _focusGeneration
-                || (target is not null ? CollectionsRail.FocusItem(target, FocusState.Keyboard) : CollectionsRail.Focus(FocusState.Keyboard)));
+            FocusRetry.Until(PageContent, () =>
+            {
+                if (!_active || generation != _focusGeneration) return true;
+                if (target is null) return CollectionsRail.Focus(FocusState.Keyboard);
+                if (CollectionsRail.FocusItem(target, FocusState.Keyboard)) return true;
+                // A reloaded row starts at its first card; a remembered card further along has no container yet.
+                CollectionsRail.Reveal(target);
+                return false;
+            });
         }
     }
 

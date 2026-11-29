@@ -90,6 +90,18 @@ internal sealed class Rail
         FocusableIn(ContainerFor(item)) is { } target && FocusControl(target, state, preserveHorizontalOffset);
 
     /// <summary>
+    /// Scrolls a virtualized <paramref name="item"/> into view so the next layout realizes its container; a no-op
+    /// when it already has one. A focus retry cannot realize a card the row has scrolled away from on its own.
+    /// </summary>
+    public void Reveal(object item)
+    {
+        if (ContainerFor(item) is null && _list is ListViewBase view && view.Items.Contains(item))
+        {
+            view.ScrollIntoView(item, ScrollIntoViewAlignment.Leading);
+        }
+    }
+
+    /// <summary>
     /// Explicit first-card entry resets the offset without a sideways animation. Do not fall back
     /// to the first realized container: a scrolled/virtualized rail may not have card zero yet.
     /// Call through FocusRetry, just like other entry moves.

@@ -812,6 +812,9 @@ public sealed partial class BrowsePage : Page, IRestoresFocus
                 {
                     rail.Remembered = last.Card;
                     focused = rail.FocusItem(last.Card, preserveHorizontalOffset: preserveScroll);
+                    // After playback Continue Watching moves the title to the front, often far off screen from where
+                    // the row was scrolled; reveal it so focus follows it there (TvReturnAdapters.kt, BrowseRows.bs followKey).
+                    if (!focused) rail.Reveal(last.Card);
                 }
                 else
                 {
