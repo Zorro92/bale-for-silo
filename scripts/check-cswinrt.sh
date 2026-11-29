@@ -41,8 +41,8 @@ fetch() { # pin-json default-repo
     echo "$sha  $file" | sha256sum -c --quiet - || { echo "check-cswinrt: SHA256 mismatch for $id $version" >&2; exit 2; }
   fi
 }
-fetch "$root/scripts/ffmpeginteropx-wrapper.json" Zorro92/bale-ffmpeginteropx FFmpegInteropX.UWP.Lib
-fetch "$root/scripts/ffmpeg-native.json" Zorro92/bale-for-silo FFmpegInteropX.UWP.FFmpeg
+fetch "$root/scripts/ffmpeginteropx-wrapper.json" getbale/bale-ffmpeginteropx FFmpegInteropX.UWP.Lib
+fetch "$root/scripts/ffmpeg-native.json" getbale/bale-for-silo FFmpegInteropX.UWP.FFmpeg
 
 # 2. Working tree (including uncommitted edits) into the copy; bin/obj kept between runs for speed.
 (cd "$root" && git ls-files -z -co --exclude-standard) | rsync -a --from0 --files-from=- "$root/" "$copy/"

@@ -41,7 +41,7 @@ try {
     New-Zip (Join-Path $assets 'rav1g-licenses.zip') $licenseFiles
 
     $pin = [ordered]@{
-        version = '0.4.0-alpha.1'; release_repository = 'Zorro92/rav1g'; release_tag = 'v0.4.0-alpha.1'
+        version = '0.4.0-alpha.1'; release_repository = 'getbale/rav1g'; release_tag = 'v0.4.0-alpha.1'
         source_commit = '3f330a19965457a8973574059d317837f5b40e1e'; abi_version = 4
         dll_asset = 'rav1g.dll'; dll_sha256 = Hash (Join-Path $assets 'rav1g.dll')
         header_asset = 'rav1g.h'; header_sha256 = Hash (Join-Path $assets 'rav1g.h')
@@ -139,7 +139,7 @@ try {
         Write-Pin $basePin
         $pinHash = Hash $pinPath
         $message = (& "$PSScriptRoot/restore-rav1g.ps1" -PinPath $pinPath -OutDirectory $out -AssetDirectory $testAssets -DebugServer true @test) -join "`n"
-        if ($message -notmatch 'TEST rav1g build from tag v0\.9\.0-test\.1 \(Zorro92/rav1g\) instead of the scripts/rav1g\.json pin') {
+        if ($message -notmatch 'TEST rav1g build from tag v0\.9\.0-test\.1 \(getbale/rav1g\) instead of the scripts/rav1g\.json pin') {
             throw "A test build must say so first: $message"
         }
         if ($message -notmatch 'TEST rav1g build from tag v0\.9\.0-test\.1 verified') { throw "A test build must say it was verified: $message" }
@@ -153,12 +153,12 @@ try {
     # It downloads from the pin's repository, at the test tag.
     $testPin = Get-Rav1gTestPin -Tag ' v0.9.0-test.1 ' -DebugServer true -DllSha256 $test.TestDllSha256 `
         -HeaderSha256 $test.TestHeaderSha256 -LicensesSha256 $test.TestLicensesSha256
-    if ((Get-Rav1gAssetUrl $testPin 'rav1g.dll') -cne 'https://github.com/Zorro92/rav1g/releases/download/v0.9.0-test.1/rav1g.dll') {
+    if ((Get-Rav1gAssetUrl $testPin 'rav1g.dll') -cne 'https://github.com/getbale/rav1g/releases/download/v0.9.0-test.1/rav1g.dll') {
         throw "Unexpected test build URL: $(Get-Rav1gAssetUrl $testPin 'rav1g.dll')"
     }
     $repositoryPin = Get-Rav1gPin (Join-Path $PSScriptRoot 'rav1g.json')
     if ($repositoryPin -and $repositoryPin.release_repository -cne $Rav1gTestRepository) { throw 'Test builds must come from the pin''s repository' }
-    if ((Get-Rav1gAssetUrl (Get-Rav1gPin $pinPath) 'rav1g.h') -cne 'https://github.com/Zorro92/rav1g/releases/download/v0.4.0-alpha.1/rav1g.h') {
+    if ((Get-Rav1gAssetUrl (Get-Rav1gPin $pinPath) 'rav1g.h') -cne 'https://github.com/getbale/rav1g/releases/download/v0.4.0-alpha.1/rav1g.h') {
         throw 'The pin''s download URL changed'
     }
 

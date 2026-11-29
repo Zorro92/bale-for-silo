@@ -16,7 +16,7 @@ if ($nativePin.sha256 -notmatch '^[0-9a-f]{64}$' -or $nativePin.dav1d_version -n
 if ($nativePin.release_tag -ne "native-ffmpeg-$($nativePin.ffmpeg_version)-dav1d-$($nativePin.dav1d_version)$(if ($patchRevision) { "-$patchRevision" })") {
     throw 'Inconsistent native release tag'
 }
-$packages = @([pscustomobject]@{ Id = 'FFmpegInteropX.UWP.FFmpeg'; Pin = $nativePin; Repository = 'Zorro92/bale-for-silo' })
+$packages = @([pscustomobject]@{ Id = 'FFmpegInteropX.UWP.FFmpeg'; Pin = $nativePin; Repository = 'getbale/bale-for-silo' })
 if (-not $NativeOnly) {
     $wrapperPin = Get-WrapperPin
     $packages += [pscustomobject]@{ Id = 'FFmpegInteropX.UWP.Lib'; Pin = $wrapperPin; Repository = $wrapperPin.release_repository }

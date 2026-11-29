@@ -509,7 +509,7 @@ changing away from auto requires clearing tone mapping in the same update. Inval
 change nothing. The current package pin is read during compilation, so .25+ enables the switch
 automatically for the pinned .26 wrapper. Earlier packages reject explicit modes with a clear
 HTTP 400; default remains available. The pre-.25 wrapper's
-[TryParseBaleOption](https://github.com/Zorro92/bale-ffmpeginteropx/blob/c3a9adbf2d81024a54063e7570ed9883afd5403c/Source/FFmpegMediaSource.cpp)
+[TryParseBaleOption](https://github.com/getbale/bale-ffmpeginteropx/blob/c3a9adbf2d81024a54063e7570ed9883afd5403c/Source/FFmpegMediaSource.cpp)
 rejects unknown Bale keys with E_INVALIDARG rather than forwarding them to FFmpeg.
 The tuning log and `FFmpeg tone map override` stats/where row report the captured mode.
 

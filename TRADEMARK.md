@@ -56,7 +56,7 @@ of Bale".
 
 ## Official sources
 
-Official Bale builds come only from the [Zorro92/bale-for-silo](https://github.com/Zorro92/bale-for-silo)
+Official Bale builds come only from the [getbale/bale-for-silo](https://github.com/getbale/bale-for-silo)
 repository and the Microsoft Store listing it links to.
 
 To ask for permission or report misuse, open an issue in that repository.

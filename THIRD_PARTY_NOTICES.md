@@ -28,11 +28,11 @@ GNU Affero General Public License v3.0, as is Bale (see `LICENSE`).
 
 ## FFmpegInteropX
 
-All Bale builds bundle modified [FFmpegInteropX.UWP.Lib](https://github.com/Zorro92/bale-ffmpeginteropx)
+All Bale builds bundle modified [FFmpegInteropX.UWP.Lib](https://github.com/getbale/bale-ffmpeginteropx)
 **2.1.0-bale.90**, a Bale x64 native-wrapper fork of upstream 2.1.0, under **Apache-2.0**.
 Its full license text is packaged as `Licenses/FFmpegInteropX.txt`
 (source copy: `src/Bale.Xbox/Assets/FFmpegInteropX-LICENSE.txt`). Corresponding source is at
-[Zorro92/bale-ffmpeginteropx](https://github.com/Zorro92/bale-ffmpeginteropx), pinned to commit
+[getbale/bale-ffmpeginteropx](https://github.com/getbale/bale-ffmpeginteropx), pinned to commit
 `e1df461fabea677a1fecd935fcf0ebe4926a1a13`. The former 22-patch Bale series is preserved there
 as commits, including upstream PR #482's colour-attribute fix, decode-ahead tuning, GPU grain and
 zero-copy AV1 delivery, system Dolby decoding and bitmap subtitle delivery to Bale's overlay.
@@ -45,20 +45,20 @@ projection and x86/ARM64 payloads are retained; only x64 is built from the modif
 With the `bale_*` keys unset, behavior equals upstream 2.1.0 plus the colour-attribute and
 side-data payload fixes.
 
-The [wrapper release](https://github.com/Zorro92/bale-ffmpeginteropx/releases/tag/wrapper-ffmpeginteropx-2.1.0-bale.90)
+The [wrapper release](https://github.com/getbale/bale-ffmpeginteropx/releases/tag/wrapper-ffmpeginteropx-2.1.0-bale.90)
 provides the nupkg, SHA256, `SOURCES.txt`, metadata comparison, build log and corresponding source
 archive. Provenance records the fork/source commit, native dependency and build tools; it ships
 in all MSIX builds as `Licenses/FFmpegInteropX/SOURCES.txt`. The release repository, tag, source
 commit and expected package hashes are pinned in `scripts/ffmpeginteropx-wrapper.json`;
 build/integration details are in `docs/player-plan.md` and the fork's
-[`bale/README.md`](https://github.com/Zorro92/bale-ffmpeginteropx/blob/main/bale/README.md).
+[`bale/README.md`](https://github.com/getbale/bale-ffmpeginteropx/blob/main/bale/README.md).
 Bale remains AGPL-3.0-or-later; third-party components retain their own licenses.
 
 ## rav1g
 
-All builds, release and development alike, bundle [rav1g](https://github.com/Zorro92/rav1g) **0.9.0-alpha.2**
+All builds, release and development alike, bundle [rav1g](https://github.com/getbale/rav1g) **0.9.0-alpha.2**
 (`rav1g.dll`, x64), a GPU AV1 decoder in D3D12 compute shaders, from its
-[v0.9.0-alpha.2 release](https://github.com/Zorro92/rav1g/releases/tag/v0.9.0-alpha.2) (source commit
+[v0.9.0-alpha.2 release](https://github.com/getbale/rav1g/releases/tag/v0.9.0-alpha.2) (source commit
 `e51e3b1e19d780562b51deaf2fc19b4c5c74010d`). Since 2026-11-26 it is Bale's default AV1 decoder, loaded by
 the FFmpegInteropX fork, with dav1d (below) as its fallback. rav1g is distributed under the **BSD-2-Clause**
 license and the **Alliance for Open Media Patent License 1.0**. It bundles the parse pass of
@@ -90,7 +90,7 @@ with its other dependency revisions and FFmpeg configure flags unchanged. The x6
 omits unused architecture globs and adds provenance; the separately rebuilt interop wrapper is
 2.1.0-bale.90 as described above.
 
-The [native release](https://github.com/Zorro92/bale-for-silo/releases/tag/native-ffmpeg-9.1-dav1d-1.5.5)
+The [native release](https://github.com/getbale/bale-for-silo/releases/tag/native-ffmpeg-9.1-dav1d-1.5.5)
 provides the package, SHA256, `SOURCES.txt` with every submodule revision and build parameters,
 and `ffmpeg-native-sources.tar.gz` containing corresponding source for all built dependencies.
 Provenance also ships in the NuGet and MSIX (`Licenses/FFmpeg/SOURCES.txt`). The expected package

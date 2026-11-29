@@ -18,7 +18,7 @@ $Rav1gLicenseFiles = @('LICENSE.txt', 'libav1/LICENSE', 'libav1/PATENTS', 'third
     'third_party/rav1d/doc/PATENTS', 'third_party/rust-crates/NOTICES.txt')
 
 # Where a test build comes from (CI's manual rav1g_test_* inputs): the releases the pin names.
-$Rav1gTestRepository = 'Zorro92/rav1g'
+$Rav1gTestRepository = 'getbale/rav1g'
 
 <#
 The pin, or $null for an empty pin (release_tag null: no rav1g.dll is packaged). A non-empty pin must be complete

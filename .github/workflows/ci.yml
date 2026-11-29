@@ -16,7 +16,7 @@ on:
         default: false
       # A test build of rav1g for the debug-server package alone (docs/player-plan.md, "rav1g"): all four or none.
       rav1g_test_tag:
-        description: 'Debug-server package only: restore rav1g from this Zorro92/rav1g release tag instead of scripts/rav1g.json (refused with production)'
+        description: 'Debug-server package only: restore rav1g from this getbale/rav1g release tag instead of scripts/rav1g.json (refused with production)'
         type: string
         required: false
         default: ''

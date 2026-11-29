@@ -1,7 +1,7 @@
 # GPU AV1 decoder
 
 The GPU AV1 decoder work moved to its own repository, **rav1g**:
-<https://github.com/Zorro92/rav1g>. It holds the code (a fork of AOMedia's av1-xbox-one with
+<https://github.com/getbale/rav1g>. It holds the code (a fork of AOMedia's av1-xbox-one with
 upstream history), the CI build of the test player, and the full history, measurements and
 reasoning (`docs/gpu-av1-decoder.md` there). This page keeps only the summary that matters for Bale.
 

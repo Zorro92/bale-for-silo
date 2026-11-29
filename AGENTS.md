@@ -306,7 +306,7 @@ For Bale, a normal app with hevcPlayback on the Series X:
 - Native FFmpeg is **9.1.0-bale.dav1d.1.5.5** (stock FFmpeg n9.1, no source patches, dav1d 1.5.5; release tag
   `native-ffmpeg-9.1-dav1d-1.5.5`), built by Bale: upstream's NuGet packages stop at 8.1.2 / 9.0.2-pre01.
   Keep wrapper `FFmpegInteropX.UWP.Lib` on the pinned **2.1.0-bale.N** fork (currently **2.1.0-bale.90**),
-  consumed from [Zorro92/bale-ffmpeginteropx releases](https://github.com/Zorro92/bale-ffmpeginteropx/releases).
+  consumed from [getbale/bale-ffmpeginteropx releases](https://github.com/getbale/bale-ffmpeginteropx/releases).
   `scripts/ffmpeg-native.json` and `scripts/ffmpeginteropx-wrapper.json` pin their release tags
   and SHA256s; run
   `scripts/restore-ffmpeg-native.ps1` before Windows restore/build. `NuGet.Config` maps both IDs only
@@ -318,8 +318,8 @@ For Bale, a normal app with hevcPlayback on the Series X:
   `scripts/ffmpeg-native-patches/` (named by the `patch_revision` input/pin, e.g. `p1`); the
   build script allows them to touch only `libavcodec/libdav1d.c`. Releases are immutable. See `docs/player-plan.md` for provenance and
   rebuild steps; do not overwrite assets or update a pinned hash without reviewing the new build.
-- Wrapper changes go to [Zorro92/bale-ffmpeginteropx](https://github.com/Zorro92/bale-ffmpeginteropx)
-  as commits; see its [`bale/README.md`](https://github.com/Zorro92/bale-ffmpeginteropx/blob/main/bale/README.md)
+- Wrapper changes go to [getbale/bale-ffmpeginteropx](https://github.com/getbale/bale-ffmpeginteropx)
+  as commits; see its [`bale/README.md`](https://github.com/getbale/bale-ffmpeginteropx/blob/main/bale/README.md)
   for build/release steps. The fork's CI forbids IDL/project changes and checks the built winmd's public
   type names against the retained upstream package. Bale no longer carries the wrapper patch series
   or builds wrapper packages; native FFmpeg builds remain here.

@@ -78,7 +78,7 @@ try {
     }
     $restore = Join-Path $scripts 'restore-ffmpeg-native.ps1'
     & $restore | Out-Null
-    $nativeUrl = "https://github.com/Zorro92/bale-for-silo/releases/download/$($nativePin.release_tag)/FFmpegInteropX.UWP.FFmpeg.$($nativePin.version).nupkg"
+    $nativeUrl = "https://github.com/getbale/bale-for-silo/releases/download/$($nativePin.release_tag)/FFmpegInteropX.UWP.FFmpeg.$($nativePin.version).nupkg"
     $wrapperUrl = "https://github.com/$($valid.release_repository)/releases/download/$($valid.release_tag)/FFmpegInteropX.UWP.Lib.$($pin.version).nupkg"
     if ($downloads.Count -ne 2 -or $downloads[0] -cne $nativeUrl -or $downloads[1] -cne $wrapperUrl) {
         throw 'Restore did not select the native and wrapper release repositories independently'

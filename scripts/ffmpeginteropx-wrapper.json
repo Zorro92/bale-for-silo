@@ -1,6 +1,6 @@
 {
   "version": "2.1.0-bale.90",
-  "release_repository": "Zorro92/bale-ffmpeginteropx",
+  "release_repository": "getbale/bale-ffmpeginteropx",
   "release_tag": "wrapper-ffmpeginteropx-2.1.0-bale.90",
   "source_commit": "e1df461fabea677a1fecd935fcf0ebe4926a1a13",
   "sha256": "e53e85607023dd8289620449b1c2174da6a1dc91cb8880612e35f135d2a6db21",

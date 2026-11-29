@@ -606,7 +606,7 @@ process, not dav1d alone. `Video.MaxDecoderThreads` remains upstream's default z
 logical CPUs); this change does not tune threads, broaden the software-video allowlist or raise bounds.
 Console performance verification remains the owner's task.
 
-[Native build 42001326165](https://github.com/Zorro92/bale-for-silo/actions/runs/42001326165)
+[Native build 42001326165](https://github.com/getbale/bale-for-silo/actions/runs/42001326165)
 published the release below. Its actual x64 `avcodec-62.dll` embeds **1.5.4-0-g54706fc6**;
 `scripts/ffmpeg-native.json` records the independently verified package SHA256 and NuGet content
 hash (obtained with NuGet's hash API, not inferred from a signed package's archive SHA512).
@@ -670,7 +670,7 @@ build takes about 25–35 minutes, which is why it ships as a pinned package.
 ### Native FFmpegInteropX wrapper fork
 
 Bale requires exactly `[2.1.0-bale.29]` of `FFmpegInteropX.UWP.Lib`, from the fork's immutable
-release [`wrapper-ffmpeginteropx-2.1.0-bale.29`](https://github.com/Zorro92/bale-ffmpeginteropx/releases/tag/wrapper-ffmpeginteropx-2.1.0-bale.29).
+release [`wrapper-ffmpeginteropx-2.1.0-bale.29`](https://github.com/getbale/bale-ffmpeginteropx/releases/tag/wrapper-ffmpeginteropx-2.1.0-bale.29).
 The reviewed source commit, package SHA256 and NuGet content hash are in
 `scripts/ffmpeginteropx-wrapper.json`; the package and lock file already pin this release.
 The release archive's `Source/bale_tonemap.h` matches Bale's ABI 1 header apart from line endings.
@@ -681,8 +681,8 @@ Version .26 adds opt-in compressed system-decoder colour/HDR metadata propagatio
 Production now sets `bale_tonemap=1` for eligible HDR originals on SDR; see "Console tone mapping
 by default" below. Debug `tonemap=off|hable` and decoder overrides still win.
 Bale no longer carries or applies wrapper patches or builds/releases wrapper packages. Changes go
-as commits to [Zorro92/bale-ffmpeginteropx](https://github.com/Zorro92/bale-ffmpeginteropx); its
-[`bale/README.md`](https://github.com/Zorro92/bale-ffmpeginteropx/blob/main/bale/README.md) is the
+as commits to [getbale/bale-ffmpeginteropx](https://github.com/getbale/bale-ffmpeginteropx); its
+[`bale/README.md`](https://github.com/getbale/bale-ffmpeginteropx/blob/main/bale/README.md) is the
 build/release procedure. The fork's CI forbids IDL/project changes and compares built/original winmd
 public type names. Native FFmpeg and its build/release workflow remain in Bale unchanged.
 
@@ -698,7 +698,7 @@ checks remain enabled in both configurations.
 **Historical patch-series era (through `2.1.0-bale.22`).** The following build and playback
 notes describe the former Bale-owned wrapper pipeline; the patch numbers now refer to commits
 in the fork. Release `2.1.0-bale.9` was built from Bale commit `0b9a460220dfc35c7097f5c632b5cd97b51532b0`
-by successful [wrapper run 42513374008](https://github.com/Zorro92/bale-for-silo/actions/runs/42513374008).
+by successful [wrapper run 42513374008](https://github.com/getbale/bale-for-silo/actions/runs/42513374008).
 Independent verification matched all six release assets' GitHub SHA256 digests, all nine ordered patch
 hashes in `SOURCES.txt`, the original/native package pins, all 130 tracked `Source/` and `Build/` files
 in the corresponding-source archive, and the nine unchanged original-package entries (including the
@@ -1083,8 +1083,8 @@ retained other-architecture binaries are not fork builds.
 
 **Release in the fork / integrate in Bale:**
 
-1. Commit wrapper source changes to `Zorro92/bale-ffmpeginteropx` and follow its
-   [`bale/README.md`](https://github.com/Zorro92/bale-ffmpeginteropx/blob/main/bale/README.md)
+1. Commit wrapper source changes to `getbale/bale-ffmpeginteropx` and follow its
+   [`bale/README.md`](https://github.com/getbale/bale-ffmpeginteropx/blob/main/bale/README.md)
    for the `bale-wrapper.yml` build/release procedure. Choose a fresh `2.1.0-bale.N` version.
    The fork builds the checked-out source directly, with no patch application. Its publish guard
    rejects tags already in either repository; never replace an asset or reuse a version.
@@ -2641,7 +2641,7 @@ Timestamp in integer 100 ns ticks**, exactly the value the fork handed MF: join 
 
 ## rav1g (release default since 2026-11-26; debug since 2026-11-18)
 
-The owner approved testing [rav1g](https://github.com/Zorro92/rav1g) (AV1 in D3D12 compute shaders) inside Bale behind
+The owner approved testing [rav1g](https://github.com/getbale/rav1g) (AV1 in D3D12 compute shaders) inside Bale behind
 a debug switch. The fork's side (wrapper 2.1.0-bale.44: `GpuDecoderSampleProvider`, `BaleRav1g.h`) is described in its
 `bale/design-rav1g-provider.md` and the "GPU AV1 decoder option (rav1g)" section of `bale/README.md`.
 Owner decision, 2026-11-19: **rav1g (D3D12, debug) → dav1d (D3D11 only, max 1080p) → server transcode**.
@@ -2796,11 +2796,11 @@ matching counts the same entries, so a 4K display now prefers a 4K AV1 version w
   desktop CRT, and the `Microsoft.VCLibs.140.00` dependency the DLL's app CRT needs; only an empty pin
   (`"release_tag": null`) carries none, and the library check then keeps AV1 on dav1d at 1080p60. A new release:
   update every field of the pin, never a hash alone (and the interface version in `av1_decoder.rs` with the wrapper's).
-- **Test build (debug-only CI override):** a manual run can package another Zorro92/rav1g release in the debug-server
+- **Test build (debug-only CI override):** a manual run can package another getbale/rav1g release in the debug-server
   package without touching the pin. Take the three assets' SHA256s, then dispatch:
 
   ```sh
-  dir=$(mktemp -d) && gh release download <tag> -R Zorro92/rav1g -p rav1g.dll -p rav1g.h -p rav1g-licenses.zip -D "$dir" && sha256sum "$dir"/*
+  dir=$(mktemp -d) && gh release download <tag> -R getbale/rav1g -p rav1g.dll -p rav1g.h -p rav1g-licenses.zip -D "$dir" && sha256sum "$dir"/*
   gh workflow run ci.yml --ref main -f rav1g_test_tag=<tag> -f rav1g_test_dll_sha256=<rav1g.dll SHA256> \
     -f rav1g_test_header_sha256=<rav1g.h SHA256> -f rav1g_test_licenses_sha256=<rav1g-licenses.zip SHA256>
   ```

@@ -40,7 +40,7 @@ public class NativeFfmpegPackageTests
         Assert.Equal("wrapper-ffmpeginteropx-2.1.0-bale.90", wrapper.RootElement.GetProperty("release_tag").GetString());
         Assert.Equal("e53e85607023dd8289620449b1c2174da6a1dc91cb8880612e35f135d2a6db21", wrapper.RootElement.GetProperty("sha256").GetString());
         Assert.Equal("AMCp2A3HrNLcMDk378RuOHAvbboFneksbhKfii/3S9L16oc9ZsT7jvUs3kE5pZHY8meuu/WYlgzOqlZDSia8rQ==", wrapper.RootElement.GetProperty("nuget_content_hash").GetString());
-        Assert.Equal("Zorro92/bale-ffmpeginteropx", wrapper.RootElement.GetProperty("release_repository").GetString());
+        Assert.Equal("getbale/bale-ffmpeginteropx", wrapper.RootElement.GetProperty("release_repository").GetString());
         Assert.Equal("e1df461fabea677a1fecd935fcf0ebe4926a1a13", wrapper.RootElement.GetProperty("source_commit").GetString());
     }
 
@@ -76,7 +76,7 @@ public class NativeFfmpegPackageTests
         Assert.Contains("$($package.Id.ToLowerInvariant())/$($pin.version)", download);
         Assert.Contains("Remove-Item $cached -Recurse -Force", download);
         Assert.Contains("if (-not $NativeOnly)", download);
-        Assert.Contains("Repository = 'Zorro92/bale-for-silo'", download);
+        Assert.Contains("Repository = 'getbale/bale-for-silo'", download);
         Assert.Contains("Repository = $wrapperPin.release_repository", download);
         Assert.Contains("https://github.com/$($package.Repository)/releases/download/", download);
         Assert.Contains("Get-WrapperPin", download);

@@ -1,5 +1,5 @@
 <#
-Restores the pinned rav1g.dll (GPU AV1 decoder, Zorro92/rav1g releases) and its licence texts into .cache/rav1g
+Restores the pinned rav1g.dll (GPU AV1 decoder, getbale/rav1g releases) and its licence texts into .cache/rav1g
 before the Windows build, verified by SHA256 (scripts/rav1g.json). Every build decodes AV1 with it through the
 FFmpegInteropX fork, which loads rav1g.dll from the package root (LoadPackagedLibrary).
 
@@ -7,7 +7,7 @@ An empty pin ("release_tag": null) restores nothing: the build then packages no 
 rav1g unavailable and AV1 stays on dav1d. Releases are immutable; never repin a tag to new hashes.
 
 -TestTag with -TestDllSha256, -TestHeaderSha256 and -TestLicensesSha256 (CI's manual rav1g_test_* inputs) restores
-that release of Zorro92/rav1g instead of the pin, verified the same way, for a debug-server package only
+that release of getbale/rav1g instead of the pin, verified the same way, for a debug-server package only
 (-DebugServer true); scripts/rav1g.json stays unchanged. The log then says "TEST rav1g build from tag <tag>".
 
 -AssetDirectory reads the release assets from a local folder instead of GitHub (tests).

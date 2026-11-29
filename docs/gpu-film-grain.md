@@ -14,14 +14,14 @@ only as the bit-exact oracle for tests, create-time self-tests and the console p
 
 Status (history): 2026-11-08. **Steps 1–6 done; GPU grain is the production default and above-1080p queues are
 capped (section 8).** Rust CPU oracles, dav1d fixtures and integer GPU passes are verified:
-[Windows CI run 42505455358](https://github.com/Zorro92/bale-for-silo/actions/runs/42505455358)
+[Windows CI run 42505455358](https://github.com/getbale/bale-for-silo/actions/runs/42505455358)
 passes real FXC compilation, strict Windows Clippy, all four create-time self-tests and all 44 WARP
 fixtures / 88 frames, including padding and pipeline-state checks. Local formatting, strict Linux
 and Windows cross-target Clippy, and Linux bit-exact release tests also pass. The Linux cross-check
 uses placeholder shaders, not GPU execution. Step 3's synthetic console probe passed on the Xbox
 (build 0.1.327.0). Step 4 added wrapper patch 0009, debug grain modes and the packaged-DLL export check;
 wrapper `2.1.0-bale.9` was released by
-[run 42513374008](https://github.com/Zorro92/bale-for-silo/actions/runs/42513374008), with independently
+[run 42513374008](https://github.com/getbale/bale-for-silo/actions/runs/42513374008), with independently
 verified package, patches and corresponding source. Step 5 passed in real playback on build
 0.1.330.0 with that wrapper: screenshot identity, lower CPU, zero late frames and no meaningful
 memory growth (section 7). Patch 0010 (`2.1.0-bale.10`) changes fallback policy using those results
