@@ -20,6 +20,7 @@ position (about 5–6 min in) four ways:
 | 2. `ffmpeg-tune decoder=auto` | `Bale D3D11 decoder pool: 8 surfaces 1920x1152 (codec 172…)`, `subtype=P010 … COMPRESSED=0` | FFmpeg d3d11va (same console hardware through DXVA) | Corrupt |
 | 3. Bale stopped and started (Device Portal), default route | as 1 | system decoder | Still corrupt |
 | 4. `ffmpeg-tune decoder=software` | FFmpeg software | CPU (libavcodec) | **Clean** |
+| 5. Full console restart, default route | as 1 | system decoder | **Clean** |
 
 Both hardware paths fail on the same frames and software decode of the same bytes is clean, so the data, demuxer and
 Bale's engine are fine; the shared decode hardware (or its driver/firmware state) is not. Before this: about a day of heavy
@@ -63,8 +64,9 @@ Checked on 2026-11-29 (research by two models; each source opened or its title c
 
 ## What clears it and what Bale could do
 
-- **Known fix:** a full console restart. Still to confirm on this case: the same position decodes clean on the default
-  route after it.
+- **Known fix:** a full console restart. Confirmed on 2026-11-29: right after it, the same position decoded clean on the
+  default route (test 5). That also rules out the file's codec setup data (the Plex "extradata" guess): the same file and
+  route that were corrupt before the restart were clean after it.
 - **Testing rule:** restart the console after long rav1g (D3D12 compute) sessions before judging hardware-decoded playback.
 - **Options (not built):** a user setting that turns hardware decoding off (FFmpeg software, practical up to 1080p; Kodi
   and Plex offer this; a deviation from the official Silo clients); later, an experimental start-of-playback check that
