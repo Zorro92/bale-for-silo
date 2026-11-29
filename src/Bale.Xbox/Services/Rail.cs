@@ -102,6 +102,22 @@ internal sealed class Rail
     }
 
     /// <summary>
+    /// Pins <paramref name="item"/> once the next layout has placed its container. Focusing a card that already has
+    /// focus raises no GotFocus, so a card moved within the rail (Continue Watching after playback) is not re-pinned.
+    /// </summary>
+    public void PinAfterLayout(object item)
+    {
+        void OnLayout(object? sender, object e)
+        {
+            _list.LayoutUpdated -= OnLayout;
+            if (ContainerFor(item) is not FrameworkElement element) return;
+            if (Pin) PinToStart(element);
+            else if (Center) CenterOn(element);
+        }
+        _list.LayoutUpdated += OnLayout;
+    }
+
+    /// <summary>
     /// Explicit first-card entry resets the offset without a sideways animation. Do not fall back
     /// to the first realized container: a scrolled/virtualized rail may not have card zero yet.
     /// Call through FocusRetry, just like other entry moves.
