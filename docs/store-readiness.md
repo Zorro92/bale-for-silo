@@ -74,6 +74,10 @@ gh run download <run-id> -n wack-report -D /tmp/bale-wack
 - Versions: production is `0.2.<run>.0` (the Store reserves the fourth part). Each submission must be higher than the
   last, so a Store upload comes from a new run, never "Re-run jobs" (same run number). Debug-server builds stay
   `0.2.<run>.<attempt - 1>` for sideload updates.
+- Release versioning (owner, 2026-11-30; set up when the first release is prepared): users see MAJOR.MINOR only, and every
+  Store release bumps the minor (fixes included); major for big changes; 0.9 for a test flight, 1.0 for the first public
+  release. The package stays MAJOR.MINOR.<run>.0, Settings shows "1.2 (build 851)", the version lives in one repo file,
+  and a release is tagged `v1.2`. Debug builds keep the current numbers; 0.2.<run> stays as is until then.
 - Identity: the Store needs the identity Partner Center reserves. Set the repository variables
   `BALE_STORE_IDENTITY_NAME`, `BALE_STORE_PUBLISHER` (the `CN=...` value) and `BALE_STORE_PUBLISHER_DISPLAY_NAME` from
   Partner Center › Product management › Product identity. Production builds then stamp them, and CI's throwaway
