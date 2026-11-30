@@ -169,7 +169,10 @@ silo-android's TV app (AGENTS.md); where that differs from Microsoft's guidance,
 
 1. Reserve the app name in Partner Center (not "Silo ..."), set the three `BALE_STORE_*` repository variables from
    Product identity, and fill in the age rating (IARC), privacy policy URL, description (Silo dependency first),
-   screenshots and the "Notes for certification" with the demo server and login.
+   screenshots and the "Notes for certification" with the demo server and login. Store art is in `assets/store`
+   (`scripts/export-store-art.sh`): 2:3 poster and 1:1 box art (title in the top two-thirds), the 300x300 app tile
+   icon, 16:9 super hero art and the 1:1 featured promotional square (no title), and Xbox titled hero art. Branded key
+   art (584x800) is retired for Xbox.
 2. Justify the capabilities with the texts above (hevcPlayback is restricted and needs it).
 3. Dispatch a production build (`gh workflow run ci.yml --ref main -f production=true`); confirm the Store rules check
    passed and read the WACK summary.

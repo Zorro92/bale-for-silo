@@ -1,0 +1,6 @@
+The Microsoft Store listing art in this directory is made from the Bale logo and wordmark (assets/logo) by
+scripts/export-store-art.sh, and is Copyright (c) 2026 Bale's maintainer (https://github.com/Zorro92).
+All rights reserved.
+
+It is not licensed under the GNU AGPL or any other open licence (AGPL-3.0 section 7(e)).
+A fork you distribute must replace it. See TRADEMARK.md at the repository root.

@@ -26,7 +26,7 @@ any other open licence:
 - the images made from them: `src/Bale.Xbox/Assets/` `Square44x44Logo.*`, `Square71x71Logo.*`,
   `Square150x150Logo.*`, `Square310x310Logo.*`, `Wide310x150Logo.*`, `StoreLogo.*` and
   `SplashScreen.*`;
-- Store listing art for Bale.
+- `assets/store/` and any other Store listing art for Bale.
 
 Everything else in the repository keeps its own licence (see [LICENSE](LICENSE) and
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). The wordmark is set in Inter, which stays under the
