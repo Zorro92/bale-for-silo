@@ -39,7 +39,7 @@ try {
     }
     finally { $codec.Dispose(); $bytes.Dispose() }
     foreach ($license in @('Licenses/FFmpegInteropX.txt', 'Licenses/FFmpeg/ffmpeg.txt', 'Licenses/FFmpeg/dav1d.txt',
-        'Licenses/FFmpeg/SOURCES.txt', 'Licenses/FFmpegInteropX/SOURCES.txt')) {
+        'Licenses/FFmpeg/SOURCES.txt', 'Licenses/FFmpegInteropX/SOURCES.txt', 'Licenses/FFmpegInteropX/NOTICE.txt')) {
         if (-not $archive.GetEntry($license)) { throw "Missing license/provenance $license" }
     }
     # Compare the shipped wrapper and provenance with the independently hash-pinned nupkg,

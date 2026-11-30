@@ -31,7 +31,10 @@ GNU Affero General Public License v3.0, as is Bale (see `LICENSE`).
 All Bale builds bundle modified [FFmpegInteropX.UWP.Lib](https://github.com/getbale/bale-ffmpeginteropx)
 **2.1.0-bale.90**, a Bale x64 native-wrapper fork of upstream 2.1.0, under **Apache-2.0**.
 Its full license text is packaged as `Licenses/FFmpegInteropX.txt`
-(source copy: `src/Bale.Xbox/Assets/FFmpegInteropX-LICENSE.txt`). Corresponding source is at
+(source copy: `src/Bale.Xbox/Assets/FFmpegInteropX-LICENSE.txt`), and the fork's Apache-2.0 NOTICE (its
+modifications, and the BSD-2-Clause and AOM patent licence of the rav1g headers it carries) as
+`Licenses/FFmpegInteropX/NOTICE.txt` (source copy: `src/Bale.Xbox/Assets/FFmpegInteropX-NOTICE.txt`, from the
+pinned commit; refresh it when the pin moves). Corresponding source is at
 [getbale/bale-ffmpeginteropx](https://github.com/getbale/bale-ffmpeginteropx), pinned to commit
 `e1df461fabea677a1fecd935fcf0ebe4926a1a13`. The former 22-patch Bale series is preserved there
 as commits, including upstream PR #482's colour-attribute fix, decode-ahead tuning, GPU grain and

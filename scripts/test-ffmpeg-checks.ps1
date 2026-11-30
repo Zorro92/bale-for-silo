@@ -54,7 +54,8 @@ function New-PackageFixture {
     }
     foreach ($name in @('avdevice-63.dll', 'avfilter-12.dll', 'avformat-63.dll',
         'avutil-61.dll', 'swresample-7.dll', 'swscale-10.dll', 'Licenses/FFmpegInteropX.txt',
-        'Licenses/FFmpeg/ffmpeg.txt', 'Licenses/FFmpeg/dav1d.txt', 'Licenses/FFmpeg/SOURCES.txt')) {
+        'Licenses/FFmpeg/ffmpeg.txt', 'Licenses/FFmpeg/dav1d.txt', 'Licenses/FFmpeg/SOURCES.txt',
+        'Licenses/FFmpegInteropX/NOTICE.txt')) {
         $files[$name] = [System.Text.Encoding]::ASCII.GetBytes('fixture')
     }
     if ($OmitWrapperSources) { $files.Remove('Licenses/FFmpegInteropX/SOURCES.txt') }

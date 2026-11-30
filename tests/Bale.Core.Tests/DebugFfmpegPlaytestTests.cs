@@ -589,7 +589,7 @@ public class DebugFfmpegPlaytestTests
         Assert.Null(target.Attribute("Condition"));
         var licenses = project.Descendants("Content").Where(content => content.Attribute("Link")?.Value.StartsWith("Licenses") == true
             && !content.Attribute("Link")!.Value.StartsWith(@"Licenses\rav1g\")).ToArray();
-        Assert.Equal(8, licenses.Length);
+        Assert.Equal(9, licenses.Length);
         // rav1g, the default AV1 decoder in every build (owner, 2026-11-26), ships whenever a release is pinned (scripts/rav1g.json).
         var rav1g = project.Descendants("Content").Where(content => content.Attribute("Include")!.Value.Contains(@".cache\rav1g\")).ToArray();
         Assert.Equal(2, rav1g.Length);
@@ -598,6 +598,8 @@ public class DebugFfmpegPlaytestTests
             content.Parent!.Attribute("Condition")!.Value));
         Assert.Contains(licenses, license => license.Attribute("Link")!.Value == @"Licenses\FFmpeg\SOURCES.txt");
         Assert.Contains(licenses, license => license.Attribute("Link")!.Value == @"Licenses\FFmpegInteropX\SOURCES.txt");
+        Assert.Contains(licenses, license => license.Attribute("Include")!.Value == @"Assets\FFmpegInteropX-NOTICE.txt"
+            && license.Attribute("Link")!.Value == @"Licenses\FFmpegInteropX\NOTICE.txt");
         Assert.Contains(licenses, license => license.Attribute("Link")!.Value == @"Licenses\libass\SOURCES.txt");
         // Bale's own licence and the notices for every component (Settings › Server › About › Licenses links them).
         Assert.Contains(licenses, license => license.Attribute("Include")!.Value == @"..\..\LICENSE"
