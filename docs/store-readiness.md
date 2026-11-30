@@ -102,10 +102,13 @@ The debug server's `rescap:inputInjectionBrokered` is not in production packages
 - **10.4.2, starts promptly and stays responsive.** Every playback mount has a 45 s start budget (`PlaybackStartBudget`)
   and the seek watchdog; launch navigates straight to the first page and loads from the network asynchronously. Check
   it in the reviewer run below.
-- **10.5.1, privacy policy.** Bale sends the server's credentials, viewing progress and device identity (device name,
-  model, a random device id, client name, version and channel) to the Silo server the user chooses, and nothing to any
-  other party. A privacy policy URL is still needed in Partner Center. To do: a privacy row in Settings that shows or
-  links it.
+- **10.5.1, privacy policy.** [PRIVACY.md](../PRIVACY.md); its GitHub URL is the Partner Center privacy policy URL.
+  Bale sends credentials, viewing progress and device identity (device name, model, a random device id, client name,
+  version and channel) to the Silo server the user chooses. It also loads images straight from DiceBear (preset
+  avatars), TMDB (Requests posters) and YouTube (trailer thumbnails), and opens trailers on YouTube. Keep the policy's
+  table in step with any new outside address. To do: a Privacy Policy row in Settings showing the link and a QR code
+  (TvPrivacyPolicyDialog in TvDiagnosticsSettingsPane.kt). Diagnostics are not built; if they are, opt-in uploads to
+  the user's own server only, with the policy updated first.
 - **10.5.4, secure transport.** Server setup tries HTTPS first (Auto order: HTTPS, then HTTP, then HTTP on 8090, as
   silo-android's ServerSetupAddress.kt). Plain HTTP needs the user's explicit consent per exact origin, after a warning
   ("Your password and what you watch will be sent unencrypted to {host}. Only do this on a network you trust."),

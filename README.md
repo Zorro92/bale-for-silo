@@ -85,3 +85,7 @@ See [AGENTS.md](AGENTS.md) (and `CLAUDE.md` for Claude Code, with a `verify-on-x
 
 The Bale name and logo are not covered by the AGPL: the logo files are all rights reserved, and a fork you
 distribute needs its own name and logo. See [TRADEMARK.md](TRADEMARK.md).
+
+## Privacy
+
+Bale has no analytics or telemetry. What it sends, and to whom, is in [PRIVACY.md](PRIVACY.md).
