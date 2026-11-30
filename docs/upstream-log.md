@@ -16,9 +16,9 @@ part Bale hasn't built yet; check when building it), **deviation** (Bale differs
 
 | Repo | Commit | Reviewed |
 |---|---|---|
-| silo-android | `b7c0412af6b4` | 2026-11-24 |
+| silo-android | `cb588a39f6e9` | 2026-11-30 |
 | silo-apple | `b4da090b80b9` | 2026-11-29 |
-| silo-server | `5d0006f6b26a` | 2026-11-29 |
+| silo-server | `bc17dc056d58` | 2026-11-30 |
 | silo-roku | `1b1e31f8e848` | 2026-11-27 |
 
 The first review (2026-11-10) started from the commit each local clone was made at.
@@ -271,6 +271,87 @@ Deferred for now: playback comes first (2026-11-10). Grouped by area, newest rev
   neither TV app Bale copies has it; add both paths to `scripts/generate-api.sh` when building it).
 
 ## Reviews
+### 2026-11-30
+
+No act items. Android TV's Detail hero row now remembers the last focused action, as Apple TV and Bale already
+do, so Bale's deliberate deviation there is now plain parity. The server adds per-series and per-library
+episode orders (a provider's DVD, absolute or alternate order, one absolute season, or seasons arranged by hand)
+that renumber stored episodes while keeping their content IDs; season and episode payloads keep their shape,
+and only an optional `episode_order` label lands on a series' detail. It also adds viewer issue reports
+(`/issues`, web only so far). Nothing changed in playback planning, HLS, subtitles, sign-in or progress.
+
+#### silo-android (`b7c0412af6b4..cb588a39f6e9`, 1 commit, 0 none)
+
+- `cb588a39f` deviation (now converged): Up from the body or a season chip, and entry into the hero row, return
+  to the hero action last focused (Start Over, Edition, Version, Audio, Subtitles, Watchlist, More), else Play,
+  "matching tvOS"; Android's old selectorFocus (always Version) is gone. Bale's `DetailHeroFocus` already does
+  this from Apple `067e6cee`, so the AGENTS.md "Detail hero row memory" deviation can be reworded as parity. One
+  small difference: a remembered Edition that is hidden for a moment falls back to Version on Android, to Play
+  in Bale (Apple falls back to Play); keep Bale's.
+
+#### silo-apple
+
+No new commits.
+
+#### silo-server (`5d0006f6b26a..bc17dc056d58`, 146 commits, 141 none)
+
+- `7ef5a25e5` later: a series can take its own episode order (a TVDB season type or TMDB episode group), a
+  layout (`seasons`, `absolute`, `custom`) and a file order, and a TV library can follow one provider's order
+  (`d576e85fd`, `f26400b4e`). A metadata refresh then renumbers the stored episodes (`aa5e959a1`). Client
+  payloads keep their shape: seasons and episodes still carry `season_number` / `episode_number`, now in the
+  shown order, and the season episode list is still unpaged. `absolute` puts every regular episode in one
+  season numbered 1…N, with specials apart, so a long series arrives as one season of several hundred
+  episodes. Bale reads the numbers from the payload and `EpisodeCode.Format` keeps every digit (`S01E1045`).
+  Worth a console check of the Detail episode rail (load time, memory, focus restore) on such a series once
+  a server has one.
+- `850041cda` later: `CatalogItemDetail` gains an optional `episode_order` (`SeriesEpisodeOrder`: `provider`,
+  `order_id`, `order_name`, `layout`, `file_order`, `custom_arrangement`), present only on a series' own
+  detail while an admin chose an order, so a client can label it ("TVDB DVD Order · Absolute"). Only the web
+  admin dialog reads it so far, and Bale shows no such label. Regenerate and check at the next pin move
+  (additive on `/catalog/items/{id}`); show a label only if the TV apps do.
+- `4d020f91d` later: an admin can arrange a series' seasons by hand (`custom` layout): regular seasons are
+  numbered 1 to N without gaps, 0 holds specials, each with its own title, description and uploaded poster.
+  Bale draws season titles and posters from the seasons payload, so nothing changes; the admin paths are
+  ungenerated.
+- `ed9919d0b` later: people can report a problem with a movie, series, season or episode from its menu or the
+  player. New profile-scoped `/issues/status` (the feature switch: `state`, `allowed`, `categories`,
+  `comments_supported`), `/issues`, `/issues/{id}` and `/issues/{id}/{comments,reopen,resolve}`. A create
+  takes a client `submission_id`, a target, a category, and optionally `media_file_id`, `position_ms`,
+  `playback_session_id` and `client_observations` (`decode_engine`, `dropped_frames`, `subtitle_delay_ms`).
+  Web only so far; Bale has no report action. Take it when the TV apps add one; Bale already holds the
+  session id, file id, position and engine drops such a report wants.
+- `4945e050d` later: `/issues/status` gains `shared_with_tracker` (say so where people report), and while
+  reporting is off every reporter operation answers 409 `capability_disabled`, reads included, so a client
+  hides the whole feature. Part of the same future work.
+
+None for Bale: 141 commits. Checked and none: `5d21f712a`, `a02162aff` and `c904fdb54` (an episode keeps its
+content ID through a renumber, so the numbers inside `episode-<anchor>-<s>-<e>` can differ from the shown
+ones and must never be parsed; Bale never parses a content ID, and watch state, favorites and progress stay
+on the episode), `8b5f670ac` and `cd3d3dcb1` (a completed multi-episode file marks the later episodes by the
+numbers its name gives, and season counts follow; server-side, same payloads), `76b20f417` (intro marker
+lookups and scrobbles send the provider's default numbers; Bale reads markers by file id), `743b68c4a` and
+`7f908f517` (intros placed from an episode whose intro is known, re-analysis when chapters change; same marker
+payloads), `4f0d8a97a` (Next Up keeps treating renumbered episodes as released), `ac56af9e1` and `dbe6b2c4b`
+(watch history matched by provider numbers), `93cbd0733` and `dafd6e8d4` (admin subtitle search by provider
+numbers), `859d2c839` (trickplay admin), `23c5338b7` (422 `reordered_series` on admin saves and child resets),
+`b5468732b` (an unused admin preview endpoint removed before release), and `bc17dc056` (Jellyfin
+compatibility: media-source ids on stream routes). No commit touches playback planning, capabilities_v3, HLS,
+transcode or remux, sign-in, profiles (beyond purging a deleted profile's reports) or progress. The rest are
+the episode-order metadata work (renumber, bridge, relink, NFO merge, placeholders, refresh locking), the web
+Arrange series dialog and translations, the Issues queue, tracker sync and plugin-settings masking, backup,
+docs, tests and refactors.
+
+Contract changes on generated paths: additive only (optional `episode_order` on `CatalogItemDetail`, above).
+New and ungenerated: `/issues`, `/issues/status`, `/issues/{id}`, `/issues/{id}/{comments,reopen,resolve}`;
+admin `/admin/issues…`, `/admin/issue-trackers…`, `/admin/issue-settings`, and
+`/admin/items/{id}/{episode-order,custom-seasons,custom-seasons/posters}`. Also ungenerated: `Library` and
+`LibraryUpdate` gain `episode_order_provider`, and `LibraryCapabilities` a required `episode_ordering`
+(`/libraries…`, `/user/libraries/capabilities`).
+
+#### silo-roku
+
+No new commits.
+
 ### 2026-11-29
 
 No act items. The server adds an opt-in direct UDP media path for native clients (`media_transport` on start,
