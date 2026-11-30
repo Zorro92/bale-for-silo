@@ -93,6 +93,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
         OptionSheet.Chosen += OnSubtitleOptionChosen;
         ResetPrompt.Confirmed += OnResetAppearanceConfirmed;
         ResetPrompt.Dismissed += () => FocusTarget(ResetAppearanceButton);
+        PrivacyPrompt.Dismissed += () => FocusTarget(PrivacyPolicyButton);
         SettingsScroll.OwnBringIntoView(DetailContent);
     }
 
@@ -156,6 +157,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
         OptionSheet.Hide();
         _subtitlePicker = null;
         ResetPrompt.Hide();
+        PrivacyPrompt.Hide();
         ProfilePicker.Visibility = Visibility.Collapsed;
         BufferingPicker.Visibility = Visibility.Collapsed;
         NextUpPicker.Visibility = Visibility.Collapsed;
@@ -279,7 +281,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
                 FontFamilyButton, FontColorButton, TextOpacityButton, TextOutlineButton, OutlineColorButton, BackgroundStyleButton,
                 BackgroundOpacityButton, BackgroundColorButton, PositionButton, ResetAppearanceButton,
             }.Where(item => item.Visibility == Visibility.Visible).ToArray(),
-        SettingsCategory.Server => [AccountsButton],
+        SettingsCategory.Server => [AccountsButton, PrivacyPolicyButton],
         _ => [ProfileSelectionButton, HomeSectionsButton, ShowAudiobooksButton],
     };
 
@@ -330,6 +332,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
     {
         if (SignOutPrompt.Dismiss()) return true;
         if (ResetPrompt.Dismiss()) return true;
+        if (PrivacyPrompt.Dismiss()) return true;
         if (OptionSheet.IsOpen)
         {
             CloseSubtitlePicker();
@@ -368,7 +371,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
 
     private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (!OwnsSettings || SignOutPrompt.IsOpen || ResetPrompt.IsOpen) return;
+        if (!OwnsSettings || SignOutPrompt.IsOpen || ResetPrompt.IsOpen || PrivacyPrompt.IsOpen) return;
         if (SettingsInput.IsBack(e.Key))
         {
             _backPressed = true;
@@ -479,7 +482,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
 
     private void OnPreviewKeyUp(object sender, KeyRoutedEventArgs e)
     {
-        if (SignOutPrompt.IsOpen || ResetPrompt.IsOpen || !SettingsInput.IsBack(e.Key)) return;
+        if (SignOutPrompt.IsOpen || ResetPrompt.IsOpen || PrivacyPrompt.IsOpen || !SettingsInput.IsBack(e.Key)) return;
         e.Handled = true;
         if (!_backPressed) return;
         _backPressed = false;
@@ -1304,6 +1307,13 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
         if (!OwnsSettings || _signingOut) return;
         _returnTarget = AccountsButton;
         Frame.Navigate(typeof(ServerListPage));
+    }
+
+    private void OnPrivacyPolicyClick(object sender, RoutedEventArgs e)
+    {
+        if (!OwnsSettings || _signingOut) return;
+        _returnTarget = PrivacyPolicyButton;
+        PrivacyPrompt.Show();
     }
 
     private async void OnSignOutRequested(bool removeServer)

@@ -106,8 +106,8 @@ The debug server's `rescap:inputInjectionBrokered` is not in production packages
   Bale sends credentials, viewing progress and device identity (device name, model, a random device id, client name,
   version and channel) to the Silo server the user chooses. It also loads images straight from DiceBear (preset
   avatars), TMDB (Requests posters) and YouTube (trailer thumbnails), and opens trailers on YouTube. Keep the policy's
-  table in step with any new outside address. To do: a Privacy Policy row in Settings showing the link and a QR code
-  (TvPrivacyPolicyDialog in TvDiagnosticsSettingsPane.kt). Diagnostics are not built; if they are, opt-in uploads to
+  table in step with any new outside address. Settings › Server › About › Privacy Policy shows the link and a QR code
+  (TvPrivacyPolicyDialog in TvDiagnosticsSettingsPane.kt; `PrivacyPolicy.Url`). Diagnostics are not built; if they are, opt-in uploads to
   the user's own server only, with the policy updated first.
 - **10.5.4, secure transport.** Server setup tries HTTPS first (Auto order: HTTPS, then HTTP, then HTTP on 8090, as
   silo-android's ServerSetupAddress.kt). Plain HTTP needs the user's explicit consent per exact origin, after a warning

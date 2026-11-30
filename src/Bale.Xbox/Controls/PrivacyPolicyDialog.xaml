@@ -1,0 +1,29 @@
+<UserControl
+    x:Class="Bale.Xbox.Controls.PrivacyPolicyDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    FontFamily="{StaticResource SkylineFont}" IsTabStop="False" IsHitTestVisible="False">
+  <!-- TvDiagnosticsSettingsPane.kt TvPrivacyPolicyDialog: a 380dp centred card with the title, the scan hint, a 160dp
+       QR code, the address and Done, which takes focus. Back or an outside tap closes it. -->
+  <Grid x:Name="ModalLayer" Background="{StaticResource SkylineDialogScrim}" Visibility="Collapsed"
+        PreviewKeyDown="OnPreviewKeyDown" PreviewKeyUp="OnPreviewKeyUp" Tapped="OnBackgroundTapped">
+    <Grid Style="{StaticResource SkylinePrivacyDialogCardStyle}">
+      <!-- SurfaceShadow finds its host and mask by these names. -->
+      <Border x:Name="ShadowHost" IsHitTestVisible="False">
+        <Rectangle x:Name="ShadowMask" Style="{StaticResource SkylineDialogShadowMaskStyle}" />
+      </Border>
+      <Border Style="{StaticResource SkylineDialogSurfaceStyle}" />
+      <StackPanel Style="{StaticResource SkylinePrivacyDialogContentStyle}">
+        <TextBlock Text="Privacy Policy" HorizontalAlignment="Center" Style="{StaticResource SkylineDialogTitleStyle}" />
+        <TextBlock Text="Scan this code with your phone, or type the address below, to read the full policy."
+                   TextAlignment="Center" Style="{StaticResource SkylineDialogMessageStyle}" />
+        <Border Style="{StaticResource SkylinePrivacyQrFrameStyle}">
+          <Image x:Name="QrImage" Style="{StaticResource SkylinePrivacyQrImageStyle}"
+                 AutomationProperties.Name="Scan to read the privacy policy on your phone" />
+        </Border>
+        <TextBlock x:Name="AddressText" Style="{StaticResource SkylinePrivacyAddressStyle}" />
+        <Button x:Name="DoneButton" Content="Done" Style="{StaticResource SkylinePrivacyDoneButtonStyle}" Click="OnDoneClick" />
+      </StackPanel>
+    </Grid>
+  </Grid>
+</UserControl>

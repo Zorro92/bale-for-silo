@@ -347,6 +347,10 @@
                     <TextBlock x:Name="AppVersion" Grid.Column="1" Style="{StaticResource SkylineSettingsInfoValueStyle}" />
                   </Grid>
                 </Border>
+                <!-- TvSettingsScreen.kt TvServerSettingsPane: the policy as a QR code, for a device with a browser. -->
+                <Button x:Name="PrivacyPolicyButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnPrivacyPolicyClick">
+                  <TextBlock Text="Privacy Policy" Style="{StaticResource SkylineSettingsRowTextStyle}" />
+                </Button>
               </StackPanel>
             </StackPanel>
           </Grid>
@@ -543,5 +547,6 @@
     <controls:SettingsPickerSheet x:Name="OptionSheet" />
     <controls:SettingsConfirmDialog x:Name="ResetPrompt" />
     <controls:SignOutDialog x:Name="SignOutPrompt" />
+    <controls:PrivacyPolicyDialog x:Name="PrivacyPrompt" />
   </Grid>
 </Page>
