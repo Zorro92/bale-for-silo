@@ -82,6 +82,10 @@ gh run download <run-id> -n wack-report -D /tmp/bale-wack
 
 ## Partner Center: capability justifications
 
+The rest of the Partner Center text (listing, age rating, certification notes) is in
+[store-listing.md](store-listing.md).
+
+
 - **hevcPlayback** (restricted): required on Xbox for HEVC and 4K/HDR10 video through the system decoders (Microsoft's
   "Xbox HEVC/4K" guidance). Bale is a video player for the user's own Silo media server; without it HEVC and 4K HDR
   playback is unavailable. It also opts the app into the media memory budget.
@@ -107,7 +111,7 @@ The debug server's `rescap:inputInjectionBrokered` is not in production packages
   version and channel) to the Silo server the user chooses. It also loads images straight from DiceBear (preset
   avatars), TMDB (Requests posters) and YouTube (trailer thumbnails), and opens trailers on YouTube. Keep the policy's
   table in step with any new outside address. Settings › Server › About › Privacy Policy shows the link and a QR code
-  (TvPrivacyPolicyDialog in TvDiagnosticsSettingsPane.kt; `AboutLinks.PrivacyPolicyUrl`). Diagnostics are not built; if they are, opt-in uploads to
+  (`LinkQrDialog`, `AboutLinks.PrivacyPolicyUrl`; Android's TvPrivacyPolicyDialog). Diagnostics are not built; if they are, opt-in uploads to
   the user's own server only, with the policy updated first.
 - **10.5.4, secure transport.** Server setup tries HTTPS first (Auto order: HTTPS, then HTTP, then HTTP on 8090, as
   silo-android's ServerSetupAddress.kt). Plain HTTP needs the user's explicit consent per exact origin, after a warning
