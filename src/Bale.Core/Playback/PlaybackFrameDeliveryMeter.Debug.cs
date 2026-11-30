@@ -1,3 +1,4 @@
+#if DEBUG_SERVER
 using Bale.Core.Native;
 
 namespace Bale.Core.Playback;
@@ -47,3 +48,4 @@ public sealed record PlaybackFrameDeliverySnapshot(long LateFrames, int RecentLa
 {
     public double RecentLateFramesPerSecond => RecentLateFrames / (PlaybackFrameDeliveryMeter.RecentWindowMilliseconds / 1000.0);
 }
+#endif

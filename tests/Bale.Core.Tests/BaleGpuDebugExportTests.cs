@@ -3,15 +3,13 @@ using System.Text.RegularExpressions;
 namespace Bale.Core.Tests;
 
 /// <summary>
-/// bale_gpu's debug-server exports against CI's packaged-DLL lists (ci.yml, "Check FFmpeg native activation and package
+/// The native debug-server exports against CI's packaged-DLL lists (ci.yml, "Check FFmpeg native activation and package
 /// contents"). Production packages are built only on request, so a probe that loses its Cargo gate would otherwise
 /// surface only then: every export gated by the debug-server features (debug-probes, stage-timing) must be in the
 /// debug-only list production DLLs may not export, that list must hold nothing else, and the common list nothing gated.
 /// </summary>
 public sealed partial class BaleGpuDebugExportTests
 {
-    private static readonly string Source = Path.Combine(AppContext.BaseDirectory, "bale-gpu-src");
-
     [Fact]
     public void TheDebugOnlyListIsExactlyTheFeatureGatedExports()
     {
@@ -21,6 +19,13 @@ public sealed partial class BaleGpuDebugExportTests
         // Spot checks of the walk: a gated module (memprobe), a gated function (the peak read) and a production export.
         Assert.True(exports["bale_memprobe_create"]);
         Assert.True(exports["bale_tonemap_peak_read"]);
+        Assert.True(exports["bale_frame_observer_create"]);
+        Assert.True(exports["bale_gpu_engine_present"]);
+        Assert.True(exports["bale_gpu_engine_session_open"]);
+        Assert.True(exports["bale_gpu_engine_session_volume"]);
+        Assert.False(exports["bale_gpu_engine_session_open_target"]);
+        Assert.False(exports["bale_gpu_engine_session_events"]);
+        Assert.False(exports["bale_sub_overlay_load_text_styled"]);
         Assert.False(exports["bale_mem_account"]);
         Assert.False(exports["bale_tonemap_apply"]);
     }
@@ -35,11 +40,27 @@ public sealed partial class BaleGpuDebugExportTests
             Assert.DoesNotContain(name, exports.Keys);
     }
 
-    /// <summary>Every `extern "C"` export in bale_gpu's sources, and whether a debug-server feature gates it.</summary>
-    private static Dictionary<string, bool> Exports()
+    [Fact]
+    public void CoreFrameExportsAreDebugOnlyAndNetworkMetersRemainCommon()
+    {
+        var exports = Exports("core");
+        var gated = exports.Where(export => export.Value).Select(export => export.Key).Order().ToArray();
+        Assert.Equal(gated, List("coreDebugOnly").Order());
+        Assert.Equal(19, gated.Length);
+        foreach (var name in List("coreCommon"))
+            Assert.False(exports.GetValueOrDefault(name, true), $"{name} must be an ungated bale_core export");
+        Assert.True(exports["bale_core_frames_create"]);
+        Assert.True(exports["bale_core_delivery_create"]);
+        Assert.True(exports["bale_core_trace_create"]);
+        Assert.False(exports["bale_core_throughput_create"]);
+        Assert.False(exports["bale_core_speed_create"]);
+    }
+
+    /// <summary>Every `extern "C"` export in the crate's sources, and whether a debug-server feature gates it.</summary>
+    internal static Dictionary<string, bool> Exports(string crate = "gpu")
     {
         var exports = new Dictionary<string, bool>();
-        Walk(Path.Combine(Source, "lib.rs"), gated: false, exports);
+        Walk(Path.Combine(AppContext.BaseDirectory, $"bale-{crate}-src", "lib.rs"), gated: false, exports);
         Assert.NotEmpty(exports);
         return exports;
     }

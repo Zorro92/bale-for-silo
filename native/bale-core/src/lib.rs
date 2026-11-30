@@ -25,6 +25,7 @@ pub mod dotnet;
 pub mod engine_output;
 pub mod evidence;
 pub mod formatting;
+#[cfg(any(test, feature = "debug-probes"))]
 pub mod frames;
 pub mod hardware;
 pub mod hls;

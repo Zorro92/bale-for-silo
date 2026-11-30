@@ -70,7 +70,7 @@ public sealed partial class StorePackageCheckTests
         var script = Read("check-production-package.ps1.txt");
         var markers = MarkerPattern().Matches(script).Select(match => (File: match.Groups[1].Value, Encoding: match.Groups[2].Value,
             Text: match.Groups[3].Value)).ToArray();
-        Assert.Equal(5, markers.Length);
+        Assert.Equal(11, markers.Length);
         foreach (var (file, encoding, text) in markers)
         {
             if (file == "Bale.exe")
@@ -78,6 +78,14 @@ public sealed partial class StorePackageCheckTests
                 // A route literal of the debug server, which only DEBUG_SERVER builds compile (DebugSourceGuardTests).
                 Assert.Equal("utf-16", encoding);
                 Assert.Contains($"\"{text}\"", Read("DebugServer.cs.txt"));
+            }
+            else if (text.StartsWith("bale_", StringComparison.Ordinal))
+            {
+                // Export-table strings, including a terminating NUL so session_open_target is never a debug match.
+                Assert.Equal("utf-8", encoding);
+                Assert.True(file is "bale_gpu.dll" or "bale_core.dll");
+                var exports = BaleGpuDebugExportTests.Exports(file == "bale_gpu.dll" ? "gpu" : "core");
+                Assert.True(exports.TryGetValue(text, out var gated) && gated, text);
             }
             else
             {
@@ -95,6 +103,7 @@ public sealed partial class StorePackageCheckTests
                 Assert.Contains("feature = \"debug-probes\"", attributes);
             }
         }
+        Assert.Contains("$pattern = [byte[]]($pattern + @(0))", script);
     }
 
     private static string Step(string workflow, string name)

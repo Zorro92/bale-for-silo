@@ -15,21 +15,31 @@
 
 use std::fmt::Write as _;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError, TryLockError};
+use std::sync::{Arc, Mutex, OnceLock};
+#[cfg(feature = "debug-probes")]
+use std::sync::{PoisonError, TryLockError};
 use std::time::{Duration, Instant};
 
-use windows::Win32::Foundation::{FILETIME, HANDLE, HMODULE, RECT};
+#[cfg(feature = "debug-probes")]
+use windows::Win32::Foundation::FILETIME;
+use windows::Win32::Foundation::{HANDLE, HMODULE, RECT};
 use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE_HARDWARE, D3D_FEATURE_LEVEL};
 use windows::Win32::Graphics::Direct3D10::ID3D10Multithread;
+#[cfg(feature = "debug-probes")]
 use windows::Win32::Graphics::Direct3D11::{
     D3D11_BIND_RENDER_TARGET, D3D11_BIND_SHADER_RESOURCE, D3D11_BOX, D3D11_CPU_ACCESS_READ,
+    D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT,
+    D3D11_USAGE_STAGING, ID3D11DeviceContext, ID3D11Texture2D,
+};
+use windows::Win32::Graphics::Direct3D11::{
     D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_CREATE_DEVICE_VIDEO_SUPPORT,
     D3D11_FORMAT_SUPPORT_RENDER_TARGET, D3D11_FORMAT_SUPPORT_TEXTURE2D,
-    D3D11_FORMAT_SUPPORT_VIDEO_PROCESSOR_OUTPUT, D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE,
-    D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT, D3D11_USAGE_STAGING,
-    D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D,
+    D3D11_FORMAT_SUPPORT_VIDEO_PROCESSOR_OUTPUT, D3D11_SDK_VERSION, D3D11CreateDevice,
+    ID3D11Device,
 };
-use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT, DXGI_SAMPLE_DESC};
+use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT;
+#[cfg(feature = "debug-probes")]
+use windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC;
 use windows::Win32::Media::MediaFoundation::{
     CLSID_MFMediaEngineClassFactory, IMFAsyncCallback, IMFAsyncResult, IMFAttributes,
     IMFByteStream, IMFDXGIDeviceManager, IMFGetService, IMFMediaEngine, IMFMediaEngineClassFactory,
@@ -39,21 +49,28 @@ use windows::Win32::Media::MediaFoundation::{
     MF_MEDIA_ENGINE_CANPLAY_MAYBE, MF_MEDIA_ENGINE_DXGI_MANAGER, MF_MEDIA_ENGINE_EXTENSION,
     MF_MEDIA_ENGINE_STATISTIC, MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT, MF_MEDIASOURCE_SERVICE,
     MF_OBJECT_MEDIASOURCE, MF_OBJECT_TYPE, MFARGB, MFCreateAsyncResult, MFCreateAttributes,
-    MFCreateDXGIDeviceManager, MFCreateMFByteStreamOnStreamEx, MFInvokeCallback, MFSTARTUP_FULL,
-    MFShutdown, MFStartup,
+    MFCreateDXGIDeviceManager, MFCreateMFByteStreamOnStreamEx, MFInvokeCallback,
 };
+#[cfg(feature = "debug-probes")]
+use windows::Win32::Media::MediaFoundation::{MFSTARTUP_FULL, MFShutdown, MFStartup};
 use windows::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
-use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes, SetEvent};
+use windows::Win32::System::Threading::SetEvent;
+#[cfg(feature = "debug-probes")]
+use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
 use windows::core::PCWSTR;
 use windows::core::{BOOL, BSTR, GUID, HRESULT, IUnknown, Interface, OutRef, Ref, implement};
 
-use crate::engine_target::{Sampler, Target, centred_crop, format_name};
+use crate::engine_target::Target;
+#[cfg(feature = "debug-probes")]
+use crate::engine_target::{Sampler, centred_crop, format_name};
 
 pub(crate) const MF_VERSION: u32 = 0x0002_0070; // MF_SDK_VERSION 2 << 16 | MF_API_VERSION 0x70
 const OPEN_TIMEOUT: Duration = Duration::from_secs(20);
 /// Gap between HDR readbacks: often enough to catch a highlight, rare enough not to disturb playback.
+#[cfg(feature = "debug-probes")]
 const READBACK_INTERVAL: Duration = Duration::from_secs(1);
 
+#[cfg(feature = "debug-probes")]
 const STATISTICS: [(i32, &str); 7] = [
     (0, "frames rendered"),
     (1, "frames dropped"),
@@ -106,16 +123,20 @@ pub(crate) fn qpc_ms() -> f64 {
 /// a sample callback that holds it while waiting for the engine can never wait on that callback in turn. Filled,
 /// it makes a reference cycle (engine → its callback → `Shared` → engine) that `close` ends; every session is
 /// closed (`SessionHandle`'s drop).
+#[cfg(feature = "debug-probes")]
 #[derive(Default)]
 pub(crate) struct EngineClock(Mutex<Option<ClockEngine>>);
 
 /// IMFMediaEngine, readable from the clock's threads.
+#[cfg(feature = "debug-probes")]
 struct ClockEngine(IMFMediaEngine);
 
 // SAFETY: the Media Engine is free-threaded (Bale already calls one engine from the UI, poll and engine
 // threads). The clock only reads its time and state, under the clock's lock.
+#[cfg(feature = "debug-probes")]
 unsafe impl Send for ClockEngine {}
 
+#[cfg(feature = "debug-probes")]
 impl EngineClock {
     /// Fills (or, before Shutdown, empties) the clock; waits for a reader inside the engine.
     pub(crate) fn set(&self, engine: Option<&IMFMediaEngine>) {
@@ -174,8 +195,10 @@ pub(crate) struct Shared {
     /// Object types the extension was asked for (source input only).
     extension_requests: Mutex<Vec<i32>>,
     /// The engine for debug readers that must not take the session lock.
+    #[cfg(feature = "debug-probes")]
     pub(crate) engine_clock: EngineClock,
     /// Debug frame log (`Session::set_frame_log`): each playback event also records the engine position.
+    #[cfg(feature = "debug-probes")]
     pub(crate) frame_log: AtomicBool,
 }
 
@@ -190,7 +213,9 @@ impl Shared {
             events: Mutex::new(Vec::new()),
             playback_events: Mutex::new(crate::engine_events::PlaybackEvents::default()),
             extension_requests: Mutex::new(Vec::new()),
+            #[cfg(feature = "debug-probes")]
             engine_clock: EngineClock::default(),
+            #[cfg(feature = "debug-probes")]
             frame_log: AtomicBool::new(false),
         })
     }
@@ -297,11 +322,14 @@ impl IMFMediaEngineNotify_Impl for Notify_Impl {
             let qpc_ms = qpc_ms();
             // Debug frame log only, never waiting (EngineClock::try_position); read before taking the ring's
             // lock, which is never held across an engine call.
+            #[cfg(feature = "debug-probes")]
             let position = if shared.frame_log.load(Ordering::Acquire) {
                 shared.engine_clock.try_position().unwrap_or(f64::NAN)
             } else {
                 f64::NAN
             };
+            #[cfg(not(feature = "debug-probes"))]
+            let position = f64::NAN;
             if let Ok(mut events) = shared.playback_events.lock() {
                 events.observe(crate::engine_events::PlaybackEvent {
                     seconds,
@@ -336,6 +364,7 @@ impl<T> StepResult<T> for windows::core::Result<T> {
 
 /// Reads a centred crop of the frame texture back through a staging texture and gathers its
 /// statistics (fp16 and rgb10 only). Timed apart from `TransferVideoFrame`.
+#[cfg(feature = "debug-probes")]
 struct Readback {
     context: ID3D11DeviceContext,
     staging: ID3D11Texture2D,
@@ -351,6 +380,7 @@ struct Readback {
     first_failure: Step,
 }
 
+#[cfg(feature = "debug-probes")]
 impl Readback {
     unsafe fn new(
         device: &ID3D11Device,
@@ -520,6 +550,7 @@ pub struct Present {
     pub height: u32,
     /// Polled during playback: the panel's current size as `width << 32 | height` (0 = unchanged);
     /// a new size is applied with `UpdateVideoStream` (an HDMI mode switch mid-playback).
+    #[cfg(feature = "debug-probes")]
     pub size: Option<unsafe extern "C" fn(context: *mut core::ffi::c_void) -> u64>,
 }
 
@@ -529,6 +560,7 @@ const HANDLE_TIMEOUT: Duration = Duration::from_secs(3);
 /// Runs the probe and returns the plain-text report.
 /// `frame_rate` is the content's frame rate when the caller knows it (0 = unknown): the report then
 /// compares the frames counted with position advanced × frame rate.
+#[cfg(feature = "debug-probes")]
 pub fn run(
     input: Input,
     seconds: u32,
@@ -624,8 +656,9 @@ pub fn run(
 pub(crate) struct Opened {
     pub engine: IMFMediaEngine,
     pub engine_ex: IMFMediaEngineEx,
-    device: ID3D11Device,
-    attributes: IMFAttributes,
+    // Retain the open's COM references until the caller consumes Opened, also in production sessions.
+    _device: ID3D11Device,
+    _attributes: IMFAttributes,
     pub width: u32,
     pub height: u32,
 }
@@ -848,8 +881,8 @@ pub(crate) unsafe fn open_engine(
         Ok(Some(Opened {
             engine,
             engine_ex,
-            device,
-            attributes,
+            _device: device,
+            _attributes: attributes,
             width,
             height,
         }))
@@ -857,6 +890,7 @@ pub(crate) unsafe fn open_engine(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg(feature = "debug-probes")]
 unsafe fn play(
     input: &Input,
     seconds: u32,
@@ -872,8 +906,8 @@ unsafe fn play(
         let Some(Opened {
             engine,
             engine_ex,
-            device,
-            attributes,
+            _device: device,
+            _attributes: attributes,
             width,
             height,
         }) = open_engine(
@@ -1167,6 +1201,7 @@ pub(crate) unsafe fn attach_present(
 }
 
 /// Rendering mode: hand the engine's swap chain to the panel, size the video to it, play.
+#[cfg(feature = "debug-probes")]
 unsafe fn present_loop(
     engine: &IMFMediaEngine,
     engine_ex: &IMFMediaEngineEx,
@@ -1318,6 +1353,7 @@ pub(crate) unsafe fn stat_count(engine_ex: &IMFMediaEngineEx, id: i32) -> Option
 }
 
 /// Per-second deltas: `+rendered/+dropped` and position, so a startup burst is told from steady drops.
+#[cfg(feature = "debug-probes")]
 fn append_timeline(report: &mut String, timeline: &[(u64, u64, f64)], start: f64) {
     if timeline.is_empty() {
         return;
@@ -1338,6 +1374,7 @@ fn append_timeline(report: &mut String, timeline: &[(u64, u64, f64)], start: f64
 }
 
 /// Frames counted against position advanced × content frame rate.
+#[cfg(feature = "debug-probes")]
 fn append_expected(report: &mut String, label: &str, counted: u64, advanced: f64, frame_rate: f64) {
     if !(frame_rate.is_finite() && frame_rate > 0.0 && advanced > 0.0) {
         let _ = writeln!(
@@ -1357,6 +1394,7 @@ fn append_expected(report: &mut String, label: &str, counted: u64, advanced: f64
     );
 }
 
+#[cfg(feature = "debug-probes")]
 pub(crate) unsafe fn append_statistics(report: &mut String, engine_ex: &IMFMediaEngineEx) {
     report.push_str("Engine statistics:");
     for (id, name) in STATISTICS {
@@ -1439,6 +1477,7 @@ pub(crate) fn append_events(report: &mut String, shared: &Shared) {
 }
 
 /// Process kernel+user CPU time in seconds.
+#[cfg(feature = "debug-probes")]
 pub(crate) fn process_cpu() -> Option<f64> {
     let (mut creation, mut exit, mut kernel, mut user) = (
         FILETIME::default(),

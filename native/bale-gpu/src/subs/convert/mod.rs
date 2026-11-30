@@ -20,7 +20,7 @@ pub use ass_writer::{ConvertOptions, TextStyle};
 pub use srt::srt_to_ass;
 pub use vtt::vtt_to_ass;
 
-/// `format` values of `bale_sub_overlay_load_text`.
+/// `format` values of `bale_sub_overlay_load_text_styled`.
 pub const FORMAT_ASS: u32 = 0;
 pub const FORMAT_SRT: u32 = 1;
 pub const FORMAT_VTT: u32 = 2;

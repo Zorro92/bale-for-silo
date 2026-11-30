@@ -1,3 +1,4 @@
+#if DEBUG_SERVER
 using Bale.Core.Native;
 
 namespace Bale.Core.Playback;
@@ -40,3 +41,4 @@ public sealed unsafe class PlaybackLateFrameTrace
         return BaleCoreMeters.TakeText(buffer, length);
     }
 }
+#endif

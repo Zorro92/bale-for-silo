@@ -101,7 +101,7 @@ internal sealed partial class DebugServer
         return true;
     }
 
-    /// <summary>bale_sub_overlay_load_text formats: 1 SubRip, 2 WebVTT, 0 ASS/SSA.</summary>
+    /// <summary>bale_sub_overlay_load_text_styled formats: 1 SubRip, 2 WebVTT, 0 ASS/SSA.</summary>
     private static uint SubtitleOverlayFormat(Uri uri)
     {
         var path = uri.AbsolutePath;

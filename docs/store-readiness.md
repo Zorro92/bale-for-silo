@@ -14,21 +14,22 @@ is Microsoft's archived "Designing for Xbox and TV"; it is guidance, not a certi
 |---|---|---|
 | Manifest: Windows.Xbox only (MinVersion 10.0.19041.0, at least the 10.0.14393.0 Xbox needs), exactly internetClient, privateNetworkClientServer and hevcPlayback in the source, inputInjectionBrokered only when the transform gets `debugServer=true`, BaleDebugServer off by default, production revision 0, client channel `release` / `sideload` | `StoreManifestTests` | every push (Linux) |
 | Every `src/**/*Debug*.cs` is wholly `#if DEBUG_SERVER` (no `#else`; allow-list empty) | `DebugSourceGuardTests` | every push |
-| bale_gpu's debug-only exports are exactly the ones the `debug-probes` / `stage-timing` features gate, and CI's lists agree | `BaleGpuDebugExportTests` | every push |
+| bale_gpu's and bale_core's debug-only exports are exactly the ones the `debug-probes` / `stage-timing` features gate, and CI's lists agree | `BaleGpuDebugExportTests` | every push |
 | Log redaction (credentials always; URLs, queries, addresses, problem detail in production) | `LogRedactionTests` | every push |
 | The production package scan's own fixtures, and the WACK report summary | `scripts/test-production-package-checks.ps1` | every push (Windows job) |
 | Packaged bale_gpu.dll exports: common list in both builds, debug-only list only in debug-server builds | ci.yml, "Check FFmpeg native activation and package contents" | each package |
-| Packaged bale_core.dll: the debug JSON calls (`media_fault.set`, `http_probe.run`, `http_probe.fetch_pattern`) answer only in debug-server builds | `scripts/check-bale-core-calls.ps1` | each package |
+| Packaged bale_core.dll: frame exports only in debug-server builds (ci.yml), and the debug JSON calls (`media_fault.set`, `http_probe.run`, `http_probe.fetch_pattern`) answer only in debug-server builds | `scripts/check-bale-core-calls.ps1` | each package |
 | The MSIX against the Store rules (below) | `scripts/check-production-package.ps1` | each package |
 | Windows App Certification Kit | `scripts/run-wack.ps1` | production packages, non-blocking |
 
 `check-production-package.ps1` fails a production package that declares any capability besides internetClient,
 privateNetworkClientServer and hevcPlayback (it names inputInjectionBrokered), targets anything but Windows.Xbox alone,
 has a non-zero revision, carries a `Microsoft.UI.Xaml*.dll` or a Microsoft.UI.Xaml dependency (WinUI 2 is the debug
-server's WebView2 test), a `.pdb`, or any of five debug markers (the debug server routes `/media-fault`,
+server's WebView2 test), a `.pdb`, or any of eleven debug markers (the debug server routes `/media-fault`,
 `/audio-out-test` and `/playtest-ffmpeg` as UTF-16 literals in `Bale.exe`; two bale_gpu debug-probe report strings as
-UTF-8 in `bale_gpu.dll`), or lacks `rav1g.dll` or one of its licence files. On a debug-server package it requires the
-capability and every marker instead, so each push proves the scan still sees them. It prints a note while a production
+UTF-8 in `bale_gpu.dll`; the frame observer and engine probe/open export names in `bale_gpu.dll`, and the three
+frame-meter create export names in `bale_core.dll`, as NUL-terminated UTF-8), or lacks `rav1g.dll` or one of its
+licence files. On a debug-server package it requires the capability and every marker instead, so each push proves the scan still sees them. It prints a note while a production
 package has the development identity.
 
 ### Run a production build with WACK
@@ -207,10 +208,18 @@ silo-android's TV app (AGENTS.md); where that differs from Microsoft's guidance,
 - **Plain HTTP to non-local servers.** Allowed today after the per-origin warning, as in the official clients. Restrict
   consent to private-network addresses in Store builds (10.5.4), or keep parity?
 - **Text below Microsoft's minimums** (above): keep the Skyline sizes, or raise the smallest captions and badges.
-- **Debug code still in release binaries**, not covered by this pass (no production caller; each needs its own care):
-  bale_gpu's frame observer (`bale_frame_observer_*`), `bale_gpu_engine_present`, `bale_gpu_engine_session_open`,
-  `_set_target`, `_volume` and `bale_sub_overlay_load_text`; bale_core's frame meters (`bale_core_frames_*`,
-  `_delivery_*`, `_trace_*`, only the debug frame delivery uses them). `bale_sub_overlay_load_ass` has no caller at all.
+- **Debug-only native code**: resolved 2026-11-30. Caller audit of Bale's C# imports and the FFmpegInteropX fork's
+  named loaders: `debug-probes` now gates bale_gpu's `bale_frame_observer_*`, `bale_gpu_engine_present` and
+  `bale_gpu_engine_session_open` / `bale_gpu_engine_session_volume`, and bale_core's `bale_core_frames_*`,
+  `bale_core_delivery_*` and `bale_core_trace_*`.
+  Their managed wrappers/imports compile only under `DEBUG_SERVER`; the observer and debug engine callers already did.
+  Deleted the uncalled `bale_gpu_engine_session_set_target`, `bale_sub_overlay_load_ass` and
+  `bale_sub_overlay_load_text`. The production engine retains its per-mount
+  `bale_gpu_engine_session_open_target`, playback controls, events and stream selection; text subtitles (including the
+  debug load tool) retain `bale_sub_overlay_load_text_styled`. The fork's tone-map, grain, bitmap, caption and memory
+  ledger loaders keep their production exports. CI checks debug-only exports present in debug-server DLLs and absent
+  in production DLLs, deleted exports absent everywhere, and scans representative export names in the package.
+  None of the listed candidates remains unguarded.
 
 - **Accessibility declaration** (deferred by the owner 2026-11-30): Partner Center's "tested to meet accessibility
   guidelines" box stays unticked. To earn it later: accessible names on icon-only buttons, posters and player controls;

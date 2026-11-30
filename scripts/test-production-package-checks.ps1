@@ -49,7 +49,8 @@ function Package([hashtable]$Changes = @{}) {
     $files = @{
         'AppxManifest.xml' = Manifest
         'Bale.exe' = Binary -Utf16 @('/api/v2/playback/start')
-        'bale_gpu.dll' = Binary -Utf8 @('bale_tonemap_create')
+        'bale_gpu.dll' = Binary -Utf8 @('bale_tonemap_create', 'bale_gpu_engine_session_open_target')
+        'bale_core.dll' = Binary -Utf8 @('bale_core_throughput_create')
         'rav1g.dll' = 'fixture dll'
     }
     foreach ($name in $Rav1gLicenseFiles) { $files["Licenses/rav1g/$name"] = "text of $name" }
@@ -94,6 +95,12 @@ try {
     Assert-Throws { Check (Package @{ 'Bale.pdb' = 'symbols' }) } 'carries symbol files: Bale.pdb'
     Assert-Throws { Check (Package @{ 'Bale.exe' = Binary -Utf16 @('/api/v2/playback/start', '/media-fault') }) } "holds debug-server code ('/media-fault')"
     Assert-Throws { Check (Package @{ 'bale_gpu.dll' = Binary -Utf8 @('libass probe: panicked') }) } "holds debug-server code ('libass probe: panicked')"
+    foreach ($name in @('bale_frame_observer_create', 'bale_gpu_engine_present', 'bale_gpu_engine_session_open')) {
+        Assert-Throws { Check (Package @{ 'bale_gpu.dll' = Binary -Utf8 @($name) }) } "holds debug-server code ('$name')"
+    }
+    foreach ($name in @('bale_core_frames_create', 'bale_core_delivery_create', 'bale_core_trace_create')) {
+        Assert-Throws { Check (Package @{ 'bale_core.dll' = Binary -Utf8 @($name) }) } "holds debug-server code ('$name')"
+    }
     # UTF-8 text in the managed image is no route literal; the marker's encoding counts.
     if ((Check (Package @{ 'Bale.exe' = Binary -Utf8 @('/media-fault') })) -notmatch 'PASS') { throw 'Only UTF-16 route literals count in Bale.exe' }
     Assert-Throws { Check (Package @{ 'rav1g.dll' = $null }) } 'rav1g.dll missing from the production package'
@@ -104,7 +111,9 @@ try {
     $markers = @{
         'AppxManifest.xml' = Manifest -Version '0.1.812.3' -Extra @('inputInjectionBrokered') -Dependency 'Microsoft.UI.Xaml.2.8'
         'Bale.exe' = Binary -Utf16 @('/media-fault', '/audio-out-test', '/playtest-ffmpeg')
-        'bale_gpu.dll' = Binary -Utf8 @('Audio passthrough probe: default render endpoint, exclusive-mode', 'libass probe: panicked')
+        'bale_gpu.dll' = Binary -Utf8 @('Audio passthrough probe: default render endpoint, exclusive-mode', 'libass probe: panicked',
+            'bale_frame_observer_create', 'bale_gpu_engine_present', 'bale_gpu_engine_session_open')
+        'bale_core.dll' = Binary -Utf8 @('bale_core_frames_create', 'bale_core_delivery_create', 'bale_core_trace_create')
         'rav1g.dll' = $null
     }
     if ((Check (Package $markers) 'true') -notmatch 'debug markers present') { throw 'A debug-server package with its markers must pass' }
@@ -115,6 +124,11 @@ try {
     if ((Check (Package $testRav1g) 'true') -notmatch 'debug markers present') { throw 'A debug-server package with a test rav1g build must pass' }
     $noMarker = $markers.Clone(); $noMarker['Bale.exe'] = Binary -Utf16 @('/media-fault', '/audio-out-test')
     Assert-Throws { Check (Package $noMarker) 'true' } "lacks the debug marker '/playtest-ffmpeg'"
+    $noFrameMarker = $markers.Clone(); $noFrameMarker['bale_core.dll'] = Binary -Utf8 @('bale_core_frames_create', 'bale_core_trace_create')
+    Assert-Throws { Check (Package $noFrameMarker) 'true' } "lacks the debug marker 'bale_core_delivery_create'"
+    $noOpenMarker = $markers.Clone(); $noOpenMarker['bale_gpu.dll'] = Binary -Utf8 @('Audio passthrough probe: default render endpoint',
+        'libass probe: panicked', 'bale_frame_observer_create', 'bale_gpu_engine_present', 'bale_gpu_engine_session_open_target')
+    Assert-Throws { Check (Package $noOpenMarker) 'true' } "lacks the debug marker 'bale_gpu_engine_session_open'"
     $noCapability = $markers.Clone(); $noCapability['AppxManifest.xml'] = Manifest -Version '0.1.812.3'
     Assert-Throws { Check (Package $noCapability) 'true' } 'lacks the capabilities: inputInjectionBrokered'
     $universal = $markers.Clone(); $universal['AppxManifest.xml'] = Manifest -Family 'Windows.Universal' -Extra @('inputInjectionBrokered')

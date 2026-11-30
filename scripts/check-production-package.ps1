@@ -18,13 +18,20 @@ $ErrorActionPreference = 'Stop'
 $StoreCapabilities = @('internetClient', 'privateNetworkClientServer', 'hevcPlayback')
 $DebugCapability = 'inputInjectionBrokered'
 # Strings only debug-server code holds: debug server routes (UTF-16 string literals in the Native AOT image,
-# Services/DebugServer.cs) and report text of bale_gpu's debug probes (UTF-8, Cargo feature debug-probes).
+# Services/DebugServer.cs), report text of bale_gpu's debug probes and frame/probe export names in the native
+# DLL export tables (UTF-8, Cargo feature debug-probes). ci.yml checks every required/absent export too.
 $DebugMarkers = @(
     @{ File = 'Bale.exe'; Encoding = 'utf-16'; Text = '/media-fault' }
     @{ File = 'Bale.exe'; Encoding = 'utf-16'; Text = '/audio-out-test' }
     @{ File = 'Bale.exe'; Encoding = 'utf-16'; Text = '/playtest-ffmpeg' }
     @{ File = 'bale_gpu.dll'; Encoding = 'utf-8'; Text = 'Audio passthrough probe: default render endpoint' }
     @{ File = 'bale_gpu.dll'; Encoding = 'utf-8'; Text = 'libass probe: panicked' }
+    @{ File = 'bale_gpu.dll'; Encoding = 'utf-8'; Text = 'bale_frame_observer_create' }
+    @{ File = 'bale_gpu.dll'; Encoding = 'utf-8'; Text = 'bale_gpu_engine_present' }
+    @{ File = 'bale_gpu.dll'; Encoding = 'utf-8'; Text = 'bale_gpu_engine_session_open' }
+    @{ File = 'bale_core.dll'; Encoding = 'utf-8'; Text = 'bale_core_frames_create' }
+    @{ File = 'bale_core.dll'; Encoding = 'utf-8'; Text = 'bale_core_delivery_create' }
+    @{ File = 'bale_core.dll'; Encoding = 'utf-8'; Text = 'bale_core_trace_create' }
 )
 
 function Read-Entry([System.IO.Compression.ZipArchive]$Zip, [string]$Name) {
@@ -39,6 +46,8 @@ function Read-Entry([System.IO.Compression.ZipArchive]$Zip, [string]$Name) {
 $latin1 = [System.Text.Encoding]::Latin1
 function Test-Marker([string]$Text, [hashtable]$Marker) {
     $pattern = if ($Marker.Encoding -eq 'utf-16') { [System.Text.Encoding]::Unicode.GetBytes($Marker.Text) } else { [System.Text.Encoding]::UTF8.GetBytes($Marker.Text) }
+    # Export names end in NUL: session_open must never match the production session_open_target.
+    if ($Marker.Text.StartsWith('bale_', [StringComparison]::Ordinal)) { $pattern = [byte[]]($pattern + @(0)) }
     return $Text.IndexOf($latin1.GetString($pattern), [StringComparison]::Ordinal) -ge 0
 }
 

@@ -1,10 +1,11 @@
-//! Debug IMFMediaEngine rendering-mode **session**: the probe's engine (`engine::open_engine` +
-//! `engine::attach_present`) kept open and driven by the caller (play, pause, seek, volume, resize),
+//! IMFMediaEngine rendering-mode **session**: the shared engine (`engine::open_engine` +
+//! `engine::attach_present`) kept open and driven by the caller (play, pause, seek, resize),
 //! with live state and statistics, so the app can play a title through the engine with its own
 //! controls. Every call takes the session lock; the engine is free-threaded, the lock keeps calls
 //! ordered. Reports carry step names and HRESULTs only, never the URL.
 
 use std::fmt::Write as _;
+#[cfg(feature = "debug-probes")]
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
@@ -112,7 +113,7 @@ impl Session {
             "Engine session (Rust bale_gpu.dll; rendering mode: windowless swap chain on a SwapChainPanel)\n",
         );
         if target != Target::Bgra {
-            // bale_gpu_engine_session_open_target (per mount; bit-depth rule) or the old setter.
+            // bale_gpu_engine_session_open_target (per mount; bit-depth rule).
             let _ = writeln!(
                 report,
                 "Target: {} (DXGI_FORMAT_{}) as MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT",
@@ -266,6 +267,7 @@ impl Session {
         }))
     }
 
+    #[cfg(feature = "debug-probes")]
     pub fn set_volume(&self, volume: f64, muted: bool) -> HRESULT {
         // SAFETY: live engine.
         hr(self.with(|inner| unsafe {
@@ -362,6 +364,7 @@ impl Session {
 
     /// The engine's clock for a debug frame observer (`bale_frame_observer_attach_engine`): fills
     /// `Shared::engine_clock`, which `close` empties again, and returns the state that holds it.
+    #[cfg(feature = "debug-probes")]
     pub(crate) fn frame_clock(&self) -> windows::core::Result<Arc<Shared>> {
         self.with(|inner| {
             inner.shared.engine_clock.set(Some(&inner.engine));
@@ -477,8 +480,11 @@ impl Session {
             inner.closed = true;
             // No debug clock reader may be inside the engine during or after Shutdown (EngineClock); this also
             // ends the reference cycle a filled clock makes.
-            inner.shared.frame_log.store(false, Ordering::Release);
-            inner.shared.engine_clock.set(None);
+            #[cfg(feature = "debug-probes")]
+            {
+                inner.shared.frame_log.store(false, Ordering::Release);
+                inner.shared.engine_clock.set(None);
+            }
             // SAFETY: the engine is alive; Shutdown precedes its final release (on drop).
             unsafe {
                 append_error(&mut report, &inner.engine);

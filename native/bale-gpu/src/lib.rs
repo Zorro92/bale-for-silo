@@ -22,7 +22,7 @@ pub mod engine_events;
 #[cfg(windows)]
 mod engine_session;
 pub mod engine_target;
-#[cfg(windows)]
+#[cfg(all(windows, feature = "debug-probes"))]
 mod frames;
 pub mod grain;
 #[cfg(windows)]
@@ -230,7 +230,7 @@ pub unsafe extern "C" fn bale_gpu_engine_probe_source(
 /// non-null, a live COM pointer for the call; `mime` `mime_len` code units or null; `target` `target_len` code units or null; `attach` a
 /// valid function for the call; `report` `report_capacity` writable bytes.
 #[unsafe(no_mangle)]
-#[cfg(windows)]
+#[cfg(all(windows, feature = "debug-probes"))]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn bale_gpu_engine_present(
     url: *const u16,
@@ -316,29 +316,6 @@ pub unsafe extern "C" fn bale_gpu_engine_present(
     unsafe { write_report(&text, report, report_capacity) }
 }
 
-/// The swap-chain format later [`bale_gpu_engine_session_open`] calls request, as
-/// `MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT` (0 bgra, the default; 1 fp16; 2 rgb10). Bale passes the format
-/// per open with [`bale_gpu_engine_session_open_target`] instead (ABI 14); this setter stays for older
-/// callers and debug tools. Returns 1 when accepted, 0 for an unknown value.
-#[cfg(windows)]
-static SESSION_TARGET: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-
-#[unsafe(no_mangle)]
-#[cfg(windows)]
-pub extern "C" fn bale_gpu_engine_session_set_target(target: u32) -> u32 {
-    if target > 2 {
-        return 0;
-    }
-    SESSION_TARGET.store(target, std::sync::atomic::Ordering::Relaxed);
-    1
-}
-
-#[cfg(windows)]
-fn session_target() -> engine_target::Target {
-    target_from_code(SESSION_TARGET.load(std::sync::atomic::Ordering::Relaxed))
-        .unwrap_or(engine_target::Target::Bgra)
-}
-
 /// The C ABI's target codes: 0 bgra, 1 fp16, 2 rgb10.
 #[cfg(windows)]
 fn target_from_code(code: u32) -> Option<engine_target::Target> {
@@ -353,14 +330,14 @@ fn target_from_code(code: u32) -> Option<engine_target::Target> {
 /// Opens an engine **session** (Bale's engine player) in rendering mode (see `engine_session`): `url`,
 /// or `source` (a COM media source when `mime_len` is 0, else an `IRandomAccessStream` of type `mime`),
 /// attached through `attach(context, handle)` like [`bale_gpu_engine_present`], seeked to `start` and
-/// playing unless `paused`, in the format of [`bale_gpu_engine_session_set_target`]. On success
+/// playing unless `paused`, in BGRA (the debug tool's default). On success
 /// `*out_session` is the session (close it with [`bale_gpu_engine_session_close`]); the open report is
 /// written either way.
 ///
 /// # Safety
 /// As [`bale_gpu_engine_present`]; `out_session` must be writable. `context` need only be valid for this call.
 #[unsafe(no_mangle)]
-#[cfg(windows)]
+#[cfg(all(windows, feature = "debug-probes"))]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn bale_gpu_engine_session_open(
     url: *const u16,
@@ -394,7 +371,7 @@ pub unsafe extern "C" fn bale_gpu_engine_session_open(
             start,
             paused,
             muted,
-            session_target(),
+            engine_target::Target::Bgra,
             out_session,
             report,
             report_capacity,
@@ -402,13 +379,19 @@ pub unsafe extern "C" fn bale_gpu_engine_session_open(
     }
 }
 
-/// As [`bale_gpu_engine_session_open`], with the swap-chain format for this open: `target` 0 bgra
-/// (B8G8R8A8), 1 fp16, 2 rgb10 (R10G10B10A2) as `MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT`. Bale picks it per
+/// Opens an engine session from `url`, or from `source` (a COM media source when `mime_len` is 0,
+/// else an `IRandomAccessStream` of type `mime`), attached through `attach(context, handle)`.
+/// Seeks to `start` and plays unless `paused`; close `*out_session` with `bale_gpu_engine_session_close`.
+/// `target` is 0 bgra (B8G8R8A8), 1 fp16, 2 rgb10 (R10G10B10A2), as
+/// `MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT`. Bale picks it per
 /// mount from the frames it hands the engine (owner's bit-depth rule, AGENTS.md). 0 for an unknown
 /// `target`, with `*out_session` null and no report.
 ///
 /// # Safety
-/// As [`bale_gpu_engine_session_open`].
+/// `url` and `mime` must point to their readable UTF-16 lengths (or be null with 0); a non-null
+/// `source` must be a live COM pointer for the call; `attach` must be valid for the call;
+/// `out_session` must be writable and `report` must have `report_capacity` writable bytes.
+/// `context` need only be valid for this call.
 #[unsafe(no_mangle)]
 #[cfg(windows)]
 #[allow(clippy::too_many_arguments)]
@@ -463,7 +446,7 @@ pub unsafe extern "C" fn bale_gpu_engine_session_open_target(
 /// The body of both session opens.
 ///
 /// # Safety
-/// As [`bale_gpu_engine_session_open`].
+/// As [`bale_gpu_engine_session_open_target`].
 #[cfg(windows)]
 #[allow(clippy::too_many_arguments)]
 unsafe fn session_open(
@@ -495,6 +478,7 @@ unsafe fn session_open(
         context,
         width,
         height,
+        #[cfg(feature = "debug-probes")]
         size: None,
     };
     let input = if source.is_null() {
@@ -542,7 +526,7 @@ unsafe fn session_open(
     unsafe { write_report(&text, report, report_capacity) }
 }
 
-/// The session behind a pointer from [`bale_gpu_engine_session_open`].
+/// The session behind a pointer from [`bale_gpu_engine_session_open_target`].
 ///
 /// # Safety
 /// `session` must be null or a live, unclosed session pointer.
@@ -596,7 +580,7 @@ pub unsafe extern "C" fn bale_gpu_engine_session_seek(
 /// # Safety
 /// `session` must be null or a live, unclosed session pointer.
 #[unsafe(no_mangle)]
-#[cfg(windows)]
+#[cfg(all(windows, feature = "debug-probes"))]
 pub unsafe extern "C" fn bale_gpu_engine_session_volume(
     session: *mut core::ffi::c_void,
     volume: f64,
@@ -757,7 +741,7 @@ pub unsafe extern "C" fn bale_gpu_engine_session_close(
     if session.is_null() {
         return 0;
     }
-    // SAFETY: the caller hands over the pointer from `bale_gpu_engine_session_open`.
+    // SAFETY: the caller hands over the pointer from `bale_gpu_engine_session_open_target`.
     let handle = unsafe { Box::from_raw(session.cast::<engine_session::SessionHandle>()) };
     let text = handle.0.as_ref().map(|s| s.close()).unwrap_or_default();
     drop(handle);
@@ -935,70 +919,17 @@ pub unsafe extern "C" fn bale_sub_overlay_set_layout(
     unsafe { with_overlay(overlay, |overlay| overlay.set_layout(layout)) }
 }
 
-/// Replaces the current track with UTF-8 ASS/SSA script text (copied). Waits for the render thread
-/// to parse it; `E_INVALIDARG` if libass cannot (no track is loaded then).
-///
-/// # Safety
-/// `overlay` as in [`bale_sub_overlay_set_layout`]; `data` must point to `len` readable bytes.
-#[unsafe(no_mangle)]
-#[cfg(windows)]
-pub unsafe extern "C" fn bale_sub_overlay_load_ass(
-    overlay: *mut subs::overlay::Overlay,
-    data: *const u8,
-    len: usize,
-) -> i32 {
-    if data.is_null() || len == 0 {
-        return if overlay.is_null() {
-            subs::E_POINTER
-        } else {
-            subs::E_INVALIDARG
-        };
-    }
-    // SAFETY: the caller guarantees `len` readable bytes.
-    let script = unsafe { std::slice::from_raw_parts(data, len) };
-    // SAFETY: forwarded contract.
-    unsafe { with_overlay(overlay, |overlay| overlay.load(script)) }
-}
-
-/// Replaces the current track with subtitle file text in `format`: 0 = ASS/SSA (the same as
-/// [`bale_sub_overlay_load_ass`]), 1 = SubRip, 2 = WebVTT. SubRip and WebVTT are converted to an
-/// ASS script first (`subs::convert`; bytes that are not UTF-8 are decoded lossily) and then
-/// loaded the same way, so this also waits for the render thread. `E_INVALIDARG` for any other
-/// format, for empty data, or if libass cannot parse the script. Converted cues use the default
-/// style; [`bale_sub_overlay_load_text_styled`] takes one.
-///
-/// # Safety
-/// `overlay` as in [`bale_sub_overlay_set_layout`]; `data` must point to `len` readable bytes.
-#[unsafe(no_mangle)]
-#[cfg(windows)]
-pub unsafe extern "C" fn bale_sub_overlay_load_text(
-    overlay: *mut subs::overlay::Overlay,
-    format: u32,
-    data: *const u8,
-    len: usize,
-) -> i32 {
-    // SAFETY: forwarded contract; a null style and font name are allowed.
-    unsafe {
-        bale_sub_overlay_load_text_styled(
-            overlay,
-            format,
-            data,
-            len,
-            std::ptr::null(),
-            std::ptr::null(),
-            0,
-        )
-    }
-}
-
-/// [`bale_sub_overlay_load_text`] with SubRip and WebVTT cues drawn in `style` and the font family
+/// Replaces the current track with subtitle file text: `format` 0 = ASS/SSA, 1 = SubRip, 2 = WebVTT.
+/// Waits for the render thread; `E_INVALIDARG` for any other format, empty data, or a script libass
+/// cannot parse. SubRip and WebVTT are converted to ASS, drawn in `style` and the font family
 /// `font_name` (UTF-8, `font_name_len` bytes, decoded lossily): the profile's subtitle appearance
 /// (`subs::convert::TextStyle`, `ConvertOptions::styled`, which keeps the default for any value
 /// libass could not use). A null `style` is the default style and ignores the name; a null or
 /// empty name keeps Arial. ASS/SSA keeps its own styles, as on the official clients.
 ///
 /// # Safety
-/// `overlay` and `data` as in [`bale_sub_overlay_load_text`]; `style` must be null or readable;
+/// `overlay` as in [`bale_sub_overlay_set_layout`]; `data` must point to `len` readable bytes;
+/// `style` must be null or readable;
 /// `font_name` must point to `font_name_len` readable bytes (or be null with 0).
 #[unsafe(no_mangle)]
 #[cfg(windows)]

@@ -9,6 +9,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+#[cfg(feature = "debug-probes")]
 use crate::frames::{
     DeliveryMeter, DeliverySnapshot, Environment, FrameProcessor, FrameRecord, LateFrameTrace,
 };
@@ -82,6 +83,7 @@ fn write<T>(out: *mut T, value: Option<T>) -> u8 {
 
 // ---- Frame record processor ----
 
+#[cfg(feature = "debug-probes")]
 #[unsafe(no_mangle)]
 pub extern "C" fn bale_core_frames_create(
     capacity: u32,
@@ -92,6 +94,7 @@ pub extern "C" fn bale_core_frames_create(
 
 /// # Safety
 /// A handle from `bale_core_frames_create`, released once.
+#[cfg(feature = "debug-probes")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bale_core_frames_destroy(handle: *mut Mutex<FrameProcessor>) {
     unsafe { destroy(handle) }
@@ -99,6 +102,7 @@ pub unsafe extern "C" fn bale_core_frames_destroy(handle: *mut Mutex<FrameProces
 
 /// # Safety
 /// A live handle; `snapshot` points to one readable `Environment`.
+#[cfg(feature = "debug-probes")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bale_core_frames_add_snapshot(
     handle: *mut Mutex<FrameProcessor>,
@@ -112,6 +116,7 @@ pub unsafe extern "C" fn bale_core_frames_add_snapshot(
 
 /// # Safety
 /// A live handle; `out` writable.
+#[cfg(feature = "debug-probes")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bale_core_frames_snapshot_for(
     handle: *mut Mutex<FrameProcessor>,
@@ -126,6 +131,7 @@ pub unsafe extern "C" fn bale_core_frames_snapshot_for(
 ///
 /// # Safety
 /// A live handle; `records` points to `count` readable records (or is dangling with 0).
+#[cfg(feature = "debug-probes")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bale_core_frames_process(
     handle: *mut Mutex<FrameProcessor>,
@@ -144,6 +150,7 @@ pub unsafe extern "C" fn bale_core_frames_process(
 ///
 /// # Safety
 /// A live handle; `out` writable.
+#[cfg(feature = "debug-probes")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bale_core_frames_read(
     handle: *mut Mutex<FrameProcessor>,
@@ -158,6 +165,7 @@ pub unsafe extern "C" fn bale_core_frames_read(
 
 /// # Safety
 /// A live handle; `output`/`output_len` writable; release the buffer with `bale_core_free`.
+#[cfg(feature = "debug-probes")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bale_core_frames_describe(
     handle: *mut Mutex<FrameProcessor>,
@@ -170,6 +178,7 @@ pub unsafe extern "C" fn bale_core_frames_describe(
 
 /// # Safety
 /// A live handle.
+#[cfg(feature = "debug-probes")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bale_core_frames_reset_trace(handle: *mut Mutex<FrameProcessor>) {
     unsafe { with(handle, (), FrameProcessor::reset_trace) }
@@ -177,6 +186,7 @@ pub unsafe extern "C" fn bale_core_frames_reset_trace(handle: *mut Mutex<FramePr
 
 // ---- Delivery meter (debug frame delivery and tests) ----
 
+#[cfg(feature = "debug-probes")]
 #[unsafe(no_mangle)]
 pub extern "C" fn bale_core_delivery_create(collect_ahead: u8) -> *mut Mutex<DeliveryMeter> {
     create(DeliveryMeter::new(collect_ahead != 0))
@@ -184,6 +194,7 @@ pub extern "C" fn bale_core_delivery_create(collect_ahead: u8) -> *mut Mutex<Del
 
 /// # Safety
 /// A handle from `bale_core_delivery_create`, released once.
+#[cfg(feature = "debug-probes")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bale_core_delivery_destroy(handle: *mut Mutex<DeliveryMeter>) {
     unsafe { destroy(handle) }
@@ -191,6 +202,7 @@ pub unsafe extern "C" fn bale_core_delivery_destroy(handle: *mut Mutex<DeliveryM
 
 /// # Safety
 /// A live handle.
+#[cfg(feature = "debug-probes")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bale_core_delivery_set_seeking(
     handle: *mut Mutex<DeliveryMeter>,
@@ -201,6 +213,7 @@ pub unsafe extern "C" fn bale_core_delivery_set_seeking(
 
 /// # Safety
 /// A live handle.
+#[cfg(feature = "debug-probes")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bale_core_delivery_invalidate(handle: *mut Mutex<DeliveryMeter>) {
     unsafe { with(handle, (), DeliveryMeter::invalidate_timeline) }
@@ -210,6 +223,7 @@ pub unsafe extern "C" fn bale_core_delivery_invalidate(handle: *mut Mutex<Delive
 ///
 /// # Safety
 /// A live handle.
+#[cfg(feature = "debug-probes")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bale_core_delivery_observe(
     handle: *mut Mutex<DeliveryMeter>,
@@ -236,6 +250,7 @@ pub unsafe extern "C" fn bale_core_delivery_observe(
 
 /// # Safety
 /// A live handle; `out` writable.
+#[cfg(feature = "debug-probes")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bale_core_delivery_read(
     handle: *mut Mutex<DeliveryMeter>,
@@ -250,6 +265,7 @@ pub unsafe extern "C" fn bale_core_delivery_read(
 
 // ---- Late frame trace (debug frame delivery and tests) ----
 
+#[cfg(feature = "debug-probes")]
 #[unsafe(no_mangle)]
 pub extern "C" fn bale_core_trace_create() -> *mut Mutex<LateFrameTrace> {
     create(LateFrameTrace::default())
@@ -257,6 +273,7 @@ pub extern "C" fn bale_core_trace_create() -> *mut Mutex<LateFrameTrace> {
 
 /// # Safety
 /// A handle from `bale_core_trace_create`, released once.
+#[cfg(feature = "debug-probes")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bale_core_trace_destroy(handle: *mut Mutex<LateFrameTrace>) {
     unsafe { destroy(handle) }
@@ -264,6 +281,7 @@ pub unsafe extern "C" fn bale_core_trace_destroy(handle: *mut Mutex<LateFrameTra
 
 /// # Safety
 /// A live handle; `environment` points to one readable `Environment`.
+#[cfg(feature = "debug-probes")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bale_core_trace_sample(
     handle: *mut Mutex<LateFrameTrace>,
@@ -293,6 +311,7 @@ pub unsafe extern "C" fn bale_core_trace_sample(
 
 /// # Safety
 /// A live handle.
+#[cfg(feature = "debug-probes")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bale_core_trace_reset(handle: *mut Mutex<LateFrameTrace>) {
     unsafe { with(handle, (), LateFrameTrace::reset) }
@@ -300,6 +319,7 @@ pub unsafe extern "C" fn bale_core_trace_reset(handle: *mut Mutex<LateFrameTrace
 
 /// # Safety
 /// A live handle; `output`/`output_len` writable; release the buffer with `bale_core_free`.
+#[cfg(feature = "debug-probes")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bale_core_trace_describe(
     handle: *mut Mutex<LateFrameTrace>,

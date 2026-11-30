@@ -1,3 +1,4 @@
+#if DEBUG_SERVER
 using Bale.Core.Native;
 
 namespace Bale.Core.Playback;
@@ -77,3 +78,4 @@ public readonly record struct PlaybackFrameRecord(uint Kind, uint Flags, double 
 /// <summary>Pre-sampled cumulative counters; recording and lookup require no per-frame allocations.</summary>
 public readonly record struct PlaybackFrameEnvironmentSnapshot(double NowMilliseconds, TimeSpan GcPauseTotal,
     int Gen0, int Gen1, int Gen2, long? DemandWaits = null, TimeSpan? DemandWaitTime = null);
+#endif
