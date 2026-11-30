@@ -163,6 +163,9 @@ silo-android's TV app (AGENTS.md); where that differs from Microsoft's guidance,
   source and provenance in its native release and `Licenses/FFmpeg/`.
 - rav1g's licences (BSD-2-Clause, the AOM patent licence, rav1d's and the Rust crates') ship as `Licenses/rav1g/`, and
   the production check requires them.
+- The FFmpegInteropX fork's Apache-2.0 NOTICE ships as `Licenses/FFmpegInteropX/NOTICE.txt`, copied by hand into
+  `src/Bale.Xbox/Assets/FFmpegInteropX-NOTICE.txt` for bale.90. From bale.91 the fork's nupkg carries `NOTICE` at its
+  root: on that pin bump, take `$(PkgFFmpegInteropX_UWP_Lib)\NOTICE` instead and delete the copy.
 - Bale is AGPL-3.0-or-later. Partner Center lets a publisher supply its own licence terms instead of the Store's
   standard application licence; with copyleft components (Bale's AGPL, FFmpeg's LGPL) the owner should decide whether to
   do so, and say where the corresponding source is.
