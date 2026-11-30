@@ -62,9 +62,11 @@ unchanged. Gap analysis and phases: docs/apple-playback-parity.md.
 - **Home layout** matches the libraries: no 28-point foreground drop (official `TvHomeScreen.kt`
   `contentVerticalOffset = 28.dp`), so the title of the row after next stays on screen, as on Movies
   (owner, 2026-11-17; reported upstream).
-- **Detail hero row memory** follows Apple TV, not Android's selectorFocus (owner, 2026-11-18; Apple
-  `067e6cee`, `TVDetailActions.swift`): entering the action row lands on the action last focused there,
-  else Play; Play stands in for one that can't take focus, Watchlist for Play; reset per page (`DetailHeroFocus`).
+- **Detail hero row memory** follows Apple TV (owner, 2026-11-18; Apple `067e6cee`, `TVDetailActions.swift`):
+  entering the action row lands on the action last focused there, else Play; Play stands in for one that can't
+  take focus, Watchlist for Play; reset per page (`DetailHeroFocus`). Android TV now does the same (`cb588a39f`,
+  2026-11-30), so this is parity, except that a briefly hidden Edition falls back to Version on Android and to
+  Play in Bale and Apple TV.
 - **Series years on cards** follow Apple TV, not Android's single year (owner, 2026-11-18; Apple `9718f17b`,
   `CardYears.swift`): "2019 – 2023" once ended or cancelled, "2021 – Present" while returning, else one year
   (`CardYears`). Detail and the marquee keep one year, as on Apple TV.
