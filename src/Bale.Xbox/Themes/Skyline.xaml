@@ -1993,23 +1993,23 @@
     <Setter Property="Width" Value="470" />
   </Style>
   <!-- TvDiagnosticsSettingsPane.kt TvPrivacyPolicyDialog: 380dp wide, 28/26dp padding, 10dp between items, 160dp QR. -->
-  <Style x:Key="SkylinePrivacyDialogCardStyle" TargetType="Grid" BasedOn="{StaticResource SkylineSignOutDialogCardStyle}">
+  <Style x:Key="SkylineLinkQrCardStyle" TargetType="Grid" BasedOn="{StaticResource SkylineSignOutDialogCardStyle}">
     <Setter Property="Width" Value="380" />
   </Style>
-  <Style x:Key="SkylinePrivacyDialogContentStyle" TargetType="StackPanel">
+  <Style x:Key="SkylineLinkQrContentStyle" TargetType="StackPanel">
     <Setter Property="Margin" Value="28,26,28,26" /><Setter Property="Spacing" Value="10" />
   </Style>
-  <Style x:Key="SkylinePrivacyQrFrameStyle" TargetType="Border">
+  <Style x:Key="SkylineLinkQrFrameStyle" TargetType="Border">
     <Setter Property="Width" Value="160" /><Setter Property="Height" Value="160" />
     <Setter Property="Background" Value="White" /><Setter Property="CornerRadius" Value="12" />
     <Setter Property="Padding" Value="8" /><Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="Margin" Value="0,4,0,0" />
   </Style>
-  <Style x:Key="SkylinePrivacyQrImageStyle" TargetType="Image">
+  <Style x:Key="SkylineLinkQrImageStyle" TargetType="Image">
     <Setter Property="Stretch" Value="Uniform" />
   </Style>
   <!-- The address in onSurface; it has no spaces, so it breaks where it must. -->
-  <Style x:Key="SkylinePrivacyAddressStyle" TargetType="TextBlock" BasedOn="{StaticResource SkylineDialogMessageStyle}">
+  <Style x:Key="SkylineLinkQrAddressStyle" TargetType="TextBlock" BasedOn="{StaticResource SkylineDialogMessageStyle}">
     <Setter Property="Foreground" Value="{StaticResource SkylinePrimary}" />
     <Setter Property="TextAlignment" Value="Center" /><Setter Property="Margin" Value="0" />
   </Style>
@@ -2084,8 +2084,8 @@
       </Setter.Value>
     </Setter>
   </Style>
-  <!-- TvPrivacyPolicyDialog's Done is a full-width settings action row. -->
-  <Style x:Key="SkylinePrivacyDoneButtonStyle" TargetType="Button" BasedOn="{StaticResource SkylineDialogButtonStyle}">
+  <!-- TvPrivacyPolicyDialog's Done (LinkQrDialog) is a full-width settings action row. -->
+  <Style x:Key="SkylineLinkQrDoneButtonStyle" TargetType="Button" BasedOn="{StaticResource SkylineDialogButtonStyle}">
     <Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="Margin" Value="0,6,0,0" />
   </Style>
   <!-- TvDialog.kt destructive actions rest StopText (#FF6961) on Stop at 12%, and focus Stop/White. -->

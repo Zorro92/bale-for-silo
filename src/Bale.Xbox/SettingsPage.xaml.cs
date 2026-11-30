@@ -28,6 +28,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
     private bool _newVisit;
     private bool _backPressed;
     private bool _signingOut;
+    private Button? _linkReturn;
     private bool _autoPlayBusy;
     private CancellationTokenSource? _autoPlayRead;
     // Show Next Up / Skip Intros / Skip Credits (TvSettingsScreen.kt:1395, :1403, :1408): one write at a time, as for Auto-Play.
@@ -93,7 +94,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
         OptionSheet.Chosen += OnSubtitleOptionChosen;
         ResetPrompt.Confirmed += OnResetAppearanceConfirmed;
         ResetPrompt.Dismissed += () => FocusTarget(ResetAppearanceButton);
-        PrivacyPrompt.Dismissed += () => FocusTarget(PrivacyPolicyButton);
+        LinkPrompt.Dismissed += () => FocusTarget(_linkReturn ?? PrivacyPolicyButton);
         SettingsScroll.OwnBringIntoView(DetailContent);
     }
 
@@ -157,7 +158,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
         OptionSheet.Hide();
         _subtitlePicker = null;
         ResetPrompt.Hide();
-        PrivacyPrompt.Hide();
+        LinkPrompt.Hide();
         ProfilePicker.Visibility = Visibility.Collapsed;
         BufferingPicker.Visibility = Visibility.Collapsed;
         NextUpPicker.Visibility = Visibility.Collapsed;
@@ -281,7 +282,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
                 FontFamilyButton, FontColorButton, TextOpacityButton, TextOutlineButton, OutlineColorButton, BackgroundStyleButton,
                 BackgroundOpacityButton, BackgroundColorButton, PositionButton, ResetAppearanceButton,
             }.Where(item => item.Visibility == Visibility.Visible).ToArray(),
-        SettingsCategory.Server => [AccountsButton, PrivacyPolicyButton],
+        SettingsCategory.Server => [AccountsButton, PrivacyPolicyButton, LicensesButton],
         _ => [ProfileSelectionButton, HomeSectionsButton, ShowAudiobooksButton],
     };
 
@@ -332,7 +333,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
     {
         if (SignOutPrompt.Dismiss()) return true;
         if (ResetPrompt.Dismiss()) return true;
-        if (PrivacyPrompt.Dismiss()) return true;
+        if (LinkPrompt.Dismiss()) return true;
         if (OptionSheet.IsOpen)
         {
             CloseSubtitlePicker();
@@ -371,7 +372,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
 
     private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (!OwnsSettings || SignOutPrompt.IsOpen || ResetPrompt.IsOpen || PrivacyPrompt.IsOpen) return;
+        if (!OwnsSettings || SignOutPrompt.IsOpen || ResetPrompt.IsOpen || LinkPrompt.IsOpen) return;
         if (SettingsInput.IsBack(e.Key))
         {
             _backPressed = true;
@@ -482,7 +483,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
 
     private void OnPreviewKeyUp(object sender, KeyRoutedEventArgs e)
     {
-        if (SignOutPrompt.IsOpen || ResetPrompt.IsOpen || PrivacyPrompt.IsOpen || !SettingsInput.IsBack(e.Key)) return;
+        if (SignOutPrompt.IsOpen || ResetPrompt.IsOpen || LinkPrompt.IsOpen || !SettingsInput.IsBack(e.Key)) return;
         e.Handled = true;
         if (!_backPressed) return;
         _backPressed = false;
@@ -1309,11 +1310,21 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
         Frame.Navigate(typeof(ServerListPage));
     }
 
-    private void OnPrivacyPolicyClick(object sender, RoutedEventArgs e)
+    private void OnPrivacyPolicyClick(object sender, RoutedEventArgs e) => ShowLink(PrivacyPolicyButton, "Privacy Policy",
+        // TvPrivacyPolicyDialog's copy (strings.xml diagnostics_privacyPolicy_scan).
+        "Scan this code with your phone, or type the address below, to read the full policy.",
+        AboutLinks.PrivacyPolicyUrl, "Scan to read the privacy policy on your phone");
+
+    private void OnLicensesClick(object sender, RoutedEventArgs e) => ShowLink(LicensesButton, "Licenses",
+        "Bale is free software under the GNU AGPL, version 3 or later, and includes open-source components under their own "
+        + "licenses. Scan this code, or type the address below, for the source code, the licenses and the notices.",
+        AboutLinks.SourceUrl, "Scan to open Bale's source code and licenses on your phone");
+
+    private void ShowLink(Button row, string title, string message, string url, string qrName)
     {
         if (!OwnsSettings || _signingOut) return;
-        _returnTarget = PrivacyPolicyButton;
-        PrivacyPrompt.Show();
+        _returnTarget = _linkReturn = row;
+        LinkPrompt.Show(title, message, url, qrName);
     }
 
     private async void OnSignOutRequested(bool removeServer)

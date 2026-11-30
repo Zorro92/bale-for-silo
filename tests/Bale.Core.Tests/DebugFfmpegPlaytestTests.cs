@@ -589,7 +589,7 @@ public class DebugFfmpegPlaytestTests
         Assert.Null(target.Attribute("Condition"));
         var licenses = project.Descendants("Content").Where(content => content.Attribute("Link")?.Value.StartsWith("Licenses") == true
             && !content.Attribute("Link")!.Value.StartsWith(@"Licenses\rav1g\")).ToArray();
-        Assert.Equal(6, licenses.Length);
+        Assert.Equal(8, licenses.Length);
         // rav1g, the default AV1 decoder in every build (owner, 2026-11-26), ships whenever a release is pinned (scripts/rav1g.json).
         var rav1g = project.Descendants("Content").Where(content => content.Attribute("Include")!.Value.Contains(@".cache\rav1g\")).ToArray();
         Assert.Equal(2, rav1g.Length);
@@ -599,6 +599,11 @@ public class DebugFfmpegPlaytestTests
         Assert.Contains(licenses, license => license.Attribute("Link")!.Value == @"Licenses\FFmpeg\SOURCES.txt");
         Assert.Contains(licenses, license => license.Attribute("Link")!.Value == @"Licenses\FFmpegInteropX\SOURCES.txt");
         Assert.Contains(licenses, license => license.Attribute("Link")!.Value == @"Licenses\libass\SOURCES.txt");
+        // Bale's own licence and the notices for every component (Settings › Server › About › Licenses links them).
+        Assert.Contains(licenses, license => license.Attribute("Include")!.Value == @"..\..\LICENSE"
+            && license.Attribute("Link")!.Value == @"Licenses\Bale-LICENSE.txt");
+        Assert.Contains(licenses, license => license.Attribute("Include")!.Value == @"..\..\THIRD_PARTY_NOTICES.md"
+            && license.Attribute("Link")!.Value == @"Licenses\THIRD_PARTY_NOTICES.md");
         Assert.Contains(licenses, license => license.Attribute("Include")!.Value == @"$(BaleLibassDir)\licenses\*.txt"
             && license.Attribute("Link")!.Value == @"Licenses\libass\%(Filename)%(Extension)");
         Assert.All(licenses, license => Assert.DoesNotContain(license.AncestorsAndSelf(), element => element.Attribute("Condition") is not null));

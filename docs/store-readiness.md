@@ -107,7 +107,7 @@ The debug server's `rescap:inputInjectionBrokered` is not in production packages
   version and channel) to the Silo server the user chooses. It also loads images straight from DiceBear (preset
   avatars), TMDB (Requests posters) and YouTube (trailer thumbnails), and opens trailers on YouTube. Keep the policy's
   table in step with any new outside address. Settings › Server › About › Privacy Policy shows the link and a QR code
-  (TvPrivacyPolicyDialog in TvDiagnosticsSettingsPane.kt; `PrivacyPolicy.Url`). Diagnostics are not built; if they are, opt-in uploads to
+  (TvPrivacyPolicyDialog in TvDiagnosticsSettingsPane.kt; `AboutLinks.PrivacyPolicyUrl`). Diagnostics are not built; if they are, opt-in uploads to
   the user's own server only, with the policy updated first.
 - **10.5.4, secure transport.** Server setup tries HTTPS first (Auto order: HTTPS, then HTTP, then HTTP on 8090, as
   silo-android's ServerSetupAddress.kt). Plain HTTP needs the user's explicit consent per exact origin, after a warning
@@ -162,8 +162,9 @@ silo-android's TV app (AGENTS.md); where that differs from Microsoft's guidance,
 - Bale is AGPL-3.0-or-later. Partner Center lets a publisher supply its own licence terms instead of the Store's
   standard application licence; with copyleft components (Bale's AGPL, FFmpeg's LGPL) the owner should decide whether to
   do so, and say where the corresponding source is.
-- To do: the app does not show any of this. Add an About / Legal row in Settings with the version, the licence, the
-  source link and the notices; `THIRD_PARTY_NOTICES.md` itself is not packaged today (only the `Licenses/` texts are).
+- In the app: Settings › Server › About › Licenses names the AGPL and links the source, the licences and the notices
+  (text and QR code, `AboutLinks.SourceUrl`), next to App Version. The package carries Bale's `LICENSE` and
+  `THIRD_PARTY_NOTICES.md` in `Licenses/` beside the components' texts.
 
 ## Owner checklist for submission
 

@@ -4,6 +4,7 @@ using Windows.Storage.Streams;
 using Windows.System;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Media.Imaging;
@@ -11,35 +12,38 @@ using Windows.UI.Xaml.Media.Imaging;
 namespace Bale.Xbox.Controls;
 
 /// <summary>
-/// TvPrivacyPolicyDialog (TvDiagnosticsSettingsPane.kt:421), opened from Settings › Server › About. SettingsConfirmDialog's
-/// focus and key handling with a single action: Done takes focus, Back (on release) or an outside tap dismisses, focus
-/// never leaves.
+/// TvPrivacyPolicyDialog (TvDiagnosticsSettingsPane.kt:421): a title, a hint, a link as a QR code and as text, and Done.
+/// Settings › Server › About opens it for the privacy policy and the licenses. SettingsConfirmDialog's focus and key
+/// handling with a single action: Done takes focus, Back (on release) or an outside tap dismisses, focus never leaves.
 /// </summary>
-public sealed partial class PrivacyPolicyDialog : UserControl
+public sealed partial class LinkQrDialog : UserControl
 {
     private UIElement? _focusRoot;
     private bool _backPressed;
-    private bool _qrLoaded;
+    private string? _qrUrl;
 
-    public PrivacyPolicyDialog()
+    public LinkQrDialog()
     {
         InitializeComponent();
-        AddressText.Text = PrivacyPolicy.Url;
         Unloaded += (_, _) => Hide();
     }
 
     public event Action? Dismissed;
     public bool IsOpen => ModalLayer.Visibility == Visibility.Visible;
 
-    public void Show()
+    public void Show(string title, string message, string url, string qrName)
     {
         if (IsOpen) return;
+        TitleText.Text = title;
+        MessageText.Text = message;
+        AddressText.Text = url;
+        AutomationProperties.SetName(QrImage, qrName);
         _backPressed = false;
         _focusRoot = Window.Current.Content;
         if (_focusRoot is not null) _focusRoot.GettingFocus += OnRootGettingFocus;
         ModalLayer.Visibility = Visibility.Visible;
         IsHitTestVisible = true;
-        LoadQr();
+        LoadQr(url);
         FocusRetry.Until(this, () => !IsOpen || (DoneButton.Focus(FocusState.Programmatic) && DoneButton.FocusState != FocusState.Unfocused));
     }
 
@@ -60,30 +64,31 @@ public sealed partial class PrivacyPolicyDialog : UserControl
         return true;
     }
 
-    private async void LoadQr()
+    private async void LoadQr(string url)
     {
-        if (_qrLoaded) return;
-        _qrLoaded = true;
+        if (_qrUrl == url) return;
+        _qrUrl = url;
+        QrImage.Source = null;
         try
         {
             // The sign-in QR's path: managed PNG bytes, decoded by BitmapImage through UWP, not GDI+.
             using var stream = new InMemoryRandomAccessStream();
             using (var writer = new DataWriter(stream))
             {
-                writer.WriteBytes(PrivacyPolicy.QrPng());
+                writer.WriteBytes(AboutLinks.QrPng(url));
                 await writer.StoreAsync();
                 writer.DetachStream();
             }
             stream.Seek(0);
             var image = new BitmapImage();
             await image.SetSourceAsync(stream);
-            QrImage.Source = image;
+            if (_qrUrl == url) QrImage.Source = image;
         }
         catch (Exception ex)
         {
             // The address below the code still reads; the next open tries again.
-            _qrLoaded = false;
-            Log.Error("Privacy policy QR", ex);
+            if (_qrUrl == url) _qrUrl = null;
+            Log.Error("About link QR", ex);
         }
     }
 
@@ -95,7 +100,7 @@ public sealed partial class PrivacyPolicyDialog : UserControl
         }
         catch (Exception ex)
         {
-            Log.Error("Privacy policy dialog focus", ex);
+            Log.Error("About link dialog focus", ex);
         }
     }
 

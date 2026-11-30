@@ -351,6 +351,10 @@
                 <Button x:Name="PrivacyPolicyButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnPrivacyPolicyClick">
                   <TextBlock Text="Privacy Policy" Style="{StaticResource SkylineSettingsRowTextStyle}" />
                 </Button>
+                <!-- Bale only: the AGPL and the bundled components' licenses, as a link to the source (AboutLinks). -->
+                <Button x:Name="LicensesButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnLicensesClick">
+                  <TextBlock Text="Licenses" Style="{StaticResource SkylineSettingsRowTextStyle}" />
+                </Button>
               </StackPanel>
             </StackPanel>
           </Grid>
@@ -547,6 +551,6 @@
     <controls:SettingsPickerSheet x:Name="OptionSheet" />
     <controls:SettingsConfirmDialog x:Name="ResetPrompt" />
     <controls:SignOutDialog x:Name="SignOutPrompt" />
-    <controls:PrivacyPolicyDialog x:Name="PrivacyPrompt" />
+    <controls:LinkQrDialog x:Name="LinkPrompt" />
   </Grid>
 </Page>

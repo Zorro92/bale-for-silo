@@ -150,7 +150,7 @@ public class SubtitleSettingsWiringTests
         // Back closes a sheet or the dialog before it moves focus; keys and focus stay inside them.
         InOrder(Section(code, "public bool OnBack()", "private void OnPreviewKeyDown("), "SignOutPrompt.Dismiss()", "ResetPrompt.Dismiss()",
             "OptionSheet.IsOpen", "CloseSubtitlePicker();", "BufferingPicker");
-        InOrder(Section(code, "private void OnPreviewKeyDown(", "private void OnPreviewKeyUp("), "ResetPrompt.IsOpen || PrivacyPrompt.IsOpen) return;",
+        InOrder(Section(code, "private void OnPreviewKeyDown(", "private void OnPreviewKeyUp("), "ResetPrompt.IsOpen || LinkPrompt.IsOpen) return;",
             "if (OptionSheet.IsOpen)", "OptionSheet.Move(vertical);");
         InOrder(Section(code, "private void OnGettingFocus(", "private void OnAccountClick("), "OptionSheet.IsOpen", "OptionSheet.FocusTarget");
         Assert.Contains("OptionSheet.Hide();", Section(code, "protected override void OnNavigatedFrom(", "private void OnLoaded("));
