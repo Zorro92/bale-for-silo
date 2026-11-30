@@ -205,6 +205,11 @@ silo-android's TV app (AGENTS.md); where that differs from Microsoft's guidance,
   `_set_target`, `_volume` and `bale_sub_overlay_load_text`; bale_core's frame meters (`bale_core_frames_*`,
   `_delivery_*`, `_trace_*`, only the debug frame delivery uses them). `bale_sub_overlay_load_ass` has no caller at all.
 
+- **Accessibility declaration** (deferred by the owner 2026-11-30): Partner Center's "tested to meet accessibility
+  guidelines" box stays unticked. To earn it later: accessible names on icon-only buttons, posters and player controls;
+  high-contrast support (`AccessibilitySettings.HighContrast`; Skyline colours are fixed today); contrast of text over
+  artwork; the small-text decision above; then a Narrator pass on the console.
+
 ## Not verifiable on Linux
 
 The Windows build (XAML, Native AOT, packaging), the exports of the real Windows DLLs, the marker scan on a real MSIX,
