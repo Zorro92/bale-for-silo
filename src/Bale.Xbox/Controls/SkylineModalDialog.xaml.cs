@@ -237,9 +237,9 @@ public sealed partial class SkylineModalDialog : UserControl
             if (CustomInitialFocus is not null) return;
             var buttons = VisibleButtons();
             if (buttons.Length == 0) return;
-            var step = (Window.Current.CoreWindow.GetKeyState(VirtualKey.Shift) & CoreVirtualKeyStates.Down) != 0 ? -1 : 1;
+            var tabStep = (Window.Current.CoreWindow.GetKeyState(VirtualKey.Shift) & CoreVirtualKeyStates.Down) != 0 ? -1 : 1;
             var index = Array.FindIndex(buttons, button => button.FocusState != FocusState.Unfocused);
-            buttons[Math.Clamp(index + step, 0, buttons.Length - 1)].Focus(FocusState.Keyboard);
+            buttons[Math.Clamp(index + tabStep, 0, buttons.Length - 1)].Focus(FocusState.Keyboard);
         }
     }
 
