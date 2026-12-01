@@ -694,3 +694,10 @@ More (`…`) actions open in `Controls/DetailActionPopover` (`TVActionPopoverMen
 - [ ] **Detail & Request Detail synopsis (D8)**: synopsis is clamped to 3 static lines and skipped by D-pad focus; Up from the hero action row stays on the action row; `DetailHeroFocus` and series first-screen episode alignment still hold.
 - [ ] **Person bio (D8)**: bio is clamped to 7 static lines and skipped by D-pad focus; page opens on filmography filters; Up from filters scrolls to top without focusing bio; Down enters filmography.
 - [ ] **Detail More (`…`) popover (D8)**: pressing More opens the 280 epx side-anchored popover beside the More button with no dark scrim; first action takes focus; Up/Down stop at ends; Left/Right stay trapped; Back closes and returns focus to More; all actions (Show Series Info on episode hero, Favorites, Watched, Season Watched, Go to Season, Go to Series) work as before.
+
+### Stage 6 console check (0.2.877, 2026-12-01)
+
+5cc191a: Detail synopsis static (Up from the hero actions stays put); More opens the side popover with "Add to
+Favorites" focused, Back returns to More; Person bio static; Subtitles › Reset Appearance dialog (Cancel focused, Back
+returns to the row); Privacy Policy QR dialog (Done focused, Back returns to the row); no crash. Not opened on purpose
+(account safety): Sign Out, Remove Server, HTTP warning, Delete profile, the 3-button account dialog — for the owner.
