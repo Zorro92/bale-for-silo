@@ -518,3 +518,12 @@ Reading the result:
   there is one.
 
 No console result yet; record runs here.
+
+### Memory pressure result (0.2.845, 2026-11-30)
+
+Run A: fresh Home 296 MiB → one Detail round trip → 455 MiB, then `mem pressure 512` five times (held 2560 MiB):
+"App memory without it" stayed 456–459 MiB at every step and after 20 s idle, through the platform's
+`usage increased to Medium` (≈2.0 GB) and `usage increased to High` (≈3.0 GB) events and a 60 s hold at High.
+After `mem pressure release`: 453 MiB, level Low. The Home return cost is not a cache the platform gives back
+under pressure; it stays until the process ends. Run B (no return) wasn't needed: nothing moved in run A.
+Next: the non-cached shell experiment.
