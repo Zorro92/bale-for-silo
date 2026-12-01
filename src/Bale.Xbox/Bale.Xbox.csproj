@@ -71,8 +71,8 @@
     <Content Include="..\..\LICENSE" Link="Licenses\Bale-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\THIRD_PARTY_NOTICES.md" Link="Licenses\THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\FFmpegInteropX-LICENSE.txt" Link="Licenses\FFmpegInteropX.txt" CopyToOutputDirectory="PreserveNewest" />
-    <!-- Apache-2.0 4(d): the fork's NOTICE travels with the binary (copied from the pinned fork commit). -->
-    <Content Include="Assets\FFmpegInteropX-NOTICE.txt" Link="Licenses\FFmpegInteropX\NOTICE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Apache-2.0 4(d): the fork's NOTICE travels with the binary; the wrapper package carries it since 2.1.0-bale.91. -->
+    <Content Include="$(PkgFFmpegInteropX_UWP_Lib)\NOTICE" Link="Licenses\FFmpegInteropX\NOTICE.txt" CopyToOutputDirectory="PreserveNewest" />
     <!-- libass, FreeType, FriBidi, HarfBuzz: static in bale_gpu.dll, built by scripts/build-libass-native.ps1. -->
     <Content Include="$(BaleLibassDir)\licenses\*.txt" Link="Licenses\libass\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="$(BaleLibassDir)\SOURCES.txt" Link="Licenses\libass\SOURCES.txt" CopyToOutputDirectory="PreserveNewest" />

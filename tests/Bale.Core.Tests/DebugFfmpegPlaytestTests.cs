@@ -598,7 +598,7 @@ public class DebugFfmpegPlaytestTests
             content.Parent!.Attribute("Condition")!.Value));
         Assert.Contains(licenses, license => license.Attribute("Link")!.Value == @"Licenses\FFmpeg\SOURCES.txt");
         Assert.Contains(licenses, license => license.Attribute("Link")!.Value == @"Licenses\FFmpegInteropX\SOURCES.txt");
-        Assert.Contains(licenses, license => license.Attribute("Include")!.Value == @"Assets\FFmpegInteropX-NOTICE.txt"
+        Assert.Contains(licenses, license => license.Attribute("Include")!.Value == @"$(PkgFFmpegInteropX_UWP_Lib)\NOTICE"
             && license.Attribute("Link")!.Value == @"Licenses\FFmpegInteropX\NOTICE.txt");
         Assert.Contains(licenses, license => license.Attribute("Link")!.Value == @"Licenses\libass\SOURCES.txt");
         // Bale's own licence and the notices for every component (Settings › Server › About › Licenses links them).

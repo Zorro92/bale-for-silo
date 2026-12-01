@@ -916,3 +916,8 @@ Fresh launch, then the same 1080p HEVC title at 10 min (hardware decode), then B
 The artwork estimate is now plausible and `other` is never negative. With hardware decode, the system decoder's
 and Media Foundation's surfaces sit in `other` (about 175 MiB more than at Home). Returning from playback lands
 within 4 MiB of the first Home reading, so the Home rebuild and playback teardown leave nothing behind.
+
+### FFmpeg heap in the split (2026-12-01)
+
+`Memory split` now has `FFmpeg <MiB>` from `av_bale_heap_bytes()` in avutil-61.dll (native FFmpeg 9.1 patch set p2,
+pinned in 4e7efa8): the bytes FFmpeg's av_malloc family holds, out of `other`. It reads n/a on builds without the export.

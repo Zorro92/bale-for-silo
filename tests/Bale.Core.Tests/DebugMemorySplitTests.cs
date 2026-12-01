@@ -13,18 +13,27 @@ public sealed class DebugMemorySplitTests
     [Fact]
     public void CountedComponentsAndTheirResidualAddUp()
     {
-        Assert.Equal("Memory split: total 508 MiB = video 210" + VideoScope + " + Rust 24 (core 3, gpu 9, rav1g 12)"
+        Assert.Equal("Memory split: total 508 MiB = video 210" + VideoScope + " + FFmpeg n/a + Rust 24 (core 3, gpu 9, rav1g 12)"
             + " + .NET 25 + artwork ~40 + other 209" + OtherScope,
             DebugMemorySplit.Describe(508 * MiB, 210 * MiB, 3 * MiB, 9 * MiB, 12 * MiB, 25 * MiB, 40 * MiB));
     }
 
     [Fact]
+    public void FfmpegHeapIsCountedOutOfOther()
+    {
+        Assert.Equal("Memory split: total 508 MiB = video 210" + VideoScope + " + FFmpeg 38 + Rust 24 (core 3, gpu 9, rav1g 12)"
+            + " + .NET 25 + artwork ~40 + other 171" + OtherScope,
+            DebugMemorySplit.Describe(508 * MiB, 210 * MiB, 3 * MiB, 9 * MiB, 12 * MiB, 25 * MiB, 40 * MiB, 38 * MiB));
+        Assert.Contains("FFmpeg <0.1", DebugMemorySplit.Describe(10 * MiB, 0, 0, 0, 0, 0, 0, 1000));
+    }
+
+    [Fact]
     public void MissingCountersStayInOtherAndNeverBecomeZero()
     {
-        Assert.Equal("Memory split: total 508 MiB = video 210" + VideoScope + " + Rust 12 counted (core 3, gpu 9, rav1g n/a)"
+        Assert.Equal("Memory split: total 508 MiB = video 210" + VideoScope + " + FFmpeg n/a + Rust 12 counted (core 3, gpu 9, rav1g n/a)"
             + " + .NET 25 + artwork ~40 + other 221" + OtherScope,
             DebugMemorySplit.Describe(508 * MiB, 210 * MiB, 3 * MiB, 9 * MiB, null, 25 * MiB, 40 * MiB));
-        Assert.Equal("Memory split: total 100 MiB = video n/a" + VideoScope + " + Rust n/a (core n/a, gpu n/a, rav1g n/a)"
+        Assert.Equal("Memory split: total 100 MiB = video n/a" + VideoScope + " + FFmpeg n/a + Rust n/a (core n/a, gpu n/a, rav1g n/a)"
             + " + .NET 25 + artwork n/a + other 75" + OtherScope,
             DebugMemorySplit.Describe(100 * MiB, null, null, null, null, 25 * MiB, null));
         Assert.Contains("other n/a", DebugMemorySplit.Describe(null, 0, 0, 0, 0, 0, 0));
@@ -38,7 +47,7 @@ public sealed class DebugMemorySplitTests
         try
         {
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
-            Assert.Equal("Memory split: total 10.1 MiB = video 2" + VideoScope + " + Rust 0.2 (core 0.1, gpu 0.1, rav1g 0.1)"
+            Assert.Equal("Memory split: total 10.1 MiB = video 2" + VideoScope + " + FFmpeg n/a + Rust 0.2 (core 0.1, gpu 0.1, rav1g 0.1)"
                 + " + .NET 1.1 + artwork ~1.1 + other 5.7" + OtherScope,
                 DebugMemorySplit.Describe(10 * MiB + 60_000, 2 * MiB + 40_000, 64_000, 64_000, 64_000,
                     MiB + 64_000, MiB + 64_000));

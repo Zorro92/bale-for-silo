@@ -69,8 +69,10 @@ internal sealed partial class DebugServer
         var ledger = DebugGpuMemory.Describe(out var videoBytes);
         var coreBytes = DebugRustMemory.CoreBytes();
         var gpuBytes = DebugRustMemory.GpuBytes();
+        var ffmpegBytes = DebugRustMemory.FfmpegBytes();
         builder.Append(DebugMemorySplit.Describe(total, videoBytes, coreBytes, gpuBytes,
-            rav1g: null, managed: (ulong)Math.Max(0, info.TotalCommittedBytes), artwork: UiResidency.EstimatedArtworkBytes)).Append('\n');
+            rav1g: null, managed: (ulong)Math.Max(0, info.TotalCommittedBytes), artwork: UiResidency.EstimatedArtworkBytes,
+            ffmpeg: ffmpegBytes)).Append('\n');
         builder.Append(DebugRustMemory.Describe(coreBytes, gpuBytes, rav1g: null)).Append('\n');
         builder.Append(ledger);
         return ("200 OK", builder.ToString());

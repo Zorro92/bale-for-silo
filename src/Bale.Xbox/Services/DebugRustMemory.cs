@@ -9,6 +9,8 @@ internal static class DebugRustMemory
 {
     internal static ulong? CoreBytes() => Read(bale_core_debug_heap_bytes);
     internal static ulong? GpuBytes() => Read(bale_gpu_debug_heap_bytes);
+    /// <summary>Bytes FFmpeg's av_malloc family holds now (native patch set p2, avutil-61.dll); n/a on older builds.</summary>
+    internal static ulong? FfmpegBytes() => Read(av_bale_heap_bytes);
 
     internal static string Describe(ulong? core, ulong? gpu, ulong? rav1g)
     {
@@ -29,5 +31,7 @@ internal static class DebugRustMemory
     private static extern ulong bale_core_debug_heap_bytes();
     [DllImport("bale_gpu.dll", ExactSpelling = true, CallingConvention = CallingConvention.Cdecl)]
     private static extern ulong bale_gpu_debug_heap_bytes();
+    [DllImport("avutil-61.dll", ExactSpelling = true, CallingConvention = CallingConvention.Cdecl)]
+    private static extern ulong av_bale_heap_bytes();
 }
 #endif
