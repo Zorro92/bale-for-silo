@@ -68,7 +68,7 @@
         <Border x:Name="FocusGlow" Style="{StaticResource SkylineDetailPosterGlowStyle}" />
         <Border x:Name="FocusRing" Style="{StaticResource SkylineDetailPosterRingStyle}" />
       </Grid>
-      <StackPanel x:Name="CaptionBlock" Spacing="{StaticResource SkylineCaptionLineGap}">
+      <StackPanel x:Name="Caption" Spacing="{StaticResource SkylineCaptionLineGap}">
         <Grid>
           <Grid x:Name="CaptionTitleGlow" IsHitTestVisible="False" />
           <TextBlock x:Name="CaptionTitle" Text="{x:Bind Title, Mode=OneWay}" TextAlignment="{x:Bind CaptionAlignment, Mode=OneWay}"
@@ -121,7 +121,7 @@
         <Border x:Name="EpisodeFocusRing" CornerRadius="{StaticResource SkylineDetailCardRadius}" BorderThickness="2" BorderBrush="{StaticResource SkylineCardFocusOutline}"
                 Opacity="0" IsHitTestVisible="False" />
       </Grid>
-      <StackPanel x:Name="CaptionBlock" Style="{StaticResource SkylineDetailEpisodeCaptionStyle}">
+      <StackPanel x:Name="Caption" Style="{StaticResource SkylineDetailEpisodeCaptionStyle}">
         <Grid>
           <Grid x:Name="CaptionTitleGlow" IsHitTestVisible="False" />
           <TextBlock x:Name="CaptionTitle" Text="{x:Bind Caption}" Style="{StaticResource SkylineDetailEpisodeTitleStyle}" />
@@ -158,7 +158,7 @@
         </Grid>
         <Border x:Name="FocusRing" Style="{StaticResource SkylineCalendarFocusRingStyle}" />
       </Grid>
-      <StackPanel x:Name="CaptionBlock" Spacing="{StaticResource SkylineCalendarCaptionLineGap}">
+      <StackPanel x:Name="Caption" Spacing="{StaticResource SkylineCalendarCaptionLineGap}">
         <Grid>
           <Grid x:Name="CaptionTitleGlow" IsHitTestVisible="False" />
           <TextBlock x:Name="CaptionTitle" Text="{x:Bind Title, Mode=OneWay}" Style="{StaticResource SkylineCalendarCardTitleStyle}" />
