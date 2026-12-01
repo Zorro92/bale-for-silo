@@ -1026,3 +1026,17 @@ within 4 MiB of the first Home reading, so the Home rebuild and playback teardow
 pinned in 4e7efa8): the bytes FFmpeg's av_malloc family holds, out of `other`. It reads n/a on builds without the export.
 Console 0.2.855 (2026-12-01), 25 s into playback: 1080p HEVC on the system decoder, FFmpeg 2.8 MiB (467 total);
 4K Dolby Vision HEVC on FFmpeg D3D11 with the console tone map, FFmpeg 67.6 MiB, video 277 MiB (859 total). At Home 0.
+
+### Virtualized Home return, console result (0.2.872, 2026-12-01)
+
+f0f86c9, fresh launch, focus on the fourth row's fifth card, three Detail round trips:
+
+| | Return prepared | Memory 15 s later | Same card |
+|---|---:|---:|---|
+| Return 1 | 281 ms (loaded 144, wait 113, prepare 23) | 276 MiB | yes |
+| Return 2 | 328 ms | 280 MiB | yes |
+| Return 3 | 265 ms | 245 MiB | yes |
+
+Before: 1656–1735 ms with the full rebuild (0.2.849) and ~1000 ms with the cached tree. Home at launch 329 MiB;
+after scrolling every row down and back 360 MiB (after GC); playback 25 s in 497 MiB. Screenshots 0.6 s and 4 s after
+Back show the rows drawn and the focused rail at its remembered offset; moving down builds the next row at once.
