@@ -1,0 +1,37 @@
+<UserControl
+    x:Class="Bale.Xbox.Controls.SkylineModalDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    FontFamily="{StaticResource SkylineFont}" IsTabStop="False" IsHitTestVisible="False">
+  <!-- TVSettingsConfirmationOverlay (TVSettingsComponents.swift:488-583): 62% black scrim, radius 15,
+       24/21 epx padding, content-sized card, 130 epx row-style buttons (160 with three), 8 epx gap. -->
+  <Grid x:Name="ModalLayer" Background="{StaticResource SkylineDialogScrim}" Visibility="Collapsed"
+        PreviewKeyDown="OnPreviewKeyDown" PreviewKeyUp="OnPreviewKeyUp" Tapped="OnBackgroundTapped">
+    <Grid x:Name="DialogCard" Style="{StaticResource SkylineDialogCardStyle}">
+      <!-- SurfaceShadow finds its host and mask by these names. -->
+      <Border x:Name="ShadowHost" IsHitTestVisible="False">
+        <Rectangle x:Name="ShadowMask" Style="{StaticResource SkylineDialogShadowMaskStyle}" />
+      </Border>
+      <Border Style="{StaticResource SkylineDialogSurfaceStyle}" />
+      <StackPanel Style="{StaticResource SkylineDialogContentStyle}">
+        <StackPanel Style="{StaticResource SkylineDialogHeaderStyle}">
+          <TextBlock x:Name="TitleText" Style="{StaticResource SkylineDialogTitleStyle}" />
+          <ScrollViewer x:Name="MessageScroller" Style="{StaticResource SkylineDialogMessageScrollerStyle}" Visibility="Collapsed">
+            <TextBlock x:Name="MessageText" Style="{StaticResource SkylineDialogMessageStyle}" />
+          </ScrollViewer>
+        </StackPanel>
+        <ContentPresenter x:Name="BodyHost" Visibility="Collapsed" HorizontalAlignment="Stretch" />
+        <!-- rail-layout: non-card — TVSettingsConfirmationOverlay horizontal dialog actions, with contained focus. -->
+        <ItemsControl x:Name="Actions" Style="{StaticResource SkylineDialogActionsStyle}" IsTabStop="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="{StaticResource SkylineDialogActionGap}" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <Button x:Name="PrimaryButton" Content="Cancel" Style="{StaticResource SkylineDialogButtonStyle}" Click="OnPrimaryClick" />
+          <Button x:Name="SecondaryButton" Style="{StaticResource SkylineDialogButtonStyle}" Click="OnSecondaryClick" Visibility="Collapsed" />
+          <Button x:Name="DestructiveButton" Style="{StaticResource SkylineDialogDestructiveButtonStyle}" Click="OnDestructiveClick" Visibility="Collapsed" />
+          <Button x:Name="AdditionalDestructiveButton" Style="{StaticResource SkylineDialogDestructiveButtonStyle}" Click="OnAdditionalDestructiveClick" Visibility="Collapsed" />
+        </ItemsControl>
+      </StackPanel>
+    </Grid>
+  </Grid>
+</UserControl>

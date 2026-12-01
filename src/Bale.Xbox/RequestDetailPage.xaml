@@ -24,9 +24,8 @@
             <TextBlock x:Name="FactsText" Style="{StaticResource SkylineRequestSecondaryStyle}" />
             <TextBlock x:Name="GenresText" Style="{StaticResource SkylineRequestSecondaryStyle}" />
           </StackPanel>
-          <Button x:Name="SynopsisButton" Style="{StaticResource SkylineRequestSynopsisStyle}" Click="OnSynopsisClick">
-            <TextBlock x:Name="Synopsis" Style="{StaticResource SkylineRequestDetailSynopsisTextStyle}" />
-          </Button>
+          <!-- TVHeroSynopsis.swift:4-22: static 3-line synopsis, not focusable (D8). -->
+          <TextBlock x:Name="Synopsis" Style="{StaticResource SkylineRequestDetailSynopsisTextStyle}" />
           <TextBlock x:Name="CreditText" Style="{StaticResource SkylineRequestCreditStyle}" />
           <StackPanel x:Name="StatusStrip" Style="{StaticResource SkylineRequestSummaryStyle}" Visibility="Collapsed">
             <StackPanel Style="{StaticResource SkylineRequestSummaryFieldsStyle}">
@@ -96,17 +95,5 @@
       <TextBlock x:Name="ErrorText" Style="{StaticResource SkylineHomeStateTitleStyle}" />
       <Button x:Name="RetryButton" Content="Retry" Style="{StaticResource SkylineHomeErrorActionStyle}" Click="OnRetryClick" />
     </StackPanel>
-    <!-- TvExpandableSynopsis: Back closes the overlay before it can pop this detail entry. -->
-    <Grid x:Name="DialogLayer" Background="{StaticResource SkylineDialogScrim}" Visibility="Collapsed" TabFocusNavigation="Cycle" Tapped="OnDialogTapped">
-      <Border Style="{StaticResource SkylineRequestSynopsisDialogStyle}">
-        <ScrollViewer x:Name="SynopsisScroller" Style="{StaticResource SkylineRequestSynopsisScrollerStyle}">
-          <StackPanel Style="{StaticResource SkylineRequestSynopsisBodyStyle}">
-            <TextBlock x:Name="FullSynopsisTitle" Style="{StaticResource SkylineRequestSynopsisTitleStyle}" />
-            <TextBlock x:Name="FullSynopsisTagline" Style="{StaticResource SkylineRequestTaglineStyle}" />
-            <TextBlock x:Name="FullSynopsis" Style="{StaticResource SkylineRequestFullSynopsisStyle}" />
-          </StackPanel>
-        </ScrollViewer>
-      </Border>
-    </Grid>
   </Grid>
 </Page>

@@ -59,7 +59,7 @@
     </DataTemplate>
   </Page.Resources>
 
-  <Grid x:Name="Root" SizeChanged="OnRootSizeChanged">
+  <Grid x:Name="Root">
     <VisualStateManager.VisualStateGroups>
       <!-- A series page's hero gives up top inset so the pinned first screen holds the whole episode rail
            (TvDetailHero.kt seriesLift, TVDetailLayout.seriesHeroLift; SkylineDetailSeriesHeroInset). -->
@@ -100,11 +100,10 @@
             <Image x:Name="TitleLogo" MaxHeight="80" MaxWidth="325" HorizontalAlignment="Left" VerticalAlignment="Bottom" Stretch="Uniform" Opacity="0" />
           </Grid>
           <StackPanel x:Name="Metadata" Margin="0,7,0,0" Orientation="Horizontal" Spacing="7" Height="18" />
-          <Button x:Name="SynopsisButton" Margin="0,4,0,0" Height="56" Width="540" HorizontalAlignment="Left"
-                  Style="{StaticResource SkylineDetailSynopsisStyle}" Click="OnSynopsisClick">
-            <TextBlock x:Name="Synopsis" FontSize="11.2" LineHeight="15.1" LineStackingStrategy="BlockLineHeight"
-                       TextWrapping="Wrap" MaxLines="3" TextTrimming="WordEllipsis" />
-          </Button>
+          <!-- TVHeroSynopsis.swift:4-22: static 3-line synopsis, not focusable (D8). -->
+          <TextBlock x:Name="Synopsis" Margin="0,4,0,0" Height="56" Width="540" HorizontalAlignment="Left"
+                     FontSize="11.2" LineHeight="15.1" LineStackingStrategy="BlockLineHeight" Foreground="#EBFFFFFF"
+                     TextWrapping="Wrap" MaxLines="3" TextTrimming="WordEllipsis" />
           <TextBlock x:Name="CreditLine" Margin="0,13,0,0" Height="14" FontSize="10.3" FontWeight="Medium" Foreground="#9EFFFFFF" TextTrimming="CharacterEllipsis" />
           <!-- TvDetailHero.kt keeps the quiet readout directly below the fixed credit line. -->
           <StackPanel x:Name="PlaybackSummary" Style="{StaticResource SkylineDetailPlaybackSummaryStyle}" Margin="0,4,0,0">
@@ -319,94 +318,8 @@
       <Button x:Name="RetryButton" Content="Try Again" Style="{StaticResource SkylineButtonStyle}" HorizontalAlignment="Center" Click="OnRetryClick" />
     </StackPanel>
 
-    <!-- These modal surfaces disable only the page beneath them, containing focus without
-         replacing the detail route. Back dismisses first (TvOptionDialog.kt / TvExpandableSynopsis.kt). -->
-    <Grid x:Name="DialogLayer" Visibility="Collapsed" Background="#C7000000" TabFocusNavigation="Cycle" Tapped="OnDialogBackgroundTapped">
-      <Border x:Name="MorePanel" Width="380" Padding="10,14,10,10" Style="{StaticResource SkylineDetailDialogPanelStyle}" Visibility="Collapsed"
-              AutomationProperties.Name="More Actions">
-        <StackPanel>
-          <TextBlock Text="MORE ACTIONS" Margin="10,0,10,6" FontSize="9.5" LineHeight="12" FontWeight="SemiBold" CharacterSpacing="140" Foreground="#99EDEDED" />
-          <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled" IsTabStop="False">
-            <StackPanel x:Name="MoreOptions">
-              <!-- Series page only, while the hero shows an episode: back to the series (TvItemDetailScreen.kt, after Shuffle). -->
-              <Button x:Name="ShowSeriesInfoItem" Style="{StaticResource SkylineDetailMenuRowStyle}" Click="OnShowSeriesInfoClick" GotFocus="OnMoreRowFocus" LostFocus="OnMoreRowBlur" Visibility="Collapsed">
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="28" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                  <FontIcon Glyph="&#xE946;" FontSize="19" HorizontalAlignment="Left" VerticalAlignment="Top" />
-                  <TextBlock Grid.Column="1" Text="Show Series Info" TextWrapping="Wrap" />
-                </Grid>
-              </Button>
-              <Button x:Name="FavoriteItem" Style="{StaticResource SkylineDetailMenuRowStyle}" Click="OnFavoriteClick" GotFocus="OnMoreRowFocus" LostFocus="OnMoreRowBlur">
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="28" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                  <Viewbox Width="19" Height="19" HorizontalAlignment="Left" VerticalAlignment="Top">
-                    <Grid Width="24" Height="24">
-                      <Path x:Name="FavoriteOutline" Stroke="#FFEDEDED" StrokeThickness="2" StrokeLineJoin="Round"
-                            Data="M12,21 L4.6,14 C0,9.8 2.4,3 7.5,3 C9.4,3 11,4 12,5.5 C13,4 14.6,3 16.5,3 C21.6,3 24,9.8 19.4,14 Z" />
-                      <Path x:Name="FavoriteBroken" Stroke="#FFEDEDED" StrokeThickness="2" StrokeLineJoin="Round" Visibility="Collapsed"
-                            Data="M10,3.8 C9.2,3.3 8.4,3 7.5,3 C2.4,3 0,9.8 4.6,14 L12,21 L19.4,14 C24,9.8 21.6,3 16.5,3 C15.6,3 14.8,3.3 14,3.8 M12,3 L10,9 L14,12 L11,16 L12,21" />
-                    </Grid>
-                  </Viewbox>
-                  <TextBlock x:Name="FavoriteLabel" Grid.Column="1" Text="Add to Favorites" TextWrapping="Wrap" />
-                </Grid>
-              </Button>
-              <Button x:Name="WatchedItem" Style="{StaticResource SkylineDetailMenuRowStyle}" Click="OnWatchedClick" GotFocus="OnMoreRowFocus" LostFocus="OnMoreRowBlur">
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="28" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                  <Grid Width="19" Height="19" HorizontalAlignment="Left" VerticalAlignment="Top">
-                    <Grid x:Name="WatchedMarkIcon">
-                      <Ellipse Stroke="#FFEDEDED" StrokeThickness="1.6" />
-                      <Path Stroke="#FFEDEDED" StrokeThickness="1.6" Data="M4.5,9.5 L8,13 L14.5,6.5" />
-                    </Grid>
-                    <Path x:Name="WatchedUnmarkIcon" Stroke="#FFEDEDED" StrokeThickness="1.6" Visibility="Collapsed"
-                          Data="M1,9 L5,13 L7,11 M8,9 L11,12 L18,5 M4,3 L16,16" />
-                  </Grid>
-                  <TextBlock x:Name="WatchedLabel" Grid.Column="1" TextWrapping="Wrap" />
-                </Grid>
-              </Button>
-              <Button x:Name="SeasonWatchedItem" Style="{StaticResource SkylineDetailMenuRowStyle}" Click="OnSeasonWatchedClick" GotFocus="OnMoreRowFocus" LostFocus="OnMoreRowBlur" Visibility="Collapsed">
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="28" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                  <Grid Width="19" Height="19" HorizontalAlignment="Left" VerticalAlignment="Top">
-                    <Grid x:Name="SeasonMarkIcon">
-                      <Ellipse Stroke="#FFEDEDED" StrokeThickness="1.6" />
-                      <Path Stroke="#FFEDEDED" StrokeThickness="1.6" Data="M4.5,9.5 L8,13 L14.5,6.5" />
-                    </Grid>
-                    <Path x:Name="SeasonUnmarkIcon" Stroke="#FFEDEDED" StrokeThickness="1.6" Visibility="Collapsed"
-                          Data="M1,9 L5,13 L7,11 M8,9 L11,12 L18,5 M4,3 L16,16" />
-                  </Grid>
-                  <TextBlock x:Name="SeasonWatchedLabel" Grid.Column="1" TextWrapping="Wrap" />
-                </Grid>
-              </Button>
-              <Button x:Name="SeasonItem" Style="{StaticResource SkylineDetailMenuRowStyle}" Click="OnGoToSeasonClick" Visibility="Collapsed">
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="28" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                  <FontIcon Glyph="&#xE714;" FontSize="19" HorizontalAlignment="Left" VerticalAlignment="Top" />
-                  <TextBlock x:Name="GoToSeasonLabel" Grid.Column="1" TextWrapping="Wrap" />
-                </Grid>
-              </Button>
-              <Button x:Name="SeriesItem" Style="{StaticResource SkylineDetailMenuRowStyle}" Click="OnSeriesClick" Visibility="Collapsed">
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="28" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                  <FontIcon Glyph="&#xE7F4;" FontSize="19" HorizontalAlignment="Left" VerticalAlignment="Top" />
-                  <TextBlock Grid.Column="1" Text="Go to Series" />
-                </Grid>
-              </Button>
-            </StackPanel>
-          </ScrollViewer>
-        </StackPanel>
-      </Border>
-
-      <Border x:Name="SynopsisPanel" Style="{StaticResource SkylineDetailDialogPanelStyle}" Visibility="Collapsed" CornerRadius="22">
-        <ScrollViewer x:Name="SynopsisScroller" VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled" IsTabStop="True" UseSystemFocusVisuals="False">
-          <StackPanel Padding="32,28" Spacing="12">
-            <TextBlock x:Name="FullSynopsisTitle" FontSize="20.6" LineHeight="24.1" FontWeight="Bold" Foreground="#FFFFFFFF" TextWrapping="Wrap" />
-            <TextBlock x:Name="FullSynopsisTagline" FontFamily="Georgia" FontStyle="Italic" FontSize="13.8" LineHeight="18.1" Foreground="#D1FFFFFF" TextWrapping="Wrap" />
-            <TextBlock x:Name="FullSynopsis" FontSize="14.6" LineHeight="21.5" Foreground="#DBFFFFFF" TextWrapping="Wrap" />
-          </StackPanel>
-        </ScrollViewer>
-      </Border>
-    </Grid>
+    <!-- TVActionPopoverMenu (TVActionPopoverMenu.swift:35-503): side-anchored More popover without a dark scrim (D8). -->
+    <controls:DetailActionPopover x:Name="MorePopover" />
     <controls:PlaybackSelectorMenu x:Name="SelectorMenu" IsHitTestVisible="False"
                                    AnchorGap="{StaticResource SkylinePlaybackSelectorGap}" WindowInset="{StaticResource SkylinePlaybackSelectorWindowInset}" />
   </Grid>

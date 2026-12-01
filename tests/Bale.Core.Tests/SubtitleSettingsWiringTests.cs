@@ -54,7 +54,7 @@ public class SubtitleSettingsWiringTests
     [Theory]
     [InlineData("SettingsPage.xaml", "SettingsPage.cs.txt")]
     [InlineData("SettingsPickerSheet.xaml", "SettingsPickerSheet.cs.txt")]
-    [InlineData("SettingsConfirmDialog.xaml", "SettingsConfirmDialog.cs.txt")]
+    [InlineData("SkylineModalDialog.xaml", "SkylineModalDialog.cs.txt")]
     public void EveryResourceAndHandlerTheXamlNamesExists(string xaml, string code)
     {
         var page = XDocument.Parse(Read(xaml));
@@ -184,16 +184,17 @@ public class SubtitleSettingsWiringTests
         var sheetCode = Read("SettingsPickerSheet.cs.txt");
         Assert.Contains("VisualStateManager.GoToState(row, view.Selected ? \"Selected\" : \"Unselected\", false);", sheetCode);
 
-        var dialog = XDocument.Parse(Read("SettingsConfirmDialog.xaml"));
-        Assert.Equal(["CancelButton", "ConfirmButton"], Named(dialog, "Actions").Elements(Ui + "Button").Select(element => (string?)element.Attribute(Xaml + "Name")));
-        Assert.Equal("{StaticResource SkylineDialogDestructiveButtonStyle}", Named(dialog, "ConfirmButton").Attribute("Style")?.Value);
+        var dialog = XDocument.Parse(Read("SkylineModalDialog.xaml"));
+        Assert.Equal(["PrimaryButton", "SecondaryButton", "DestructiveButton", "AdditionalDestructiveButton"],
+            Named(dialog, "Actions").Elements(Ui + "Button").Select(element => (string?)element.Attribute(Xaml + "Name")));
+        Assert.Equal("{StaticResource SkylineDialogDestructiveButtonStyle}", Named(dialog, "DestructiveButton").Attribute("Style")?.Value);
         // SurfaceShadow finds these by name.
         Assert.Equal("Rectangle", Named(dialog, "ShadowMask").Name.LocalName);
         Assert.Equal("ShadowHost", Named(dialog, "ShadowMask").Parent!.Attribute(Xaml + "Name")?.Value);
-        Assert.Contains("CancelButton.Focus(FocusState.Programmatic)", Read("SettingsConfirmDialog.cs.txt"));
+        Assert.Contains("focusTarget.Focus(FocusState.Programmatic)", Read("SkylineModalDialog.cs.txt"));
         var theme = XDocument.Parse(Read("Skyline.xaml"));
         var card = theme.Root!.Elements().Single(element => (string?)element.Attribute(Xaml + "Key") == "SkylineDialogCardStyle");
-        Assert.Equal("470", card.Elements(Ui + "Setter").Single(setter => setter.Attribute("Property")?.Value == "Width").Attribute("Value")?.Value);
+        Assert.DoesNotContain(card.Elements(Ui + "Setter"), setter => setter.Attribute("Property")?.Value == "Width");
     }
 
     [Fact]

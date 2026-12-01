@@ -431,7 +431,7 @@ UWP. Each stage is still verified on the console with before/after screenshots. 
 | **3. MediaCard** | As in the audit, plus: **radius 8→6; three caption gaps (11 / 7 / 8); one caption focus treatment everywhere (dim 45/32 → 100/92 + glow + drop); centred captions for the grid / Detail-poster family (D3)**; caption type per D10. Badges unified. Check the Home re-entry memory as the audit says. | §3E, §3F |
 | **4. MediaGrid** | As in the audit (Person, then Search, then CatalogGrid), plus: **grid row gap 30 everywhere; Person header rhythm 24 / 10 / 14; Watchlist / Favorites column model (D6); pushed-page sides (D4); Library Collections top 130, group header eyebrow + gaps 10 / 22 (D9).** Search gets tvOS's cards and gaps (D5). **Implemented 2026-12-01; console check pending** (below). | §3H, §3A Collections / Personal |
 | **5. MediaRail** | As in the audit, plus header variants **Section 18 / Request 15 + eyebrow** (drop Detail 18.1 and Calendar 18.92 as separate sizes). **Detail Similar / Collections 110×165, gap 22, header 7, padding 6; Cast gap 30, header 7, padding 6; Search People = the Cast rail values; Calendar 130×195, gap 20, padding 12, header gap 10, shelf bottom-align; Request Detail recs 110, gap 16, header 15 / 10; Home header gap 10, row gap 5, header 18.** The Episodes rail top 6 needs `DetailSeriesLayoutTests` updated in the same change. | §3B, §3C, §3D, §3G, §3J |
-| **6. Dialogs + readers** | `SkylineModalDialog` **with tvOS overlay values** (scrim 62%, radius 15, content width, 130 epx row-style buttons, gap 8). `TextReaderModal` **only if D8 keeps the readers.** If D8 follows tvOS, delete them instead (static 3-line synopsis, 7-line bio). | §3K |
+| **6. Dialogs + readers** | `SkylineModalDialog` **with tvOS overlay values** (scrim 62%, radius 15, content width, 130 epx row-style buttons, gap 8). **Implemented 2026-12-01; console check pending** (below). D8 follows tvOS: Synopsis and Bio reader modals removed (static 3-line synopsis, 7-line bio), and Detail's More (`…`) actions open as a side-anchored popover (`Controls/DetailActionPopover`). | §3K |
 | **7. Global margins** | **Implemented.** Apply 48 epx side insets, including pushed catalogs and Requests (D1), and keep the landing offset at 0 (D2). | §3A |
 
 **Stage 3 implemented.** `Themes/MediaCards.xaml` shares compiled templates across Home and library rails,
@@ -672,3 +672,25 @@ Bale currently has no Box Set section. Series retains Episodes, Cast, Collection
 order Cast → Trailers → (Collections/Similar) → Details; series Episodes captions above the bottom safe line;
 Calendar shelves; a 1080p play at 504 MiB; no crash. To check: Detail's "Details" panel background starts ~20 epx
 left of the 48 epx line (its text is on the line) — compare with tvOS's facts table.
+
+### Stage 6 console check (pending)
+
+`Controls/SkylineModalDialog` shares one confirmation/modal shell with tvOS `TVSettingsConfirmationOverlay`
+(`TVSettingsComponents.swift:488-583`) and `TVSettingsPaneRowStyle` (`:249-299`): 62% black scrim (`#9E000000`, `:501`),
+radius 15 (`:560,564`), 24 / 21 epx padding (`:557-558`), content-sized card, 19 epx SemiBold centred title (`:508`),
+12.04 epx message (D10 floor; tvOS 11 epx, `:513`) up to 410 epx wide (`:516`), 130 epx row-style buttons (160 epx with
+three, `:580-582`), 8 epx gap (`:521`), and focused destructive text `#D22F3F` on `siloOnSurface` (`:284,290`).
+`SettingsConfirmDialog` and `RequestDialog` are replaced directly by `SkylineModalDialog`; `SignOutDialog`,
+`ConnectionDialog`, `LinkQrDialog` and `ProfileTextDialog` compose it. `ProfilePinDialog` keeps its full-screen keypad.
+Per D8, Synopsis and Bio reader modals are removed (static non-focusable 3-line synopsis on Detail and Request Detail,
+`TVHeroSynopsis.swift:4-22`; static non-focusable 7-line bio on Person, `PersonDetailView.swift:459-466`), and Detail's
+More (`…`) actions open in `Controls/DetailActionPopover` (`TVActionPopoverMenu.swift:35-503`, `SiloTheme.swift:229-255`:
+280 epx side-anchored popover, 8 epx anchor gap, 24 epx screen inset, radius 11, padding 7, no dark scrim).
+
+- [ ] **Settings › Subtitles › Reset subtitle appearance**: opens `SkylineModalDialog` over the 62% scrim, content-sized card, Cancel focused first, 130 epx row-style buttons with 8 epx gap; focusing Reset turns it light with `#D22F3F` text; Back closes and returns focus to Reset.
+- [ ] **Sign Out** (from profile menu, picker, Settings › Accounts, or Server list): 2-button and 3-button ("Sign Out & Remove Server" on last account) variants render at 130 / 160 epx button widths, Cancel focused first; Back closes and restores focus.
+- [ ] **Server list / HTTP warning / Delete profile** (`ConnectionDialog`) and **Requests long-press** (`ActionDialog`): verify copy, initial focus (Cancel on Remove server / Requests, Connect on HTTP warning, Sign in again on Account), Back dismiss and return focus.
+- [ ] **Settings › Server › About** (`LinkQrDialog`) and **Profile Name / PIN / Rename Server** (`ProfileTextDialog`): verify QR code / text input inside the shared radius-15 card, IME opens and lifts card on text entry, Back dismisses and returns focus.
+- [ ] **Detail & Request Detail synopsis (D8)**: synopsis is clamped to 3 static lines and skipped by D-pad focus; Up from the hero action row stays on the action row; `DetailHeroFocus` and series first-screen episode alignment still hold.
+- [ ] **Person bio (D8)**: bio is clamped to 7 static lines and skipped by D-pad focus; page opens on filmography filters; Up from filters scrolls to top without focusing bio; Down enters filmography.
+- [ ] **Detail More (`…`) popover (D8)**: pressing More opens the 280 epx side-anchored popover beside the More button with no dark scrim; first action takes focus; Up/Down stop at ends; Left/Right stay trapped; Back closes and returns focus to More; all actions (Show Series Info on episode hero, Favorites, Watched, Season Watched, Go to Season, Go to Series) work as before.

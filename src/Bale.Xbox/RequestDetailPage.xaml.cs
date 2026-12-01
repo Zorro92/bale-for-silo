@@ -37,7 +37,6 @@ public sealed partial class RequestDetailPage : Page, IRestoresFocus, IBackHandl
     private bool _submitting;
     private bool _cancelling;
     private bool _following;
-    private bool _backPressed;
     private string _focusArea = "primary";
     private RequestCardView? _lastRecommendation;
     private MaskedArt? _art;
@@ -55,7 +54,6 @@ public sealed partial class RequestDetailPage : Page, IRestoresFocus, IBackHandl
         PageContent.BringIntoViewRequested += (_, args) => args.Handled = true;
         PageContent.GotFocus += OnContentFocus;
         PreviewKeyDown += OnPreviewKeyDown;
-        PreviewKeyUp += OnPreviewKeyUp;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
@@ -169,12 +167,7 @@ public sealed partial class RequestDetailPage : Page, IRestoresFocus, IBackHandl
         RatingText.Text = detail.ContentRating ?? string.Empty;
         RatingChip.Visibility = string.IsNullOrWhiteSpace(detail.ContentRating) ? Visibility.Collapsed : Visibility.Visible;
         Synopsis.Text = detail.Overview ?? string.Empty;
-        SynopsisButton.IsTabStop = !string.IsNullOrWhiteSpace(detail.Overview);
         CreditText.Text = state.Credit ?? string.Empty;
-        FullSynopsisTitle.Text = detail.Title ?? string.Empty;
-        FullSynopsis.Text = detail.Overview ?? string.Empty;
-        FullSynopsisTagline.Text = detail.Tagline ?? string.Empty;
-        FullSynopsisTagline.Visibility = string.IsNullOrWhiteSpace(detail.Tagline) ? Visibility.Collapsed : Visibility.Visible;
         RenderActions();
         var progress = state.ShowsStatus ? state.Progress : null;
         StatusStrip.Visibility = progress is null ? Visibility.Collapsed : Visibility.Visible;
@@ -339,7 +332,6 @@ public sealed partial class RequestDetailPage : Page, IRestoresFocus, IBackHandl
         if (_restoringFocus) return;
         var element = args.OriginalSource as DependencyObject;
         if (Within(element, Recommendations)) _focusArea = "recommendations";
-        else if (Within(element, SynopsisButton)) { _focusArea = "synopsis"; PageScroller.ChangeView(null, 0, null); }
         else if (Within(element, CancelButton)) _focusArea = "cancel";
         else if (Within(element, FollowButton)) _focusArea = "follow";
         else if (Within(element, PrimaryButton)) _focusArea = "primary";
@@ -364,14 +356,6 @@ public sealed partial class RequestDetailPage : Page, IRestoresFocus, IBackHandl
     {
         try
         {
-            if (DialogLayer.Visibility == Visibility.Visible)
-            {
-                if (args.Key is VirtualKey.Escape or VirtualKey.Back or VirtualKey.GamepadB) { _backPressed = true; args.Handled = true; }
-                else if (args.Key is VirtualKey.Left or VirtualKey.Right or VirtualKey.Tab
-                    or VirtualKey.GamepadDPadLeft or VirtualKey.GamepadDPadRight
-                    or VirtualKey.GamepadLeftThumbstickLeft or VirtualKey.GamepadLeftThumbstickRight) args.Handled = true;
-                return;
-            }
             var step = args.Key switch
             {
                 VirtualKey.Up or VirtualKey.GamepadDPadUp or VirtualKey.GamepadLeftThumbstickUp => -1,
@@ -384,7 +368,7 @@ public sealed partial class RequestDetailPage : Page, IRestoresFocus, IBackHandl
             if (Within(args.OriginalSource as DependencyObject, Actions) && (left || right))
             {
                 // Hidden secondary nodes are not endpoints. Rail supplies entry memory; explicitly
-                // traverse only visible pills so Right cannot fall through to a synopsis or poster.
+                // traverse only visible pills so Right cannot fall through to a poster.
                 args.Handled = true;
                 var buttons = new[] { PrimaryButton, CancelButton, FollowButton }.Where(button => button.Visibility == Visibility.Visible).ToArray();
                 var index = Array.FindIndex(buttons, button => button.FocusState != FocusState.Unfocused);
@@ -398,15 +382,7 @@ public sealed partial class RequestDetailPage : Page, IRestoresFocus, IBackHandl
             {
                 if (step < 0) { PrimaryButton.Focus(FocusState.Keyboard); PageScroller.ChangeView(null, 0, null); }
             }
-            else if (Within(args.OriginalSource as DependencyObject, SynopsisButton))
-            {
-                if (step > 0) PrimaryButton.Focus(FocusState.Keyboard);
-            }
-            else if (step < 0)
-            {
-                if (SynopsisButton.IsTabStop) SynopsisButton.Focus(FocusState.Keyboard);
-            }
-            else if (_recommendations.Count > 0)
+            else if (step > 0 && _recommendations.Count > 0)
             {
                 PinRecommendations();
                 var version = _focusVersion;
@@ -416,38 +392,7 @@ public sealed partial class RequestDetailPage : Page, IRestoresFocus, IBackHandl
         catch (Exception ex) { args.Handled = true; Log.Error("Request detail keys", ex); }
     }
 
-    private void OnPreviewKeyUp(object sender, KeyRoutedEventArgs args)
-    {
-        if (DialogLayer.Visibility != Visibility.Visible || args.Key is not (VirtualKey.Escape or VirtualKey.Back or VirtualKey.GamepadB)) return;
-        args.Handled = true;
-        if (_backPressed) CloseSynopsis();
-    }
-
-    private void OnSynopsisClick(object sender, RoutedEventArgs args)
-    {
-        if (_state is null) return;
-        PageScroller.IsEnabled = false;
-        DialogLayer.Visibility = Visibility.Visible;
-        SynopsisScroller.ChangeView(null, 0, null, disableAnimation: true);
-        FocusRetry.Until(this, () => !_active || DialogLayer.Visibility != Visibility.Visible || SynopsisScroller.Focus(FocusState.Programmatic));
-    }
-
-    private bool CloseSynopsis()
-    {
-        if (DialogLayer.Visibility != Visibility.Visible) return false;
-        DialogLayer.Visibility = Visibility.Collapsed;
-        PageScroller.IsEnabled = true;
-        _backPressed = false;
-        FocusRetry.Until(this, () => !_active || SynopsisButton.Focus(FocusState.Programmatic));
-        return true;
-    }
-
-    private void OnDialogTapped(object sender, TappedRoutedEventArgs args)
-    {
-        if (ReferenceEquals(args.OriginalSource, DialogLayer)) { args.Handled = true; CloseSynopsis(); }
-    }
-
-    public bool OnBack() => CloseSynopsis();
+    public bool OnBack() => false;
     private async void OnRetryClick(object sender, RoutedEventArgs args) { _needFocus = true; await LoadAsync(); }
     public void RestoreFocus() { _needFocus = true; FocusTarget(); }
 
@@ -456,7 +401,7 @@ public sealed partial class RequestDetailPage : Page, IRestoresFocus, IBackHandl
         var version = ++_focusVersion;
         FocusRetry.Until(this, () =>
         {
-            if (!_active || version != _focusVersion || DialogLayer.Visibility == Visibility.Visible) return true;
+            if (!_active || version != _focusVersion) return true;
             if (ErrorPanel.Visibility == Visibility.Visible) return RetryButton.Focus(FocusState.Programmatic);
             if (_state is null) return LoadingOwner.Focus(FocusState.Programmatic);
             _restoringFocus = true;
@@ -482,7 +427,6 @@ public sealed partial class RequestDetailPage : Page, IRestoresFocus, IBackHandl
                 {
                     Control target = _focusArea switch
                     {
-                        "synopsis" when SynopsisButton.IsTabStop => SynopsisButton,
                         "cancel" when CancelButton.Visibility == Visibility.Visible => CancelButton,
                         "follow" when FollowButton.Visibility == Visibility.Visible => FollowButton,
                         _ => PrimaryButton,

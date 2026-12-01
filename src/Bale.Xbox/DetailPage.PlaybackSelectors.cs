@@ -177,7 +177,7 @@ public sealed partial class DetailPage
         SelectorMenu.Hide();
         _selectorOpener = null;
         _selectorPlaybackDetail = null;
-        PageScroller.IsEnabled = DialogLayer.Visibility != Visibility.Visible;
+        PageScroller.IsEnabled = !MorePopover.IsOpen;
         if (restoreFocus && opener is not null)
         {
             FocusRetry.Until(Actions, () => !_active || SelectorMenu.IsOpen || FocusAction(opener));

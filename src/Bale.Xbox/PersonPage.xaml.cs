@@ -44,10 +44,8 @@ public sealed partial class PersonPage : Page, IBackHandler, IRestoresFocus
         _filterRail.Pin = false;
         _filterRail.EntryItem = () => _filters.FirstOrDefault(filter => filter.Selected);
         Filters.PreviewKeyDown += OnFiltersPreviewKeyDown;
-        BioButton.PreviewKeyDown += OnBioPreviewKeyDown;
         WorksRetryButton.PreviewKeyDown += OnRetryPreviewKeyDown;
-        PreviewKeyDown += OnDialogPreviewKeyDown;
-        PreviewKeyUp += OnDialogPreviewKeyUp;
+        PreviewKeyDown += OnPagePreviewKeyDown;
         Works.ContainerContentChanging += (_, _) => QueuePagingCheck();
         Works.SizeChanged += (_, _) => QueuePagingCheck();
         // Header focus is anchored explicitly; horizontal chip navigation cannot scroll the page.
@@ -124,13 +122,12 @@ public sealed partial class PersonPage : Page, IBackHandler, IRestoresFocus
         var badges = person.Metadata(DateOnly.FromDateTime(DateTime.Today));
         Metadata.ItemsSource = badges.Select(text => new PersonBadgeView(text)).ToList();
         Metadata.Visibility = badges.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        Bio.Text = FullBio.Text = person.Bio ?? string.Empty;
-        BioButton.Visibility = person.Bio is null ? Visibility.Collapsed : Visibility.Visible;
+        Bio.Text = person.Bio ?? string.Empty;
+        Bio.Visibility = person.Bio is null ? Visibility.Collapsed : Visibility.Visible;
         EmptyBio.Visibility = person.Bio is null ? Visibility.Visible : Visibility.Collapsed;
         Works.Visibility = Visibility.Visible;
         LoadingRing.IsActive = false;
         LoadingRing.Visibility = ErrorPanel.Visibility = Visibility.Collapsed;
-        ResizeDialog();
     }
 
     private async Task LoadFiltersAsync()
@@ -301,23 +298,13 @@ public sealed partial class PersonPage : Page, IBackHandler, IRestoresFocus
         {
             _focusGeneration++;
             e.Handled = true;
-            if (BioButton.Visibility == Visibility.Visible) BioButton.Focus(FocusState.Keyboard);
-            else _works.Scroller?.ChangeView(null, 0, null);
+            _works.Scroller?.ChangeView(null, 0, null);
         }
         else if (IsDown(e.Key))
         {
             e.Handled = true;
             if (_cards.Count > 0) FocusWorkAt(0);
             else if (WorksRetryButton.Visibility == Visibility.Visible) WorksRetryButton.Focus(FocusState.Keyboard);
-        }
-    }
-
-    private void OnBioPreviewKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (IsUp(e.Key) || IsDown(e.Key))
-        {
-            e.Handled = true;
-            if (IsDown(e.Key)) FocusSelectedFilter();
         }
     }
 
@@ -354,85 +341,23 @@ public sealed partial class PersonPage : Page, IBackHandler, IRestoresFocus
         else RestoreFilterFocus();
     }
 
-    private void OnBioClick(object sender, RoutedEventArgs e)
-    {
-        Works.IsEnabled = false;
-        BioDialog.Visibility = Visibility.Visible;
-        BioScroller.ChangeView(null, 0, null, disableAnimation: true);
-        ResizeDialog();
-        FocusRetry.Until(BioDialog, () => !_active || BioDialog.Visibility != Visibility.Visible || BioScroller.Focus(FocusState.Programmatic));
-    }
+    public bool OnBack() => false;
 
-    private void CloseBio()
+    private void OnPagePreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        BioDialog.Visibility = Visibility.Collapsed;
-        Works.IsEnabled = true;
-        FocusRetry.Until(Header, () => !_active || BioButton.Focus(FocusState.Programmatic));
-    }
-
-    public bool OnBack()
-    {
-        if (BioDialog.Visibility != Visibility.Visible) return false;
-        CloseBio();
-        return true;
-    }
-
-    private void OnDialogPreviewKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (BioDialog.Visibility != Visibility.Visible)
+        if (IsUp(e.Key) || IsDown(e.Key) || e.Key is VirtualKey.Left or VirtualKey.Right
+            or VirtualKey.GamepadDPadLeft or VirtualKey.GamepadDPadRight
+            or VirtualKey.GamepadLeftThumbstickLeft or VirtualKey.GamepadLeftThumbstickRight)
         {
-            if (IsUp(e.Key) || IsDown(e.Key) || e.Key is VirtualKey.Left or VirtualKey.Right
-                or VirtualKey.GamepadDPadLeft or VirtualKey.GamepadDPadRight
-                or VirtualKey.GamepadLeftThumbstickLeft or VirtualKey.GamepadLeftThumbstickRight)
-            {
-                // A direction belongs to the viewer, not an earlier deferred return-focus request.
-                _focusGeneration++;
-                _works.CancelFocus();
-            }
-
-            return;
-        }
-
-        if (IsUp(e.Key) || IsDown(e.Key))
-        {
-            BioScroller.ChangeView(null, Math.Clamp(BioScroller.VerticalOffset + (IsDown(e.Key) ? 180 : -180), 0, BioScroller.ScrollableHeight), null);
-            e.Handled = true;
-        }
-        else if (e.Key is VirtualKey.Left or VirtualKey.Right or VirtualKey.GamepadDPadLeft or VirtualKey.GamepadDPadRight
-            or VirtualKey.GamepadLeftThumbstickLeft or VirtualKey.GamepadLeftThumbstickRight or VirtualKey.Enter or VirtualKey.Space or VirtualKey.GamepadA)
-        {
-            e.Handled = true;
-        }
-    }
-
-    private void OnDialogPreviewKeyUp(object sender, KeyRoutedEventArgs e)
-    {
-        if (BioDialog.Visibility == Visibility.Visible && e.Key is VirtualKey.Enter or VirtualKey.Space or VirtualKey.GamepadA)
-        {
-            CloseBio();
-            e.Handled = true;
-        }
-    }
-
-    private void OnBioBackgroundTapped(object sender, TappedRoutedEventArgs e)
-    {
-        if (ReferenceEquals(e.OriginalSource, BioDialog))
-        {
-            CloseBio();
-            e.Handled = true;
+            // A direction belongs to the viewer, not an earlier deferred return-focus request.
+            _focusGeneration++;
+            _works.CancelFocus();
         }
     }
 
     private void OnRootSizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (_entry is not null) SyncCards();
-        ResizeDialog();
-    }
-
-    private void ResizeDialog()
-    {
-        BioDialogPanel.Width = Root.ActualWidth * 0.56;
-        BioDialogPanel.Height = Root.ActualHeight * 0.76;
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)

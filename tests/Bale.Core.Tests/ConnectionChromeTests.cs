@@ -152,18 +152,13 @@ public class ConnectionChromeTests
     }
 
     [Fact]
-    public void ConsentAndRemovalHaveDifferentOfficialSurfaces()
+    public void ConsentAndRemovalUseSharedSkylineModalDialog()
     {
-        // TvServerSetupScreen.kt AlertDialog vs TvOptionDialog.kt's compact vertical choices.
-        Assert.Equal("#FF1C1C1E", Value(Style("SkylineHttpDialogStyle"), "Background"));
-        Assert.Equal("560", Value(Style("SkylineHttpDialogStyle"), "Width"));
-        Assert.Equal("380", Value(Style("SkylineConnectionRemoveDialogStyle"), "Width"));
-        Assert.Equal("10,14,10,10", Value(Style("SkylineConnectionRemoveDialogStyle"), "Padding"));
+        // Stage 6: ConnectionDialog delegates HTTP consent, server removal, account actions and profile deletion to SkylineModalDialog.
         var dialog = Document("ConnectionDialog.xaml").Root!;
-        Assert.Equal("Connect", Attribute(Named(dialog, "HttpConfirm"), "Content"));
-        Assert.Equal("Cancel", Attribute(Named(dialog, "HttpCancel"), "Content"));
-        Assert.Contains(dialog.Descendants(Ui + "TextBlock"), element => (string?)element.Attribute("Text") == "Connect without encryption?");
-        Assert.Equal("Collapsed", Attribute(Named(dialog, "ModalLayer"), "Visibility"));
+        Assert.Equal("SkylineModalDialog", Named(dialog, "Dialog").Name.LocalName);
+        var shared = Document("SkylineModalDialog.xaml").Root!;
+        Assert.Equal("Collapsed", Attribute(Named(shared, "ModalLayer"), "Visibility"));
     }
 
     [Theory]
@@ -172,6 +167,7 @@ public class ConnectionChromeTests
     [InlineData("ChangeAccountPage.xaml")]
     [InlineData("ConnectionDialog.xaml")]
     [InlineData("SignOutDialog.xaml")]
+    [InlineData("SkylineModalDialog.xaml")]
     public void ConnectionPagesReferenceExistingThemeResources(string file)
     {
         var resources = Theme.Root!.Elements().Select(element => (string?)element.Attribute(Xaml + "Key"))

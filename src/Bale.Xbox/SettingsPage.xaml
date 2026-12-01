@@ -238,7 +238,7 @@
          buffering, Show Next Up, Skip Intros, Hardware Decoding, SDR Brightness and the Subtitles sheets), its rows from a
          Bale.Core SettingsPickerModel; then Reset Appearance's confirmation and the dialogs. -->
     <controls:SettingsPickerSheet x:Name="OptionSheet" />
-    <controls:SettingsConfirmDialog x:Name="ResetPrompt" />
+    <controls:SkylineModalDialog x:Name="ResetPrompt" />
     <controls:SignOutDialog x:Name="SignOutPrompt" />
     <controls:LinkQrDialog x:Name="LinkPrompt" />
   </Grid>

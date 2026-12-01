@@ -70,6 +70,6 @@
     <Border x:Name="Toast" Style="{StaticResource SkylineRequestToastStyle}" Visibility="Collapsed" IsHitTestVisible="False">
       <TextBlock x:Name="ToastText" Style="{StaticResource SkylineRequestNoticeStyle}" />
     </Border>
-    <controls:RequestDialog x:Name="ActionDialog" />
+    <controls:SkylineModalDialog x:Name="ActionDialog" />
   </Grid>
 </Page>

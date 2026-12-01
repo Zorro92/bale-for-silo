@@ -45,9 +45,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     private bool _nextUpPlaybackLoading;
     private int _playbackLoadVersion;
     private SeriesDetailEntry? _routeEntry;
-    private string _synopsisOverview = string.Empty;
-    private string? _synopsisTagline;
-    private string _synopsisTitle = string.Empty;
     private Control? _lastFocused;
     private int _episodeLoadVersion;
     private MaskedArt? _art;
@@ -140,14 +137,13 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             }
         };
 
-        SynopsisButton.XYFocusDown = PlayButton;
-        SynopsisButton.GotFocus += (_, _) => ScrollTo(0);
         PageContent.GotFocus += (_, args) => _lastFocused = args.OriginalSource as Control ?? _lastFocused;
 
         // The page moves only by the anchors above, never by a focused element's own bring-into-view.
         PageContent.BringIntoViewRequested += (_, args) => args.Handled = true;
         PageScroller.PreviewKeyDown += OnPagePreviewKeyDown;
-        PreviewKeyDown += OnDialogPreviewKeyDown;
+        MorePopover.ActionSelected += OnMoreActionSelected;
+        MorePopover.Dismissed += () => HideMorePopover(restoreFocus: true);
     }
 
     /// <summary>
@@ -331,7 +327,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         }
 
         // Only a series fixes the slots; a movie's stack follows its synopsis (TvDetailHero.kt).
-        SynopsisButton.Height = detail.IsSeries ? 56 : double.NaN;
+        Synopsis.Height = detail.IsSeries ? 56 : double.NaN;
         CreditLine.Margin = new Thickness(0, detail.IsSeries ? 13 : 6, 0, 0);
         PlaybackSummary.Margin = new Thickness(0, detail.IsSeries ? 4 : 6, 0, 0);
         Actions.Margin = new Thickness(0, detail.IsSeries ? 13 : 19, 0, 0);
@@ -368,17 +364,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         {
             ShowMetadata(detail.ContentRating, episode.HeroFacts, detail.Ratings, episode.HeroTokens);
             Synopsis.Text = string.IsNullOrWhiteSpace(episode.Overview) ? string.Empty : episode.HeroSynopsis;
-        }
-
-        // TvExpandableSynopsis.kt previews the episode name, but the dialog gets its clean full
-        // overview. The series tagline belongs only to Show mode (TvDetailHero.kt).
-        _synopsisOverview = (episode is null ? detail.Overview : episode.Overview) ?? string.Empty;
-        _synopsisTagline = episode is null ? detail.Tagline : null;
-        _synopsisTitle = episode?.Title ?? detail.Subtitle ?? detail.Title;
-        SynopsisButton.IsTabStop = !string.IsNullOrWhiteSpace(_synopsisOverview);
-        foreach (var action in Actions.Items.OfType<Button>())
-        {
-            action.XYFocusUp = SynopsisButton.IsTabStop ? SynopsisButton : null;
         }
     }
 
@@ -561,12 +546,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         // Bookmark outline, filled once it's on the watchlist.
         WatchlistIcon.Fill = flags.InWatchlist ? new SolidColorBrush(WatchlistButton.FocusState == FocusState.Unfocused ? Colors.White : Colors.Black) : null;
         AutomationProperties.SetName(WatchlistButton, flags.InWatchlist ? "Remove from watchlist" : "Add to watchlist");
-        FavoriteLabel.Text = flags.IsFavorite ? "Remove from Favorites" : "Add to Favorites";
-        FavoriteOutline.Visibility = flags.IsFavorite ? Visibility.Collapsed : Visibility.Visible;
-        FavoriteBroken.Visibility = flags.IsFavorite ? Visibility.Visible : Visibility.Collapsed;
-        WatchedLabel.Text = DetailActions.WatchedLabel(_detail?.Type ?? string.Empty, flags.Played);
-        WatchedMarkIcon.Visibility = flags.Played ? Visibility.Collapsed : Visibility.Visible;
-        WatchedUnmarkIcon.Visibility = flags.Played ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private Task TintFromAsync(Uri backdrop)
@@ -1064,62 +1043,69 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         _ => FocusNavigationDirection.None,
     };
 
-    private void OnSynopsisClick(object sender, RoutedEventArgs e)
-    {
-        if (string.IsNullOrWhiteSpace(_synopsisOverview))
-        {
-            return;
-        }
-
-        FullSynopsisTitle.Text = _synopsisTitle;
-        FullSynopsisTagline.Text = _synopsisTagline ?? string.Empty;
-        FullSynopsisTagline.Visibility = string.IsNullOrWhiteSpace(_synopsisTagline) ? Visibility.Collapsed : Visibility.Visible;
-        FullSynopsis.Text = _synopsisOverview;
-        MorePanel.Visibility = Visibility.Collapsed;
-        SynopsisPanel.Visibility = Visibility.Visible;
-        ResizeSynopsisDialog();
-        OpenDialog();
-        SynopsisScroller.ChangeView(null, 0, null, true);
-        FocusRetry.Until(SynopsisScroller, () => SynopsisScroller.Focus(FocusState.Programmatic));
-    }
-
     private void OnMoreClick(object sender, RoutedEventArgs e)
     {
-        if (_detail is not { } detail)
+        if (_detail is not { } detail || MorePopover.IsOpen)
         {
             return;
         }
 
-        ShowFlags(detail.Flags);
         var season = _selectedTab?.Season;
-        // TvItemDetailScreen.kt: the season's watched action shows while the hero shows an episode;
-        // the series overview offers only the whole series, and Show Series Info leads back to it.
-        SeasonWatchedItem.Visibility = detail.IsSeries && !ShowingSeriesOverview && season is { EpisodeCount: > 0, ContentId.Length: > 0 }
-            ? Visibility.Visible : Visibility.Collapsed;
-        ShowSeriesInfoItem.Visibility = detail.IsSeries && !ShowingSeriesOverview ? Visibility.Visible : Visibility.Collapsed;
-        if (season is not null)
-        {
-            SeasonWatchedLabel.Text = $"Mark {season.Title} {(season.Played ? "Unwatched" : "Watched")}";
-            SeasonMarkIcon.Visibility = season.Played ? Visibility.Collapsed : Visibility.Visible;
-            SeasonUnmarkIcon.Visibility = season.Played ? Visibility.Visible : Visibility.Collapsed;
-        }
-
+        var showSeasonWatched = detail.IsSeries && !ShowingSeriesOverview && season is { EpisodeCount: > 0, ContentId.Length: > 0 };
+        var showSeriesInfo = detail.IsSeries && !ShowingSeriesOverview;
         var hasSeries = detail.Type is "episode" or "season" && !string.IsNullOrWhiteSpace(detail.SeriesId);
-        SeriesItem.Visibility = hasSeries ? Visibility.Visible : Visibility.Collapsed;
-        SeasonItem.Visibility = hasSeries && detail.Type == "episode" && detail.SeasonNumber is > 0 ? Visibility.Visible : Visibility.Collapsed;
-        GoToSeasonLabel.Text = $"Go to Season {detail.SeasonNumber}";
-        MorePanel.Visibility = Visibility.Visible;
-        SynopsisPanel.Visibility = Visibility.Collapsed;
-        OpenDialog();
-        // TvOptionDialog.kt focuses the first enabled option.
-        var first = ShowSeriesInfoItem.Visibility == Visibility.Visible ? ShowSeriesInfoItem : FavoriteItem;
-        FocusRetry.Until(first, () => first.Focus(FocusState.Programmatic));
+        var showGoToSeason = hasSeries && detail.Type == "episode" && detail.SeasonNumber is > 0;
+        var state = new Controls.DetailMoreState(
+            ShowSeriesInfo: showSeriesInfo,
+            IsFavorite: detail.Flags.IsFavorite,
+            WatchedLabel: DetailActions.WatchedLabel(detail.Type, detail.Flags.Played),
+            IsWatched: detail.Flags.Played,
+            ShowSeasonWatched: showSeasonWatched,
+            SeasonWatchedLabel: season is null ? string.Empty : $"Mark {season.Title} {(season.Played ? "Unwatched" : "Watched")}",
+            IsSeasonWatched: season?.Played == true,
+            ShowGoToSeason: showGoToSeason,
+            GoToSeasonLabel: $"Go to Season {detail.SeasonNumber}",
+            ShowGoToSeries: hasSeries);
+        _lastFocused = MoreButton;
+        PageScroller.IsEnabled = false;
+        MorePopover.Show(state, MoreButton);
     }
 
-    /// <summary>More > Show Series Info: the hero returns to the series and its suggested episode (TvItemDetailScreen.kt).</summary>
-    private async void OnShowSeriesInfoClick(object sender, RoutedEventArgs e)
+    private void OnMoreActionSelected(Controls.DetailMoreAction action)
     {
-        CloseDialog();
+        HideMorePopover(restoreFocus: action is not (Controls.DetailMoreAction.GoToSeason or Controls.DetailMoreAction.GoToSeries));
+        switch (action)
+        {
+            case Controls.DetailMoreAction.ShowSeriesInfo:
+                _ = ShowSeriesInfoAsync();
+                break;
+            case Controls.DetailMoreAction.ToggleFavorite:
+                _ = ToggleAsync(flags => flags with { IsFavorite = !flags.IsFavorite }, (feed, id, flags) => feed.SetFavoriteAsync(id, flags.IsFavorite));
+                break;
+            case Controls.DetailMoreAction.ToggleWatched:
+                _ = ToggleAsync(flags => flags with { Played = !flags.Played }, (feed, id, flags) => feed.SetPlayedAsync(id, flags.Played), refreshWatched: true);
+                break;
+            case Controls.DetailMoreAction.ToggleSeasonWatched:
+                _ = ToggleSeasonWatchedAsync();
+                break;
+            case Controls.DetailMoreAction.GoToSeason:
+                if (_detail is { SeriesId: { } seasonSeriesId, SeasonNumber: { } season })
+                {
+                    Frame.Navigate(typeof(DetailPage), new SeriesDetailEntry(seasonSeriesId, season, null));
+                }
+                break;
+            case Controls.DetailMoreAction.GoToSeries:
+                if (_detail?.SeriesId is { } seriesId)
+                {
+                    Frame.Navigate(typeof(DetailPage), seriesId);
+                }
+                break;
+        }
+    }
+
+    /// <summary>More > Show Series Info: the hero returns to the series and its suggested episode.</summary>
+    private async Task ShowSeriesInfoAsync()
+    {
         if (_detail is not { IsSeries: true } detail) return;
         _seriesOverview = true;
         try
@@ -1133,23 +1119,14 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         }
     }
 
-    private void OpenDialog()
+    private void HideMorePopover(bool restoreFocus)
     {
-        // TvOptionDialog.kt / TvExpandableSynopsis.kt own a modal focus boundary. Disabling
-        // only the underlying viewport keeps vertical focus searches out of the page rails.
-        _lastFocused = FocusManager.GetFocusedElement() as Control ?? _lastFocused;
-        DialogLayer.Visibility = Visibility.Visible;
-        PageScroller.IsEnabled = false;
-    }
-
-    private void CloseDialog()
-    {
-        var opener = MorePanel.Visibility == Visibility.Visible ? MoreButton : SynopsisButton;
-        DialogLayer.Visibility = Visibility.Collapsed;
-        PageScroller.IsEnabled = true;
-
-        // TvItemDetailScreen.kt / TvExpandableSynopsis.kt return to the dialog's opener.
-        FocusRetry.Until(PageContent, () => !_active || FocusAction(opener));
+        MorePopover.Hide();
+        PageScroller.IsEnabled = !SelectorMenu.IsOpen;
+        if (restoreFocus)
+        {
+            FocusRetry.Until(Actions, () => !_active || MorePopover.IsOpen || FocusAction(MoreButton));
+        }
     }
 
     public bool OnBack()
@@ -1160,137 +1137,17 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             return true;
         }
 
-        if (DialogLayer.Visibility != Visibility.Visible)
-        {
-            return false;
-        }
-
-        CloseDialog();
-        return true;
+        return MorePopover.Dismiss();
     }
 
     public void RestoreFocus() => RestoreSectionFocus();
 
-    private void OnDialogBackgroundTapped(object sender, TappedRoutedEventArgs e)
-    {
-        if (ReferenceEquals(e.OriginalSource, DialogLayer))
-        {
-            CloseDialog();
-            e.Handled = true;
-        }
-    }
-
-    private void OnRootSizeChanged(object sender, SizeChangedEventArgs e) => ResizeSynopsisDialog();
-
-    private void ResizeSynopsisDialog()
-    {
-        // TvExpandableSynopsis.kt uses 62% of the window width and 72% of its height.
-        if (SynopsisPanel is not null)
-        {
-            SynopsisPanel.Width = Root.ActualWidth * 0.62;
-            SynopsisPanel.Height = Root.ActualHeight * 0.72;
-        }
-    }
-
-    private void OnDialogPreviewKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (DialogLayer.Visibility != Visibility.Visible)
-        {
-            return;
-        }
-
-        try
-        {
-            if (e.Key is VirtualKey.Escape or VirtualKey.Back or VirtualKey.GamepadB)
-            {
-                CloseDialog();
-                e.Handled = true;
-                return;
-            }
-
-            var synopsis = SynopsisPanel.Visibility == Visibility.Visible;
-            if (synopsis && e.Key is VirtualKey.Enter or VirtualKey.Space or VirtualKey.GamepadA)
-            {
-                CloseDialog();
-                e.Handled = true;
-                return;
-            }
-
-            var direction = VerticalDirection(e.Key);
-            if (direction != FocusNavigationDirection.None)
-            {
-                if (synopsis)
-                {
-                    var step = direction == FocusNavigationDirection.Up ? -180 : 180;
-                    SynopsisScroller.ChangeView(null, Math.Clamp(SynopsisScroller.VerticalOffset + step, 0, SynopsisScroller.ScrollableHeight), null);
-                }
-                else
-                {
-                    // First/last rows stop; Up/Down never wrap into another column or the page.
-                    var rows = MoreOptions.Children.OfType<Button>().Where(row => row.Visibility == Visibility.Visible).ToList();
-                    var focused = FocusManager.GetFocusedElement();
-                    var edge = direction == FocusNavigationDirection.Up ? rows.FirstOrDefault() : rows.LastOrDefault();
-                    if (!ReferenceEquals(focused, edge))
-                    {
-                        FocusManager.TryMoveFocus(direction);
-                    }
-                }
-
-                e.Handled = true;
-            }
-            else if (e.Key is VirtualKey.Left or VirtualKey.Right or VirtualKey.GamepadDPadLeft or VirtualKey.GamepadDPadRight
-                or VirtualKey.GamepadLeftThumbstickLeft or VirtualKey.GamepadLeftThumbstickRight)
-            {
-                e.Handled = true;
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Detail dialog keys", ex);
-        }
-    }
-
-    private void OnMoreRowFocus(object sender, RoutedEventArgs e) => RecolorMenuIcons(sender as DependencyObject, true);
-
-    private void OnMoreRowBlur(object sender, RoutedEventArgs e) => RecolorMenuIcons(sender as DependencyObject, false);
-
-    private static void RecolorMenuIcons(DependencyObject? node, bool focused)
-    {
-        if (node is null)
-        {
-            return;
-        }
-
-        if (node is Windows.UI.Xaml.Shapes.Shape { Stroke: not null } shape)
-        {
-            shape.Stroke = new SolidColorBrush(focused ? Color.FromArgb(255, 11, 11, 12) : Color.FromArgb(255, 237, 237, 237));
-        }
-
-        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(node); index++)
-        {
-            RecolorMenuIcons(VisualTreeHelper.GetChild(node, index), focused);
-        }
-    }
-
     private async void OnWatchlistClick(object sender, RoutedEventArgs e) =>
         await ToggleAsync(flags => flags with { InWatchlist = !flags.InWatchlist }, (feed, id, flags) => feed.SetWatchlistAsync(id, flags.InWatchlist));
 
-    private async void OnFavoriteClick(object sender, RoutedEventArgs e)
-    {
-        CloseDialog();
-        await ToggleAsync(flags => flags with { IsFavorite = !flags.IsFavorite }, (feed, id, flags) => feed.SetFavoriteAsync(id, flags.IsFavorite));
-    }
-
-    private async void OnWatchedClick(object sender, RoutedEventArgs e)
-    {
-        CloseDialog();
-        await ToggleAsync(flags => flags with { Played = !flags.Played }, (feed, id, flags) => feed.SetPlayedAsync(id, flags.Played), refreshWatched: true);
-    }
-
-    private async void OnSeasonWatchedClick(object sender, RoutedEventArgs e)
+    private async Task ToggleSeasonWatchedAsync()
     {
         var season = _selectedTab?.Season;
-        CloseDialog();
         if (_busy || season is null || season.ContentId.Length == 0 || Session.Client is not { } client)
         {
             return;
@@ -1403,24 +1260,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             // A successful write must not be rolled back just because its subsequent read failed.
             Log.Error("Detail watched refresh", ex);
             ActionStatus.Text = "Updated, but couldn't refresh episodes. Try again.";
-        }
-    }
-
-    private void OnSeriesClick(object sender, RoutedEventArgs e)
-    {
-        CloseDialog();
-        if (_detail?.SeriesId is { } seriesId)
-        {
-            Frame.Navigate(typeof(DetailPage), seriesId);
-        }
-    }
-
-    private void OnGoToSeasonClick(object sender, RoutedEventArgs e)
-    {
-        CloseDialog();
-        if (_detail is { SeriesId: { } seriesId, SeasonNumber: { } season })
-        {
-            Frame.Navigate(typeof(DetailPage), new SeriesDetailEntry(seriesId, season, null));
         }
     }
 

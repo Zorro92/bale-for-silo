@@ -36,9 +36,8 @@
               <ItemsControl x:Name="Metadata" ItemTemplate="{StaticResource PersonBadgeTemplate}" IsTabStop="False">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="{StaticResource SkylinePersonBadgeGap}" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               </ItemsControl>
-              <Button x:Name="BioButton" Style="{StaticResource SkylinePersonBioButtonStyle}" Click="OnBioClick" GotFocus="OnHeaderFocus" Visibility="Collapsed" AutomationProperties.Name="Biography">
-                <TextBlock x:Name="Bio" Style="{StaticResource SkylinePersonBioStyle}" />
-              </Button>
+              <!-- PersonDetailView.swift:459-466: static 7-line biography, not focusable (D8). -->
+              <TextBlock x:Name="Bio" Style="{StaticResource SkylinePersonBioStyle}" Visibility="Collapsed" />
               <TextBlock x:Name="EmptyBio" Text="No biography or personal details are available yet." Style="{StaticResource SkylinePersonEmptyBioStyle}" Visibility="Collapsed" />
             </StackPanel>
           </Grid>
@@ -69,14 +68,5 @@
       <TextBlock Text="Couldn't load this person. Try again." Style="{StaticResource SkylinePersonStatusStyle}" />
       <Button x:Name="RetryButton" Content="Try Again" Style="{StaticResource SkylineButtonStyle}" HorizontalAlignment="Center" Click="OnRetryClick" />
     </StackPanel>
-
-    <!-- The biography expands into a modal, not inline. Back/Select dismiss; Up/Down scroll by 180dp. -->
-    <Grid x:Name="BioDialog" Background="{StaticResource SkylinePersonDialogScrim}" Visibility="Collapsed" TabFocusNavigation="Cycle" Tapped="OnBioBackgroundTapped">
-      <Border x:Name="BioDialogPanel" Style="{StaticResource SkylineDetailDialogPanelStyle}">
-        <ScrollViewer x:Name="BioScroller" IsTabStop="True" UseSystemFocusVisuals="False" VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled">
-          <TextBlock x:Name="FullBio" Margin="{StaticResource SkylinePersonBioDialogPadding}" Style="{StaticResource SkylinePersonBioDialogTextStyle}" />
-        </ScrollViewer>
-      </Border>
-    </Grid>
   </Grid>
 </Page>

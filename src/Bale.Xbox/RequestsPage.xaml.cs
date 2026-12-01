@@ -313,7 +313,7 @@ public sealed partial class RequestsPage : Page, IRestoresFocus, IBackHandler
         if (_actionStage == ActionStage.None) return;
         _actionTarget = card;
         ActionDialog.Show(card.Item.Title, card.Item.Progress!.LongLabel,
-            _actionStage == ActionStage.Cancel ? "Cancel Request" : RequestPresentation.RemoveConfirm);
+            _actionStage == ActionStage.Cancel ? "Cancel Request" : RequestPresentation.RemoveConfirm, "Close");
     }
 
     private void OnActionConfirmed()

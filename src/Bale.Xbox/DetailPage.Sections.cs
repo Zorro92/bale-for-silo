@@ -151,13 +151,9 @@ public sealed partial class DetailPage
     {
         _focusGeneration++;
         var stops = new List<(DependencyObject Region, Func<bool> Focus)>();
-        if (SynopsisButton.IsTabStop)
-        {
-            stops.Add((SynopsisButton, () => SynopsisButton.Focus(FocusState.Keyboard)));
-        }
 
         // TVDetailActions.swift (Apple 067e6cee; owner, 2026-11-18, not Android's selectorFocus): entering the hero
-        // row from a season pill, a rail or the synopsis lands on the action last focused there, else Play.
+        // row from a season pill or a rail lands on the action last focused there, else Play.
         stops.Add((Actions, () => FocusAction(HeroEntry(), FocusState.Keyboard)));
         if (EpisodesSection.Visibility == Visibility.Visible)
         {
@@ -376,6 +372,7 @@ public sealed partial class DetailPage
         _pageWork.Cancel();
         _logoGrace.Stop();
         HideSelectorMenu(restoreFocus: false);
+        HideMorePopover(restoreFocus: false);
         _playbackLoadVersion++;
         _episodeLoadVersion++;
         _sectionLoad?.Cancel();

@@ -2,26 +2,17 @@
     x:Class="Bale.Xbox.Controls.LinkQrDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Bale.Xbox.Controls"
     FontFamily="{StaticResource SkylineFont}" IsTabStop="False" IsHitTestVisible="False">
-  <!-- TvDiagnosticsSettingsPane.kt TvPrivacyPolicyDialog: a 380dp centred card with the title, the scan hint, a 160dp
-       QR code, the address and Done, which takes focus. Back or an outside tap closes it. Settings' Licenses row reuses it. -->
-  <Grid x:Name="ModalLayer" Background="{StaticResource SkylineDialogScrim}" Visibility="Collapsed"
-        PreviewKeyDown="OnPreviewKeyDown" PreviewKeyUp="OnPreviewKeyUp" Tapped="OnBackgroundTapped">
-    <Grid Style="{StaticResource SkylineLinkQrCardStyle}">
-      <!-- SurfaceShadow finds its host and mask by these names. -->
-      <Border x:Name="ShadowHost" IsHitTestVisible="False">
-        <Rectangle x:Name="ShadowMask" Style="{StaticResource SkylineDialogShadowMaskStyle}" />
-      </Border>
-      <Border Style="{StaticResource SkylineDialogSurfaceStyle}" />
-      <StackPanel Style="{StaticResource SkylineLinkQrContentStyle}">
-        <TextBlock x:Name="TitleText" HorizontalAlignment="Center" Style="{StaticResource SkylineDialogTitleStyle}" />
-        <TextBlock x:Name="MessageText" TextAlignment="Center" Style="{StaticResource SkylineDialogMessageStyle}" />
+  <!-- Privacy policy / licenses QR dialog over the shared SkylineModalDialog frame. -->
+  <controls:SkylineModalDialog x:Name="Dialog">
+    <controls:SkylineModalDialog.BodyContent>
+      <StackPanel Spacing="10" HorizontalAlignment="Center">
         <Border Style="{StaticResource SkylineLinkQrFrameStyle}">
           <Image x:Name="QrImage" Style="{StaticResource SkylineLinkQrImageStyle}" />
         </Border>
         <TextBlock x:Name="AddressText" Style="{StaticResource SkylineLinkQrAddressStyle}" />
-        <Button x:Name="DoneButton" Content="Done" Style="{StaticResource SkylineLinkQrDoneButtonStyle}" Click="OnDoneClick" />
       </StackPanel>
-    </Grid>
-  </Grid>
+    </controls:SkylineModalDialog.BodyContent>
+  </controls:SkylineModalDialog>
 </UserControl>

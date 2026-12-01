@@ -1,0 +1,298 @@
+using Bale.Xbox.Services;
+using Windows.System;
+using Windows.UI.Core;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Automation;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Input;
+using Windows.UI.Xaml.Media;
+
+namespace Bale.Xbox.Controls;
+
+public enum SkylineModalDialogAction
+{
+    Primary,
+    Secondary,
+    Destructive,
+    AdditionalDestructive,
+}
+
+/// <summary>
+/// Shared modal dialog matching tvOS TVSettingsConfirmationOverlay (TVSettingsComponents.swift:488-583):
+/// 62% black scrim, 15 epx radius, 24/21 epx padding, content-sized card, 130 epx row-style buttons
+/// (160 epx when three actions show), 8 epx gap, modal focus boundary, Back-on-release and outside-tap dismiss.
+/// </summary>
+public sealed partial class SkylineModalDialog : UserControl
+{
+    /// <summary>TVSettingsComponents.swift:580-582: 260 pt (130 epx) for 1-2 buttons, 320 pt (160 epx) for 3+.</summary>
+    public const double DefaultButtonWidth = 130;
+    public const double ThreeButtonWidth = 160;
+
+    public static readonly DependencyProperty BodyContentProperty = DependencyProperty.Register(
+        nameof(BodyContent), typeof(object), typeof(SkylineModalDialog), new PropertyMetadata(null, OnBodyContentChanged));
+
+    private readonly Rail _actions;
+    private UIElement? _focusRoot;
+    private bool _backPressed;
+    private bool _primaryDismisses = true;
+    private bool _secondaryDismisses;
+    private Control? _initialFocusButton;
+
+    public SkylineModalDialog()
+    {
+        InitializeComponent();
+        _actions = Rail.Attach(Actions);
+        _actions.Pin = false;
+        Unloaded += (_, _) => Hide();
+    }
+
+    public object? BodyContent
+    {
+        get => GetValue(BodyContentProperty);
+        set => SetValue(BodyContentProperty, value);
+    }
+
+    /// <summary>Optional custom focus target inside <see cref="BodyContent"/> (e.g. a text field).</summary>
+    public Control? CustomInitialFocus { get; set; }
+
+    /// <summary>When true, VirtualKey.Back stays with the body control (e.g. text editing) and only Escape/GamepadB dismiss.</summary>
+    public bool AllowBackspaceInBody { get; set; }
+
+    /// <summary>Padding applied to the scrim layer (e.g. to lift the card above the on-screen keyboard).</summary>
+    public Thickness ScrimPadding
+    {
+        get => ModalLayer.Padding;
+        set => ModalLayer.Padding = value;
+    }
+
+    public bool SecondaryActionEnabled
+    {
+        get => SecondaryButton.IsEnabled;
+        set => SecondaryButton.IsEnabled = value;
+    }
+
+    public bool IsOpen => ModalLayer.Visibility == Visibility.Visible;
+
+    public event Action? PrimaryClicked;
+    public event Action? SecondaryClicked;
+    public event Action? DestructiveClicked;
+    public event Action? AdditionalDestructiveClicked;
+    /// <summary>Alias for <see cref="DestructiveClicked"/> for single-confirm dialogs.</summary>
+    public event Action? Confirmed;
+    public event Action? Dismissed;
+
+    /// <summary>Standard confirmation: Cancel/Close (default, focused) and an optional destructive confirm button.</summary>
+    public void Show(string title, string? message, string? confirmLabel = null, string cancelLabel = "Cancel") =>
+        ShowModal(
+            title: title,
+            message: message,
+            primaryLabel: cancelLabel,
+            destructiveLabel: confirmLabel,
+            initialFocus: SkylineModalDialogAction.Primary,
+            primaryDismisses: true);
+
+    public void ShowModal(
+        string title,
+        string? message = null,
+        string primaryLabel = "Cancel",
+        string? secondaryLabel = null,
+        string? destructiveLabel = null,
+        string? additionalDestructiveLabel = null,
+        SkylineModalDialogAction initialFocus = SkylineModalDialogAction.Primary,
+        bool primaryDismisses = true,
+        bool secondaryDismisses = false,
+        string? automationName = null)
+    {
+        Hide();
+        TitleText.Text = title;
+        MessageText.Text = message ?? string.Empty;
+        MessageScroller.Visibility = string.IsNullOrWhiteSpace(message) ? Visibility.Collapsed : Visibility.Visible;
+        MessageScroller.ChangeView(null, 0, null, disableAnimation: true);
+
+        _primaryDismisses = primaryDismisses;
+        _secondaryDismisses = secondaryDismisses;
+
+        PrimaryButton.Content = primaryLabel;
+        PrimaryButton.Visibility = Visibility.Visible;
+
+        SecondaryButton.Content = secondaryLabel ?? string.Empty;
+        SecondaryButton.Visibility = string.IsNullOrEmpty(secondaryLabel) ? Visibility.Collapsed : Visibility.Visible;
+
+        DestructiveButton.Content = destructiveLabel ?? string.Empty;
+        DestructiveButton.Visibility = string.IsNullOrEmpty(destructiveLabel) ? Visibility.Collapsed : Visibility.Visible;
+
+        AdditionalDestructiveButton.Content = additionalDestructiveLabel ?? string.Empty;
+        AdditionalDestructiveButton.Visibility = string.IsNullOrEmpty(additionalDestructiveLabel) ? Visibility.Collapsed : Visibility.Visible;
+
+        var visibleButtons = VisibleButtons();
+        var buttonWidth = visibleButtons.Length >= 3 ? ThreeButtonWidth : DefaultButtonWidth;
+        foreach (var button in visibleButtons) button.Width = buttonWidth;
+
+        AutomationProperties.SetName(DialogCard, automationName ?? title);
+
+        var requestedButton = ButtonFor(initialFocus);
+        _initialFocusButton = requestedButton.Visibility == Visibility.Visible ? requestedButton : PrimaryButton;
+        _actions.Remembered = _initialFocusButton;
+
+        _backPressed = false;
+        _focusRoot = Window.Current.Content;
+        if (_focusRoot is not null) _focusRoot.GettingFocus += OnRootGettingFocus;
+        ModalLayer.Visibility = Visibility.Visible;
+        IsHitTestVisible = true;
+
+        var focusTarget = CustomInitialFocus ?? _initialFocusButton;
+        FocusRetry.Until(this, () => !IsOpen || (focusTarget.Focus(FocusState.Programmatic) && focusTarget.FocusState != FocusState.Unfocused));
+    }
+
+    public void Hide()
+    {
+        ModalLayer.Visibility = Visibility.Collapsed;
+        IsHitTestVisible = false;
+        _backPressed = false;
+        if (_focusRoot is not null) _focusRoot.GettingFocus -= OnRootGettingFocus;
+        _focusRoot = null;
+    }
+
+    public bool Dismiss()
+    {
+        if (!IsOpen) return false;
+        Hide();
+        Dismissed?.Invoke();
+        return true;
+    }
+
+    public void FocusActions() => _actions.Focus(FocusState.Keyboard);
+
+    private static void OnBodyContentChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
+    {
+        if (sender is not SkylineModalDialog dialog) return;
+        dialog.BodyHost.Content = args.NewValue;
+        dialog.BodyHost.Visibility = args.NewValue is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private Button ButtonFor(SkylineModalDialogAction action) => action switch
+    {
+        SkylineModalDialogAction.Secondary => SecondaryButton,
+        SkylineModalDialogAction.Destructive => DestructiveButton,
+        SkylineModalDialogAction.AdditionalDestructive => AdditionalDestructiveButton,
+        _ => PrimaryButton,
+    };
+
+    private Button[] VisibleButtons() =>
+    [
+        .. new[] { PrimaryButton, SecondaryButton, DestructiveButton, AdditionalDestructiveButton }
+            .Where(button => button.Visibility == Visibility.Visible)
+    ];
+
+    private Control FocusFallback() => CustomInitialFocus ?? _initialFocusButton ?? PrimaryButton;
+
+    private bool IsBackKey(VirtualKey key) => AllowBackspaceInBody
+        ? key is VirtualKey.Escape or VirtualKey.GamepadB
+        : key is VirtualKey.Escape or VirtualKey.Back or VirtualKey.GamepadB;
+
+    private void OnRootGettingFocus(UIElement sender, GettingFocusEventArgs args)
+    {
+        try
+        {
+            if (IsOpen && !IsWithin(args.NewFocusedElement) && !args.TrySetNewFocusedElement(FocusFallback()))
+            {
+                args.Cancel = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Modal dialog focus", ex);
+        }
+    }
+
+    private bool IsWithin(DependencyObject? element)
+    {
+        for (var node = element; node is not null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (ReferenceEquals(node, this)) return true;
+        }
+        return false;
+    }
+
+    private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs args)
+    {
+        if (IsBackKey(args.Key))
+        {
+            // Wait for key release so a held Back cannot dismiss this dialog and also leave the page.
+            _backPressed = true;
+            args.Handled = true;
+        }
+        else if (SettingsInput.VerticalStep(args.Key) is var step && step != 0)
+        {
+            args.Handled = true;
+            if (CustomInitialFocus is { } custom)
+            {
+                if (step < 0) custom.Focus(FocusState.Keyboard);
+                else _actions.Focus(FocusState.Keyboard);
+            }
+        }
+        else if (args.Key == VirtualKey.Tab)
+        {
+            args.Handled = true;
+            if (CustomInitialFocus is not null) return;
+            var buttons = VisibleButtons();
+            if (buttons.Length == 0) return;
+            var step = (Window.Current.CoreWindow.GetKeyState(VirtualKey.Shift) & CoreVirtualKeyStates.Down) != 0 ? -1 : 1;
+            var index = Array.FindIndex(buttons, button => button.FocusState != FocusState.Unfocused);
+            buttons[Math.Clamp(index + step, 0, buttons.Length - 1)].Focus(FocusState.Keyboard);
+        }
+    }
+
+    private void OnPreviewKeyUp(object sender, KeyRoutedEventArgs args)
+    {
+        if (!IsBackKey(args.Key)) return;
+        args.Handled = true;
+        if (_backPressed) Dismiss();
+    }
+
+    private void OnBackgroundTapped(object sender, TappedRoutedEventArgs args)
+    {
+        if (!ReferenceEquals(args.OriginalSource, ModalLayer)) return;
+        args.Handled = true;
+        Dismiss();
+    }
+
+    private void OnPrimaryClick(object sender, RoutedEventArgs args)
+    {
+        if (!IsOpen) return;
+        if (_primaryDismisses)
+        {
+            Dismiss();
+            return;
+        }
+        Hide();
+        PrimaryClicked?.Invoke();
+    }
+
+    private void OnSecondaryClick(object sender, RoutedEventArgs args)
+    {
+        if (!IsOpen || SecondaryButton.Visibility != Visibility.Visible) return;
+        if (_secondaryDismisses)
+        {
+            Dismiss();
+            return;
+        }
+        Hide();
+        SecondaryClicked?.Invoke();
+    }
+
+    private void OnDestructiveClick(object sender, RoutedEventArgs args)
+    {
+        if (!IsOpen || DestructiveButton.Visibility != Visibility.Visible) return;
+        Hide();
+        DestructiveClicked?.Invoke();
+        Confirmed?.Invoke();
+    }
+
+    private void OnAdditionalDestructiveClick(object sender, RoutedEventArgs args)
+    {
+        if (!IsOpen || AdditionalDestructiveButton.Visibility != Visibility.Visible) return;
+        Hide();
+        AdditionalDestructiveClicked?.Invoke();
+    }
+}
