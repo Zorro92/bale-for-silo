@@ -104,13 +104,7 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
     {
         if (_mask is null || UiResidency.IsSuppressed) return;
         var size = GradientBitmap.PixelSize(_host);
-        if (_maskSize == size) return;
-        if (_maskLoading is not null)
-        {
-            _maskLoading.Cancel();
-            return;
-        }
-        if (size.Width == 0 || size.Height == 0) return;
+        if (_maskSize == size || _maskLoading is not null || size.Width == 0 || size.Height == 0) return;
         _maskSize = size;
         var pending = _maskLoading = new();
         _ = LoadMaskAsync(size, pending);

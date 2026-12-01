@@ -66,6 +66,8 @@ internal sealed partial class DitheredGradient : IUiResource, IDisposable
         Restore();
     }
 
+    internal bool HasSurface => _current is not null;
+
     public UiResourceCounts Registration => new(Surfaces: 1);
     public UiResourceCounts Resident => new(Surfaces: (_current is null ? 0 : 1) + (_outgoing is null ? 0 : 1));
 
@@ -223,15 +225,10 @@ internal sealed partial class DitheredGradient : IUiResource, IDisposable
         _xamlRoot = null;
     }
 
-    private void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => OnGeometryChanged();
-    private void OnSizeChanged(object sender, SizeChangedEventArgs args) => OnGeometryChanged();
-
-    private void OnGeometryChanged()
-    {
-        var size = GradientBitmap.PixelSize(_host);
-        if ((_started.Width, _started.Height) != size) _pending?.Cancel();
-        Restore();
-    }
+    // An in-flight decode checks the latest size before presenting. If geometry changes
+    // away and back before it is ready, its original bitmap can still be used.
+    private void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => Restore();
+    private void OnSizeChanged(object sender, SizeChangedEventArgs args) => Restore();
 
     public void Dispose()
     {

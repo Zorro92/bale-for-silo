@@ -213,7 +213,7 @@ internal static partial class AmbientTint
         {
             if (_hasRequest && _tint == tint) return;
             _tint = tint;
-            var snap = !_hasTint;
+            var snap = !_hasTint || _bitmap.HasSurface;
             var first = !_hasRequest;
             _hasRequest = true;
             _fallback.IsVisible = tint.HasValue || _baseWash is null;
@@ -232,6 +232,7 @@ internal static partial class AmbientTint
                 stops.Add(new GradientBitmap.Stop(stop.Offset, color));
                 if (snap)
                 {
+                    stop.StopAnimation(nameof(CompositionColorGradientStop.Color));
                     stop.Color = color;
                     continue;
                 }
