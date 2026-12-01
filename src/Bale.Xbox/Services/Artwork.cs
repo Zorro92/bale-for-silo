@@ -62,6 +62,9 @@ internal static class Artwork
         }
 
         var resource = new BitmapResource(image, uri, priority, owner: owner, fitHeight: width is not null ? height : null);
+#if DEBUG_SERVER
+        resource.ObserveDecode();
+#endif
         Images.Add(image, resource);
         UiResidency.Register(resource);
         owner?.Register(resource);
@@ -73,13 +76,21 @@ internal static class Artwork
 
     // Also include package/XAML brushes (avatars, backgrounds) without reading XAML resources
     // from code, which is unsafe under Native AOT. Stream artwork was registered by Load.
-    internal static IUiResource? Track(BitmapImage image)
+    internal static IUiResource? Track(BitmapImage image, FrameworkElement? host)
     {
-        if (Images.TryGetValue(image, out var resource)) return resource;
-        if (image.UriSource is not { } uri) return null;
-        resource = new BitmapResource(image, uri, priority: false, direct: true);
-        Images.Add(image, resource);
-        UiResidency.Register(resource);
+        if (!Images.TryGetValue(image, out var resource))
+        {
+            if (image.UriSource is not { } uri) return null;
+            resource = new BitmapResource(image, uri, priority: false, direct: true);
+#if DEBUG_SERVER
+            resource.ObserveDecode();
+#endif
+            Images.Add(image, resource);
+            UiResidency.Register(resource);
+        }
+#if DEBUG_SERVER
+        if (host is not null) resource.ObserveHost(host);
+#endif
         return resource;
     }
 
@@ -106,14 +117,64 @@ internal static class Artwork
         public UiResourceCounts Registration => new(Images: 1);
         public UiResourceCounts Resident => new(Images: _resident ? 1 : 0);
 #if DEBUG_SERVER
-        // A requested but unfinished decode has zero pixel size; release is zero even if XAML keeps old dimensions.
-        public long EstimatedDecodedBytes => _resident ? DebugArtworkMemory.Pixels(image.PixelWidth, image.PixelHeight) : 0;
+        // Never infer decoded residency from source dimensions. A package image discovered after
+        // ImageOpened is conservatively omitted until an observed decode; model art is observed before loading.
+        private bool _decoded;
+        private readonly List<WeakReference<FrameworkElement>> _hosts = new();
+
+        internal void ObserveDecode()
+        {
+            // A native bitmap event must not root its managed recipe (and then the bitmap) in a COM cycle.
+            var weak = new WeakReference<BitmapResource>(this);
+            image.ImageOpened += (_, _) =>
+            {
+                if (weak.TryGetTarget(out var resource)) resource._decoded = resource._resident && !UiResidency.IsSuppressed;
+                UiResidency.ArtworkChanged();
+            };
+            image.ImageFailed += (_, _) =>
+            {
+                if (weak.TryGetTarget(out var resource)) resource._decoded = false;
+                UiResidency.ArtworkChanged();
+            };
+        }
+
+        internal void ObserveHost(FrameworkElement host)
+        {
+            _hosts.RemoveAll(reference => !reference.TryGetTarget(out _));
+            if (!_hosts.Any(reference => reference.TryGetTarget(out var target) && ReferenceEquals(target, host)))
+                _hosts.Add(new(host));
+        }
+
+        public long EstimatedDecodedBytes
+        {
+            get
+            {
+                if (!_resident || !_decoded) return 0;
+                var logical = image.DecodePixelType == DecodePixelType.Logical;
+                var scale = Windows.Graphics.Display.DisplayInformation.GetForCurrentView().RawPixelsPerViewPixel;
+                long Estimate(double width, double height, double rasterScale) => DebugArtworkMemory.BitmapBytes(_decoded,
+                    image.PixelWidth, image.PixelHeight, image.DecodePixelWidth, image.DecodePixelHeight, logical, rasterScale, width, height);
+                long bytes = 0;
+                var hasHost = false;
+                foreach (var reference in _hosts)
+                    if (reference.TryGetTarget(out var host))
+                    {
+                        hasHost = true;
+                        bytes = Math.Max(bytes, Estimate(host.ActualWidth, host.ActualHeight, host.XamlRoot?.RasterizationScale ?? scale));
+                    }
+                // Explicitly sized bitmaps can decode before realization. Once realized prefer the XAML scale.
+                return hasHost ? bytes : Estimate(0, 0, scale); // one backing even when elements share a source
+            }
+        }
 #endif
 
         public UiResourceCounts Release()
         {
             if (!_resident) return default;
             _resident = false;
+#if DEBUG_SERVER
+            _decoded = false;
+#endif
             _version++;
             try
             {
@@ -154,6 +215,9 @@ internal static class Artwork
             // cannot repopulate a suspended source or erase a newer foreground restore.
             await previous;
             if (!IsCurrent(version)) return;
+#if DEBUG_SERVER
+            _decoded = false;
+#endif
             try
             {
                 // An abandoned image must not keep its wrapper/WinRT listeners alive while a

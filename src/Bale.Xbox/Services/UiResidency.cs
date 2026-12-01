@@ -150,6 +150,10 @@ internal static class UiResidency
     private static void OnLayoutUpdated(object? sender, object args) => QueueVisible();
     private static void OnViewChanged(object? sender, ScrollViewerViewChangedEventArgs args) => QueueVisible();
 
+#if DEBUG_SERVER
+    internal static void ArtworkChanged() => QueueVisible();
+#endif
+
     private static void QueueVisible()
     {
         if (_queued || IsSuppressed || _root is null) return;
@@ -163,7 +167,19 @@ internal static class UiResidency
             if (!IsSuppressed)
             {
                 if (_hasReleased) RestoreVisible();
-                else UpdateDescription();
+                else
+                {
+#if DEBUG_SERVER
+                    // Discover realized Image/brush sizes for auto-sized decodes on the first foreground too.
+                    try
+                    {
+                        Visit(_root, visibleOnly: true);
+                        VisitPopups(visibleOnly: true);
+                    }
+                    catch (Exception ex) { Log.Info($"ui resources: artwork scan hr=0x{unchecked((uint)ex.HResult):X8}"); }
+#endif
+                    UpdateDescription();
+                }
             }
         });
     }
@@ -236,7 +252,7 @@ internal static class UiResidency
             && IsVisible(host, bounds))
             foreach (var resource in resources.ToArray()) State.Restore(resource);
 
-        if (node is Image image && (!visibleOnly || IsVisible(image, bounds))) ImageSource(image.Source, visibleOnly, sources);
+        if (node is Image image && (!visibleOnly || IsVisible(image, bounds))) ImageSource(image.Source, image, visibleOnly, sources);
         if (node is Border border)
         {
             Brush(border.Background, node as FrameworkElement, bounds, visibleOnly, sources);
@@ -260,13 +276,13 @@ internal static class UiResidency
     private static void Brush(Brush? brush, FrameworkElement? owner, Rect bounds, bool restore, List<IUiResource>? sources)
     {
         if (brush is ImageBrush image && (!restore || owner is not null && IsVisible(owner, bounds)))
-            ImageSource(image.ImageSource, restore, sources);
+            ImageSource(image.ImageSource, owner, restore, sources);
     }
 
-    private static void ImageSource(ImageSource? source, bool restore, List<IUiResource>? sources)
+    private static void ImageSource(ImageSource? source, FrameworkElement? host, bool restore, List<IUiResource>? sources)
     {
         if (source is not BitmapImage bitmap) return;
-        if (Artwork.Track(bitmap) is not { } resource) return;
+        if (Artwork.Track(bitmap, host) is not { } resource) return;
         sources?.Add(resource);
         if (restore) State.Restore(resource);
     }

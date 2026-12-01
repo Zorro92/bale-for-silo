@@ -63,6 +63,7 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
         _easing = _compositor.CreateCubicBezierEasingFunction(new Vector2(0.42f, 0), new Vector2(0.58f, 1));
         _maskSurface = LoadedImageSurface.StartLoadFromUri(_maskUri, DecodeSize);
 #if DEBUG_SERVER
+        _maskSurface.LoadCompleted += static (_, _) => UiResidency.ArtworkChanged();
         DebugUiMemory.State.Count(DebugUiCounter.SurfaceCreated);
         DebugUiMemory.State.Count(DebugUiCounter.ArtGraphCreated);
 #endif
@@ -197,6 +198,9 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
         _pendingSurface = null;
         _pendingStream?.Dispose();
         _pendingStream = null;
+#if DEBUG_SERVER
+        UiResidency.ArtworkChanged();
+#endif
         if (_disposed || UiResidency.IsSuppressed || _root is null || _mask is null
             || e.Status != LoadedImageSourceLoadStatus.Success)
         {
@@ -275,6 +279,9 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
             {
                 root.Children.Remove(layer.Visual);
                 layer.Dispose();
+#if DEBUG_SERVER
+                UiResidency.ArtworkChanged();
+#endif
             }
         });
         Animate(layer.Visual, 0);

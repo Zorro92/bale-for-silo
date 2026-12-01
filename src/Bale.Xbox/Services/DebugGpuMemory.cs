@@ -30,7 +30,7 @@ internal static partial class DebugGpuMemory
             // A full-capacity snapshot avoids a size-query race with a newly used category.
             var entries = stackalloc Entry[64];
             var count = Math.Min(64u, bale_mem_snapshot(entries, 64));
-            var builder = new StringBuilder("GPU ledger:\n");
+            var builder = new StringBuilder("GPU ledger (Bale/fork-owned resources + player swap-chain estimate; system decoder/MF allocations remain uncounted):\n");
             ulong total = 0;
             for (var i = 0u; i < count; i++)
             {
@@ -52,7 +52,9 @@ internal static partial class DebugGpuMemory
             builder.Append("  rest of app memory = app memory minus counted total: ");
             try
             {
-                builder.Append(MiB((double)Windows.System.MemoryManager.AppMemoryUsage - total));
+                var rest = (double)Windows.System.MemoryManager.AppMemoryUsage - total;
+                builder.Append(MiB(Math.Max(0, rest)));
+                if (rest < 0) builder.Append(" (counted parts exceed total; estimates/sample timing)");
             }
             catch (Exception)
             {

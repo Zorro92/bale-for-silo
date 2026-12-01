@@ -807,24 +807,36 @@ Windows CI compiles/packages it. This commit has no new console measurement.
 
 ## Memory split (DEBUG_SERVER, 2026-12-01)
 
-`scripts/bale-debug.sh mem` adds one attributed-memory line; the detailed ledger/residency lines stay:
+`scripts/bale-debug.sh mem` adds an attributed-memory line and exact Rust byte counters; the detailed ledger/residency lines stay:
 
 ```text
-Memory split: total 508 MiB = video 210 + Rust 12 counted (core 3, gpu 9, rav1g n/a) + .NET 25 + artwork ~40 + other 221 (UI framework, system, uncounted)
+Memory split: total 508 MiB = video 210 (Bale/fork GPU, swap-chain estimate) + Rust 12 counted (core 3, gpu 9, rav1g n/a) + .NET 25 + artwork ~40 + other 221 (UI framework, system decode/MF, driver, uncounted)
+Rust heap requested bytes: core 3145728, gpu 9437184, rav1g n/a (live Rust allocations; COM/D3D/MF and allocator overhead excluded)
 ```
 
 Numbers here are illustrative, not console measurements. Components:
 
 - **total:** the same `MemoryManager.AppMemoryUsage` sample as the App memory line, in the Xbox's shared CPU/GPU pool.
-- **video:** exactly the GPU ledger's counted total, using the same snapshot printed below the split. This includes
-  tracked video/subtitle textures, buffers, engine targets, decoder resources and the estimated player swap chain;
-  it is not all GPU/driver memory. An unavailable/old native ledger is `n/a`, never zero.
+- **video (Bale/fork GPU, swap-chain estimate):** exactly the owned-resource ledger's counted total, using the
+  same snapshot printed below the split. This includes tracked video/subtitle textures, buffers, engine targets,
+  the fork's d3d11va decoder texture array/copy pools and dav1d/rav1g resources where instrumented. It already
+  includes category 32, the real player's output size × format bytes × **two assumed swap-chain buffers**
+  (BGRA8/RGB10A2 = 4 B/px, RGBA16F = 8). MF hides the true buffer count. Do not add that estimate a second time.
+  It excludes **the system hardware decoder's internal surfaces/pool, Media Foundation's allocations, driver
+  heaps and padding**; these remain in other. A 15.8 MiB ledger can be just two 1920×1080 4-B/px output buffers,
+  not all video memory. An unavailable/old native ledger is `n/a`, never zero.
 - **Rust:** live requested allocation bytes in each DLL's Rust global allocator, including Rust dependencies.
   `bale_core` and `bale_gpu` each wrap `std::alloc::System` with relaxed atomic add/subtract operations in every build.
   Successful alloc/alloc_zeroed add layout size, dealloc subtracts it, and successful realloc adjusts the size delta;
   failed calls do not change the total. No allocation/lock/logging on the counting path. This is not system heap
   committed memory: allocator metadata, fragmentation, retained pages and C/C++/COM allocations stay in other.
   GPU resources are ledger bytes, not Rust heap bytes, so they are not counted twice.
+  Both `#[global_allocator]` statics are installed unconditionally, before the first allocation/read, with no init
+  or reset. The exports and C# DLL/symbol imports match. The old 0.1-MiB display hid small live heaps: a nonzero
+  heap that rounds to zero now prints **`<0.1`**, and the next line gives the exact requested bytes from the same
+  samples. Zero remains a valid reading (Home's GPU calls can leave no live Rust allocations). Engine/tone-map/
+  overlay COM objects and D3D allocations do not imply a large Rust heap. Core's playback transport/read-ahead
+  buffers are Rust allocations; transient browse/policy calls need not leave a live heap at Home.
 - **rav1g:** `n/a`. The pinned `v0.9.0-alpha.2` header has memory requirements/configuration APIs, not a live Rust
   heap byte read-out. That DLL/repo is unchanged. It would need a thread-safe, allocation-free `uint64_t` read-out
   of live global-allocator requested bytes (same alloc/free/realloc semantics, excluding GPU resource sizes).
@@ -832,27 +844,49 @@ Numbers here are illustrative, not console measurements. Components:
   is spelled `n/a`. If all are unavailable, Rust itself is `n/a`.
 - **.NET:** `GC.GetGCMemoryInfo().TotalCommittedBytes`, the same committed value as the existing managed line.
 - **artwork ~:** an **approximation** from Bale's weak UI residency registrations, counted once per resource.
-  A resident BitmapImage with decoded pixels contributes `PixelWidth × PixelHeight × 4`; an empty, released or
-  not-yet-decoded bitmap contributes zero. MaskedArt adds `LoadedImageSurface.DecodedPhysicalSize` at four bytes
-  per pixel for its mask, pending, current and retiring images. Sizes are physical pixels (including raster scale).
+  BitmapImage estimates wait for **ImageOpened** (ImageFailed and release clear that state), then use
+  **DecodePixelWidth/Height**, inferring an unset dimension from the source aspect ratio. Logical decode sizes
+  include the XAML/view rasterization scale; physical sizes do not multiply it again. Estimates cap dimensions
+  at the source size. Without an explicit decode size, use the realized Image/brush owner's render size ×
+  rasterization scale; without either a completed decode or a known render size count zero, not the source area.
+  A package/XAML bitmap discovered after its ImageOpened is conservatively omitted until an observed decode;
+  source dimensions alone cannot prove residency. Model art is observed before loading, and every restore
+  waits for ImageOpened again. Host registrations and event targets are weak; sharing one source across
+  elements counts its largest backing estimate once.
+  MaskedArt uses **LoadedImageSurface.DecodedPhysicalSize** at four bytes per pixel for its mask, pending,
+  current and retiring images (pending decode has no decoded pixels). Its loads already specify the host's
+  desired DIP size; DecodedPhysicalSize includes rasterization scale, so do not multiply it a second time.
   This excludes the disk/encoded cache, tint samples, shadows, extra platform copies, texture alignment and
   unregistered framework art. Shared framework image backing may also differ from per-bitmap estimates.
-  The UI thread refreshes the size snapshot alongside residency on layout/release/restore; `mem` reads it without
+  The UI thread refreshes the size snapshot alongside residency on layout/release/restore and queues a refresh
+  after image load/failure and backdrop load/retirement; `mem` reads it without
   dispatching into a suspended UI, and without holding any bitmap/page alive. Before a snapshot or on a failed
   size read it is `n/a`. Like the existing residency snapshot it can lag the most recent decode/collection until
   the next UI update.
-- **other:** total minus available counted parts. It includes UI framework/compositor/system/driver memory,
-  native C/C++ decoder heaps, all missing counters and estimator error. It does not isolate a framework's heap.
+- **other:** total minus available counted parts, **clamped to zero**. It includes UI framework/compositor,
+  system decode/Media Foundation, driver memory, native C/C++ decoder heaps, all missing counters and estimator
+  error. It does not isolate a framework's heap. When counted parts exceed total the line explicitly flags
+  the excess (including excess below the display precision), rather than displaying negative memory.
 
-Values round to 0.1 MiB (trailing zero omitted); Rust and other are calculated from the displayed components so
-that the line adds up, within that display precision. Samples are independent, not an atomic process snapshot.
-If estimates temporarily exceed total the residual stays negative rather than wrapping/clamping it away.
+Values round to 0.1 MiB (trailing zero omitted). Rust sums available **raw bytes before rounding**; its displayed
+subheaps can differ from that sum by rounding. Other subtracts the displayed top-level components so the line
+adds up within that precision unless excess is flagged; `<0.1` means a positive rounded-down component.
+Samples are independent, not an atomic process snapshot. The detailed ledger's residual also clamps/flags excess.
 
 The read-outs `bale_core_debug_heap_bytes` / `bale_gpu_debug_heap_bytes` are Cargo `debug-probes` exports only,
 called exclusively by DEBUG_SERVER C#. CI's required/absent export lists, the source gate tests and the package
 marker checker cover both. Production has the cheap counters but no read-out or memory-split code; no production
 build was dispatched for this change. Tests cover allocator success/failure/realloc/alignment/concurrency, split
 arithmetic/precision/missing counters, weak artwork ownership and release/restore, plus Windows source wiring.
+Dedicated Rust integration tests call each exported symbol and verify allocations made **before the first read**,
+growth and free through the actual installed global allocator, on Linux and Windows.
+
+No new system-decoder pool estimate is invented from dimensions alone: the existing engine/fork diagnostics do
+not expose the system decoder's live pool count and allocation size. A fuller number would need a thread-safe
+fork/engine diagnostic for live system-decoder/output-pool count × allocated width × allocated height × format
+bytes (plus any array/pitch/alignment), with ownership distinguished from categories 16/21/32 to avoid double
+counting. The fork is unchanged. Windows CI compiles the debug package; console byte values/residency still need
+measurement by the parent. No production package or console test was run for this correction.
 
 ### Home rebuild default result (0.2.849, 2026-12-01)
 
@@ -860,9 +894,11 @@ Fresh launch, three Home returns from the second row's second card, then the sam
 returns 354 / 355 / 346 MiB, return prepared 1672 / 1656 / 1735 ms, focus back on the same card each time;
 playback 477 MiB (old behaviour after one return: 628; teardown alone: 596; fresh launch with teardown: 468).
 
-Memory split first readings, to fix:
+Memory split first readings (before the correction above; not remeasured):
 - At Home: `artwork ~258.9` with `other -1.9`: the artwork estimate is far too high (likely the source pixel size,
   not the decoded size, or every registered bitmap counted as decoded).
-- `gpu 0` both at Home and during playback, while bale_gpu is in use: its counter or read-out isn't wired.
+- `gpu 0` both at Home and during playback, while bale_gpu is in use: initially suspected a wiring failure.
+  Inspection and allocator/ABI tests found the counter installed and the read-out correct; 0.1-MiB rounding
+  hides small Rust heaps and GPU use mostly allocates through COM/D3D. Exact console byte readings remain to verify.
 - During playback `video 15.8`: the ledger counts Bale/fork D3D11 allocations only, not the system decoder's
   surfaces, so most video memory lands in `other` (400 MiB) with hardware decode.

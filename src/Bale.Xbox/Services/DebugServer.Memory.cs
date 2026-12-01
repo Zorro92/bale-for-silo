@@ -67,8 +67,11 @@ internal sealed partial class DebugServer
         builder.Append("UI activity: ").Append(DebugUiMemory.State.DescribeActivity()).Append('\n');
         builder.Append("Reentry: ").Append(DebugReentry.Switches.Describe()).Append('\n');
         var ledger = DebugGpuMemory.Describe(out var videoBytes);
-        builder.Append(DebugMemorySplit.Describe(total, videoBytes, DebugRustMemory.CoreBytes(), DebugRustMemory.GpuBytes(),
+        var coreBytes = DebugRustMemory.CoreBytes();
+        var gpuBytes = DebugRustMemory.GpuBytes();
+        builder.Append(DebugMemorySplit.Describe(total, videoBytes, coreBytes, gpuBytes,
             rav1g: null, managed: (ulong)Math.Max(0, info.TotalCommittedBytes), artwork: UiResidency.EstimatedArtworkBytes)).Append('\n');
+        builder.Append(DebugRustMemory.Describe(coreBytes, gpuBytes, rav1g: null)).Append('\n');
         builder.Append(ledger);
         return ("200 OK", builder.ToString());
     }
