@@ -7,16 +7,23 @@ public class NativeFfmpegPatchTests
 {
     private static readonly string PatchDirectory = Path.Combine(AppContext.BaseDirectory, "ffmpeg-native-patches");
 
+    // Each patch with the only FFmpeg files it may change (its patch set's allowed files).
+    private static readonly Dictionary<string, string[]> AllowedFiles = new()
+    {
+        ["0001-libdav1d-user-picture-buffers.patch"] = new[] { "libavcodec/libdav1d.c" },
+        ["0002-libavutil-heap-byte-count.patch"] = new[] { "libavutil/mem.c", "libavutil/mem.h" },
+    };
+
     [Fact]
-    public void PatchesTouchOnlyTheAllowedFfmpegFile()
+    public void PatchesTouchOnlyTheAllowedFfmpegFiles()
     {
         var patches = Directory.GetFiles(PatchDirectory, "*.patch");
-        Assert.NotEmpty(patches);
+        Assert.Equal(AllowedFiles.Keys.Order(), patches.Select(Path.GetFileName).Order());
         foreach (var patch in patches)
         {
             var text = File.ReadAllText(patch);
             var targets = Regex.Matches(text, @"^\+\+\+ b/(\S+)$", RegexOptions.Multiline).Select(m => m.Groups[1].Value).Distinct();
-            Assert.Equal(new[] { "libavcodec/libdav1d.c" }, targets);
+            Assert.Equal(AllowedFiles[Path.GetFileName(patch)], targets);
             Assert.DoesNotContain("new file mode", text);
             Assert.DoesNotContain("deleted file mode", text);
             Assert.DoesNotContain("\r", text);
@@ -35,12 +42,25 @@ public class NativeFfmpegPatchTests
     }
 
     [Fact]
+    public void HeapCountPatchCountsEveryAlignedAllocationAndExportsTheTotal()
+    {
+        var patch = File.ReadAllText(Path.Combine(PatchDirectory, "0002-libavutil-heap-byte-count.patch"));
+        Assert.Contains("+uint64_t av_bale_heap_bytes(void);", patch);
+        Assert.Contains("     ptr = _aligned_malloc(size, ALIGN);\n+    bale_heap_add(ptr);", patch);
+        Assert.Contains("+    bale_heap_sub(ptr);\n     ret = _aligned_realloc(ptr, size + !size, ALIGN);", patch);
+        Assert.Contains("+    bale_heap_add(ret ? ret : ptr);", patch);
+        Assert.Contains("+    bale_heap_sub(ptr);\n     _aligned_free(ptr);", patch);
+        Assert.Contains("_aligned_msize(ptr, ALIGN, 0)", patch);
+    }
+
+    [Fact]
     public void BuildAppliesPatchesBeforeUpstreamBuildAndRecordsThem()
     {
         var build = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "build-ffmpeg-native.ps1.txt"));
-        Assert.Contains("$allowedPatchFiles = @('libavcodec/libdav1d.c')", build);
-        // An empty revision builds stock FFmpeg (9.1, 2026-11-25); a set one must find its patches.
-        Assert.Contains("throw 'PatchRevision is set but no FFmpeg source patches exist'", build);
+        Assert.Contains("'p1' = @{ Patches = @('0001-libdav1d-user-picture-buffers.patch'); Allowed = @('libavcodec/libdav1d.c') }", build);
+        Assert.Contains("'p2' = @{ Patches = @('0002-libavutil-heap-byte-count.patch'); Allowed = @('libavutil/mem.c', 'libavutil/mem.h') }", build);
+        // An empty revision builds stock FFmpeg (9.1, 2026-11-25); a set one must be a known patch set.
+        Assert.Contains("throw \"Unknown FFmpeg source patch set: $PatchRevision\"", build);
         Assert.Contains("[ValidateSet('8.1.2', '9.1')][string]$FfmpegVersion", build);
         Assert.Contains("throw \"The FFmpeg n$FfmpegVersion tag no longer resolves to the reviewed commit\"", build);
         Assert.True(build.IndexOf("Invoke-Git $ffmpeg @('apply', $patch.FullName)", StringComparison.Ordinal)

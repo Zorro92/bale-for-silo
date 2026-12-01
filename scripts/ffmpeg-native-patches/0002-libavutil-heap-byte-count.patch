@@ -1,0 +1,99 @@
+Bale: libavutil counts the bytes held by the av_malloc family
+
+av_bale_heap_bytes() returns a running total of the bytes currently held by blocks of the
+av_malloc() family (av_malloc, av_realloc, av_free and everything built on them), as
+_aligned_msize reports them, so an application can show FFmpeg's own heap in its memory readout.
+The total changes with one relaxed atomic add per allocation and one subtract per free; it is
+counted only where the allocator can report a block's size (Windows _aligned_malloc without the
+ASan path) and stays 0 elsewhere. Allocation behaviour is unchanged; the new export is the only
+ABI addition.
+
+diff --git a/libavutil/mem.c b/libavutil/mem.c
+index 5c3a2ff..5d83336 100644
+--- a/libavutil/mem.c
++++ b/libavutil/mem.c
+@@ -172,6 +172,36 @@ void av_max_alloc(size_t max){
+     atomic_store_explicit(&max_alloc_size, max, memory_order_relaxed);
+ }
+ 
++/* Bale: a running total of the bytes the av_malloc() family holds, for an
++ * application's memory readout (av_bale_heap_bytes()). Counted only where the
++ * allocator can report a block's size (_aligned_msize, Windows without the
++ * ASan path); elsewhere the total stays 0. */
++#define BALE_HEAP_COUNT (HAVE_ALIGNED_MALLOC && !HAVE_POSIX_MEMALIGN && !ASAN_ALIGNED_ALLOC)
++static atomic_size_t bale_heap_bytes;
++
++static inline void bale_heap_add(void *ptr)
++{
++#if BALE_HEAP_COUNT
++    if (ptr)
++        atomic_fetch_add_explicit(&bale_heap_bytes, _aligned_msize(ptr, ALIGN, 0),
++                                  memory_order_relaxed);
++#endif
++}
++
++static inline void bale_heap_sub(void *ptr)
++{
++#if BALE_HEAP_COUNT
++    if (ptr)
++        atomic_fetch_sub_explicit(&bale_heap_bytes, _aligned_msize(ptr, ALIGN, 0),
++                                  memory_order_relaxed);
++#endif
++}
++
++uint64_t av_bale_heap_bytes(void)
++{
++    return atomic_load_explicit(&bale_heap_bytes, memory_order_relaxed);
++}
++
+ static int size_mult(size_t a, size_t b, size_t *r)
+ {
+     size_t t;
+@@ -208,6 +238,7 @@ void *av_malloc(size_t size)
+         ptr = NULL;
+ #elif HAVE_ALIGNED_MALLOC
+     ptr = _aligned_malloc(size, ALIGN);
++    bale_heap_add(ptr);
+ #elif HAVE_MEMALIGN
+ #ifndef __DJGPP__
+     ptr = memalign(ALIGN, size);
+@@ -262,7 +293,10 @@ void *av_realloc(void *ptr, size_t size)
+     else
+         ret = _aligned_realloc(ptr, size + !size, ALIGN);
+ #elif HAVE_ALIGNED_MALLOC
++    bale_heap_sub(ptr);
+     ret = _aligned_realloc(ptr, size + !size, ALIGN);
++    /* A failed realloc leaves the old block in place. */
++    bale_heap_add(ret ? ret : ptr);
+ #else
+     ret = realloc(ptr, size + !size);
+ #endif
+@@ -344,6 +378,7 @@ void av_free(void *ptr)
+     else
+         _aligned_free(ptr);
+ #elif HAVE_ALIGNED_MALLOC
++    bale_heap_sub(ptr);
+     _aligned_free(ptr);
+ #else
+     free(ptr);
+diff --git a/libavutil/mem.h b/libavutil/mem.h
+index 2b53661..af452d1 100644
+--- a/libavutil/mem.h
++++ b/libavutil/mem.h
+@@ -599,6 +599,16 @@ int av_size_mult(size_t a, size_t b, size_t *r);
+  */
+ void av_max_alloc(size_t max);
+ 
++/**
++ * Bale: the bytes currently held by blocks of the av_malloc() family
++ * (av_malloc(), av_realloc(), av_free() and the functions built on them), as
++ * the allocator reports their sizes, including its alignment overhead.
++ *
++ * Counted on Windows (_aligned_malloc); 0 where the allocator cannot report
++ * a block's size. Thread-safe; a relaxed read, for diagnostics.
++ */
++uint64_t av_bale_heap_bytes(void);
++
+ /**
+  * @}
+  * @}

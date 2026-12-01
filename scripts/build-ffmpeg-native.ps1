@@ -83,13 +83,21 @@ if ($after['Libs/ffmpeg'] -ne $ffmpegCommits[$FfmpegVersion]) { throw 'Unexpecte
 # No configure/build-script patches: only the dav1d (and a selected FFmpeg release's) gitlink differs from the ref.
 Invoke-Git $SourcePath @('diff', '--exit-code', 'HEAD', '--', 'Build', 'Libs/build-scripts', 'Build-FFmpeg.ps1')
 
-# Reviewed FFmpeg source patches. They may change only the allowed files below (no configure,
-# build or other library changes); the source archive below is taken from this patched tree.
-# An empty PatchRevision builds stock FFmpeg; the patch files stay in the repository for older pins.
+# Reviewed FFmpeg source patch sets: each names its patches and the only files they may change (no
+# configure, build or other library changes); the source archive below is taken from the patched
+# tree. An empty PatchRevision builds stock FFmpeg; the patch files stay in the repository for older pins.
+$patchSets = @{
+    # FFmpeg 8.1.2: libdav1d decodes into caller-supplied picture memory (zero-copy, retired with 9.1).
+    'p1' = @{ Patches = @('0001-libdav1d-user-picture-buffers.patch'); Allowed = @('libavcodec/libdav1d.c') }
+    # FFmpeg 9.1: libavutil counts the bytes held by the av_malloc family (av_bale_heap_bytes).
+    'p2' = @{ Patches = @('0002-libavutil-heap-byte-count.patch'); Allowed = @('libavutil/mem.c', 'libavutil/mem.h') }
+}
 $patches = @()
+$allowedPatchFiles = @()
 if ($PatchRevision) {
-    $patches = @(Get-ChildItem (Join-Path $PSScriptRoot 'ffmpeg-native-patches') -Filter '*.patch' | Sort-Object Name)
-    if ($patches.Count -eq 0) { throw 'PatchRevision is set but no FFmpeg source patches exist' }
+    if (-not $patchSets.ContainsKey($PatchRevision)) { throw "Unknown FFmpeg source patch set: $PatchRevision" }
+    $patches = @($patchSets[$PatchRevision].Patches | ForEach-Object { Get-Item (Join-Path $PSScriptRoot "ffmpeg-native-patches/$_") })
+    $allowedPatchFiles = $patchSets[$PatchRevision].Allowed
 }
 Invoke-Git $ffmpeg @('diff', '--exit-code', 'HEAD') | Out-Null
 foreach ($patch in $patches) {
@@ -98,7 +106,6 @@ foreach ($patch in $patches) {
     Invoke-Git $ffmpeg @('apply', '--check', $patch.FullName) | Out-Null
     Invoke-Git $ffmpeg @('apply', $patch.FullName) | Out-Null
 }
-$allowedPatchFiles = @('libavcodec/libdav1d.c')
 foreach ($line in @(Invoke-Git $ffmpeg @('status', '--porcelain', '--untracked-files=all'))) {
     if ($line -notmatch '^ M (.+)$' -or $allowedPatchFiles -notcontains $Matches[1]) {
         throw "FFmpeg source patches changed a disallowed path: $line"
