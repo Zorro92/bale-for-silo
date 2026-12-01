@@ -853,3 +853,16 @@ called exclusively by DEBUG_SERVER C#. CI's required/absent export lists, the so
 marker checker cover both. Production has the cheap counters but no read-out or memory-split code; no production
 build was dispatched for this change. Tests cover allocator success/failure/realloc/alignment/concurrency, split
 arithmetic/precision/missing counters, weak artwork ownership and release/restore, plus Windows source wiring.
+
+### Home rebuild default result (0.2.849, 2026-12-01)
+
+Fresh launch, three Home returns from the second row's second card, then the same 1080p title at 10 min:
+returns 354 / 355 / 346 MiB, return prepared 1672 / 1656 / 1735 ms, focus back on the same card each time;
+playback 477 MiB (old behaviour after one return: 628; teardown alone: 596; fresh launch with teardown: 468).
+
+Memory split first readings, to fix:
+- At Home: `artwork ~258.9` with `other -1.9`: the artwork estimate is far too high (likely the source pixel size,
+  not the decoded size, or every registered bitmap counted as decoded).
+- `gpu 0` both at Home and during playback, while bale_gpu is in use: its counter or read-out isn't wired.
+- During playback `video 15.8`: the ledger counts Bale/fork D3D11 allocations only, not the system decoder's
+  surfaces, so most video memory lands in `other` (400 MiB) with hardware decode.
