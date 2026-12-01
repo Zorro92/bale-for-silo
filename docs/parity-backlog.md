@@ -309,3 +309,5 @@ Items from the upstream reviews in `docs/upstream-log.md` (Open items there has 
 - [ ] Direct UDP media path (`media_transport: direct`, `/direct-connections/*`, `connection_receipt`). Server `73a6b7d9a`; needs a client UDP engine, take only if the TV apps adopt it
 - [ ] TrueHD in the progressive remux: the server now converts it to AAC (5.1 when TrueHD decode is claimed) instead of failing; add TrueHD to `PlaybackProgressive.AudioCodecs` once the server floor includes `255894331`
 - [ ] Watch Party (when built): the picker's series focus and Back keeping its shelves and focused card. Apple `8e2d5399`, `b4da090b`
+
+- [x] Portrait rails lost their start alignment after scrolling right and back (owner report 2026-12-01; Calendar day shelves, Home poster rows): fixed in b57821c (index 0 always restores offset 0; the rail's own ScrollViewer no longer brings items into view on focus). Console 0.2.869: Home trending row and Calendar's longest day shelf return exactly to the 48 epx margin. Hardware Decoding now reads On / 4K Only (b517f66), checked in the picker.
