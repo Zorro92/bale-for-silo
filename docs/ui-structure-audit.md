@@ -527,3 +527,11 @@ New tvOS-internal inconsistencies found while checking, which upstream may want:
 - **Android values** were taken from the original audit and not re-read.
 - **Request Detail recommendations top offset.** tvOS places them directly under a fixed 345 / 405 epx hero, and
   Bale's hero is content-sized, so the 28 epx top in Bale has no 1:1 tvOS counterpart without a render.
+
+### Stage 2 console check (0.2.864, 2026-12-01)
+
+Profile Selection, Lower quality when buffering, Show Next Up, Skip Intros, Hardware Decoding, SDR Brightness and
+Subtitle Language: each opens with focus on the checked current value; Up stops at the top; Back closes the sheet and
+returns focus to its row. Choosing "Skip automatically" in Skip Intros closed the sheet, updated the row value and kept
+focus on the row (then restored to "Ask to skip"). Profile Selection shows each option's explanation line; Subtitle
+Language scrolls inside the card. Rows show label, value and chevron. Accounts (Remove Server) not checked yet.
