@@ -102,6 +102,7 @@ public sealed partial class PageFrame : Frame
 
 #if DEBUG_SERVER
         DebugServer.RecordNavigation(e);
+        DebugUiMemory.State.Track(e.Content, e.Content is DetailPage ? DebugUiObjectKind.DetailPage : DebugUiObjectKind.Page);
 #endif
         UiResidency.NavigationChanged(this, e.Content);
         ApplyTemplate();

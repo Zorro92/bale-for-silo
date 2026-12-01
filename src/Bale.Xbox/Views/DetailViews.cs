@@ -20,13 +20,18 @@ public sealed partial class EpisodeView : INotifyPropertyChanged
     public const double StillWidth = 180;
     public const double StillHeight = 101;
 
-    public EpisodeView(EpisodeCard episode, bool isCurrent)
+    public EpisodeView(EpisodeCard episode, bool isCurrent) : this(episode, isCurrent, null) { }
+
+    internal EpisodeView(EpisodeCard episode, bool isCurrent, Services.UiResourceOwner? owner)
     {
+#if DEBUG_SERVER
+        if (owner is not null) Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.DetailModel);
+#endif
         Episode = episode;
         CurrentVisibility = isCurrent ? Visibility.Visible : Visibility.Collapsed;
         if (episode.StillUrl is not null)
         {
-            Still = Services.Artwork.Load(episode.StillUrl, width: (int)StillWidth);
+            Still = Services.Artwork.Load(episode.StillUrl, width: (int)StillWidth, owner: owner);
         }
     }
 
@@ -70,13 +75,18 @@ public sealed partial class EpisodeView : INotifyPropertyChanged
 /// <summary>A cast member (TvCastCrewSection): 100 px round photo, name, role.</summary>
 public sealed partial class CastView
 {
-    public CastView(CastMember member)
+    public CastView(CastMember member) : this(member, null) { }
+
+    internal CastView(CastMember member, Services.UiResourceOwner? owner)
     {
+#if DEBUG_SERVER
+        if (owner is not null) Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.DetailModel);
+#endif
         Member = member;
         PlaceholderVisibility = member.PhotoUrl is null ? Visibility.Visible : Visibility.Collapsed;
         if (member.PhotoUrl is not null)
         {
-            Photo = Services.Artwork.Load(member.PhotoUrl, width: 100);
+            Photo = Services.Artwork.Load(member.PhotoUrl, width: 100, owner: owner);
         }
     }
 
@@ -96,10 +106,15 @@ public sealed partial class CastView
 /// <summary>A local extra or supported remote trailer (TvDetailTrailersSection).</summary>
 public sealed partial class TrailerView
 {
-    public TrailerView(TrailerCard card)
+    public TrailerView(TrailerCard card) : this(card, null) { }
+
+    internal TrailerView(TrailerCard card, Services.UiResourceOwner? owner)
     {
+#if DEBUG_SERVER
+        if (owner is not null) Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.DetailModel);
+#endif
         Card = card;
-        Thumbnail = card.ThumbnailUrl is { } url ? Services.Artwork.Load(url, width: 235) : null;
+        Thumbnail = card.ThumbnailUrl is { } url ? Services.Artwork.Load(url, width: 235, owner: owner) : null;
     }
 
     public TrailerCard Card { get; }

@@ -28,6 +28,10 @@ internal static class Rav1gPrewarm
     private static int _requested;
 
 #if DEBUG_SERVER
+    internal static bool Requested => Volatile.Read(ref _requested) != 0;
+#endif
+
+#if DEBUG_SERVER
     // As a playback attempt captures them (PlayerPage.Attempt): the av1-decoder switch, and av1-claim 2160 (rav1g's entry).
     private static string Decoder => DebugAv1DecoderSwitch.Mode;
     private static bool Rav1gClaim => DebugAv1ClaimSwitch.MaxHeight == 2160;

@@ -5,7 +5,8 @@
     xmlns:views="using:Bale.Xbox.Views"
     xmlns:controls="using:Bale.Xbox.Controls"
     FontFamily="{StaticResource SkylineFont}"
-    Background="{StaticResource SkylineBackground}">
+    Background="{StaticResource SkylineBackground}"
+    NavigationCacheMode="Disabled">
 
   <!-- TvItemDetailScreen.kt / TvDetailHero.kt: the primary series viewport stays still while
        focus moves between the hero, season tabs and episodes. Supporting sections anchor below it. -->

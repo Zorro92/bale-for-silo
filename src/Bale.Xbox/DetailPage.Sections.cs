@@ -27,7 +27,7 @@ public sealed partial class DetailPage
 
     private void ShowSupportingSections(ItemDetail detail)
     {
-        Trailers.ItemsSource = detail.Trailers.Select(card => new TrailerView(card)).ToList();
+        Trailers.ItemsSource = detail.Trailers.Select(card => new TrailerView(card, _artworkOwner)).ToList();
         TrailersSection.Visibility = detail.ShowsSupportingSections && detail.Trailers.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         DetailFacts.ItemsSource = detail.Details.Select((fact, index) => new DetailFactView(fact, index)).ToList();
         DetailsSection.Visibility = detail.ShowsSupportingSections && detail.Details.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -76,7 +76,7 @@ public sealed partial class DetailPage
         _similarCards = cards;
         _similarRail.Remembered = null;
         // Match SkylineDetailRelatedWidth/Height (TvMediaRow's default 130x195); CardView needs the size for artwork/badge scaling.
-        Similar.ItemsSource = cards.Select(card => new CardView(card, SimilarHeader.Text, 130, 195, landscape: false)).ToList();
+        Similar.ItemsSource = cards.Select(card => new CardView(card, SimilarHeader.Text, 130, 195, landscape: false, owner: _artworkOwner)).ToList();
         SimilarSection.Visibility = cards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -272,7 +272,7 @@ public sealed partial class DetailPage
             _selectedTab = _tabs.FirstOrDefault(tab => tab.Season?.Number == saved.SelectedSeason) ?? PlaySeasonTab();
             _shownSeason = saved.ShownSeason;
             EpisodesSection.Visibility = Visibility.Visible;
-            var episodes = saved.Episodes.Select(episode => new EpisodeView(episode, episode.ContentId == saved.PlayEpisodeId)).ToList();
+            var episodes = saved.Episodes.Select(episode => new EpisodeView(episode, episode.ContentId == saved.PlayEpisodeId, _artworkOwner)).ToList();
             Episodes.ItemsSource = episodes;
             var current = episodes.FirstOrDefault(view => view.Episode.ContentId == saved.PlayEpisodeId);
             _episodesRail.Remembered = current;
@@ -367,6 +367,8 @@ public sealed partial class DetailPage
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         _active = false;
+        _pageWork.Cancel();
+        _logoGrace.Stop();
         HideSelectorMenu(restoreFocus: false);
         _playbackLoadVersion++;
         _episodeLoadVersion++;

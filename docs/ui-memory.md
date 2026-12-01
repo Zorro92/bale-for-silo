@@ -5,6 +5,10 @@ This applies to EnteredBackground/Suspending and to the cached Browse/Detail pag
 PlayerPage. Pause does not change residency. There is no navigation reset, cache eviction timer,
 periodic foreground GC, or foreground driver Trim.
 
+An **uncached Detail page also retires its artwork when navigation leaves it**, after PageFrame's
+outgoing fade unloads it. Returning uses the existing data-only journal snapshot and local disk art,
+not the departed visual tree. Browse's cached page, focus and scroll state stay mounted/cached as before.
+
 The implementation is locally tested; push CI verifies the Windows build. The memory and foreground-app GPU
 acceptance targets below still require the parent's console measurements. Object counts are not
 freed-byte measurements, and Bale cannot explicitly trim the OS-owned XAML compositor device.
@@ -30,6 +34,57 @@ Earlier navigation-only measurements also grew from ~70 MiB at profiles to ~260 
 ~311 MiB on the first Detail, then ~550–650 MiB after repeated Detail/Back trips. Forced GC freed
 almost none of it. Those were native/WinRT/Composition allocations, not proof of a managed leak.
 The audit found both decoded model bitmaps and explicit surfaces/shadows with longer lifetimes.
+
+### Detail / Back audit (owner, 2026-11-30; measured 2026-11-29)
+
+The debug build started at roughly **350 MiB** on Home. Ten different Home → Detail → Back trips
+swung between **560–740 MiB**, ended near **670 MiB**, and still used **555 MiB** after forced GC.
+The first Detail added roughly **210 MiB**. Those numbers are the baseline for this change, not a
+post-fix result. The parent still needs to measure native memory and verify the UI on the console.
+
+The source audit found:
+
+- Detail already had UWP's default `NavigationCacheMode.Disabled`; it is now explicit. The root/nested
+  Frame cache sizes and Shell/Browse caches are unchanged. `DetailReturnEntry` contains Core data,
+  playback choices and return identities, with no BitmapImages, controls or page references.
+  `DetailFeed`'s bounded 40-entry/five-minute cache likewise contains data, not decoded artwork.
+- Ordinary Back disposed Detail's backdrop, and Unloaded shadows released their Composition graphs,
+  but there was no terminal release of **model bitmaps**, including unrealized cast, trailer,
+  episode, related and collection items. Their native allocations waited for wrapper collection.
+  Detail also put its logo into `Artwork.Kept`, the shared 48-entry decoded marquee-logo cache.
+- The initial shared Detail read was not canceled/guarded on departure. A late response could still
+  build hero/rail models and decode art on a page already left with Back. Similar/collection reads
+  had cancellation and active-page checks; episode reads already had request generations.
+- A retiring `MaskedArt` layer's native Composition batch callback captured its layer, root and
+  owner. Disposing the visual graph did not detach/dispose an unfinished batch; a stopped fade
+  need not deliver completion. Art layers now own and close that subscription on every release.
+- No additional static/service event root was found in Detail. Residency registries/tables are
+  weak; `Rail` detaches its scroller on Unloaded, `FocusRetry` removes pending moves on Unloaded,
+  and `CardMenuHost` stops its hold timer and clears its static active-menu reference on Unloaded.
+  Detail's logo grace timer now belongs to the page and is stopped on departure and detached on retirement.
+
+Each Detail now has a `UiResourceOwner` containing **weak** artwork registrations. When its outgoing
+fade unloads it, the owner closes permanently, cancels pending bitmap decodes and clears every owned
+bitmap source. Existing decode versions and the closed-owner gate reject late completion/restore,
+including registrations made after closure. A replaced season/rail is not retained by the owner.
+The retired page then disposes its host recipes (backdrop, tint and shadows), detaches logo handlers,
+and clears ItemsSources, remembered rail items and page-held art models. Cached Browse and the
+Frame journal are untouched. `NavigateWithReturn` still snapshots before departure; Back from
+Player, Person, related titles and collections rebuilds from that snapshot with the same focus/scroll
+logic. An active page's temporary Unloaded remains reversible.
+
+The page's title/season/episode/audio-policy reads and backdrop/tint host waits are canceled when navigation leaves; cancellation
+of a shared `DetailFeed.GetAsync` wait does **not** cancel Home's data prefetch. Detail logos use an
+independent bitmap from the unchanged disk cache, fitted to their **325×80 logical-pixel** slot using
+the source header and one decode dimension to preserve aspect ratio (a failed logo read keeps the
+text-title fallback). Card/photo/still/trailer bounds
+and MaskedArt's host-sized decodes were already present and remain.
+
+One separate bounded allocation is deliberate: an eligible AV1 Detail can request **process-wide
+rav1g prewarm**. It does not own the page, and this change preserves the owner's playback policy.
+Its historical estimate is about 77 MiB (`Rav1gPrewarm`), not a measurement of the current package.
+Use the new `rav1g-prewarm=requested|not-requested` diagnostic and native ledger to distinguish it
+from repeated-page growth; `requested` is not a completion or byte count.
 
 ## Ownership and release/restore
 
@@ -77,6 +132,7 @@ Retry screen must not refill hidden Browse/Detail art. There is no pause event s
 
 ```text
 UI residency: background|playback|foreground releases=… resumes=… resident images=… surfaces=… shadows=… samples=…; released …; restored …
+UI lifetime: live pages=… Detail=… Detail models=… Detail created=…; registered recipes images=… surfaces=… shadows=… samples=…; rav1g-prewarm=requested|not-requested
 ```
 
 `images` counts registered active bitmap sources (decoding or decoded), `surfaces` counts explicitly
@@ -85,6 +141,15 @@ and `samples` counts pending tint samples. Released totals accumulate through ov
 restored counts are requests initiated for visible hosts, not bytes or a claim of decode completion.
 The debug worker reads a UI-thread snapshot, so it does not dispatch into a suspended UI. Existing
 App/Xbox memory and `Playback resources: … trimmed=… owned D3D11=…` lines remain.
+The lifetime line is **DEBUG_SERVER only**, uses weak references and no reflection, and can count
+collected wrappers directly on the debug worker even when the UI is suspended. Pages are identities
+visited by all PageFrames (including the nested shell frame). Detail models are page-owned
+`EpisodeView`, `CastView`, `TrailerView` and `CardView` artwork models; the Core data-only feed cache
+is not counted as an artwork model. Registered counts are live **recipes** (one per bitmap/backdrop
+host, each configured shadow, and tint host), while resident surface/shadow counts describe the
+actual current/pending/retiring native objects. They are not byte measurements. Resident counts
+are UI-thread snapshots refreshed on foreground layout/navigation, including before the first
+background/playback release; weak lifetime counts are current at each `mem`, including `mem gc`.
 Safe lifecycle logs are `ui resources: suspend released images=N surfaces=M shadows=… samples=…`,
 `ui resources: resume restored …`, and the corresponding `playback released` /
 `playback-return restored` triggers. They contain no artwork URLs or media names.
@@ -125,6 +190,38 @@ suspend-deadline budgeting and
 cleanup failures. The changed services can also be C#-compiled on Linux against the real UWP
 projections; full XAML/Native AOT packaging is covered by push CI. No console verification is
 performed by the implementation agent.
+
+### Detail / Back acceptance (parent on console)
+
+1. Install the normal push-CI debug package and **fresh launch**. Open Home, wait for artwork and
+   reads to settle, then record `scripts/bale-debug.sh mem` and a screenshot. Use the same wait after
+   input for every reading (at least 20 s for the console's input-idle state). Record App/Xbox memory,
+   UI resident/registered counts, live Detail/pages/models and the prewarm flag.
+2. Open **10 different titles from Home**, leave each with real Back input, wait at Home for the
+   fade/reads/idle interval, and run `mem` after **each** trip. Include a series, cast/trailers and
+   lower rails. Expect one `ui resources: detail retired …` log for each departed Detail. Home's
+   card, focus, vertical position and rail offsets must remain the same; repeat with gamepad A/B.
+   Resident images/surfaces/shadows should return to the Home set instead of growing per title.
+3. After trip 10 run `scripts/bale-debug.sh mem gc`, then `mem` again after layout settles. At Home,
+   **live Detail=0 and Detail models=0** should hold after GC; created should be at least 10.
+   Registered recipes should return to Home plus the existing small bounded marquee cache,
+   rather than increase for every departed Detail. Counts before forced GC may include wrappers
+   awaiting collection, but terminally retired art must already be empty. **App memory must return
+   close to the fresh Home reading plus a small bounded cache, not remain around 550+ MiB.**
+   A passing object count with high native memory still fails the memory acceptance target.
+4. Repeat on a fresh launch with titles that do not request AV1 prewarm, then with an eligible AV1
+   title. Record the flag and native ledger separately; a one-time bounded playback cache is distinct
+   from growth across ten titles, and does not explain away failure of the non-prewarm run.
+5. Verify Detail → Player → Back, Detail → Person → Back, related-title push/replacement/return to
+   the starting title, and collection navigation. Check hero-action memory, episode/season choices,
+   cast/trailer/related/collection return cards, scroll anchoring, logos, backdrop, tint and shadows.
+   Press Back during a slow initial load and during an art crossfade: late reads must not refill a
+   retired page or steal focus. Repeat the existing suspend/playback residency checks above.
+
+Linux coverage adds terminal owner cleanup (including unrealized/replaced/late resources and cleanup
+failure), overlap with both global gates, weak debug page/model/recipe tracking and logo fit sizing.
+The full existing residency suite still applies. Windows XAML/CsWinRT/Native AOT build validation is
+CI's responsibility; this document does not claim console acceptance from a build or test pass.
 
 ### Console check (0.1.491, 2026-11-14)
 

@@ -30,6 +30,9 @@
     <Compile Include="../../src/Bale.Xbox/Services/CardMenuPlacement.cs" Link="CardMenuPlacement.cs" />
     <Compile Include="../../src/Bale.Xbox/Services/RailScrollState.cs" Link="RailScrollState.cs" />
     <Compile Include="../../src/Bale.Xbox/Services/UiResidencyState.cs" Link="UiResidencyState.cs" />
+    <Compile Include="../../src/Bale.Xbox/Services/UiResourceOwner.cs" Link="UiResourceOwner.cs" />
+    <Compile Include="../../src/Bale.Xbox/Services/DebugUiMemory.cs" Link="DebugUiMemory.cs" />
+    <Compile Include="../../src/Bale.Xbox/Services/ArtworkDecodeSize.cs" Link="ArtworkDecodeSize.cs" />
     <Compile Include="../../src/Bale.Xbox/Services/TopMenuPreviewTiming.cs" Link="TopMenuPreviewTiming.cs" />
     <!-- Xbox's conservative audio snapshot has no UWP/reflection dependency. -->
     <Compile Include="../../src/Bale.Xbox/Services/XboxAudioCapabilities.cs" Link="XboxAudioCapabilities.cs" />

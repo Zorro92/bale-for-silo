@@ -53,7 +53,41 @@ internal static class UiResidency
             Resume(UiResidencyReason.Playback);
     }
 
-    internal static void Register(IUiResource resource) => State.Register(resource);
+    internal static void Register(IUiResource resource)
+    {
+        State.Register(resource);
+#if DEBUG_SERVER
+        DebugUiMemory.State.Track(resource, DebugUiObjectKind.Resource, resource.Registration);
+#endif
+    }
+
+    /// <summary>Terminal cleanup, only for an uncached page after its outgoing fade has unloaded it.</summary>
+    internal static UiResourceCounts RetirePage(FrameworkElement page)
+    {
+        UiResourceCounts released = default;
+        void Retire(DependencyObject node)
+        {
+            if (node is FrameworkElement host && Hosts.TryGetValue(host, out var resources))
+            {
+                foreach (var resource in resources.ToArray())
+                {
+                    try
+                    {
+                        released += resource.Release();
+                        if (resource is IDisposable disposable) disposable.Dispose();
+                    }
+                    catch (Exception ex) { Log.Info($"ui resources: retire hr=0x{unchecked((uint)ex.HResult):X8}"); }
+                }
+                Hosts.Remove(host);
+            }
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++) Retire(VisualTreeHelper.GetChild(node, i));
+        }
+        Retire(page);
+        SourceOwners.Remove(page);
+        Pages.RemoveAll(reference => !reference.TryGetTarget(out var target) || ReferenceEquals(target, page));
+        UpdateDescription();
+        return released;
+    }
 
     internal static void Register(FrameworkElement host, IUiResource resource)
     {
@@ -108,12 +142,19 @@ internal static class UiResidency
 
     private static void QueueVisible()
     {
-        if (!_hasReleased || _queued || IsSuppressed || _root is null) return;
+        if (_queued || IsSuppressed || _root is null) return;
+#if !DEBUG_SERVER
+        if (!_hasReleased) return;
+#endif
         _queued = true;
         _ = _root.Dispatcher.RunAsync(CoreDispatcherPriority.Low, () =>
         {
             _queued = false;
-            if (!IsSuppressed) RestoreVisible();
+            if (!IsSuppressed)
+            {
+                if (_hasReleased) RestoreVisible();
+                else UpdateDescription();
+            }
         });
     }
 

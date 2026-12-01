@@ -38,12 +38,17 @@ internal static partial class AmbientTint
         private bool _ready;
         private Color? _color;
         private int _version;
+        private CancellationTokenSource? _pending;
+        public UiResourceCounts Registration => new(Samples: 1);
         public UiResourceCounts Resident => new(Samples: _started && !_ready ? 1 : 0);
         public UiResourceCounts Release()
         {
             var released = Resident;
             _version++;
             _started = false;
+            _pending?.Cancel();
+            _pending?.Dispose();
+            _pending = null;
             return released; // keep the tiny Color value, never a bitmap/decoder/pixel array
         }
         public UiResourceCounts Restore()
@@ -51,16 +56,25 @@ internal static partial class AmbientTint
             if (_started || UiResidency.IsSuppressed) return default;
             _started = true;
             if (_ready) apply(_color);
-            else _ = SampleAsync(++_version);
+            else
+            {
+                _pending = new();
+                _ = SampleAsync(++_version, _pending.Token);
+            }
             return Resident;
         }
-        private async Task SampleAsync(int version)
+        private async Task SampleAsync(int version, CancellationToken cancellation)
         {
-            var color = image is null ? null : await AmbientTint.SampleAsync(image);
-            if (version != _version || UiResidency.IsSuppressed) return;
-            _color = color;
-            _ready = true;
-            apply(color);
+            try
+            {
+                // Cancel this host's wait without canceling another host's shared disk read/sample.
+                var color = image is null ? null : await AmbientTint.SampleAsync(image).WaitAsync(cancellation);
+                if (version != _version || UiResidency.IsSuppressed) return;
+                _color = color;
+                _ready = true;
+                apply(color);
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         }
         public void Dispose()
         {

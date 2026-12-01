@@ -10,6 +10,7 @@ internal readonly record struct UiResourceCounts(int Images = 0, int Surfaces = 
 
 internal interface IUiResource
 {
+    UiResourceCounts Registration { get; }
     UiResourceCounts Resident { get; }
     UiResourceCounts Release();
     UiResourceCounts Restore();

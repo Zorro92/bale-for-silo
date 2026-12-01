@@ -43,6 +43,7 @@ internal static partial class UiShadow
             mask.SizeChanged += OnSizeChanged;
         }
 
+        public UiResourceCounts Registration => new(Shadows: _settings.Length);
         public UiResourceCounts Resident => new(Shadows: _layers.Count);
         private void OnLoaded(object sender, RoutedEventArgs args) => Restore();
         private void OnUnloaded(object sender, RoutedEventArgs args) => Release();

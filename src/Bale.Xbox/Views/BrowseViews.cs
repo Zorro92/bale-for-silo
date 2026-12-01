@@ -114,11 +114,21 @@ public sealed partial class RowView : INotifyPropertyChanged
 
 public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
 {
+    private readonly Services.UiResourceOwner? _artworkOwner;
     /// <summary>The row's identity for this card (<see cref="BrowseFocus.CardKey"/>); the content id elsewhere.</summary>
     public string? FocusKey { get; init; }
     public override string Key => FocusKey ?? Card.ContentId;
-    public CardView(MediaCard card, string rowTitle, double width, double height, bool landscape) =>
+    public CardView(MediaCard card, string rowTitle, double width, double height, bool landscape)
+        : this(card, rowTitle, width, height, landscape, null) { }
+
+    internal CardView(MediaCard card, string rowTitle, double width, double height, bool landscape, Services.UiResourceOwner? owner)
+    {
+        _artworkOwner = owner;
+#if DEBUG_SERVER
+        if (owner is not null) Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.DetailModel);
+#endif
         Update(card, rowTitle, width, height, landscape);
+    }
 
     public void Update(MediaCard card, string rowTitle, double width, double height, bool landscape)
     {
@@ -147,7 +157,7 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
         if (imageChanged)
         {
             // Decode at the drawn size (x2 device pixels) so long rows stay light on memory.
-            Image = card.ImageUrl is { } image ? Services.Artwork.Load(image, width: (int)Math.Ceiling(width)) : null;
+            Image = card.ImageUrl is { } image ? Services.Artwork.Load(image, width: (int)Math.Ceiling(width), owner: _artworkOwner) : null;
         }
 
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));

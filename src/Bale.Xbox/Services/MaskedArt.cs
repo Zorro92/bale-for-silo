@@ -33,6 +33,7 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
     private ArtLayer? _current;
     private LoadedImageSurface? _pendingSurface;
     private InMemoryRandomAccessStream? _pendingStream;
+    private CancellationTokenSource? _loading;
     private Uri? _requested;
     private int _request;
     private bool _hasDisplayedArtwork;
@@ -65,6 +66,7 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
         ElementCompositionPreview.SetElementChildVisual(_host, _root);
     }
 
+    public UiResourceCounts Registration => new(Surfaces: 1);
     public UiResourceCounts Resident => new(Surfaces:
         (_maskSurface is null ? 0 : 1) + (_pendingSurface is null ? 0 : 1)
         + (_current is null ? 0 : 1) + _retiring.Count);
@@ -74,7 +76,7 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
         if (_disposed || UiResidency.IsSuppressed || !_host.IsLoaded || _root is not null
             || _requested is null || _host.ActualWidth <= 0 || _host.ActualHeight <= 0) return default;
         CreateVisuals();
-        _ = ShowAsync(_requested, ++_request);
+        BeginShow(_requested, ++_request);
         return new(Surfaces: 1); // mask created; backdrop decode follows asynchronously
     }
 
@@ -90,17 +92,26 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
         ClearPending();
         if (UiResidency.IsSuppressed || !_host.IsLoaded || _host.ActualWidth <= 0 || _host.ActualHeight <= 0) return;
         CreateVisuals();
-        _ = ShowAsync(image, request);
+        BeginShow(image, request);
     }
 
-    private async Task ShowAsync(Uri image, int request)
+    private void BeginShow(Uri image, int request)
+    {
+        _loading?.Cancel();
+        _loading?.Dispose();
+        _loading = new();
+        _ = ShowAsync(image, request, _loading.Token);
+    }
+
+    private async Task ShowAsync(Uri image, int request, CancellationToken cancellation)
     {
         InMemoryRandomAccessStream? stream = null;
         try
         {
             // The artwork cache shares bytes with the tint sampler. Composition won't load an
             // ms-appdata URI here, but a stream decodes fine. Keep it alive until LoadCompleted.
-            var bytes = await Artwork.ReadAsync(image);
+            // The shared download may outlive this page; its continuation must not own our host.
+            var bytes = await Artwork.ReadAsync(image).WaitAsync(cancellation);
             if (_disposed || UiResidency.IsSuppressed || request != _request)
             {
                 return;
@@ -114,7 +125,7 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
             else
             {
                 stream = new InMemoryRandomAccessStream();
-                await stream.WriteAsync(bytes.AsBuffer());
+                await stream.WriteAsync(bytes.AsBuffer()).AsTask(cancellation);
                 stream.Seek(0);
                 if (_disposed || UiResidency.IsSuppressed || request != _request)
                 {
@@ -129,6 +140,7 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
             _pendingSurface = surface;
             surface.LoadCompleted += OnLoadCompleted;
         }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { stream?.Dispose(); }
         catch (Exception ex)
         {
             stream?.Dispose();
@@ -189,6 +201,9 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
 
     private void ClearPending()
     {
+        _loading?.Cancel();
+        _loading?.Dispose();
+        _loading = null;
         if (_pendingSurface is { } surface)
         {
             surface.LoadCompleted -= OnLoadCompleted;
@@ -215,7 +230,7 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
         _retiring.Add(layer);
         var root = _root!;
         var batch = _compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
-        batch.Completed += (_, _) =>
+        layer.SetRetirement(batch, (_, _) =>
         {
             // A page can unload before this fade finishes; Dispose already clears those layers.
             if (_retiring.Remove(layer))
@@ -223,9 +238,7 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
                 root.Children.Remove(layer.Visual);
                 layer.Dispose();
             }
-
-            batch.Dispose();
-        };
+        });
         Animate(layer.Visual, 0);
         batch.End();
     }
@@ -271,6 +284,8 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
         private readonly LoadedImageSurface _surface;
         private readonly CompositionSurfaceBrush _image;
         private readonly CompositionMaskBrush _brush;
+        private CompositionScopedBatch? _retirement;
+        private TypedEventHandler<object, CompositionBatchCompletedEventArgs>? _retired;
 
         public ArtLayer(Compositor compositor, LoadedImageSurface surface, CompositionSurfaceBrush mask)
         {
@@ -290,8 +305,29 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
 
         public SpriteVisual Visual { get; }
 
+        public void SetRetirement(CompositionScopedBatch batch, TypedEventHandler<object, CompositionBatchCompletedEventArgs> completed)
+        {
+            _retirement = batch;
+            _retired = completed;
+            batch.Completed += completed;
+        }
+
         public void Dispose()
         {
+            // Stopping/removing a fading visual need not complete its batch. Detach the native
+            // callback now, otherwise it holds this art layer, MaskedArt and its departed page.
+            if (_retirement is { } batch)
+            {
+                batch.Completed -= _retired;
+                batch.Dispose();
+                _retirement = null;
+                _retired = null;
+            }
+            Visual.StopAnimation(nameof(Windows.UI.Composition.Visual.Opacity));
+            Visual.Brush = null;
+            _brush.Source = null;
+            _brush.Mask = null;
+            _image.Surface = null;
             Visual.Dispose();
             _brush.Dispose();
             _image.Dispose();

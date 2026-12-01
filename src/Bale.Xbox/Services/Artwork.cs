@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Runtime.CompilerServices;
 using Windows.Foundation;
+using Windows.Graphics.Imaging;
 using Windows.Storage;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Media.Imaging;
@@ -47,7 +48,7 @@ internal static class Artwork
     });
 
     /// <summary>A bitmap that fills in from the cache, or once downloaded.</summary>
-    public static BitmapImage Load(Uri uri, int? width = null, int? height = null, bool priority = false)
+    public static BitmapImage Load(Uri uri, int? width = null, int? height = null, bool priority = false, UiResourceOwner? owner = null)
     {
         var image = new BitmapImage { DecodePixelType = DecodePixelType.Logical };
         if (width is { } w)
@@ -59,9 +60,10 @@ internal static class Artwork
             image.DecodePixelHeight = h;
         }
 
-        var resource = new BitmapResource(image, uri, priority);
+        var resource = new BitmapResource(image, uri, priority, owner: owner, fitHeight: width is not null ? height : null);
         Images.Add(image, resource);
         UiResidency.Register(resource);
+        owner?.Register(resource);
         if (!UiResidency.IsSuppressed) resource.Restore();
         return image;
     }
@@ -80,13 +82,16 @@ internal static class Artwork
         return resource;
     }
 
-    private sealed class BitmapResource(BitmapImage image, Uri uri, bool priority, bool direct = false) : IUiResource
+    private sealed class BitmapResource(BitmapImage image, Uri uri, bool priority, bool direct = false,
+        UiResourceOwner? owner = null, int? fitHeight = null) : IUiResource
     {
+        private readonly int _width = image.DecodePixelWidth;
         private readonly bool _direct = direct;
         private bool _resident = direct;
         private int _version;
         private Task _pending = Task.CompletedTask;
         private IAsyncAction? _decode;
+        public UiResourceCounts Registration => new(Images: 1);
         public UiResourceCounts Resident => new(Images: _resident ? 1 : 0);
 
         public UiResourceCounts Release()
@@ -105,14 +110,14 @@ internal static class Artwork
 
         public UiResourceCounts Restore()
         {
-            if (_resident || UiResidency.IsSuppressed) return default;
+            if (_resident || UiResidency.IsSuppressed || owner?.IsClosed == true) return default;
             _resident = true;
             var version = ++_version;
             _pending = FillAfterAsync(_pending, version);
             return new(Images: 1);
         }
 
-        private bool IsCurrent(int version) => _resident && version == _version && !UiResidency.IsSuppressed;
+        private bool IsCurrent(int version) => _resident && version == _version && !UiResidency.IsSuppressed && owner?.IsClosed != true;
 
         private async Task FillAfterAsync(Task previous, int version)
         {
@@ -129,6 +134,17 @@ internal static class Artwork
                     if (!IsCurrent(version)) return;
                     using var stream = await file.OpenReadAsync();
                     if (!IsCurrent(version)) return;
+                    if (fitHeight is { } height)
+                    {
+                        // Detail logos can be extremely wide or tall. Height alone over-decodes
+                        // wide logos beyond their 325x80 slot; fitting both dimensions must not stretch them.
+                        var header = await BitmapDecoder.CreateAsync(stream);
+                        if (!IsCurrent(version)) return;
+                        var size = ArtworkDecodeSize.Fit(header.OrientedPixelWidth, header.OrientedPixelHeight, _width, height);
+                        image.DecodePixelWidth = size.Width;
+                        image.DecodePixelHeight = size.Height;
+                        stream.Seek(0);
+                    }
                     _decode = image.SetSourceAsync(stream);
                     try { await _decode; }
                     finally
@@ -138,13 +154,15 @@ internal static class Artwork
                     }
                     return;
                 }
-                if (IsCurrent(version)) image.UriSource = uri;
+                // A fitted logo requires its header. On a failed download keep the text-title
+                // fallback rather than asking XAML to perform an unfitted network decode.
+                if (IsCurrent(version) && fitHeight is null) image.UriSource = uri;
             }
             catch (Exception ex)
             {
                 if (!IsCurrent(version)) return;
                 Log.Info($"Artwork decode hr=0x{unchecked((uint)ex.HResult):X8}");
-                image.UriSource = uri;
+                if (fitHeight is null) image.UriSource = uri;
             }
         }
     }

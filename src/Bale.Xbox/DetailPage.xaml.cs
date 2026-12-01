@@ -65,6 +65,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus
 
     public DetailPage()
     {
+        _pageCancellation = _pageWork.Token;
         InitializeComponent();
         _cardMenu = new CardMenuHost(this, PageScroller, item =>
         {
@@ -74,35 +75,11 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus
         });
         _cardMenu.Changed += OnMenuCardChanged;
         // Listen on the page-owned Image, not the bitmap in Artwork's shared logo cache.
-        TitleLogo.ImageOpened += (_, _) =>
-        {
-            TitleLogo.Opacity = 1;
-            TextTitle.Opacity = 0;
-        };
-        TitleLogo.ImageFailed += (_, _) => TextTitle.Opacity = 1;
-        Loaded += (_, _) =>
-        {
-            try
-            {
-                AttachTitleShadow(TitleText, TitleShadow);
-                AttachTitleShadow(SubtitleText, SubtitleShadow);
-                _art = new MaskedArt(ArtBox, "ms-appx:///Assets/ArtMaskDetail.png");
-                if (_detail?.BackdropUrl is { } pending)
-                {
-                    _art.Show(pending);
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Error("Detail art", ex);
-            }
-        };
-
-        Unloaded += (_, _) =>
-        {
-            _art?.Dispose();
-            _art = null;
-        };
+        TitleLogo.ImageOpened += OnLogoOpened;
+        TitleLogo.ImageFailed += OnLogoFailed;
+        _logoGrace.Tick += OnLogoGrace;
+        Loaded += OnDetailLoaded;
+        Unloaded += OnDetailUnloaded;
 
         // Show / Season tabs reveal the focused tab without pinning; entering lands on the selected one.
         _seasonsRail = Rail.Attach(Seasons);
@@ -252,7 +229,9 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus
         try
         {
             // Preloaded from Home when the card had focus, so this is usually instant.
-            var detail = await client.Detail.GetAsync(_contentId);
+            // Cancel this page's wait, not the shared data-only prefetch in DetailFeed.
+            var detail = await client.Detail.GetAsync(_contentId).WaitAsync(_pageCancellation);
+            if (!_active) return;
             var entry = _routeEntry;
             if (detail.SeriesEntry is { } redirect)
             {
@@ -260,13 +239,15 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus
                 {
                     // TvItemDetailScreen.kt replaces episode/season routes in place. Never push a
                     // second detail entry: Back must return to the card, not redirect in a loop.
-                    var parent = await client.Detail.GetAsync(redirect.SeriesId);
+                    var parent = await client.Detail.GetAsync(redirect.SeriesId).WaitAsync(_pageCancellation);
+                    if (!_active) return;
                     if (parent.IsSeries)
                     {
                         detail = parent;
                         entry = redirect;
                     }
                 }
+                catch (OperationCanceledException) when (_pageCancellation.IsCancellationRequested) { return; }
                 catch (Exception ex)
                 {
                     // Like tvSeriesDetailRedirect's defensive parent check, retain a usable leaf.
@@ -294,6 +275,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus
             _debugLoadState = "loaded";
 #endif
         }
+        catch (Exception) when (_pageCancellation.IsCancellationRequested) { }
         catch (ApiException ex) when (ex.ResponseStatusCode == 404)
         {
 #if DEBUG_SERVER
@@ -317,6 +299,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus
 
     private void ShowHero(ItemDetail detail)
     {
+        _logoGrace.Stop();
         var (title, subtitle) = DetailTitle.Split(detail.Title);
         TitleText.Text = title.ToUpperInvariant();
         // TvDetailHero.kt's EpisodeHierarchyTitle keeps episode case without tracking;
@@ -340,25 +323,10 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus
         TextTitle.Opacity = detail.LogoUrl is null ? 1 : 0;
         if (detail.LogoUrl is { } logo)
         {
-            var image = Artwork.LoadKept(logo, (int)LogoHeight, out var ready);
+            // The shared marquee logo cache must never own an outgoing Detail's decoded art.
+            var image = Artwork.Load(logo, width: 325, height: (int)LogoHeight, priority: true, owner: _artworkOwner);
             TitleLogo.Source = image;
-            if (ready)
-            {
-                TitleLogo.Opacity = 1;
-            }
-            else
-            {
-                var grace = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
-                grace.Tick += (_, _) =>
-                {
-                    grace.Stop();
-                    if (TitleLogo.Opacity == 0)
-                    {
-                        TextTitle.Opacity = 1;
-                    }
-                };
-                grace.Start();
-            }
+            _logoGrace.Start();
         }
 
         // Only a series fixes the slots; a movie's stack follows its synopsis (TvDetailHero.kt).
@@ -449,8 +417,9 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus
         ItemDetail? playbackDetail = null;
         try
         {
-            playbackDetail = await feed.GetAsync(targetId);
+            playbackDetail = await feed.GetAsync(targetId).WaitAsync(_pageCancellation);
         }
+        catch (OperationCanceledException) when (_pageCancellation.IsCancellationRequested) { return; }
         catch (Exception ex)
         {
             Log.Error("Detail playback summary", ex);
@@ -642,10 +611,12 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus
         {
             if (seriesId is not null)
             {
-                var seasons = await feed.SeasonsAsync(seriesId);
+                var seasons = await feed.SeasonsAsync(seriesId, _pageCancellation);
+                if (!_active) return;
                 _tabs.AddRange(seasons.Select(season => new SeasonView(season)));
             }
         }
+        catch (OperationCanceledException) when (_pageCancellation.IsCancellationRequested) { return; }
         catch (Exception ex)
         {
             Log.Error("Detail seasons", ex);
@@ -730,8 +701,9 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus
         try
         {
             var seriesId = detail.IsSeries ? detail.ContentId : detail.SeriesId;
-            episodes = seriesId is null ? [] : await client.Detail.EpisodesAsync(seriesId, season.Number);
+            episodes = seriesId is null ? [] : await client.Detail.EpisodesAsync(seriesId, season.Number, _pageCancellation);
         }
+        catch (OperationCanceledException) when (_pageCancellation.IsCancellationRequested) { return; }
         catch (Exception ex)
         {
             Log.Error("Detail episodes", ex);
@@ -760,7 +732,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus
         }
 
         var suggested = episodes.FirstOrDefault(episode => episode.ContentId == preferredEpisodeId) ?? DetailEpisodes.NextUp(episodes);
-        var views = episodes.Select(episode => new EpisodeView(episode, episode.ContentId == suggested?.ContentId)).ToList();
+        var views = episodes.Select(episode => new EpisodeView(episode, episode.ContentId == suggested?.ContentId, _artworkOwner)).ToList();
         var target = focusEdge && views.Count > 0
             ? edge > 0 ? views[0] : views[^1]
             : views.FirstOrDefault(view => view.Episode.ContentId == suggested?.ContentId);
@@ -942,7 +914,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus
     {
         CastSection.Visibility = detail.ShowsSupportingSections && detail.Cast.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         // TvCastCrewSection.kt caps the rail at 24 people, preserving the server's cast order.
-        Cast.ItemsSource = detail.Cast.Take(24).Select(member => new CastView(member)).ToList();
+        Cast.ItemsSource = detail.Cast.Take(24).Select(member => new CastView(member, _artworkOwner)).ToList();
         VisualStateManager.GoToState(this, detail.IsSeries ? "SeriesBody" : "LeafBody", useTransitions: false);
     }
 
@@ -1392,7 +1364,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus
 
     private async Task RefreshWatchedAsync()
     {
-        if (_detail is not { } detail || Session.Client is not { } client)
+        if (!_active || _detail is not { } detail || Session.Client is not { } client)
         {
             return;
         }
@@ -1402,8 +1374,8 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus
             // Aggregate flags and per-episode resume state come from the server after a
             // season/series mutation, including rewatches the container write leaves intact.
             client.Detail.Forget(detail.ContentId);
-            var refreshed = await client.Detail.GetAsync(detail.ContentId);
-            if (_detail?.ContentId != detail.ContentId)
+            var refreshed = await client.Detail.GetAsync(detail.ContentId).WaitAsync(_pageCancellation);
+            if (!_active || _detail?.ContentId != detail.ContentId)
             {
                 return;
             }
@@ -1422,7 +1394,8 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus
                 return;
             }
 
-            var seasons = await client.Detail.SeasonsAsync(seriesId);
+            var seasons = await client.Detail.SeasonsAsync(seriesId, _pageCancellation);
+            if (!_active) return;
             var selectedNumber = _selectedTab?.Season?.Number;
             var activeEpisode = _playEpisode?.ContentId;
             _tabs = seasons.Select(season => new SeasonView(season)).ToList();
@@ -1433,6 +1406,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus
                 await SelectTabAsync(selected, preferredEpisodeId: activeEpisode, reload: true);
             }
         }
+        catch (OperationCanceledException) when (_pageCancellation.IsCancellationRequested) { }
         catch (Exception ex)
         {
             // A successful write must not be rolled back just because its subsequent read failed.

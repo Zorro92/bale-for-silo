@@ -25,6 +25,7 @@ public class UiResidencyTests
     private sealed class Resource(UiResourceCounts counts) : IUiResource
     {
         private readonly UiResourceCounts _counts = counts;
+        public UiResourceCounts Registration => _counts;
         public UiResourceCounts Resident { get; private set; } = counts;
         public int Restores { get; private set; }
         public UiResourceCounts Release()
@@ -147,6 +148,7 @@ public class UiResidencyTests
 
     private sealed class Broken : IUiResource
     {
+        public UiResourceCounts Registration => default;
         public UiResourceCounts Resident => default;
         public UiResourceCounts Release() => throw new InvalidOperationException();
         public UiResourceCounts Restore() => throw new InvalidOperationException();
@@ -168,5 +170,101 @@ public class UiResidencyTests
         Assert.Equal(2, failures);
         Assert.Equal(new(Surfaces: 3), state.Resident);
         GC.KeepAlive(broken);
+    }
+
+    [Fact]
+    public void RetiringOnePageReleasesUnrealizedImagesWithoutChangingTheForegroundGate()
+    {
+        var state = new UiResidencyState();
+        var detail = new UiResourceOwner();
+        var home = new Resource(new(Images: 120, Surfaces: 2));
+        var unrealizedCast = new Resource(new(Images: 24));
+        state.Register(home);
+        state.Register(unrealizedCast);
+        detail.Register(unrealizedCast);
+
+        Assert.Equal(new(Images: 24), detail.Close());
+        Assert.True(detail.IsClosed);
+        Assert.Equal(default, detail.Close());
+        Assert.False(state.IsSuppressed);
+        Assert.Equal(new(Images: 120, Surfaces: 2), state.Resident);
+        Assert.Equal(0, state.Releases);
+        GC.KeepAlive(home);
+        GC.KeepAlive(unrealizedCast);
+    }
+
+    [Fact]
+    public void LateRegistrationIsReleasedAfterTheOwnerClosesEvenWhileForeground()
+    {
+        var owner = new UiResourceOwner();
+        owner.Close();
+        var late = new Resource(new(Images: 1));
+        owner.Register(late);
+        Assert.Equal(default, late.Resident);
+    }
+
+    [Fact]
+    public void TerminalOwnerDoesNotTurnReplacedArtIntoAnUnboundedCache()
+    {
+        var owner = new UiResourceOwner();
+        var weak = RegisterReplaced(owner);
+        Collect();
+        Assert.False(weak.TryGetTarget(out _));
+        Assert.Equal(default, owner.Close());
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference<IUiResource> RegisterReplaced(UiResourceOwner owner)
+    {
+        var resource = new Resource(new(Images: 1));
+        owner.Register(resource);
+        return new(resource);
+    }
+
+    [Fact]
+    public void OneBrokenResourceDoesNotLeaveTheOtherPageImagesResident()
+    {
+        var failures = 0;
+        var owner = new UiResourceOwner(_ => failures++);
+        var broken = new Broken();
+        var bitmap = new Resource(new(Images: 1));
+        owner.Register(broken);
+        owner.Register(bitmap);
+        Assert.Equal(new(Images: 1), owner.Close());
+        Assert.Equal(1, failures);
+        Assert.True(owner.IsClosed);
+        GC.KeepAlive(broken);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RetiringAPageUnderEitherGlobalGateDoesNotInterfereWithTheReturningPage(bool background)
+    {
+        var reason = background ? UiResidencyReason.Background : UiResidencyReason.Playback;
+        var state = new UiResidencyState();
+        var owner = new UiResourceOwner();
+        var retired = new Resource(new(Images: 24));
+        var returning = new Resource(new(Images: 120));
+        state.Register(retired);
+        owner.Register(retired);
+        state.Register(returning);
+        state.Release(reason);
+        Assert.Equal(default, owner.Close());
+        Assert.True(state.IsSuppressed);
+        state.Resume(reason);
+        state.Restore(returning);
+        Assert.Equal(new(Images: 120), state.Resident);
+        GC.KeepAlive(retired);
+        GC.KeepAlive(returning);
+    }
+
+    private static void Collect()
+    {
+        for (var i = 0; i < 2; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
     }
 }

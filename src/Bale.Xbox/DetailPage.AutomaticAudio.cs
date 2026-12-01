@@ -27,9 +27,10 @@ public sealed partial class DetailPage
             {
                 // loadSubtitlePreferences: the subtitle settings as the server resolves them (what Settings › Subtitles
                 // writes), read alongside the profile; the profile's own fields only when that read fails.
-                var subtitles = client.SubtitleSettings.ReadPreferencesAsync();
+                var subtitles = client.SubtitleSettings.ReadPreferencesAsync(_pageCancellation);
                 Bale.Core.Api.Models.Profile? profile = null;
-                try { profile = (await client.GetProfilesAsync()).FirstOrDefault(item => item.Id == profileId); }
+                try { profile = (await client.GetProfilesAsync(_pageCancellation)).FirstOrDefault(item => item.Id == profileId); }
+                catch (OperationCanceledException) when (_pageCancellation.IsCancellationRequested) { return; }
                 catch (Exception ex) { Log.Error("Detail automatic audio policy", ex); }
                 var resolved = await subtitles;
                 if (!OwnsAudioPolicy()) return;
@@ -37,6 +38,7 @@ public sealed partial class DetailPage
                 _subtitleAutoContext = SubtitlePreferences.AutoContextFor(resolved, profile);
             }
         }
+        catch (OperationCanceledException) when (_pageCancellation.IsCancellationRequested) { }
         catch (Exception ex)
         {
             // Like the official view model, a failed profile read still allows the device/English fallback.
