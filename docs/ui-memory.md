@@ -640,3 +640,19 @@ Reading the result:
   before reading the numbers.
 
 No console result yet; record runs here.
+
+### Fresh shell / Home tree result (0.2.846, 2026-11-30)
+
+Fresh launch each run, one Detail round trip from Home's second row:
+
+| Run | Home | Back +2 s | Back +20 s | After `mem gc` | Return prepared |
+|---|---:|---:|---:|---:|---:|
+| default (cached shell and tree) | 291 MiB | 462 | 448 | 440 | 1000 ms |
+| `shell-cache=off` | 301 | 377 | 341 | 336 | 1907 ms (fresh) |
+| `home-tree=off` | 290 | 375 | 347 | 337 | 1641 ms (cached) |
+
+- Confirmed: the return cost is Home's rails and cards being put back into the tree. Dropping and rebuilding
+  them cuts it from about +150 MiB to about +45 MiB after GC; a whole fresh shell gains little more.
+- `home-tree=off`, five different round trips: 336, 365, 370, 378, 381 MiB, then 340 after GC (default build:
+  about 510 after ten, 487 after GC). The focused card came back every time, rails at the same offsets.
+- Cost: the return is prepared about 0.6–0.7 s later (1.0 → 1.65–1.72 s, before the 500 ms fade).
