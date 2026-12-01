@@ -31,7 +31,7 @@
             </Grid>
           </Grid>
           <Border Visibility="{x:Bind CurrentVisibility, Mode=OneWay}" CornerRadius="8" BorderThickness="2" BorderBrush="#B3FFFFFF" IsHitTestVisible="False" />
-          <!-- Episodes own an inside border and 1.04 art lift; never Home's outer ring/glow. -->
+          <!-- Episodes own an inside border and the shared 1.05 art lift. -->
           <Border x:Name="EpisodeFocusRing" CornerRadius="8" BorderThickness="2" BorderBrush="{StaticResource SkylineCardFocusOutline}"
                   Opacity="0" IsHitTestVisible="False" />
         </Grid>
@@ -62,12 +62,11 @@
       </StackPanel>
     </DataTemplate>
     <DataTemplate x:Key="TrailerTemplate" x:DataType="views:TrailerView">
-      <!-- The focus lift scales TrailerLift, never the template root: the list item's press tilt
-           sets a Projection on the root, and UWP throws (ending the app) on an element with ScaleTransition. -->
+      <!-- The trailer shows a focus ring and keeps its resting size (TVTrailersRail.swift). -->
       <Grid>
-      <StackPanel x:Name="TrailerLift" Width="{StaticResource SkylineDetailTrailerWidth}" Spacing="{StaticResource SkylineDetailTrailerGapSize}">
+      <StackPanel Width="{StaticResource SkylineDetailTrailerWidth}" Spacing="{StaticResource SkylineDetailHeaderGap}">
         <Grid Width="{StaticResource SkylineDetailTrailerWidth}" Height="{StaticResource SkylineDetailTrailerHeight}">
-          <Grid CornerRadius="{StaticResource SkylineDetailTrailerRadius}" Background="{StaticResource SkylineSurfaceElevated}">
+          <Grid CornerRadius="{StaticResource SkylineDetailCardRadius}" Background="{StaticResource SkylineSurfaceElevated}">
             <FontIcon Glyph="&#xE8B2;" Style="{StaticResource SkylineDetailTrailerPlaceholderStyle}" Visibility="{x:Bind PlaceholderVisibility}" />
             <!-- Centred: YouTube's hqdefault is 4:3 with black bands; an over-sized image pins top-left, showing the top band. -->
             <Image Source="{x:Bind Thumbnail}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -414,7 +413,7 @@
           </StackPanel>
 
           <!-- TvItemDetailScreen.kt: Cast → Trailers → Related/Recommended → Details, omitting empty sections. -->
-          <StackPanel x:Name="TrailersSection" Spacing="{StaticResource SkylineDetailTrailerGapSize}" Visibility="Collapsed">
+          <StackPanel x:Name="TrailersSection" Spacing="{StaticResource SkylineDetailHeaderGap}" Visibility="Collapsed">
             <TextBlock Text="Trailers &amp; More" Margin="{StaticResource SkylineDetailHeaderInset}" Style="{StaticResource SkylineDetailSectionHeaderStyle}" />
             <ListView x:Name="Trailers" Style="{StaticResource SkylineDetailExtraRailStyle}" ItemTemplate="{StaticResource TrailerTemplate}"
                       ItemClick="OnTrailerClick" GotFocus="OnCardFocus" LostFocus="OnCardBlur">

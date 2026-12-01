@@ -9,10 +9,10 @@
     <DataTemplate x:Key="CardTemplate" x:DataType="views:RequestCardView"><controls:RequestPoster /></DataTemplate>
     <DataTemplate x:Key="RowTemplate" x:DataType="views:RequestRowView">
       <StackPanel Style="{StaticResource SkylineBrowseRowStyle}">
-        <Grid Style="{StaticResource SkylineBrowseHeaderStyle}">
+        <Grid Style="{StaticResource SkylineRequestsHeaderStyle}">
           <StackPanel>
             <TextBlock Text="{x:Bind Eyebrow, Mode=OneWay}" Visibility="{x:Bind EyebrowVisibility, Mode=OneWay}" Style="{StaticResource SkylineRequestEyebrowStyle}" />
-            <TextBlock Text="{x:Bind Title, Mode=OneWay}" Style="{StaticResource SkylineBrowseHeaderTitleStyle}" />
+            <TextBlock Text="{x:Bind Title, Mode=OneWay}" Style="{StaticResource SkylineRequestHeaderStyle}" />
           </StackPanel>
         </Grid>
         <ListView ItemsSource="{x:Bind Cards}" ItemTemplate="{StaticResource CardTemplate}" Style="{StaticResource SkylineRequestRailStyle}"

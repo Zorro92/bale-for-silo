@@ -678,7 +678,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 
     private static void ApplyTileFocus(ContentControl item, BrowseTileView view, bool focused)
     {
-        CardFocus.Apply(item, focused, view is ExploreAllView explore ? explore.FocusScale : CardFocus.ArtScale);
+        CardFocus.Apply(item, focused);
         if (item.ContentTemplateRoot is FrameworkElement root && root.FindName("ExploreAll") is Control surface)
         {
             VisualStateManager.GoToState(surface, focused ? "Focused" : "Resting", false);

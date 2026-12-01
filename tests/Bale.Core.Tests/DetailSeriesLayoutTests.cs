@@ -54,14 +54,22 @@ public class DetailSeriesLayoutTests
     }
 
     [Fact]
-    public void ThePrimaryViewportStaysPinnedWhileSupportingSectionsAnchor()
+    public void CastHasBothDetailSideInsetsWhileEpisodesBleedAtTheEnd()
+    {
+        Assert.Equal((50d, 12d, 50d, 12d), Thickness(StyleSetter("SkylineDetailCastRailStyle", "services:RailLayout.ContentInset")));
+        Assert.Equal((50d, 10d, 0d, 6d), Thickness(StyleSetter("SkylineDetailEpisodeRailStyle", "services:RailLayout.ContentInset")));
+    }
+
+    [Fact]
+    public void ThePrimaryViewportStaysPinnedWhileSupportingSectionsCentre()
     {
         // TVSeriesDetailView enterPrimary and TvItemDetailScreen.kt's fixed first viewport: the hero, season tabs and
-        // episodes never move the page; supporting sections take the anchor with the bottom safe-line check.
+        // episodes never move the page; supporting sections centre within the safe lines.
         var code = Source("DetailPage.xaml.cs");
         Assert.Contains("_seasonsRail.Entered += () => ScrollTo(0);", code);
         Assert.Contains("_episodesRail.Entered += () => ScrollTo(0);", code);
         Assert.Contains("ScrollTo(DetailFocusScroll.Target(", code);
+        Assert.Contains("DetailFocusScroll.Target(top, RecommendationsSection.ActualHeight", Source("RequestDetailPage.xaml.cs"));
     }
 
     /// <summary>Content-space bottoms of the episode card's caption and of the rail's resting padding below it.</summary>

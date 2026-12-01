@@ -221,8 +221,9 @@ public sealed partial class PersonPage : Page, IBackHandler, IRestoresFocus
 
     private void SyncCards()
     {
-        // TvPersonDetailScreen.kt uses six equal columns with 20dp gaps and 50dp page insets.
-        var width = Math.Max(1, ((Root.ActualWidth > 0 ? Root.ActualWidth : Window.Current.Bounds.Width) - 100 - 5 * 20) / 6);
+        // PersonDetailView.swift:423–441 uses TVCatalogGrid inside the content insets.
+        var available = (Root.ActualWidth > 0 ? Root.ActualWidth : Window.Current.Bounds.Width) - Works.Padding.Left - Works.Padding.Right;
+        var width = CatalogGridLayout.Measure(available, 6, 20).CardWidth;
         foreach (var card in _entry.Works.Items.Skip(_cards.Count))
         {
             _cards.Add(new CardView(card, "Filmography", width, card.Type is "audiobook" or "audiobooks" ? width : width * 1.5, landscape: false));

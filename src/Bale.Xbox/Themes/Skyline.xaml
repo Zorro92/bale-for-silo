@@ -1,10 +1,8 @@
 <!--
-  Silo TV design, as Silo's Android TV app draws it (silo-android androidTvApp ui/theme and
-  ui/components). Navigation follows Skyline (silo-apple docs/skyline-design-guide.md); sizes and
-  look follow the Android TV code. Xbox lays out at 960x540 effective pixels, the same canvas as
-  Android TV's dp, so geometry maps 1:1 and text is the Android sp value x 0.86 (TvUiFontScale).
-  Keep this file the only place sizes and colors are defined, and never look these resources up
-  from code: under Native AOT that throws, so pages reference them from XAML only.
+  Skyline follows Silo's Apple TV app. Existing Android TV values are being migrated by surface
+  (docs/ui-structure-audit.md). Xbox lays out at 960x540 effective pixels, half of tvOS points in
+  the reference layouts and 1:1 with Android TV dp. Existing Android text uses sp x 0.86.
+  Pages reference resources from XAML. Reading XAML resources from code throws under Native AOT.
 -->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -49,6 +47,95 @@
   <SolidColorBrush x:Key="SkylineBadgeText" Color="#EBFFFFFF" />
   <SolidColorBrush x:Key="SkylineError" Color="#FFFF8A80" />
 
+  <!-- Skyline layout tokens (effective pixels). Keep existing geometry until each surface migrates.
+       Thickness tokens carry the per-surface vertical values and any trailing grid item gap.
+       The debug layout preview overrides the chrome/content Thickness variants as a group. -->
+  <x:Double x:Key="SkylineSafeXChrome">44</x:Double>
+  <x:Double x:Key="SkylineSafeXContent">40</x:Double>
+  <x:Double x:Key="SkylineSafeXDetail">50</x:Double>
+  <x:Double x:Key="SkylineSafeXAuth">45</x:Double>
+  <x:Double x:Key="SkylineSafeXPushed">40</x:Double>
+  <x:Double x:Key="SkylineBarTop">28</x:Double>
+  <x:Double x:Key="SkylineBarHeight">32</x:Double>
+  <x:Double x:Key="SkylineTabGap">4</x:Double>
+  <x:Double x:Key="SkylineTopBarClearance">94</x:Double>
+  <x:Double x:Key="SkylineLibraryContentTop">108</x:Double>
+  <x:Double x:Key="SkylineCollectionsStackGap">30</x:Double>
+  <x:Double x:Key="SkylineRowHeaderGap">12</x:Double>
+  <x:Double x:Key="SkylineCalendarShelfGap">8</x:Double>
+  <x:Double x:Key="SkylineCalendarSectionGap">8</x:Double>
+  <x:Double x:Key="SkylineRowCardPadding">7</x:Double>
+  <x:Double x:Key="SkylineRequestCardPadding">7</x:Double>
+  <x:Double x:Key="SkylineCardGap">20</x:Double>
+  <x:Double x:Key="SkylineCircleGap">22</x:Double>
+  <x:Double x:Key="SkylineDetailPosterGap">20</x:Double>
+  <x:Double x:Key="SkylineTrailerGap">24</x:Double>
+  <x:Double x:Key="SkylineRequestRecGap">20</x:Double>
+  <x:Double x:Key="SkylineDetailHeaderGap">7</x:Double>
+  <x:Double x:Key="SkylineRequestHeaderGap">20</x:Double>
+  <x:Double x:Key="SkylineDetailSectionGap">32</x:Double>
+  <x:Double x:Key="SkylineDetailRailPadding">6</x:Double>
+  <x:Double x:Key="SkylineCardFocusScale">1.05</x:Double>
+  <x:Double x:Key="SkylineTrailerFocusScale">1.0</x:Double>
+  <x:Double x:Key="SkylineCaptionGapHome">11</x:Double>
+  <x:Double x:Key="SkylineCaptionGapThumb">7</x:Double>
+  <x:Double x:Key="SkylineCaptionGapGrid">11</x:Double>
+  <x:Double x:Key="SkylineCaptionTitleSize">13.33</x:Double>
+  <x:Double x:Key="SkylineCaptionSubtitleSize">12.04</x:Double>
+  <x:Double x:Key="SkylineLandingMarqueeHeight">266</x:Double>
+  <x:Double x:Key="SkylineDialogWidth">470</x:Double>
+  <x:Double x:Key="SkylineDialogActionGap">12</x:Double>
+  <x:Double x:Key="SkylinePickerWidth">380</x:Double>
+  <x:Double x:Key="SkylinePickerMaxHeight">460</x:Double>
+  <Thickness x:Key="SkylineTopBarInset">44,28,44,0</Thickness>
+  <Thickness x:Key="SkylineProfilePanelInset">0,66,44,0</Thickness>
+  <Thickness x:Key="SkylineMarqueeInset">44,0,0,0</Thickness>
+  <Thickness x:Key="SkylineLandingOffset">0</Thickness>
+  <Thickness x:Key="SkylineLandingRowsInset">0,270,0,0</Thickness>
+  <Thickness x:Key="SkylineBrowseRailInset">44,7,40,7</Thickness>
+  <Thickness x:Key="SkylineBrowseHeaderInset">44,0,40,4</Thickness>
+  <Thickness x:Key="SkylineRowGap">0,0,0,14</Thickness>
+  <Thickness x:Key="SkylineRequestsRailInset">44,7,44,7</Thickness>
+  <Thickness x:Key="SkylineRequestsHeaderInset">44,0,44,4</Thickness>
+  <Thickness x:Key="SkylineRequestMarqueeInset">44,70,0,0</Thickness>
+  <Thickness x:Key="SkylineRequestSkeletonRowInset">44,270,0,0</Thickness>
+  <Thickness x:Key="SkylineRequestToastInset">44,0,44,20</Thickness>
+  <Thickness x:Key="SkylineDetailCastInset">50,12,50,12</Thickness>
+  <Thickness x:Key="SkylinePersonPagePadding">40,24,20,36</Thickness>
+  <Thickness x:Key="SkylineGridRowGap">0,0,20,30</Thickness>
+  <Thickness x:Key="SkylineCalendarSafeInset">40,0,40,0</Thickness>
+  <Thickness x:Key="SkylineCalendarRailInset">40,8,40,4</Thickness>
+  <Thickness x:Key="SkylineCalendarEmptyMessageInset">40,32,40,0</Thickness>
+  <Thickness x:Key="SkylineLibraryBrowseGridPadding">40,108,20,40</Thickness>
+  <Thickness x:Key="SkylineLibraryCollectionsInset">40,94,20,40</Thickness>
+  <Thickness x:Key="SkylinePersonalInlineGridPadding">40,12,20,24</Thickness>
+  <Thickness x:Key="SkylinePersonalFallbackCaptionInset">40,94,40,0</Thickness>
+  <Thickness x:Key="SkylineSettingsLayoutInset">44,40,44,40</Thickness>
+  <Thickness x:Key="SkylineProfilesPickerInset">40,30,40,30</Thickness>
+  <Thickness x:Key="SkylineProfileEditorInset">40,30,40,0</Thickness>
+  <Thickness x:Key="SkylineDialogInset">32,30,32,28</Thickness>
+  <Thickness x:Key="SkylinePickerHeaderInset">18,16,14,12</Thickness>
+  <CornerRadius x:Key="SkylineCardRadius">8</CornerRadius>
+  <CornerRadius x:Key="SkylineDetailCardRadius">9</CornerRadius>
+  <CornerRadius x:Key="SkylineDialogRadius">22</CornerRadius>
+  <CornerRadius x:Key="SkylinePickerRadius">15</CornerRadius>
+
+  <Style x:Key="SkylineSectionHeaderStyle" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="15.48" /><Setter Property="LineHeight" Value="18.92" />
+    <Setter Property="LineStackingStrategy" Value="BlockLineHeight" /><Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{StaticResource SkylineFocusRing}" /><Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style x:Key="SkylineRequestHeaderStyle" TargetType="TextBlock" BasedOn="{StaticResource SkylineSectionHeaderStyle}" />
+  <Style x:Key="SkylineMonoEyebrowStyle" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="12.04" /><Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="CharacterSpacing" Value="107" /><Setter Property="Foreground" Value="#61FFFFFF" />
+  </Style>
+  <Style x:Key="SkylinePageTitleStyle" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="24.08" /><Setter Property="LineHeight" Value="27.52" />
+    <Setter Property="LineStackingStrategy" Value="BlockLineHeight" /><Setter Property="FontWeight" Value="Black" />
+    <Setter Property="Foreground" Value="{StaticResource SkylinePrimary}" />
+  </Style>
+
   <!-- First-run screens: the "plum night" Aurora backdrop (TvAuroraBackdrop.kt). -->
   <LinearGradientBrush x:Key="SkylineAurora" StartPoint="0.5,0" EndPoint="0.5,1">
     <GradientStop Color="#FF1C1329" Offset="0" />
@@ -69,7 +156,6 @@
   </LinearGradientBrush>
 
   <!-- Geometry (Spacing.kt, RowDimens, TvSkyline). -->
-  <CornerRadius x:Key="SkylineCardRadius">8</CornerRadius>
   <CornerRadius x:Key="SkylineFocusRingRadius">11</CornerRadius>
   <CornerRadius x:Key="SkylineFocusGlowRadius">14</CornerRadius>
   <CornerRadius x:Key="SkylineRowRadius">8</CornerRadius>
@@ -353,7 +439,7 @@
   <!-- TvMainShell.ProfileDropdownRow: no scrim, 240dp panel, 8dp row corners,
        15/18sp labels and the official filled Material icons. -->
   <Style x:Key="SkylineProfilePanelStyle" TargetType="controls:SkylinePanel" BasedOn="{StaticResource SkylinePanelChromeStyle}">
-    <Setter Property="Width" Value="240" /><Setter Property="Margin" Value="0,66,44,0" />
+    <Setter Property="Width" Value="240" /><Setter Property="Margin" Value="{ThemeResource SkylineProfilePanelInset}" />
     <Setter Property="Padding" Value="0,6" />
     <Setter Property="HorizontalAlignment" Value="Right" /><Setter Property="VerticalAlignment" Value="Top" />
   </Style>
@@ -415,20 +501,18 @@
   </Style>
   <!-- TvMediaRow.kt: 12dp header-to-rail. TvSkylineSectionFeed.kt: 14dp row gap and
        7dp resting card padding; RailLayout adds the focus envelope without changing either gap. -->
-  <Thickness x:Key="SkylineBrowseRailInset">44,7,40,7</Thickness>
   <Style x:Key="SkylineBrowseRowStyle" TargetType="StackPanel">
-    <Setter Property="Spacing" Value="12" /><Setter Property="Margin" Value="0,0,0,14" />
+    <Setter Property="Spacing" Value="{StaticResource SkylineRowHeaderGap}" /><Setter Property="Margin" Value="{StaticResource SkylineRowGap}" />
   </Style>
   <!-- TvSectionHeader.kt: safeAreaX 44dp / safeArea 40dp, 4dp bottom padding,
        headlineSmall overridden to 18/22sp (15.48/18.92 at TvUiFontScale). -->
   <Style x:Key="SkylineBrowseHeaderStyle" TargetType="Grid">
-    <Setter Property="Margin" Value="44,0,40,4" />
+    <Setter Property="Margin" Value="{ThemeResource SkylineBrowseHeaderInset}" />
   </Style>
-  <Style x:Key="SkylineBrowseHeaderTitleStyle" TargetType="TextBlock">
-    <Setter Property="FontSize" Value="15.48" /><Setter Property="LineHeight" Value="18.92" />
-    <Setter Property="LineStackingStrategy" Value="BlockLineHeight" /><Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{StaticResource SkylineFocusRing}" /><Setter Property="VerticalAlignment" Value="Center" />
+  <Style x:Key="SkylineRequestsHeaderStyle" TargetType="Grid">
+    <Setter Property="Margin" Value="{ThemeResource SkylineRequestsHeaderInset}" />
   </Style>
+  <Style x:Key="SkylineBrowseHeaderTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource SkylineSectionHeaderStyle}" />
   <!-- TvMediaRow.kt / TvSectionHeader.kt: the progress icon's 22dp box includes 8dp end padding. -->
   <Style x:Key="SkylineBrowseProgressIconStyle" TargetType="Grid">
     <Setter Property="Width" Value="22" /><Setter Property="Height" Value="22" />
@@ -439,7 +523,7 @@
     <Setter Property="Fill" Value="{StaticResource SkylineFocusRing}" />
   </Style>
   <Style x:Key="SkylineBrowseRailStyle" TargetType="ListView" BasedOn="{StaticResource SkylineCardRailStyle}">
-    <Setter Property="services:RailLayout.ContentInset" Value="{StaticResource SkylineBrowseRailInset}" />
+    <Setter Property="services:RailLayout.ContentInset" Value="{ThemeResource SkylineBrowseRailInset}" />
   </Style>
   <Style x:Key="SkylineSearchPeopleRailStyle" TargetType="ListView" BasedOn="{StaticResource SkylineCardRailStyle}">
     <Setter Property="services:RailLayout.CardWidth" Value="100" />
@@ -451,7 +535,6 @@
   <x:Double x:Key="SkylineDetailEpisodeWidth">180</x:Double>
   <x:Double x:Key="SkylineDetailEpisodeHeight">101</x:Double>
   <x:Double x:Key="SkylineDetailEpisodeRailHeight">155</x:Double>
-  <x:Double x:Key="SkylineDetailEpisodeGap">20</x:Double>
   <x:Double x:Key="SkylineDetailEpisodeCaptionGap">7</x:Double>
   <x:Double x:Key="SkylineDetailEpisodeCaptionLineGap">3</x:Double>
   <x:Double x:Key="SkylineDetailEpisodeTitleLineHeight">12</x:Double>
@@ -468,7 +551,7 @@
   </Style>
   <Style x:Key="SkylineDetailEpisodeSkeletonRailStyle" TargetType="StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource SkylineDetailEpisodeGap}" />
+    <Setter Property="Spacing" Value="{StaticResource SkylineCardGap}" />
     <Setter Property="Padding" Value="50,6,50,6" />
     <Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="IsHitTestVisible" Value="False" />
@@ -506,7 +589,7 @@
   <Style x:Key="SkylineDetailCastRailStyle" TargetType="ListView" BasedOn="{StaticResource SkylineCardRailStyle}">
     <Setter Property="services:RailLayout.CardWidth" Value="100" />
     <Setter Property="services:RailLayout.CardHeight" Value="100" />
-    <Setter Property="services:RailLayout.ContentInset" Value="50,12,0,12" />
+    <Setter Property="services:RailLayout.ContentInset" Value="{StaticResource SkylineDetailCastInset}" />
     <Setter Property="IsTabStop" Value="False" />
   </Style>
 
@@ -1981,7 +2064,6 @@
        TvDialog.kt: scrim 78%, radius 22dp, 1dp PanelStroke, 30dp elevation; content 32/30/32/28dp,
        message top 8dp, actions top 24dp / gap 12dp. Colors/type come from TvPlayerChrome.kt. -->
   <SolidColorBrush x:Key="SkylineDialogScrim" Color="#C7000000" />
-  <x:Double x:Key="SkylineDialogActionGap">12</x:Double>
   <Style x:Key="SkylineSignOutDialogCardStyle" TargetType="Grid">
     <Setter Property="Width" Value="640" />
     <Setter Property="HorizontalAlignment" Value="Center" />
@@ -2653,7 +2735,6 @@
   <SolidColorBrush x:Key="SkylineCalendarTimeFill" Color="#9E000000" />
   <Thickness x:Key="SkylineCalendarTopInset">0,94,0,0</Thickness>
   <Thickness x:Key="SkylineCalendarContentPadding">0,8,0,28</Thickness>
-  <Thickness x:Key="SkylineCalendarSafeInset">40,0,40,0</Thickness>
   <Thickness x:Key="SkylineCalendarOverlayInset">6</Thickness>
   <Thickness x:Key="SkylineCalendarFilterPadding">6</Thickness>
   <CornerRadius x:Key="SkylineCalendarFilterRadius">18.31</CornerRadius>
@@ -2663,7 +2744,6 @@
   <x:Double x:Key="SkylineCalendarControlGap">12</x:Double>
   <x:Double x:Key="SkylineCalendarDayGap">10</x:Double>
   <x:Double x:Key="SkylineCalendarFilterGap">6</x:Double>
-  <x:Double x:Key="SkylineCalendarShelfGap">8</x:Double>
   <x:Double x:Key="SkylineCalendarCaptionGap">8</x:Double>
   <x:Double x:Key="SkylineCalendarCaptionLineGap">2</x:Double>
   <x:Double x:Key="SkylineCalendarBadgeGap">4</x:Double>
@@ -2673,7 +2753,6 @@
   <x:Double x:Key="SkylineCalendarPosterHeight">186</x:Double>
   <x:Double x:Key="SkylineCalendarDayWidth">52</x:Double>
   <x:Double x:Key="SkylineCalendarDayHeight">60</x:Double>
-  <Thickness x:Key="SkylineCalendarEmptyMessageInset">40,32,40,0</Thickness>
 
   <Style x:Key="SkylineCalendarSegmentStyle" TargetType="ToggleButton" BasedOn="{StaticResource SkylineFilterChipStyle}">
     <Setter Property="Height" Value="24.62" />
@@ -2826,13 +2905,13 @@
   <Style x:Key="SkylineCalendarHeaderStyle" TargetType="TextBlock">
     <Setter Property="FontSize" Value="18.92" /><Setter Property="LineHeight" Value="24.08" />
     <Setter Property="FontWeight" Value="Bold" /><Setter Property="Foreground" Value="{StaticResource SkylineCalendarWhite}" />
-    <Setter Property="Margin" Value="{StaticResource SkylineCalendarSafeInset}" />
+    <Setter Property="Margin" Value="{ThemeResource SkylineCalendarSafeInset}" />
   </Style>
   <Style x:Key="SkylineCalendarCardRailStyle" TargetType="ListView" BasedOn="{StaticResource SkylineCardRailStyle}">
     <Setter Property="services:RailLayout.CardWidth" Value="{StaticResource SkylineCalendarPosterWidth}" />
     <Setter Property="services:RailLayout.CardHeight" Value="{StaticResource SkylineCalendarPosterHeight}" />
     <Setter Property="services:RailLayout.FocusVisual" Value="Calendar" />
-    <Setter Property="services:RailLayout.ContentInset" Value="40,8,40,4" />
+    <Setter Property="services:RailLayout.ContentInset" Value="{ThemeResource SkylineCalendarRailInset}" />
   </Style>
   <Style x:Key="SkylineCalendarCardItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource SkylineCardItemStyle}">
     <Setter Property="Margin" Value="0,0,18,0" />
@@ -2930,15 +3009,12 @@
   <Thickness x:Key="SkylineDetailSeriesBodyInset">0,32,0,0</Thickness>
   <Thickness x:Key="SkylineDetailRailGap">0,0,20,0</Thickness>
   <Thickness x:Key="SkylineDetailTrailerGap">0,0,24,0</Thickness>
-  <x:Double x:Key="SkylineDetailSectionGap">32</x:Double>
-  <x:Double x:Key="SkylineDetailTrailerGapSize">7</x:Double>
   <x:Double x:Key="SkylineDetailRelatedGapSize">20</x:Double>
   <x:Double x:Key="SkylineDetailTrailerWidth">235</x:Double>
   <x:Double x:Key="SkylineDetailTrailerHeight">132</x:Double>
   <!-- TvMediaRow default (not Home/Browse's dense cards). -->
   <x:Double x:Key="SkylineDetailRelatedWidth">130</x:Double>
   <x:Double x:Key="SkylineDetailRelatedHeight">195</x:Double>
-  <CornerRadius x:Key="SkylineDetailTrailerRadius">9</CornerRadius>
   <SolidColorBrush x:Key="SkylineDetailTrailerRing" Color="#F0FFFFFF" />
   <SolidColorBrush x:Key="SkylineDetailFactDivider" Color="#14FFFFFF" />
   <Style x:Key="SkylineDetailExtraRailStyle" TargetType="ListView" BasedOn="{StaticResource SkylineCardRailStyle}">
@@ -2959,13 +3035,12 @@
        its default 24dp bottom) ended by TvExploreAllCard's 1.10 poster lift; "Also in" is a TvCollectionRow with
        rowTopPadding and rowBottomPadding 0. -->
   <Style x:Key="SkylineDetailCollectionPreviewRailStyle" TargetType="ListView" BasedOn="{StaticResource SkylineDetailRelatedRailStyle}">
-    <Setter Property="services:RailLayout.FocusVisual" Value="ExplorePoster" />
   </Style>
   <Style x:Key="SkylineDetailCollectionRailStyle" TargetType="ListView" BasedOn="{StaticResource SkylineDetailRelatedRailStyle}">
     <Setter Property="services:RailLayout.ContentInset" Value="50,0,50,0" />
   </Style>
   <Style x:Key="SkylineDetailTrailerRingStyle" TargetType="Border">
-    <Setter Property="CornerRadius" Value="{StaticResource SkylineDetailTrailerRadius}" />
+    <Setter Property="CornerRadius" Value="{StaticResource SkylineDetailCardRadius}" />
     <Setter Property="BorderThickness" Value="2" />
     <Setter Property="BorderBrush" Value="{StaticResource SkylineDetailTrailerRing}" />
     <Setter Property="Opacity" Value="0" />
@@ -3054,9 +3129,7 @@
     <Setter Property="Background" Value="{StaticResource SkylineDetailFactDivider}" />
   </Style>
 
-  <Thickness x:Key="SkylinePersonPagePadding">50,24,30,36</Thickness>
   <Thickness x:Key="SkylinePersonHeaderMargin">0,0,20,24</Thickness>
-  <Thickness x:Key="SkylinePersonGridGap">0,0,20,20</Thickness>
   <x:Double x:Key="SkylinePersonHeaderGap">24</x:Double>
   <x:Double x:Key="SkylinePersonInfoGap">11</x:Double>
   <x:Double x:Key="SkylinePersonFilmographyGap">10</x:Double>
@@ -3317,7 +3390,6 @@
   <Thickness x:Key="SkylineCatalogHeaderMargin">0,0,20,30</Thickness>
   <!-- screens/library/TvLibraryDetailScreen.kt Browse inset; TvLibraryCollectionDetailScreen.kt
        uses the catalog's 30dp top inset and Spacing.md (12dp) between title and controls. -->
-  <Thickness x:Key="SkylineLibraryBrowseGridPadding">40,108,20,40</Thickness>
   <Thickness x:Key="SkylineCollectionTitleMargin">0,0,20,12</Thickness>
   <x:Double x:Key="SkylineCatalogCaptionGap">11</x:Double>
   <!-- TvMediaCard.kt: 15.5/18.5sp title, 14/18sp year; only the title brightens on focus. -->
@@ -3330,7 +3402,7 @@
     <Setter Property="LineStackingStrategy" Value="BlockLineHeight" /><Setter Property="Foreground" Value="#B3FFFFFF" />
   </Style>
   <Style x:Key="SkylineCatalogGridItemStyle" TargetType="GridViewItem" BasedOn="{StaticResource SkylineGridItemStyle}">
-    <Setter Property="Margin" Value="0,0,20,30" />
+    <Setter Property="Margin" Value="{StaticResource SkylineGridRowGap}" />
   </Style>
   <Style x:Key="SkylineCatalogTitleStyle" TargetType="TextBlock">
     <Setter Property="FontSize" Value="24.08" /><Setter Property="LineHeight" Value="27.52" />
@@ -3351,7 +3423,7 @@
   <SolidColorBrush x:Key="SkylineCollectionPlaceholder" Color="#14FFFFFF" />
   <x:Double x:Key="SkylineCollectionsHeaderNudge">10</x:Double>
   <Style x:Key="SkylineCollectionsScrollerStyle" TargetType="ScrollViewer">
-    <Setter Property="Padding" Value="40,94,20,40" /><Setter Property="IsTabStop" Value="False" />
+    <Setter Property="Padding" Value="{ThemeResource SkylineLibraryCollectionsInset}" /><Setter Property="IsTabStop" Value="False" />
     <Setter Property="HorizontalScrollMode" Value="Disabled" /><Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
     <Setter Property="VerticalScrollMode" Value="Enabled" /><Setter Property="VerticalScrollBarVisibility" Value="Hidden" />
   </Style>
@@ -3412,12 +3484,11 @@
   <!-- TvRecommendationsScreen.kt / TvPersonalScreens.kt PersonalInlineGrid: top bar inset,
        then 12dp grid padding, 40dp safe area and 24dp bottom. The last slot owns its 20dp gap. -->
   <x:Double x:Key="SkylinePersonalInlineTopInset">94</x:Double>
-  <Thickness x:Key="SkylinePersonalInlineGridPadding">40,12,20,24</Thickness>
   <!-- TvRecommendationsScreen.kt: SavedListCaptionInset = 34dp above the inline grid,
        16/20sp caption at contentTopInset, white at 75%. -->
   <x:Double x:Key="SkylinePersonalFallbackTopInset">128</x:Double>
   <Style x:Key="SkylinePersonalFallbackCaptionStyle" TargetType="TextBlock">
-    <Setter Property="Margin" Value="40,94,40,0" /><Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="{ThemeResource SkylinePersonalFallbackCaptionInset}" /><Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="FontSize" Value="13.76" /><Setter Property="LineHeight" Value="17.2" />
     <Setter Property="LineStackingStrategy" Value="BlockLineHeight" /><Setter Property="Foreground" Value="#BFFFFFFF" />
   </Style>
@@ -3459,9 +3530,6 @@
     <Setter Property="FontSize" Value="18.92" /><Setter Property="LineHeight" Value="24.08" /><Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="LineStackingStrategy" Value="BlockLineHeight" /><Setter Property="Foreground" Value="{StaticResource SkylineSecondary}" />
     <Setter Property="TextWrapping" Value="Wrap" /><Setter Property="TextAlignment" Value="Center" />
-  </Style>
-  <Style x:Key="SkylinePersonalGridItemStyle" TargetType="GridViewItem" BasedOn="{StaticResource SkylineCatalogGridItemStyle}">
-    <Setter Property="Margin" Value="0,0,20,32" />
   </Style>
   <Style x:Key="SkylinePersonalCountStyle" TargetType="TextBlock">
     <Setter Property="FontSize" Value="15.48" /><Setter Property="LineHeight" Value="20.64" /><Setter Property="FontWeight" Value="Normal" />
@@ -3859,7 +3927,7 @@
   <x:Double x:Key="SkylineSettingsEditorHeaderActionGap">8</x:Double>
   <Thickness x:Key="SkylineSettingsPaneInset">26,0,0,0</Thickness>
   <Style x:Key="SkylineSettingsLayoutStyle" TargetType="Grid">
-    <Setter Property="Padding" Value="44,40,44,40" />
+    <Setter Property="Padding" Value="{ThemeResource SkylineSettingsLayoutInset}" />
   </Style>
   <Style x:Key="SkylineSettingsRailStyle" TargetType="Grid">
     <Setter Property="Width" Value="{StaticResource SkylineSettingsRailWidth}" />
@@ -4248,6 +4316,7 @@
   <Thickness x:Key="SkylineRequestHeroInset">50,58,50,0</Thickness>
   <Thickness x:Key="SkylineRequestRecommendationsInset">0,28,0,0</Thickness>
   <Style x:Key="SkylineRequestRailStyle" TargetType="ListView" BasedOn="{StaticResource SkylineBrowseRailStyle}">
+    <Setter Property="services:RailLayout.ContentInset" Value="{ThemeResource SkylineRequestsRailInset}" />
     <Setter Property="services:RailLayout.CardWidth" Value="{StaticResource SkylineRequestPosterWidth}" />
     <Setter Property="services:RailLayout.CardHeight" Value="{StaticResource SkylineRequestPosterHeight}" />
   </Style>
@@ -4348,7 +4417,7 @@
   </Style>
   <Style x:Key="SkylineRequestMarqueeRegionStyle" TargetType="Grid"><Setter Property="Height" Value="266" /><Setter Property="VerticalAlignment" Value="Top" /><Setter Property="IsHitTestVisible" Value="False" /></Style>
   <Style x:Key="SkylineRequestMarqueeStyle" TargetType="StackPanel">
-    <Setter Property="Margin" Value="44,70,0,0" /><Setter Property="Width" Value="440" /><Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="VerticalAlignment" Value="Bottom" /><Setter Property="Spacing" Value="6" />
+    <Setter Property="Margin" Value="{ThemeResource SkylineRequestMarqueeInset}" /><Setter Property="Width" Value="440" /><Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="VerticalAlignment" Value="Bottom" /><Setter Property="Spacing" Value="6" />
   </Style>
   <Style x:Key="SkylineRequestMarqueeTitleStyle" TargetType="TextBlock">
     <Setter Property="FontSize" Value="{StaticResource SkylineMarqueeTitleSize}" /><Setter Property="LineHeight" Value="{StaticResource SkylineMarqueeTitleLine}" />
@@ -4384,9 +4453,9 @@
   <Style x:Key="SkylineRequestSkeletonHeaderStyle" TargetType="Border" BasedOn="{StaticResource SkylineRequestSkeletonStyle}"><Setter Property="Width" Value="140" /><Setter Property="Height" Value="18" /></Style>
   <Style x:Key="SkylineRequestSkeletonPosterStyle" TargetType="Border" BasedOn="{StaticResource SkylineRequestSkeletonStyle}"><Setter Property="Width" Value="{StaticResource SkylineRequestPosterWidth}" /><Setter Property="Height" Value="{StaticResource SkylineRequestPosterHeight}" /><Setter Property="CornerRadius" Value="8" /></Style>
   <Style x:Key="SkylineRequestPreviewSkeletonStyle" TargetType="StackPanel" BasedOn="{StaticResource SkylineRequestMarqueeStyle}"><Setter Property="Spacing" Value="10" /></Style>
-  <Style x:Key="SkylineRequestSkeletonRowStyle" TargetType="StackPanel"><Setter Property="Margin" Value="44,270,0,0" /><Setter Property="Spacing" Value="12" /><Setter Property="VerticalAlignment" Value="Top" /></Style>
+  <Style x:Key="SkylineRequestSkeletonRowStyle" TargetType="StackPanel"><Setter Property="Margin" Value="{ThemeResource SkylineRequestSkeletonRowInset}" /><Setter Property="Spacing" Value="12" /><Setter Property="VerticalAlignment" Value="Top" /></Style>
   <Style x:Key="SkylineRequestToastStyle" TargetType="Border">
-    <Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="VerticalAlignment" Value="Bottom" /><Setter Property="Margin" Value="44,0,44,20" /><Setter Property="Padding" Value="14,8" /><Setter Property="CornerRadius" Value="8" /><Setter Property="Background" Value="#E6000000" />
+    <Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="VerticalAlignment" Value="Bottom" /><Setter Property="Margin" Value="{ThemeResource SkylineRequestToastInset}" /><Setter Property="Padding" Value="14,8" /><Setter Property="CornerRadius" Value="8" /><Setter Property="Background" Value="#E6000000" />
   </Style>
   <Style x:Key="SkylineRequestPrimaryStyle" TargetType="Button" BasedOn="{StaticResource SkylinePlayButtonStyle}">
     <Setter Property="Padding" Value="20,0" /><Setter Property="FontSize" Value="12.04" /><Setter Property="Foreground" Value="Black" />
@@ -4641,7 +4710,7 @@
   <ImageBrush x:Key="SkylineProfileEditorBackdrop" ImageSource="ms-appx:///Assets/ProfileEditorBackdrop.png" Stretch="Fill" />
 
   <!-- TvProfileForm.kt / TvProfileAccessControls.kt. Geometry is dp; type is sp × 0.86. -->
-  <Style x:Key="SkylineProfileEditorLayoutStyle" TargetType="Grid"><Setter Property="Margin" Value="80,60,80,0" /></Style>
+  <Style x:Key="SkylineProfileEditorLayoutStyle" TargetType="Grid"><Setter Property="Margin" Value="{ThemeResource SkylineProfileEditorInset}" /></Style>
   <Style x:Key="SkylineProfileEditorTitleStyle" TargetType="TextBlock"><Setter Property="FontSize" Value="30.96" /><Setter Property="LineHeight" Value="34.4" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Foreground" Value="White" /></Style>
   <Style x:Key="SkylineProfileEditorSubtitleStyle" TargetType="TextBlock"><Setter Property="FontSize" Value="13.76" /><Setter Property="LineHeight" Value="17.2" /><Setter Property="Foreground" Value="#8CFFFFFF" /></Style>
   <Style x:Key="SkylineProfilePreviewColumnStyle" TargetType="StackPanel"><Setter Property="Width" Value="180" /><Setter Property="Margin" Value="0,8,0,0" /><Setter Property="Spacing" Value="24" /></Style>
