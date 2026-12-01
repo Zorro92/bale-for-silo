@@ -22,13 +22,18 @@ internal static class DebugLayoutPreview
     {
         _activeMargin = SavedMargin;
         _activeOffset = SavedOffset;
+        // Nothing saved: touch no dictionaries at all (a default launch must behave exactly like a shipping one).
+        if (_activeMargin is not ("tvos" or "48") && _activeOffset != "28")
+            return;
 
         // Skyline styles can resolve their own dictionary first. Publish the same values there and
         // at application scope before loading pages. Write only typed values, with no style lookups.
-        var skyline = resources.MergedDictionaries[0];
+        // On the console the merged dictionaries can still be empty this early in App(): indexing [0]
+        // threw ArgumentOutOfRange and killed every launch of 0.2.856 (stowed exception, no log).
+        var skyline = resources.MergedDictionaries.Count > 0 ? resources.MergedDictionaries[0] : null;
         void Override(string key, object value)
         {
-            skyline[key] = value;
+            if (skyline is not null) skyline[key] = value;
             resources[key] = value;
         }
 
