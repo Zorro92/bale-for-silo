@@ -226,6 +226,14 @@ silo-android's TV app (AGENTS.md); where that differs from Microsoft's guidance,
   high-contrast support (`AccessibilitySettings.HighContrast`; Skyline colours are fixed today); contrast of text over
   artwork; the small-text decision above; then a Narrator pass on the console.
 
+## After the first release
+
+- **Older consoles (owner, 2026-12-01: after the first release).** Memory is only measured on a Series X. Ideas:
+  read `AppMemoryUsageLimit` and the console model at launch and claim only what fits (e.g. 4K and AV1 at 4K only
+  with enough room, else 1080p), testable on the Series X with a lowered pretend limit; and testers with an Xbox One
+  or Series S in the Store test flight, with a hidden Settings › About line (memory limit and peak) or the opt-in
+  diagnostics to report back. See docs/ui-memory.md for the current figures.
+
 ## Not verifiable on Linux
 
 The Windows build (XAML, Native AOT, packaging), the exports of the real Windows DLLs, the marker scan on a real MSIX,
