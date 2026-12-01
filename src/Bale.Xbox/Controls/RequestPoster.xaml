@@ -14,7 +14,7 @@
       <Border x:Name="FocusGlow" Style="{StaticResource SkylineDetailPosterGlowStyle}" />
       <Border x:Name="FocusRing" Style="{StaticResource SkylineDetailPosterRingStyle}" />
     </Grid>
-    <StackPanel x:Name="Caption" Spacing="{StaticResource SkylineCaptionLineGap}">
+    <StackPanel x:Name="CaptionBlock" Spacing="{StaticResource SkylineCaptionLineGap}">
       <Grid>
         <Grid x:Name="CaptionTitleGlow" IsHitTestVisible="False" />
         <TextBlock x:Name="CaptionTitle" Style="{StaticResource SkylineRequestCardTitleStyle}" />

@@ -95,7 +95,7 @@ internal static class CardFocus
             }
         }
 
-        if (root.FindName("Caption") is FrameworkElement caption)
+        if (root.FindName("CaptionBlock") is FrameworkElement caption)
         {
             var spacing = root is StackPanel stack ? stack.Spacing
                 : root is UserControl { Content: StackPanel inner } ? inner.Spacing : 0;
