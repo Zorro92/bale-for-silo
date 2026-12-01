@@ -1,6 +1,8 @@
 #if DEBUG_SERVER
+using Bale.Xbox.Controls;
 using Windows.Storage;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
 
 namespace Bale.Xbox.Services;
 
@@ -20,58 +22,86 @@ internal static class DebugLayoutPreview
 
     internal static void ApplySaved(Func<ResourceDictionary> getResources)
     {
-        _activeMargin = SavedMargin;
-        _activeOffset = SavedOffset;
-        // Nothing saved: never touch Application.Resources at all (a default launch behaves like a shipping one).
-        if (_activeMargin is not ("tvos" or "48") && _activeOffset != "28")
+        var margin = SavedMargin;
+        var offset = SavedOffset;
+        if (margin is not ("tvos" or "48") && offset != "28")
             return;
 
         try
         {
-            // Skyline styles can resolve their own dictionary first. Publish the same values there and
-            // at application scope in OnLaunched before loading pages. Write only typed values, with no
-            // style lookups, and tolerate an empty MergedDictionaries collection.
+            // Pages search the last app-level merged dictionary first. Skyline's own styles still
+            // resolve tokens in their source dictionary, so shadow those styles with typed setters.
+            // Build the overlay before attaching it so a failed style lookup leaves the default layout.
             var resources = getResources();
-            var skyline = resources.MergedDictionaries.Count > 0 ? resources.MergedDictionaries[0] : null;
-            void Override(string key, object value)
+            var preview = new ResourceDictionary();
+            void Override(string key, object value) => preview.Add(key, value);
+
+            void OverrideInset(string key, Thickness value, Type targetType, DependencyProperty property, params string[] styleKeys)
             {
-                if (skyline is not null) skyline[key] = value;
-                resources[key] = value;
+                Override(key, value);
+                foreach (var styleKey in styleKeys)
+                {
+                    if (resources[styleKey] is not Style basedOn)
+                        throw new InvalidOperationException($"Skyline layout style is missing: {styleKey}");
+
+                    var style = new Style(targetType) { BasedOn = basedOn };
+                    style.Setters.Add(new Setter(property, value));
+                    preview.Add(styleKey, style);
+                }
             }
 
-            if (_activeMargin is "tvos" or "48")
+            if (margin is "tvos" or "48")
             {
-                double chrome = _activeMargin == "48" ? 48 : 44;
-                double content = _activeMargin == "48" ? 48 : 40;
+                double chrome = margin == "48" ? 48 : 44;
+                double content = margin == "48" ? 48 : 40;
                 Override("SkylineSafeXChrome", chrome);
                 Override("SkylineSafeXContent", content);
                 Override("SkylineTopBarInset", new Thickness(chrome, 28, chrome, 0));
-                Override("SkylineProfilePanelInset", new Thickness(0, 66, chrome, 0));
+                OverrideInset("SkylineProfilePanelInset", new Thickness(0, 66, chrome, 0),
+                    typeof(SkylinePanel), FrameworkElement.MarginProperty, "SkylineProfilePanelStyle");
                 Override("SkylineMarqueeInset", new Thickness(chrome, 0, 0, 0));
-                Override("SkylineBrowseRailInset", new Thickness(content, 7, content, 7));
-                Override("SkylineBrowseHeaderInset", new Thickness(content, 0, content, 4));
-                Override("SkylineRequestsRailInset", new Thickness(chrome, 7, chrome, 7));
-                Override("SkylineRequestsHeaderInset", new Thickness(chrome, 0, chrome, 4));
-                Override("SkylineRequestMarqueeInset", new Thickness(chrome, 70, 0, 0));
-                Override("SkylineRequestSkeletonRowInset", new Thickness(chrome, 270, 0, 0));
-                Override("SkylineRequestToastInset", new Thickness(chrome, 0, chrome, 20));
-                Override("SkylineSettingsLayoutInset", new Thickness(chrome, 40, chrome, 40));
-                Override("SkylineCalendarSafeInset", new Thickness(content, 0, content, 0));
-                Override("SkylineCalendarRailInset", new Thickness(content, 8, content, 4));
+                OverrideInset("SkylineBrowseRailInset", new Thickness(content, 7, content, 7),
+                    typeof(ListView), RailLayout.ContentInsetProperty, "SkylineBrowseRailStyle");
+                OverrideInset("SkylineBrowseHeaderInset", new Thickness(content, 0, content, 4),
+                    typeof(Grid), FrameworkElement.MarginProperty, "SkylineBrowseHeaderStyle");
+                OverrideInset("SkylineRequestsRailInset", new Thickness(chrome, 7, chrome, 7),
+                    typeof(ListView), RailLayout.ContentInsetProperty, "SkylineRequestRailStyle");
+                OverrideInset("SkylineRequestsHeaderInset", new Thickness(chrome, 0, chrome, 4),
+                    typeof(Grid), FrameworkElement.MarginProperty, "SkylineRequestsHeaderStyle");
+                OverrideInset("SkylineRequestMarqueeInset", new Thickness(chrome, 70, 0, 0),
+                    typeof(StackPanel), FrameworkElement.MarginProperty, "SkylineRequestMarqueeStyle", "SkylineRequestPreviewSkeletonStyle");
+                OverrideInset("SkylineRequestSkeletonRowInset", new Thickness(chrome, 270, 0, 0),
+                    typeof(StackPanel), FrameworkElement.MarginProperty, "SkylineRequestSkeletonRowStyle");
+                OverrideInset("SkylineRequestToastInset", new Thickness(chrome, 0, chrome, 20),
+                    typeof(Border), FrameworkElement.MarginProperty, "SkylineRequestToastStyle");
+                OverrideInset("SkylineSettingsLayoutInset", new Thickness(chrome, 40, chrome, 40),
+                    typeof(Grid), Grid.PaddingProperty, "SkylineSettingsLayoutStyle");
+                OverrideInset("SkylineCalendarSafeInset", new Thickness(content, 0, content, 0),
+                    typeof(TextBlock), FrameworkElement.MarginProperty, "SkylineCalendarHeaderStyle");
+                OverrideInset("SkylineCalendarRailInset", new Thickness(content, 8, content, 4),
+                    typeof(ListView), RailLayout.ContentInsetProperty, "SkylineCalendarCardRailStyle");
                 Override("SkylineCalendarEmptyMessageInset", new Thickness(content, 32, content, 0));
                 // A grid container already contributes the final 20 epx horizontal gap.
                 // Library Browse uses that edge for the alphabet rail.
                 Override("SkylineLibraryBrowseGridPadding", new Thickness(content, 108, 20, 40));
-                Override("SkylineLibraryCollectionsInset", new Thickness(content, 94, content - 20, 40));
+                OverrideInset("SkylineLibraryCollectionsInset", new Thickness(content, 94, content - 20, 40),
+                    typeof(ScrollViewer), Control.PaddingProperty, "SkylineCollectionsScrollerStyle");
                 Override("SkylinePersonalInlineGridPadding", new Thickness(content, 12, content - 20, 24));
-                Override("SkylinePersonalFallbackCaptionInset", new Thickness(content, 94, content, 0));
+                OverrideInset("SkylinePersonalFallbackCaptionInset", new Thickness(content, 94, content, 0),
+                    typeof(TextBlock), FrameworkElement.MarginProperty, "SkylinePersonalFallbackCaptionStyle");
                 Override("SkylinePersonPagePadding", new Thickness(content, 24, content - 20, 36));
                 Override("SkylineProfilesPickerInset", new Thickness(content, 30, content, 30));
-                Override("SkylineProfileEditorInset", new Thickness(content, 30, content, 0));
+                OverrideInset("SkylineProfileEditorInset", new Thickness(content, 30, content, 0),
+                    typeof(Grid), FrameworkElement.MarginProperty, "SkylineProfileEditorLayoutStyle");
             }
 
-            if (_activeOffset == "28")
+            if (offset == "28")
                 Override("SkylineLandingOffset", new Thickness(0, 28, 0, 0));
+
+            resources.MergedDictionaries.Add(preview);
+            _activeMargin = margin;
+            _activeOffset = offset;
+            Log.Info($"Debug layout preview applied: margin={_activeMargin} landing-offset={_activeOffset}");
         }
         catch (Exception ex)
         {

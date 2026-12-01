@@ -24,7 +24,8 @@ public sealed class XamlStartupSafetyTests
         RegexOptions.Compiled);
 
     private static readonly Regex PreviewOverrideRegex = new(
-        @"Override\(""(?<key>[^""]+)"",\s*(?<expr>[^;]+?)\);",
+        @"Override(?:Inset)?\(""(?<key>[^""]+)"",\s*(?<expr>new Thickness\([^)]*\)|\w+)" +
+        @"(?:,\s*typeof\((?<target>\w+)\),\s*(?<property>\w+\.\w+)(?:,\s*""(?<style>[^""]+)"")+)?\);",
         RegexOptions.Compiled);
 
     private static readonly Dictionary<string, string> PropertyExpectedType = new(StringComparer.Ordinal)
@@ -65,11 +66,91 @@ public sealed class XamlStartupSafetyTests
         Assert.True(navigateAt > applyAt, "Layout previews must apply before the first page opens.");
 
         var previewSource = File.ReadAllText(Path.Combine(XboxSrcRoot, "Services", "DebugLayoutPreview.cs"));
-        var guardAt = previewSource.IndexOf("if (_activeMargin is not (\"tvos\" or \"48\") && _activeOffset != \"28\")", StringComparison.Ordinal);
-        var getResourcesAt = previewSource.IndexOf("var resources = getResources();", StringComparison.Ordinal);
-        Assert.True(guardAt >= 0 && getResourcesAt > guardAt,
-            "DebugLayoutPreview.ApplySaved must return before reading Application.Resources when nothing is saved.");
-        Assert.Contains("resources.MergedDictionaries.Count > 0", previewSource);
+        Assert.StartsWith("#if DEBUG_SERVER", previewSource.TrimStart());
+        Assert.EndsWith("#endif", previewSource.TrimEnd());
+        Assert.Matches(@"#if DEBUG_SERVER\s*(?://[^\r\n]*\s*)?DebugLayoutPreview\.ApplySaved\(\(\) => Resources\);\s*#endif", onLaunched);
+        Assert.Matches(@"if \(margin is not \(""tvos"" or ""48""\) && offset != ""28""\)\s*return;\s*try\s*\{\s*(?://[^\r\n]*\s*)*var resources = getResources\(\);", previewSource);
+    }
+
+    [Fact]
+    public void PreviewPublishesASeparateDictionaryAfterBuildingItsOverrides()
+    {
+        var previewSource = File.ReadAllText(Path.Combine(XboxSrcRoot, "Services", "DebugLayoutPreview.cs"));
+        Assert.Contains("var preview = new ResourceDictionary();", previewSource);
+        Assert.DoesNotMatch(@"\bSource\s*=|MergedDictionaries\s*\[|resources\[[^\]]+\]\s*=", previewSource);
+        Assert.Contains("void Override(string key, object value) => preview.Add(key, value);", previewSource);
+        Assert.Contains("resources[styleKey] is not Style basedOn", previewSource);
+        Assert.Contains("new Style(targetType) { BasedOn = basedOn }", previewSource);
+        Assert.Contains("style.Setters.Add(new Setter(property, value));", previewSource);
+        Assert.Contains("preview.Add(styleKey, style);", previewSource);
+
+        const string publish = "resources.MergedDictionaries.Add(preview);";
+        var publishAt = previewSource.IndexOf(publish, StringComparison.Ordinal);
+        Assert.True(publishAt >= 0 && PreviewOverrideRegex.Matches(previewSource).All(match => match.Index < publishAt),
+            "Every override must be ready before the preview is published.");
+        Assert.Contains("Log.Info($\"Debug layout preview applied:", previewSource[publishAt..]);
+    }
+
+    [Fact]
+    public void PreviewShadowsStylesWhoseEffectiveSettersUseAnOverriddenToken()
+    {
+        var previewSource = File.ReadAllText(Path.Combine(XboxSrcRoot, "Services", "DebugLayoutPreview.cs"));
+        var overrides = PreviewOverrideRegex.Matches(previewSource).ToDictionary(match => match.Groups["key"].Value);
+        var skyline = XDocument.Load(Path.Combine(XboxXamlRoot, "Themes", "Skyline.xaml"));
+        var styles = skyline.Root!.Elements()
+            .Where(entry => entry.Name.LocalName == "Style")
+            .ToDictionary(entry => entry.Attribute(Xaml + "Key")?.Value ?? entry.Attribute("TargetType")!.Value);
+        var errors = new List<string>();
+
+        var actual = overrides.Values
+            .SelectMany(match => match.Groups["style"].Captures.Select(style =>
+                (Token: match.Groups["key"].Value, Style: style.Value, Target: match.Groups["target"].Value,
+                    Property: match.Groups["property"].Value)))
+            .ToList();
+        var expected = new List<(string Token, string Style, string Target, string Property)>();
+        foreach (var (styleKey, style) in styles)
+        {
+            var qualifiedType = style.Attribute("TargetType")!.Value;
+            var targetType = qualifiedType.Split(':').Last();
+            var effectiveProperties = new HashSet<string>();
+
+            // A BasedOn style inside Skyline still inherits from the original Skyline style.
+            // A more specific Setter for the same property ends that inheritance.
+            for (var current = style; current is not null;)
+            {
+                foreach (var setter in current.Elements().Where(element => element.Name.LocalName == "Setter"))
+                {
+                    var property = setter.Attribute("Property")?.Value;
+                    if (property is null || !effectiveProperties.Add(property))
+                        continue;
+
+                    var reference = ResourceMarkupRegex.Match(setter.Attribute("Value")?.Value ?? string.Empty);
+                    var token = reference.Groups[2].Value;
+                    if (!overrides.ContainsKey(token))
+                        continue;
+
+                    var dependencyProperty = property switch
+                    {
+                        "services:RailLayout.ContentInset" => "RailLayout.ContentInsetProperty",
+                        "Margin" => "FrameworkElement.MarginProperty",
+                        "Padding" when targetType == "ScrollViewer" => "Control.PaddingProperty",
+                        "Padding" => $"{targetType}.PaddingProperty",
+                        _ => throw new InvalidOperationException($"Unhandled preview setter '{property}' in {styleKey}."),
+                    };
+                    expected.Add((token, styleKey, targetType, dependencyProperty));
+                }
+
+                var basedOn = ResourceMarkupRegex.Match(current.Attribute("BasedOn")?.Value ?? string.Empty);
+                current = styles.GetValueOrDefault(basedOn.Groups[2].Value);
+            }
+        }
+
+        Assert.NotEmpty(expected);
+        foreach (var missing in expected.Except(actual))
+            errors.Add($"Missing preview style override: {missing}.");
+        foreach (var extra in actual.Except(expected))
+            errors.Add($"Unexpected preview style override: {extra}.");
+        Assert.True(errors.Count == 0, string.Join(Environment.NewLine, errors));
     }
 
     [Fact]
