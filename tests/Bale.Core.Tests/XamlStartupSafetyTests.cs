@@ -7,7 +7,8 @@ namespace Bale.Core.Tests;
 /// Static guards for UWP XAML startup and resource integrity that CI's Windows build cannot catch
 /// because it cannot launch the Xbox app. Covers the 2026-12-01 startup crash (0.2.856/0.2.858:
 /// accessing Application.Resources in App() threw E_UNEXPECTED 0x8000FFFF before OnLaunched),
-/// Skyline resource load order, Setter/attribute token type compatibility, and C# resource casts.
+/// Resource load order, Setter/attribute token types, compiled Detail template types, and
+/// the 0.2.866 failure when XAML's hit-test walk reached a closed Composition visual.
 /// </summary>
 public sealed class XamlStartupSafetyTests
 {
@@ -24,7 +25,7 @@ public sealed class XamlStartupSafetyTests
         RegexOptions.Compiled);
 
     private static readonly Regex PreviewOverrideRegex = new(
-        @"Override(?:Inset)?\(""(?<key>[^""]+)"",\s*(?<expr>new Thickness\([^)]*\)|\w+)" +
+        @"Override(?:Inset|Double)?\(""(?<key>[^""]+)"",\s*(?<expr>new Thickness\([^)]*\)|\w+)" +
         @"(?:,\s*typeof\((?<target>\w+)\),\s*(?<property>\w+\.\w+)(?:,\s*""(?<style>[^""]+)"")+)?\);",
         RegexOptions.Compiled);
 
@@ -38,6 +39,7 @@ public sealed class XamlStartupSafetyTests
         ["Spacing"] = "Double",
         ["FontSize"] = "Double",
         ["LineHeight"] = "Double",
+        ["ItemTemplate"] = "DataTemplate",
         ["MinWidth"] = "Double",
         ["MinHeight"] = "Double",
         ["MaxWidth"] = "Double",
@@ -69,7 +71,7 @@ public sealed class XamlStartupSafetyTests
         Assert.StartsWith("#if DEBUG_SERVER", previewSource.TrimStart());
         Assert.EndsWith("#endif", previewSource.TrimEnd());
         Assert.Matches(@"#if DEBUG_SERVER\s*(?://[^\r\n]*\s*)?DebugLayoutPreview\.ApplySaved\(\(\) => Resources\);\s*#endif", onLaunched);
-        Assert.Matches(@"if \(margin != ""tvos"" && offset != ""28""\)\s*return;\s*try\s*\{\s*(?://[^\r\n]*\s*)*var resources = getResources\(\);", previewSource);
+        Assert.Matches(@"if \(margin != ""tvos"" && offset != ""28"" && text is not \(""tvos"" or ""floor""\)\)\s*return;\s*try\s*\{\s*(?://[^\r\n]*\s*)*var resources = getResources\(\);", previewSource);
     }
 
     [Fact]
@@ -78,7 +80,7 @@ public sealed class XamlStartupSafetyTests
         var previewSource = File.ReadAllText(Path.Combine(XboxSrcRoot, "Services", "DebugLayoutPreview.cs"));
         Assert.Contains("var preview = new ResourceDictionary();", previewSource);
         Assert.DoesNotMatch(@"\bSource\s*=|MergedDictionaries\s*\[|resources\[[^\]]+\]\s*=", previewSource);
-        Assert.Contains("void Override(string key, object value) => preview.Add(key, value);", previewSource);
+        Assert.Contains("void Override(string key, object value) => preview[key] = value;", previewSource);
         Assert.Contains("resources[styleKey] is not Style basedOn", previewSource);
         Assert.Contains("new Style(targetType) { BasedOn = basedOn }", previewSource);
         Assert.Contains("style.Setters.Add(new Setter(property, value));", previewSource);
@@ -95,14 +97,15 @@ public sealed class XamlStartupSafetyTests
     public void PreviewShadowsStylesWhoseEffectiveSettersUseAnOverriddenToken()
     {
         var previewSource = File.ReadAllText(Path.Combine(XboxSrcRoot, "Services", "DebugLayoutPreview.cs"));
-        var overrides = PreviewOverrideRegex.Matches(previewSource).ToDictionary(match => match.Groups["key"].Value);
+        var overrideMatches = PreviewOverrideRegex.Matches(previewSource).Cast<Match>().ToList();
+        var overriddenKeys = overrideMatches.Select(match => match.Groups["key"].Value).ToHashSet(StringComparer.Ordinal);
         var skyline = XDocument.Load(Path.Combine(XboxXamlRoot, "Themes", "Skyline.xaml"));
         var styles = skyline.Root!.Elements()
             .Where(entry => entry.Name.LocalName == "Style")
             .ToDictionary(entry => entry.Attribute(Xaml + "Key")?.Value ?? entry.Attribute("TargetType")!.Value);
         var errors = new List<string>();
 
-        var actual = overrides.Values
+        var actual = overrideMatches
             .SelectMany(match => match.Groups["style"].Captures.Select(style =>
                 (Token: match.Groups["key"].Value, Style: style.Value, Target: match.Groups["target"].Value,
                     Property: match.Groups["property"].Value)))
@@ -126,13 +129,16 @@ public sealed class XamlStartupSafetyTests
 
                     var reference = ResourceMarkupRegex.Match(setter.Attribute("Value")?.Value ?? string.Empty);
                     var token = reference.Groups[2].Value;
-                    if (!overrides.ContainsKey(token))
+                    if (!overriddenKeys.Contains(token))
                         continue;
 
                     var dependencyProperty = property switch
                     {
                         "services:RailLayout.ContentInset" => "RailLayout.ContentInsetProperty",
                         "Margin" => "FrameworkElement.MarginProperty",
+                        "Height" => "FrameworkElement.HeightProperty",
+                        "FontSize" => "TextBlock.FontSizeProperty",
+                        "LineHeight" => "TextBlock.LineHeightProperty",
                         "Padding" when targetType == "ScrollViewer" => "Control.PaddingProperty",
                         "Padding" => $"{targetType}.PaddingProperty",
                         _ => throw new InvalidOperationException($"Unhandled preview setter '{property}' in {styleKey}."),
@@ -196,7 +202,9 @@ public sealed class XamlStartupSafetyTests
     [Fact]
     public void EveryXboxXamlFileResolvesEveryResourceReferenceWithCompatibleType()
     {
-        var skylineTypes = LoadSkylineResourceTypes();
+        var skylineTypes = LoadResourceTypes("Skyline.xaml");
+        var appTypes = skylineTypes.Concat(LoadResourceTypes("MediaCards.xaml"))
+            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
         var xamlFiles = Directory.GetFiles(XboxXamlRoot, "*.xaml", SearchOption.AllDirectories)
             .OrderBy(path => path, StringComparer.Ordinal)
             .ToArray();
@@ -208,6 +216,13 @@ public sealed class XamlStartupSafetyTests
             var rel = Path.GetRelativePath(XboxXamlRoot, file).Replace('\\', '/');
             var doc = XDocument.Load(file);
             var localTypes = new Dictionary<string, string>(StringComparer.Ordinal);
+            // Match the merge order checked below. Neither dictionary sees its own forward references.
+            var inheritedTypes = rel switch
+            {
+                "Themes/Skyline.xaml" => new Dictionary<string, string>(),
+                "Themes/MediaCards.xaml" => skylineTypes,
+                _ => appTypes,
+            };
 
             // Walk in document order so page-local resources must also be declared before use.
             foreach (var element in doc.Root!.DescendantsAndSelf())
@@ -217,19 +232,19 @@ public sealed class XamlStartupSafetyTests
                 {
                     var prop = (string?)element.Attribute("Property") ?? string.Empty;
                     var val = (string?)element.Attribute("Value") ?? string.Empty;
-                    CheckMarkupReferences(rel, tag, prop, val, skylineTypes, localTypes, errors, isGridDefinition: false);
+                    CheckMarkupReferences(rel, tag, prop, val, inheritedTypes, localTypes, errors, isGridDefinition: false);
                 }
                 else
                 {
                     var isGridDef = tag is "RowDefinition" or "ColumnDefinition";
                     foreach (var attr in element.Attributes())
                     {
-                        CheckMarkupReferences(rel, tag, attr.Name.LocalName, attr.Value, skylineTypes, localTypes, errors, isGridDef);
+                        CheckMarkupReferences(rel, tag, attr.Name.LocalName, attr.Value, inheritedTypes, localTypes, errors, isGridDef);
                     }
                 }
 
                 var key = (string?)element.Attribute(Xaml + "Key");
-                if (key is not null && !string.Equals(rel, "Themes/Skyline.xaml", StringComparison.Ordinal))
+                if (key is not null)
                 {
                     localTypes[key] = tag;
                 }
@@ -240,9 +255,103 @@ public sealed class XamlStartupSafetyTests
     }
 
     [Fact]
+    public void AppInstantiatesCompiledCardDictionaryAfterSkyline()
+    {
+        var app = XDocument.Load(Path.Combine(XboxXamlRoot, "App.xaml")).Root!;
+        var merged = app.Descendants(app.Name.Namespace + "ResourceDictionary.MergedDictionaries").Single();
+        Assert.Collection(merged.Elements(),
+            skyline => Assert.Equal("ms-appx:///Themes/Skyline.xaml", (string?)skyline.Attribute("Source")),
+            cards =>
+            {
+                Assert.Equal(XName.Get("MediaCards", "using:Bale.Xbox.Themes"), cards.Name);
+                Assert.Null(cards.Attribute("Source"));
+            });
+        var dictionary = XDocument.Load(Path.Combine(XboxXamlRoot, "Themes", "MediaCards.xaml")).Root!;
+        Assert.Equal("Bale.Xbox.Themes.MediaCards", (string?)dictionary.Attribute(Xaml + "Class"));
+        var source = File.ReadAllText(Path.Combine(XboxSrcRoot, "Themes", "MediaCards.xaml.cs"));
+        Assert.Contains("InitializeComponent();", ExtractMethodBody(source, "public MediaCards()"));
+    }
+
+    [Fact]
+    public void DetailItemTemplatesMatchTheViewsSuppliedByDetailPage()
+    {
+        var detail = XDocument.Load(Path.Combine(XboxXamlRoot, "DetailPage.xaml")).Root!;
+        var cards = XDocument.Load(Path.Combine(XboxXamlRoot, "Themes", "MediaCards.xaml")).Root!;
+        var resources = detail.Element(detail.Name.Namespace + "Page.Resources")!.Elements()
+            .Concat(cards.Elements()).ToDictionary(element => (string)element.Attribute(Xaml + "Key")!);
+        var controls = detail.Descendants().Where(element => element.Attribute(Xaml + "Name") is not null)
+            .ToLookup(element => (string)element.Attribute(Xaml + "Name")!);
+        var sources = Directory.GetFiles(XboxSrcRoot, "DetailPage*.cs")
+            .Select(File.ReadAllText).ToArray();
+
+        // Mirror the item types at the C# ItemsSource assignments, including restored Detail entries.
+        AssertTemplate(controls["Episodes"].Single(), "ItemTemplate", "EpisodeView");
+        AssertSource(@"\bvar views = [^;]+ => new EpisodeView\([^;]+;[\s\S]+?Episodes\.ItemsSource = views;");
+        AssertSource(@"\bvar episodes = [^;]+ => new EpisodeView\([^;]+;\s*Episodes\.ItemsSource = episodes;");
+        foreach (var (name, itemType) in new[]
+        {
+            ("Cast", "CastView"), ("Trailers", "TrailerView"), ("Similar", "CardView"), ("DetailFacts", "DetailFactView"),
+        })
+        {
+            AssertTemplate(controls[name].Single(), "ItemTemplate", itemType);
+            AssertSource($@"\b{name}\.ItemsSource\s*=\s*[^;]+ => new {itemType}\(");
+        }
+        AssertTemplate(controls["CollectionCards"].Single(), "ItemTemplate", "CardView");
+        AssertSource(@"\bList<CardView> _collectionCardViews\b");
+        AssertSource(@"\bCollectionCards\.ItemsSource = _collectionCardViews;");
+
+        var preview = controls["CollectionPreview"].Single();
+        var selector = Resolve(preview, "ItemTemplateSelector");
+        Assert.Equal("BrowseTileTemplateSelector", selector.Name.LocalName);
+        AssertTemplate(selector, "MediaTemplate", "CardView");
+        AssertTemplate(selector, "ExploreTemplate", "ExploreAllView");
+        AssertSource(@"\bCollectionPreview\.ItemsSource = _collectionTiles;");
+        AssertSource(@"\b_collectionTiles\.Add\(new CardView\(");
+        AssertSource(@"\b_collectionTiles\.Add\(new CollectionExploreAllView\(");
+        var collectionViews = File.ReadAllText(Path.Combine(XboxSrcRoot, "Views", "DetailViews.cs"));
+        Assert.Matches(@"class CollectionExploreAllView\s*:\s*ExploreAllView\b", collectionViews);
+
+        var boundControls = new[] { "Episodes", "Cast", "Trailers", "Similar", "CollectionCards", "DetailFacts", "CollectionPreview" };
+        foreach (var name in boundControls)
+        {
+            Assert.All(sources, text => Assert.DoesNotMatch($@"\b{name}\.(ItemTemplate|ItemTemplateSelector|ItemContainerStyle)\s*=", text));
+        }
+
+        void AssertSource(string pattern) =>
+            Assert.True(sources.Any(text => Regex.IsMatch(text, pattern)), $"Detail source must match {pattern}.");
+
+        XElement Resolve(XElement owner, string property)
+        {
+            var reference = ResourceMarkupRegex.Match((string?)owner.Attribute(property) ?? string.Empty);
+            Assert.True(reference.Success, $"Expected {property} resource on {owner.Name.LocalName}.");
+            return resources[reference.Groups[2].Value];
+        }
+
+        void AssertTemplate(XElement owner, string property, string itemType)
+        {
+            var template = Resolve(owner, property);
+            Assert.Equal("DataTemplate", template.Name.LocalName);
+            Assert.Equal($"views:{itemType}", (string?)template.Attribute(Xaml + "DataType"));
+        }
+    }
+
+    [Fact]
+    public void ShadowTeardownDetachesTheCompositionTreeWithoutClosingItsVisuals()
+    {
+        var source = File.ReadAllText(Path.Combine(XboxSrcRoot, "Services", "UiShadow.cs"));
+        var release = ExtractMethodBody(source, "public UiResourceCounts Release()");
+        Assert.Contains("ElementCompositionPreview.SetElementChildVisual(_host, null);", release);
+        Assert.Contains("_root.Children.RemoveAll();", release);
+        Assert.Contains("_layers.Clear();", release);
+        Assert.Contains("_root = null;", release);
+        // Closing any handed-in visual races UWP's hit-test walk. The detached DropShadow can close.
+        Assert.DoesNotMatch(@"\.(Dispose|Close)\s*\(", release.Replace("shadow.Dispose();", string.Empty, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void CSharpResourceCastsAndLayoutPreviewOverridesMatchSkylineResourceTypes()
     {
-        var skylineTypes = LoadSkylineResourceTypes();
+        var skylineTypes = LoadResourceTypes("Skyline.xaml");
         var csFiles = Directory.GetFiles(XboxSrcRoot, "*.cs", SearchOption.AllDirectories)
             .OrderBy(path => path, StringComparer.Ordinal)
             .ToArray();
@@ -294,21 +403,10 @@ public sealed class XamlStartupSafetyTests
         Assert.True(errors.Count == 0, string.Join(Environment.NewLine, errors));
     }
 
-    private static Dictionary<string, string> LoadSkylineResourceTypes()
-    {
-        var skyline = XDocument.Load(Path.Combine(XboxXamlRoot, "Themes", "Skyline.xaml"));
-        var types = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var entry in skyline.Root!.Elements())
-        {
-            var key = (string?)entry.Attribute(Xaml + "Key");
-            if (key is not null)
-            {
-                types[key] = entry.Name.LocalName;
-            }
-        }
-
-        return types;
-    }
+    private static Dictionary<string, string> LoadResourceTypes(string theme) =>
+        XDocument.Load(Path.Combine(XboxXamlRoot, "Themes", theme)).Root!.Elements()
+            .Where(entry => entry.Attribute(Xaml + "Key") is not null)
+            .ToDictionary(entry => (string)entry.Attribute(Xaml + "Key")!, entry => entry.Name.LocalName, StringComparer.Ordinal);
 
     private static void CheckMarkupReferences(
         string rel,

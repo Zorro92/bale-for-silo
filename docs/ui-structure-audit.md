@@ -434,6 +434,13 @@ UWP. Each stage is still verified on the console with before/after screenshots. 
 | **6. Dialogs + readers** | `SkylineModalDialog` **with tvOS overlay values** (scrim 62%, radius 15, content width, 130 epx row-style buttons, gap 8). `TextReaderModal` **only if D8 keeps the readers.** If D8 follows tvOS, delete them instead (static 3-line synopsis, 7-line bio). | §3K |
 | **7. Global margins** | **Implemented.** Apply 48 epx side insets, including pushed catalogs and Requests (D1), and keep the landing offset at 0 (D2). | §3A |
 
+**Stage 3 implemented.** `Themes/MediaCards.xaml` shares compiled templates across Home and library rails,
+grids, Detail poster rails, Search, Person, Calendar, Collections, Watchlist and Favorites. Use the debug
+`layout text=tvos|floor|default` preview to compare caption sizes before resolving D10. Caption glow detaches on
+blur and leaves its Composition visuals open until XAML releases them. Build 0.2.866 failed with `RO_E_CLOSED`
+when XAML's hit-test walk reached a closed visual after navigation. Console verification and the Home re-entry
+memory check are pending.
+
 §6 tracks the remaining screen-specific decisions.
 
 - Watchlist / Favorites with 8 dense columns while every other grid has 6 (D6).

@@ -991,19 +991,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
 
         if (item.Content is EpisodeView)
         {
-            // TVEpisodeRail.swift:538–543 lifts the still. Keep Bale's inner ring and animation.
-            if (root.FindName("EpisodeFocusRing") is UIElement ring)
-            {
-                ring.Opacity = focused ? 1 : 0;
-            }
-
-            if (root.FindName("Art") is FrameworkElement art)
-            {
-                art.ScaleTransition ??= new Vector3Transition { Duration = TimeSpan.FromMilliseconds(180) };
-                art.CenterPoint = new Vector3((float)art.ActualWidth / 2, (float)art.ActualHeight / 2, 0);
-                var scale = focused ? CardRailMetrics.ArtScale : 1;
-                art.Scale = new Vector3(scale, scale, 1);
-            }
+            CardFocus.Apply(item, focused);
         }
         else if (item.Content is TrailerView)
         {

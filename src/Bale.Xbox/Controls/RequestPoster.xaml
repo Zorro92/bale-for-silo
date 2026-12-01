@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Bale.Xbox.Controls"
     IsTabStop="False" IsHitTestVisible="False">
-  <!-- TvRequestPosterCard: only the art lifts; captions stay still (Services/CardFocus). -->
+  <!-- The art lifts and the caption brightens independently (Services/CardFocus). -->
   <StackPanel Style="{StaticResource SkylineRequestPosterStyle}">
     <Grid x:Name="Art" Style="{StaticResource SkylineRequestArtStyle}">
       <Grid Style="{StaticResource SkylineRequestArtSurfaceStyle}">
@@ -14,13 +14,16 @@
       <Border x:Name="FocusGlow" Style="{StaticResource SkylineDetailPosterGlowStyle}" />
       <Border x:Name="FocusRing" Style="{StaticResource SkylineDetailPosterRingStyle}" />
     </Grid>
-    <StackPanel>
+    <StackPanel x:Name="CaptionBlock" Spacing="{StaticResource SkylineCaptionLineGap}">
       <Grid>
-        <TextBlock x:Name="TitleText" Style="{StaticResource SkylineRequestCardTitleStyle}" />
-        <TextBlock x:Name="FocusCaption" Style="{StaticResource SkylineRequestFocusedTitleStyle}" Opacity="0" />
+        <Grid x:Name="CaptionTitleGlow" IsHitTestVisible="False" />
+        <TextBlock x:Name="CaptionTitle" Style="{StaticResource SkylineRequestCardTitleStyle}" />
       </Grid>
       <controls:RequestStatusView x:Name="Status" />
-      <TextBlock x:Name="YearText" Style="{StaticResource SkylineRequestSecondaryStyle}" />
+      <Grid x:Name="SubtitleSlot">
+        <Grid x:Name="CaptionSubtitleGlow" IsHitTestVisible="False" />
+        <TextBlock x:Name="CaptionSubtitle" Style="{StaticResource SkylineRequestCardSubtitleStyle}" />
+      </Grid>
     </StackPanel>
   </StackPanel>
 </UserControl>

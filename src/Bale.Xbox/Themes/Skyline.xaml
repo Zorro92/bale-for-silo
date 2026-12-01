@@ -23,6 +23,8 @@
   <SolidColorBrush x:Key="SkylineTertiary" Color="#B3FFFFFF" />
   <SolidColorBrush x:Key="SkylineCaptionTitle" Color="#C7FFFFFF" />
   <SolidColorBrush x:Key="SkylineCaptionSubtitle" Color="#B3FFFFFF" />
+  <!-- TVCardFocusStyle.swift:109-110,181-199: captions stay white and dim via Opacity (0.45/0.32 -> 1.0/0.92). -->
+  <SolidColorBrush x:Key="SkylineCaptionFocused" Color="#FFFFFFFF" />
   <SolidColorBrush x:Key="SkylineHairline" Color="#1FFFFFFF" />
   <SolidColorBrush x:Key="SkylineChromeSelected" Color="#24FFFFFF" />
   <SolidColorBrush x:Key="SkylineChromeSelectedBorder" Color="#1AFFFFFF" />
@@ -78,9 +80,22 @@
   <x:Double x:Key="SkylineTrailerFocusScale">1.0</x:Double>
   <x:Double x:Key="SkylineCaptionGapHome">11</x:Double>
   <x:Double x:Key="SkylineCaptionGapThumb">7</x:Double>
-  <x:Double x:Key="SkylineCaptionGapGrid">11</x:Double>
+  <x:Double x:Key="SkylineCaptionGapGrid">8</x:Double>
+  <x:Double x:Key="SkylineCaptionLineGap">2</x:Double>
   <x:Double x:Key="SkylineCaptionTitleSize">13.33</x:Double>
+  <x:Double x:Key="SkylineCaptionTitleLineHeight">16</x:Double>
   <x:Double x:Key="SkylineCaptionSubtitleSize">12.04</x:Double>
+  <x:Double x:Key="SkylineCaptionSubtitleLineHeight">15.5</x:Double>
+  <x:Double x:Key="SkylineDetailEpisodeTitleSize">9.9</x:Double>
+  <x:Double x:Key="SkylineDetailEpisodeMetadataSize">9</x:Double>
+  <x:Double x:Key="SkylineDetailTrailerTitleSize">12.04</x:Double>
+  <x:Double x:Key="SkylineDetailTrailerSecondarySize">12.04</x:Double>
+  <x:Double x:Key="SkylineCalendarTitleSize">15.05</x:Double>
+  <x:Double x:Key="SkylineCalendarTitleLineHeight">17.63</x:Double>
+  <x:Double x:Key="SkylineCalendarSubtitleSize">12.04</x:Double>
+  <x:Double x:Key="SkylineCalendarSubtitleLineHeight">15.48</x:Double>
+  <x:Double x:Key="SkylineSettingsGroupHeaderSize">12.04</x:Double>
+  <x:Double x:Key="SkylineMonoEyebrowSize">12.04</x:Double>
   <x:Double x:Key="SkylineLandingMarqueeHeight">266</x:Double>
   <x:Double x:Key="SkylineDialogWidth">470</x:Double>
   <x:Double x:Key="SkylineDialogActionGap">12</x:Double>
@@ -132,7 +147,7 @@
   <Thickness x:Key="SkylineSearchPeopleRailInset">48,12,48,4</Thickness>
   <Thickness x:Key="SkylineDialogInset">32,30,32,28</Thickness>
   <Thickness x:Key="SkylinePickerHeaderInset">18,16,14,12</Thickness>
-  <CornerRadius x:Key="SkylineCardRadius">8</CornerRadius>
+  <CornerRadius x:Key="SkylineCardRadius">6</CornerRadius>
   <CornerRadius x:Key="SkylineDetailCardRadius">9</CornerRadius>
   <CornerRadius x:Key="SkylineDialogRadius">22</CornerRadius>
   <CornerRadius x:Key="SkylinePickerRadius">15</CornerRadius>
@@ -144,7 +159,7 @@
   </Style>
   <Style x:Key="SkylineRequestHeaderStyle" TargetType="TextBlock" BasedOn="{StaticResource SkylineSectionHeaderStyle}" />
   <Style x:Key="SkylineMonoEyebrowStyle" TargetType="TextBlock">
-    <Setter Property="FontSize" Value="12.04" /><Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="FontSize" Value="{StaticResource SkylineMonoEyebrowSize}" /><Setter Property="FontWeight" Value="Medium" />
     <Setter Property="CharacterSpacing" Value="107" /><Setter Property="Foreground" Value="#61FFFFFF" />
   </Style>
   <Style x:Key="SkylinePageTitleStyle" TargetType="TextBlock">
@@ -172,9 +187,9 @@
     <GradientStop Color="#FF000000" Offset="0.78" />
   </LinearGradientBrush>
 
-  <!-- Geometry (Spacing.kt, RowDimens, TvSkyline). -->
-  <CornerRadius x:Key="SkylineFocusRingRadius">11</CornerRadius>
-  <CornerRadius x:Key="SkylineFocusGlowRadius">14</CornerRadius>
+  <!-- Geometry (SiloTheme.swift:11 cornerRadius 12pt = 6epx; ring +3 = 9, glow +6 = 12). -->
+  <CornerRadius x:Key="SkylineFocusRingRadius">9</CornerRadius>
+  <CornerRadius x:Key="SkylineFocusGlowRadius">12</CornerRadius>
   <CornerRadius x:Key="SkylineRowRadius">8</CornerRadius>
   <CornerRadius x:Key="SkylineBadgeRadius">3</CornerRadius>
   <!-- Pills need radius = half the height exactly: UWP turns larger radii into ovals, it doesn't clamp. -->
@@ -565,6 +580,24 @@
   </Style>
   <Style x:Key="SkylineDetailEpisodeCaptionStyle" TargetType="StackPanel">
     <Setter Property="Spacing" Value="{StaticResource SkylineDetailEpisodeCaptionLineGap}" />
+  </Style>
+  <Style x:Key="SkylineDetailEpisodeTitleStyle" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource SkylineDetailEpisodeTitleSize}" />
+    <Setter Property="LineHeight" Value="{StaticResource SkylineDetailEpisodeTitleLineHeight}" />
+    <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{StaticResource SkylineCaptionFocused}" />
+    <Setter Property="Opacity" Value="0.45" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style x:Key="SkylineDetailEpisodeMetadataStyle" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource SkylineDetailEpisodeMetadataSize}" />
+    <Setter Property="LineHeight" Value="{StaticResource SkylineDetailEpisodeMetadataLineHeight}" />
+    <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{StaticResource SkylineCaptionFocused}" />
+    <Setter Property="Opacity" Value="0.32" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
   <Style x:Key="SkylineDetailEpisodeSkeletonRailStyle" TargetType="StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />
@@ -2755,7 +2788,7 @@
   <Thickness x:Key="SkylineCalendarOverlayInset">6</Thickness>
   <Thickness x:Key="SkylineCalendarFilterPadding">6</Thickness>
   <CornerRadius x:Key="SkylineCalendarFilterRadius">18.31</CornerRadius>
-  <CornerRadius x:Key="SkylineCalendarPosterRadius">10</CornerRadius>
+  <CornerRadius x:Key="SkylineCalendarPosterRadius">6</CornerRadius>
   <CornerRadius x:Key="SkylineCalendarDayRadius">6</CornerRadius>
   <x:Double x:Key="SkylineCalendarControlsHeight">108</x:Double>
   <x:Double x:Key="SkylineCalendarControlGap">12</x:Double>
@@ -2942,20 +2975,22 @@
     <Setter Property="Background" Value="{StaticResource SkylineCalendarCapsuleFill}" />
   </Style>
   <Style x:Key="SkylineCalendarFocusRingStyle" TargetType="Border">
-    <Setter Property="Margin" Value="-2" /><Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Margin" Value="-2" /><Setter Property="CornerRadius" Value="8" />
     <Setter Property="BorderBrush" Value="{StaticResource SkylineCardFocusOutline}" /><Setter Property="BorderThickness" Value="2" />
     <Setter Property="Opacity" Value="0" /><Setter Property="IsHitTestVisible" Value="False" />
   </Style>
   <Style x:Key="SkylineCalendarCardTitleStyle" TargetType="TextBlock">
-    <Setter Property="FontSize" Value="15.05" /><Setter Property="LineHeight" Value="17.63" />
-    <Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Foreground" Value="{StaticResource SkylineCalendarTitle}" />
+    <Setter Property="FontSize" Value="{StaticResource SkylineCalendarTitleSize}" /><Setter Property="LineHeight" Value="{StaticResource SkylineCalendarTitleLineHeight}" />
+    <Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Foreground" Value="{StaticResource SkylineCaptionFocused}" /><Setter Property="Opacity" Value="0.45" />
     <Setter Property="TextWrapping" Value="Wrap" /><Setter Property="MaxLines" Value="2" /><Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
   <Style x:Key="SkylineCalendarCardSubtitleStyle" TargetType="TextBlock">
-    <Setter Property="FontSize" Value="12.04" /><Setter Property="LineHeight" Value="15.48" />
-    <Setter Property="Foreground" Value="{StaticResource SkylineCalendarSubtitle}" /><Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="FontSize" Value="{StaticResource SkylineCalendarSubtitleSize}" /><Setter Property="LineHeight" Value="{StaticResource SkylineCalendarSubtitleLineHeight}" />
+    <Setter Property="Foreground" Value="{StaticResource SkylineCaptionFocused}" /><Setter Property="Opacity" Value="0.32" /><Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
-  <Style x:Key="SkylineCalendarFallbackStyle" TargetType="TextBlock" BasedOn="{StaticResource SkylineCalendarCardSubtitleStyle}">
+  <Style x:Key="SkylineCalendarFallbackStyle" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource SkylineCalendarSubtitleSize}" /><Setter Property="LineHeight" Value="{StaticResource SkylineCalendarSubtitleLineHeight}" />
+    <Setter Property="Foreground" Value="{StaticResource SkylineCalendarSubtitle}" /><Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="TextWrapping" Value="Wrap" /><Setter Property="TextAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" /><Setter Property="Margin" Value="8" />
   </Style>
@@ -3064,7 +3099,7 @@
     <Setter Property="IsHitTestVisible" Value="False" />
   </Style>
   <Style x:Key="SkylineDetailTrailerTitleStyle" TargetType="TextBlock">
-    <Setter Property="FontSize" Value="12.04" />
+    <Setter Property="FontSize" Value="{StaticResource SkylineDetailTrailerTitleSize}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{StaticResource SkylinePrimary}" />
     <Setter Property="Opacity" Value="0.92" />
@@ -3073,6 +3108,7 @@
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
   <Style x:Key="SkylineDetailTrailerSecondaryStyle" TargetType="TextBlock" BasedOn="{StaticResource SkylineDetailTrailerTitleStyle}">
+    <Setter Property="FontSize" Value="{StaticResource SkylineDetailTrailerSecondarySize}" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Foreground" Value="{StaticResource SkylineSecondary}" />
     <Setter Property="Opacity" Value="1" />
@@ -3303,10 +3339,10 @@
   <SolidColorBrush x:Key="SkylinePersonDialogScrim" Color="#C7000000" />
   <Style x:Key="SkylineDetailPosterBadgeStyle" TargetType="Border">
     <Setter Property="Background" Value="#99000000" /><Setter Property="BorderBrush" Value="#26FFFFFF" />
-    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="Margin" Value="0,0,0,1" />
   </Style>
   <Style x:Key="SkylineDetailPosterBadgeTextStyle" TargetType="TextBlock">
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontWeight" Value="SemiBold" /><Setter Property="CharacterSpacing" Value="55" />
     <Setter Property="Foreground" Value="{StaticResource SkylineFocusRing}" />
   </Style>
   <Style x:Key="SkylineDetailPosterRingStyle" TargetType="Border">
@@ -3318,12 +3354,39 @@
     <Setter Property="Margin" Value="-6,-5,-6,-8" /><Setter Property="CornerRadius" Value="{StaticResource SkylineFocusGlowRadius}" />
     <Setter Property="BorderThickness" Value="3" /><Setter Property="BorderBrush" Value="{StaticResource SkylineFocusGlow}" />
   </Style>
+  <!-- Shared MediaCard caption styles (TVCardFocusStyle.swift:109-110,181-199). Sizes route through SkylineCaption* tokens for D10 preview. -->
+  <Style x:Key="SkylineMediaCardTitleStyle" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource SkylineCaptionTitleSize}" />
+    <Setter Property="LineHeight" Value="{StaticResource SkylineCaptionTitleLineHeight}" />
+    <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{StaticResource SkylineCaptionFocused}" />
+    <Setter Property="Opacity" Value="0.45" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style x:Key="SkylineMediaCardSubtitleStyle" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource SkylineCaptionSubtitleSize}" />
+    <Setter Property="LineHeight" Value="{StaticResource SkylineCaptionSubtitleLineHeight}" />
+    <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{StaticResource SkylineCaptionFocused}" />
+    <Setter Property="Opacity" Value="0.32" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style x:Key="SkylineMediaCardFallbackStyle" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource SkylineCaptionSubtitleSize}" />
+    <Setter Property="Foreground" Value="{StaticResource SkylineSecondary}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="8" />
+  </Style>
   <Style x:Key="SkylineDetailPosterTitleStyle" TargetType="TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource SkylineCardTitleSize}" /><Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="{StaticResource SkylineCaptionTitleSize}" /><Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{StaticResource SkylineCaptionTitle}" /><Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
   <Style x:Key="SkylineDetailPosterSubtitleStyle" TargetType="TextBlock" BasedOn="{StaticResource SkylineDetailPosterTitleStyle}">
-    <Setter Property="FontSize" Value="{StaticResource SkylineCardSubtitleSize}" /><Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontSize" Value="{StaticResource SkylineCaptionSubtitleSize}" /><Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{StaticResource SkylineCaptionSubtitle}" />
   </Style>
   <Style x:Key="SkylinePersonErrorPanelStyle" TargetType="StackPanel">
@@ -3332,7 +3395,7 @@
   </Style>
   <!-- End Wave 2 detail extras + people. -->
 
-  <!-- TvExploreAllCard.kt: 8dp shape, 44dp arrow circle, 10dp gap, 15.5sp label. -->
+  <!-- SectionExploreAllCard.swift:39: shared card radius (6 epx), 44 epx arrow circle, 10 epx gap. -->
   <Style x:Key="SkylineExploreAllCardStyle" TargetType="ContentControl">
     <Setter Property="IsTabStop" Value="False" />
     <Setter Property="IsHitTestVisible" Value="False" />
@@ -3341,7 +3404,7 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ContentControl">
-          <Border x:Name="Surface" Background="#14FFFFFF" CornerRadius="8">
+          <Border x:Name="Surface" Background="#14FFFFFF" CornerRadius="{StaticResource SkylineCardRadius}">
             <VisualStateManager.VisualStateGroups>
               <VisualStateGroup x:Name="CardStates">
                 <VisualState x:Name="Resting" />
@@ -3408,16 +3471,10 @@
   <!-- screens/library/TvLibraryDetailScreen.kt Browse inset; TvLibraryCollectionDetailScreen.kt
        uses the catalog's 30dp top inset and Spacing.md (12dp) between title and controls. -->
   <Thickness x:Key="SkylineCollectionTitleMargin">0,0,20,12</Thickness>
-  <x:Double x:Key="SkylineCatalogCaptionGap">11</x:Double>
-  <!-- TvMediaCard.kt: 15.5/18.5sp title, 14/18sp year; only the title brightens on focus. -->
-  <Style x:Key="SkylineCatalogCardTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource SkylineDetailPosterTitleStyle}">
-    <Setter Property="FontSize" Value="13.33" /><Setter Property="LineHeight" Value="15.91" />
-    <Setter Property="LineStackingStrategy" Value="BlockLineHeight" /><Setter Property="Foreground" Value="#C7FFFFFF" />
-  </Style>
-  <Style x:Key="SkylineCatalogCardSubtitleStyle" TargetType="TextBlock" BasedOn="{StaticResource SkylineDetailPosterSubtitleStyle}">
-    <Setter Property="FontSize" Value="12.04" /><Setter Property="LineHeight" Value="15.48" />
-    <Setter Property="LineStackingStrategy" Value="BlockLineHeight" /><Setter Property="Foreground" Value="#B3FFFFFF" />
-  </Style>
+  <x:Double x:Key="SkylineCatalogCaptionGap">8</x:Double>
+  <!-- Retained for compatibility; shared MediaCard uses SkylineMediaCardTitleStyle / SubtitleStyle. -->
+  <Style x:Key="SkylineCatalogCardTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource SkylineMediaCardTitleStyle}" />
+  <Style x:Key="SkylineCatalogCardSubtitleStyle" TargetType="TextBlock" BasedOn="{StaticResource SkylineMediaCardSubtitleStyle}" />
   <Style x:Key="SkylineCatalogGridItemStyle" TargetType="GridViewItem" BasedOn="{StaticResource SkylineGridItemStyle}">
     <Setter Property="Margin" Value="{StaticResource SkylineGridRowGap}" />
   </Style>
@@ -4163,6 +4220,7 @@
   <Style x:Key="SkylineSettingsGroupsStyle" TargetType="StackPanel"><Setter Property="Spacing" Value="4" /><Setter Property="Padding" Value="0,0,0,40" /><Setter Property="Width" Value="540" /><Setter Property="HorizontalAlignment" Value="Left" /></Style>
   <Style x:Key="SkylineSettingsGroupStyle" TargetType="StackPanel"><Setter Property="Spacing" Value="4" /></Style>
   <Style x:Key="SkylineSettingsGroupHeaderStyle" TargetType="TextBlock" BasedOn="{StaticResource SkylineSettingsSmallTextStyle}">
+    <Setter Property="FontSize" Value="{StaticResource SkylineSettingsGroupHeaderSize}" />
     <Setter Property="FontWeight" Value="SemiBold" /><Setter Property="CharacterSpacing" Value="71" /><Setter Property="Margin" Value="12,13,0,3" />
     <Setter Property="Foreground" Value="{StaticResource SkylineSecondary}" />
   </Style>
@@ -4409,13 +4467,11 @@
     <Setter Property="Width" Value="{StaticResource SkylineRequestPosterWidth}" /><Setter Property="Height" Value="{StaticResource SkylineRequestPosterHeight}" />
   </Style>
   <Style x:Key="SkylineRequestArtSurfaceStyle" TargetType="Grid">
-    <Setter Property="CornerRadius" Value="8" /><Setter Property="Background" Value="#0FFFFFFF" />
+    <Setter Property="CornerRadius" Value="{StaticResource SkylineCardRadius}" /><Setter Property="Background" Value="#0FFFFFFF" />
   </Style>
-  <Style x:Key="SkylineRequestCardTitleStyle" TargetType="TextBlock">
-    <Setter Property="FontSize" Value="13.33" /><Setter Property="LineHeight" Value="15.91" /><Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
-    <Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Foreground" Value="#C7FFFFFF" /><Setter Property="TextTrimming" Value="CharacterEllipsis" />
-  </Style>
-  <Style x:Key="SkylineRequestFocusedTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource SkylineRequestCardTitleStyle}"><Setter Property="Foreground" Value="White" /></Style>
+  <Style x:Key="SkylineRequestCardTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource SkylineMediaCardTitleStyle}" />
+  <Style x:Key="SkylineRequestFocusedTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource SkylineRequestCardTitleStyle}"><Setter Property="Opacity" Value="1" /></Style>
+  <Style x:Key="SkylineRequestCardSubtitleStyle" TargetType="TextBlock" BasedOn="{StaticResource SkylineMediaCardSubtitleStyle}" />
   <Style x:Key="SkylineRequestSecondaryStyle" TargetType="TextBlock">
     <Setter Property="FontSize" Value="12.04" /><Setter Property="LineHeight" Value="15.48" /><Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
     <Setter Property="Foreground" Value="#B3FFFFFF" /><Setter Property="TextTrimming" Value="CharacterEllipsis" />

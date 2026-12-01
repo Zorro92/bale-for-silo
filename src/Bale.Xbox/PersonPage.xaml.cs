@@ -226,13 +226,13 @@ public sealed partial class PersonPage : Page, IBackHandler, IRestoresFocus
         var width = CatalogGridLayout.Measure(available, 6, 20).CardWidth;
         foreach (var card in _entry.Works.Items.Skip(_cards.Count))
         {
-            _cards.Add(new CardView(card, "Filmography", width, card.Type is "audiobook" or "audiobooks" ? width : width * 1.5, landscape: false));
+            _cards.Add(new CardView(card, "Filmography", width, card.Type is "audiobook" or "audiobooks" ? width : width * 1.5, MediaCardKind.GridPoster));
         }
 
         foreach (var view in _cards)
         {
             var height = view.Card.Type is "audiobook" or "audiobooks" ? width : width * 1.5;
-            if (view.Width != width) view.Update(view.Card, "Filmography", width, height, landscape: false);
+            if (view.Width != width) view.Update(view.Card, "Filmography", width, height, MediaCardKind.GridPoster);
         }
 
         HookScroller();

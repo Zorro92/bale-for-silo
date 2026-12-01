@@ -25,6 +25,12 @@ internal static partial class UiShadow
         resource.Restore();
     }
 
+    internal static void Detach(FrameworkElement host)
+    {
+        if (Shadows.TryGetValue(host, out var old)) old.Dispose();
+        Shadows.Remove(host);
+    }
+
     private sealed partial class ShadowResource : IUiResource, IDisposable
     {
         private readonly FrameworkElement _host;
@@ -107,7 +113,6 @@ internal static partial class UiShadow
             {
                 visual.Shadow = null;
                 shadow.Mask = null;
-                visual.Dispose();
                 shadow.Dispose();
 #if DEBUG_SERVER
                 DebugUiMemory.State.Count(DebugUiCounter.ShadowDisposed);
@@ -118,7 +123,10 @@ internal static partial class UiShadow
                 // microsoft-ui-xaml: components/graphics/AlphaMask.cpp (Ensure/Hide).
             }
             _layers.Clear();
-            _root?.Dispose();
+            // XAML can still hold the hand-in visual tree for hit testing after
+            // SetElementChildVisual(null). Closing its visuals here makes that walk
+            // fail with RO_E_CLOSED (seen when a focused Home card blurs on navigation).
+            // Detach the tree and let Composition release the visuals with its last reference.
             _root = null;
             return released;
         }

@@ -7,85 +7,6 @@
     Background="{StaticResource SkylineBackground}">
 
   <Page.Resources>
-    <DataTemplate x:Key="BadgeTemplate" x:DataType="views:BadgeView">
-      <Border Background="#99000000" BorderBrush="#26FFFFFF" BorderThickness="{x:Bind Border}" CornerRadius="{x:Bind Radius}"
-              Padding="{x:Bind Padding}" HorizontalAlignment="Left" Margin="0,0,0,1">
-        <TextBlock Text="{x:Bind Text}" FontSize="{x:Bind FontSize}" FontWeight="SemiBold" CharacterSpacing="55" Foreground="#FFFFFFFF" />
-      </Border>
-    </DataTemplate>
-
-    <!-- TvMediaCard / TvEpisodeCard: rounded art, caption underneath, ring + glow on focus (drawn by CardFocus).
-         OneWay bindings let TvHomeScreen.kt's quiet resume refresh update surviving cards in place. -->
-    <DataTemplate x:Key="CardTemplate" x:DataType="views:CardView">
-      <StackPanel Width="{x:Bind Width, Mode=OneWay}" Spacing="{x:Bind CaptionSpacing, Mode=OneWay}">
-        <!-- Art lifts on focus with its ring; the caption below stays put. -->
-        <Grid x:Name="Art" Width="{x:Bind Width, Mode=OneWay}" Height="{x:Bind Height, Mode=OneWay}">
-          <Grid CornerRadius="{StaticResource SkylineCardRadius}" Background="{StaticResource SkylineCardPlaceholder}">
-            <TextBlock Text="{x:Bind Title, Mode=OneWay}" Visibility="{x:Bind FallbackVisibility, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center"
-                       FontSize="{StaticResource SkylineCardSubtitleSize}" VerticalAlignment="Center" Margin="8" Foreground="{StaticResource SkylineSecondary}" />
-            <!-- TvCollectionCard.kt: Icons.Filled.VideoLibrary at white 80% on a poster-less collection. -->
-            <Viewbox Style="{StaticResource SkylineCollectionFallbackStyle}" Visibility="{x:Bind CollectionFallbackVisibility, Mode=OneWay}">
-              <Path Style="{StaticResource SkylineCollectionFallbackGlyphStyle}" Data="M4,6 H2 V20 C2,21.1 2.9,22 4,22 H18 V20 H4 Z M20,2 H8 C6.9,2 6,2.9 6,4 V16 C6,17.1 6.9,18 8,18 H20 C21.1,18 22,17.1 22,16 V4 C22,2.9 21.1,2 20,2 Z M12,14.5 V5.5 L18,10 Z" />
-            </Viewbox>
-            <Image Source="{x:Bind Image, Mode=OneWay}" Stretch="UniformToFill" />
-            <!-- CardOverlays: format badges, top-left and bottom-left. -->
-            <ItemsControl ItemsSource="{x:Bind CornerTop, Mode=OneWay}" ItemTemplate="{StaticResource BadgeTemplate}" Margin="{x:Bind CornerInset, Mode=OneWay}"
-                          HorizontalAlignment="Left" VerticalAlignment="Top" IsTabStop="False" IsHitTestVisible="False">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <StackPanel Spacing="2" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-            </ItemsControl>
-            <ItemsControl ItemsSource="{x:Bind CornerBottom, Mode=OneWay}" ItemTemplate="{StaticResource BadgeTemplate}" Margin="{x:Bind CornerInset, Mode=OneWay}"
-                          HorizontalAlignment="Left" VerticalAlignment="Bottom" IsTabStop="False" IsHitTestVisible="False" />
-            <!-- TvMediaCard.kt's watched badge reflects optimistic card actions in place. -->
-            <Border Visibility="{x:Bind WatchedVisibility, Mode=OneWay}" Width="{x:Bind WatchedSize, Mode=OneWay}" Height="{x:Bind WatchedSize, Mode=OneWay}"
-                    CornerRadius="{x:Bind WatchedRadius, Mode=OneWay}" Margin="{x:Bind WatchedInset, Mode=OneWay}" Background="#FF00BC7D" BorderBrush="#59FFFFFF" BorderThickness="1"
-                    HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False" AutomationProperties.Name="Watched">
-              <Viewbox Width="{x:Bind WatchedIconSize, Mode=OneWay}" Height="{x:Bind WatchedIconSize, Mode=OneWay}">
-                <Path Width="24" Height="24" Fill="#FFFFFFFF" Data="M9,16.17 L4.83,12 L3.41,13.41 L9,19 L21,7 L19.59,5.59 Z" />
-              </Viewbox>
-            </Border>
-            <Border Visibility="{x:Bind EpisodesLeftVisibility, Mode=OneWay}" Height="{x:Bind WatchedSize, Mode=OneWay}" MinWidth="{x:Bind WatchedSize, Mode=OneWay}"
-                    CornerRadius="{x:Bind WatchedRadius, Mode=OneWay}" Margin="{x:Bind WatchedInset, Mode=OneWay}" Padding="5,0" Background="#A6000000"
-                    BorderBrush="#33FFFFFF" BorderThickness="1" HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False">
-              <TextBlock Text="{x:Bind EpisodesLeftText, Mode=OneWay}" FontSize="{x:Bind EpisodesLeftFontSize, Mode=OneWay}" FontWeight="Bold"
-                         Foreground="#FFFFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-            <Grid Visibility="{x:Bind ProgressVisibility, Mode=OneWay}" Style="{StaticResource SkylineWatchProgressStyle}">
-              <Border Margin="-1,-1,-1,-2" CornerRadius="3" Background="#26000000" />
-              <Border Margin="-1" CornerRadius="3" BorderBrush="#59000000" BorderThickness="1" />
-              <Border CornerRadius="2" Background="#8C000000" />
-              <Border CornerRadius="2" Background="#FFEDEDED" BorderBrush="#66000000" BorderThickness="0.5" HorizontalAlignment="Left" Width="{x:Bind ProgressFillWidth, Mode=OneWay}" />
-            </Grid>
-          </Grid>
-          <Border x:Name="FocusGlow" Margin="-6,-5,-6,-8" CornerRadius="{StaticResource SkylineFocusGlowRadius}" BorderThickness="3"
-                  BorderBrush="{StaticResource SkylineFocusGlow}" Opacity="0" IsHitTestVisible="False" />
-          <Border x:Name="FocusRing" Margin="-3" CornerRadius="{StaticResource SkylineFocusRingRadius}" BorderThickness="2"
-                  BorderBrush="{StaticResource SkylineCardFocusOutline}" Opacity="0" IsHitTestVisible="False" />
-        </Grid>
-        <StackPanel Spacing="1">
-          <TextBlock Text="{x:Bind Title, Mode=OneWay}" FontSize="{StaticResource SkylineCardTitleSize}" FontWeight="SemiBold" LineHeight="16"
-                     Foreground="{StaticResource SkylineCaptionTitle}" TextTrimming="CharacterEllipsis" />
-          <TextBlock Text="{x:Bind Subtitle, Mode=OneWay}" Visibility="{x:Bind SubtitleVisibility, Mode=OneWay}" FontSize="{StaticResource SkylineCardSubtitleSize}"
-                     LineHeight="15.5" Foreground="{StaticResource SkylineCaptionSubtitle}" TextTrimming="CharacterEllipsis" />
-        </StackPanel>
-      </StackPanel>
-    </DataTemplate>
-
-    <!-- TvExploreAllCard.kt: the same artwork bounds as its rail, without a media caption or menu. -->
-    <DataTemplate x:Key="ExploreAllTemplate" x:DataType="views:ExploreAllView">
-      <StackPanel Width="{x:Bind Width, Mode=OneWay}" AutomationProperties.Name="Explore all">
-        <Grid x:Name="Art" Width="{x:Bind Width, Mode=OneWay}" Height="{x:Bind Height, Mode=OneWay}">
-          <ContentControl x:Name="ExploreAll" Style="{StaticResource SkylineExploreAllCardStyle}" />
-          <Border x:Name="FocusGlow" Style="{StaticResource SkylineDetailPosterGlowStyle}" />
-          <Border x:Name="FocusRing" Style="{StaticResource SkylineDetailPosterRingStyle}" />
-        </Grid>
-      </StackPanel>
-    </DataTemplate>
-    <views:BrowseTileTemplateSelector x:Key="TileTemplates" MediaTemplate="{StaticResource CardTemplate}" ExploreTemplate="{StaticResource ExploreAllTemplate}" />
-
     <DataTemplate x:Key="RowTemplate" x:DataType="views:RowView">
       <!-- TvMediaRow.kt / TvSkylineSectionFeed.kt: shared resting geometry plus RailLayout's focus envelope. -->
       <StackPanel Style="{StaticResource SkylineBrowseRowStyle}">
@@ -103,7 +24,7 @@
           <Button x:Name="SeeAllButton" Grid.Column="1" Style="{StaticResource SkylineSeeAllButtonStyle}" Visibility="{x:Bind SeeAllVisibility, Mode=OneWay}"
                   Click="OnSeeAllClick" GotFocus="OnSeeAllFocus" AutomationProperties.Name="See all" />
         </Grid>
-        <ListView ItemsSource="{x:Bind Cards}" ItemTemplateSelector="{StaticResource TileTemplates}" Style="{StaticResource SkylineBrowseRailStyle}"
+        <ListView ItemsSource="{x:Bind Cards}" ItemTemplateSelector="{StaticResource SkylineBrowseTileTemplates}" Style="{StaticResource SkylineBrowseRailStyle}"
                   services:RailLayout.CardWidth="{x:Bind CardWidth, Mode=OneWay}" services:RailLayout.CardHeight="{x:Bind CardHeight, Mode=OneWay}"
                   ItemClick="OnCardClick" GotFocus="OnCardFocus" LostFocus="OnCardBlur" Loaded="OnRailLoaded" />
       </StackPanel>

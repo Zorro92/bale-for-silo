@@ -3,6 +3,7 @@
 namespace Windows.UI.Xaml
 {
     public enum Visibility { Visible, Collapsed }
+    public enum TextAlignment { Center, Left, Right, Justify, DetectFromContent }
     public readonly record struct Thickness(double Left, double Top, double Right, double Bottom)
     {
         public Thickness(double all) : this(all, all, all, all) { }
