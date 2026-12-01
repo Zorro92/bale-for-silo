@@ -921,3 +921,5 @@ within 4 MiB of the first Home reading, so the Home rebuild and playback teardow
 
 `Memory split` now has `FFmpeg <MiB>` from `av_bale_heap_bytes()` in avutil-61.dll (native FFmpeg 9.1 patch set p2,
 pinned in 4e7efa8): the bytes FFmpeg's av_malloc family holds, out of `other`. It reads n/a on builds without the export.
+Console 0.2.855 (2026-12-01), 25 s into playback: 1080p HEVC on the system decoder, FFmpeg 2.8 MiB (467 total);
+4K Dolby Vision HEVC on FFmpeg D3D11 with the console tone map, FFmpeg 67.6 MiB, video 277 MiB (859 total). At Home 0.
