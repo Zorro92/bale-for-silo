@@ -2,9 +2,9 @@
     x:Class="Bale.Xbox.MainPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:Bale.Xbox.Controls"
-    Background="{StaticResource SkylineAurora}">
+    xmlns:controls="using:Bale.Xbox.Controls">
   <Grid>
+  <Rectangle x:Name="Aurora" Fill="{StaticResource SkylineAurora}" IsHitTestVisible="False" />
   <!-- TvMarquee.kt: safe sides, left copy and a 320dp card, no signed-in shell chrome. -->
   <Grid x:Name="AuthLayout" Style="{StaticResource SkylineAuthLayoutStyle}">
     <Grid.RowDefinitions>

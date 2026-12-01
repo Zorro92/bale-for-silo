@@ -6,6 +6,7 @@ using Windows.UI;
 using Windows.UI.Composition;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Hosting;
+using Windows.UI.Xaml.Media;
 
 namespace Bale.Xbox.Services;
 
@@ -165,21 +166,23 @@ internal static partial class AmbientTint
     }
 
     /// <summary>
-    /// TvRootHeroBackdrop.kt: the first sampled tint snaps in; later colours tween for 500 ms using
-    /// TvMarqueeEasing. Composition keeps interrupted tweens continuous without touching XAML opacity.
+    /// The first bitmap snaps in; later opaque washes fade in over the outgoing wash for 500 ms.
+    /// The original Composition gradient covers the first decode and any failed loads.
     /// </summary>
     internal sealed partial class WashAnimation : IDisposable
     {
-        private readonly FrameworkElement _host;
         private readonly Compositor _compositor;
-        private readonly SpriteVisual _visual;
+        private readonly SpriteVisual _fallback;
+        private readonly DitheredGradient _bitmap;
+        private readonly GradientBitmap.Ramp? _baseWash;
+        private bool _hasRequest;
+        private Color? _tint;
         private readonly CompositionLinearGradientBrush _brush;
         private readonly CubicBezierEasingFunction _easing;
         private bool _hasTint;
 
-        public WashAnimation(FrameworkElement host)
+        public WashAnimation(FrameworkElement host, LinearGradientBrush? baseWash = null)
         {
-            _host = host;
 #if DEBUG_SERVER
             DebugUiMemory.State.Count(DebugUiCounter.WashCreated);
 #endif
@@ -199,20 +202,34 @@ internal static partial class AmbientTint
                     Color.FromArgb((byte)Math.Round(alpha * 255), 0, 0, 0)));
             }
 
-            _visual = _compositor.CreateSpriteVisual();
-            _visual.RelativeSizeAdjustment = Vector2.One;
-            _visual.Brush = _brush;
-            ElementCompositionPreview.SetElementChildVisual(host, _visual);
+            _fallback = _compositor.CreateSpriteVisual();
+            _fallback.RelativeSizeAdjustment = Vector2.One;
+            _fallback.Brush = _brush;
+            _baseWash = baseWash is null ? null : GradientBitmap.Ramp.FromXaml(baseWash);
+            _bitmap = new DitheredGradient(host, GradientBitmap.Mode.Opaque, _fallback, _easing);
         }
 
         public void Show(Color? tint)
         {
+            if (_hasRequest && _tint == tint) return;
+            _tint = tint;
             var snap = !_hasTint;
+            var first = !_hasRequest;
+            _hasRequest = true;
+            _fallback.IsVisible = tint.HasValue || _baseWash is null;
+            if (tint is null && _baseWash is { } baseWash)
+            {
+                _bitmap.Show(baseWash);
+                return;
+            }
+            if (first && tint is null) return; // The page background already supplies black.
             _hasTint |= tint.HasValue;
             var target = tint ?? Colors.Black;
+            var stops = new List<GradientBitmap.Stop>(_brush.ColorStops.Count);
             foreach (var stop in _brush.ColorStops)
             {
                 var color = Color.FromArgb(stop.Color.A, target.R, target.G, target.B);
+                stops.Add(new GradientBitmap.Stop(stop.Offset, color));
                 if (snap)
                 {
                     stop.Color = color;
@@ -226,12 +243,13 @@ internal static partial class AmbientTint
                 stop.StartAnimation(nameof(CompositionColorGradientStop.Color), animation);
                 animation.Dispose();
             }
+            _bitmap.Show(new GradientBitmap.Ramp(_brush.StartPoint, _brush.EndPoint, stops.ToArray()), _baseWash);
         }
 
         public void Dispose()
         {
-            ElementCompositionPreview.SetElementChildVisual(_host, null);
-            _visual.Dispose();
+            _bitmap.Dispose();
+            _fallback.Brush = null;
             foreach (var stop in _brush.ColorStops)
             {
                 stop.Dispose();

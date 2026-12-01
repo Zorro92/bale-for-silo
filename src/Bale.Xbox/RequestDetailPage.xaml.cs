@@ -89,7 +89,7 @@ public sealed partial class RequestDetailPage : Page, IRestoresFocus, IBackHandl
         _active = true;
         try
         {
-            _art = new MaskedArt(ArtBox, "ms-appx:///Assets/ArtMaskDetail.png");
+            _art = new MaskedArt(ArtBox, detail: true);
             AttachTitleShadow(TitleText, TitleShadow);
             AttachTitleShadow(SubtitleText, SubtitleShadow);
         }

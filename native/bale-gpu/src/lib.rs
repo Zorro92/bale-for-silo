@@ -38,6 +38,7 @@ mod panel;
 pub mod png;
 pub mod subs;
 pub mod tonemap;
+mod ui_gradient;
 pub use tonemap::ffi::bale_tonemap_abi_version;
 #[cfg(windows)]
 pub use tonemap::ffi::{bale_tonemap_apply, bale_tonemap_create, bale_tonemap_destroy};

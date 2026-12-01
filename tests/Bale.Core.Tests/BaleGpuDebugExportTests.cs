@@ -29,6 +29,7 @@ public sealed partial class BaleGpuDebugExportTests
         Assert.False(exports["bale_sub_overlay_load_text_styled"]);
         Assert.False(exports["bale_mem_account"]);
         Assert.False(exports["bale_tonemap_apply"]);
+        Assert.False(exports["bale_ui_gradient_render"]);
     }
 
     [Fact]

@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Windows.Storage.Streams;
 using Windows.Foundation;
+using Windows.UI;
 using Windows.UI.Composition;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Hosting;
@@ -13,8 +14,8 @@ namespace Bale.Xbox.Services;
 /// The marquee art box, drawn with Composition so the image itself fades out (alpha masks), as
 /// TvRootHeroBackdrop.kt masks it: transparent at the left edge to fully visible at 68% across, and
 /// fully visible down to 58% then transparent at the bottom. Overlays can't do this over a tinted
-/// diagonal wash without leaving a visible seam. Regenerate the mask with:
-///   magick -size 614x378 xc:white -alpha set -channel A -fx 'min(1, (i/w)/0.68) * (j/h &lt; 0.58 ? 1 : 1 - (j/h - 0.58)/0.42)' +channel PNG32:ArtMask.png
+/// diagonal wash without leaving a visible seam. Start with the packaged mask and replace
+/// it with its dithered equivalent at the host's current raster size.
 /// </summary>
 internal sealed partial class MaskedArt : IDisposable, IUiResource
 #if DEBUG_SERVER
@@ -28,7 +29,22 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
     private readonly FrameworkElement _host;
     private readonly Compositor _compositor;
     private ContainerVisual? _root;
+    private static readonly GradientBitmap.Ramp LeftFade = new(Vector2.Zero, Vector2.UnitX,
+        [Alpha(0, 0), Alpha(0.68f, 255)]);
+    private static readonly GradientBitmap.Ramp MarqueeFade = new(Vector2.Zero, Vector2.UnitY,
+        [Alpha(0.58f, 255), Alpha(1, 0)]);
+    // The existing Detail mask has a three-segment bottom fade, transparent by 90%.
+    private static readonly GradientBitmap.Ramp DetailFade = new(Vector2.Zero, Vector2.UnitY,
+        [Alpha(0.38f, 255), Alpha(0.52f, 224), Alpha(0.68f, 148), Alpha(0.90f, 0)]);
+
+    private static GradientBitmap.Stop Alpha(float offset, byte alpha) =>
+        new(offset, Color.FromArgb(alpha, 255, 255, 255));
+
     private readonly Uri _maskUri;
+    private readonly GradientBitmap.Ramp _verticalFade;
+    private readonly XamlRoot? _xamlRoot;
+    private CancellationTokenSource? _maskLoading;
+    private (int Width, int Height) _maskSize;
     private LoadedImageSurface? _maskSurface;
     private CompositionSurfaceBrush? _mask;
     private CubicBezierEasingFunction? _easing;
@@ -42,18 +58,27 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
     private bool _hasDisplayedArtwork;
     private bool _disposed;
 
-    public MaskedArt(FrameworkElement host, string maskUri = "ms-appx:///Assets/ArtMask.png")
+    public MaskedArt(FrameworkElement host, bool detail = false)
     {
         _host = host;
         _compositor = ElementCompositionPreview.GetElementVisual(host).Compositor;
-        _maskUri = new Uri(maskUri);
+        _maskUri = new Uri(detail ? "ms-appx:///Assets/ArtMaskDetail.png" : "ms-appx:///Assets/ArtMask.png");
+        _verticalFade = detail ? DetailFade : MarqueeFade;
         UiResidency.Register(host, this);
         host.SizeChanged += OnSizeChanged;
+        _xamlRoot = host.XamlRoot;
+        if (_xamlRoot is not null) _xamlRoot.Changed += OnRootChanged;
     }
 
     // LoadedImageSurface's desiredMaxSize is in DIPs, just like the XAML host. The API applies
     // rasterization scale; don't multiply by two again. Never start a full-source decode at size 0.
-    private void OnSizeChanged(object sender, SizeChangedEventArgs args) => Restore();
+    private void OnSizeChanged(object sender, SizeChangedEventArgs args)
+    {
+        Restore();
+        UpdateMaskSize();
+    }
+
+    private void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => UpdateMaskSize();
 
     private Size DecodeSize => new(Math.Max(1, _host.ActualWidth), Math.Max(1, _host.ActualHeight));
 
@@ -72,6 +97,55 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
         _root = _compositor.CreateContainerVisual();
         _root.RelativeSizeAdjustment = Vector2.One;
         ElementCompositionPreview.SetElementChildVisual(_host, _root);
+        UpdateMaskSize();
+    }
+
+    private void UpdateMaskSize()
+    {
+        if (_mask is null || UiResidency.IsSuppressed) return;
+        var size = GradientBitmap.PixelSize(_host);
+        if (_maskSize == size) return;
+        if (_maskLoading is not null)
+        {
+            _maskLoading.Cancel();
+            return;
+        }
+        if (size.Width == 0 || size.Height == 0) return;
+        _maskSize = size;
+        var pending = _maskLoading = new();
+        _ = LoadMaskAsync(size, pending);
+    }
+
+    private async Task LoadMaskAsync((int Width, int Height) size, CancellationTokenSource pending)
+    {
+        LoadedImageSurface? surface = null;
+        try
+        {
+            surface = await GradientBitmap.LoadAsync(size.Width, size.Height, GradientBitmap.Mode.Mask,
+                LeftFade, _verticalFade, pending.Token);
+            if (surface is null || pending.IsCancellationRequested || UiResidency.IsSuppressed
+                || _mask is not { } mask || size != GradientBitmap.PixelSize(_host)) return;
+
+            var previous = _maskSurface;
+            mask.BitmapInterpolationMode = CompositionBitmapInterpolationMode.NearestNeighbor;
+            mask.Surface = surface;
+            _maskSurface = surface;
+            surface = null;
+#if DEBUG_SERVER
+            DebugUiMemory.State.Count(DebugUiCounter.SurfaceCreated);
+            UiResidency.ArtworkChanged();
+#endif
+            if (previous is not null) DisposeSurface(previous);
+        }
+        catch (OperationCanceledException) when (pending.IsCancellationRequested) { }
+        catch (Exception ex) { Log.Error("Artwork mask bitmap", ex); }
+        finally
+        {
+            surface?.Dispose();
+            _maskLoading = null;
+            pending.Dispose();
+            UpdateMaskSize();
+        }
     }
 
     public UiResourceCounts Registration => new(Surfaces: 1);
@@ -293,6 +367,8 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
         var released = Resident;
         _request++;
         ClearPending();
+        _maskSize = default;
+        _maskLoading?.Cancel();
         if (_root is not null)
         {
             ElementCompositionPreview.SetElementChildVisual(_host, null);
@@ -322,6 +398,7 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
         if (_disposed) return;
         _disposed = true;
         _host.SizeChanged -= OnSizeChanged;
+        if (_xamlRoot is not null) _xamlRoot.Changed -= OnRootChanged;
         Release();
         _requested = null;
         UiResidency.Forget(_host, this);

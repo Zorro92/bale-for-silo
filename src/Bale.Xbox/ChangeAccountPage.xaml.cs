@@ -41,7 +41,11 @@ public sealed partial class ChangeAccountPage : Page, IBackHandler, IRestoresFoc
     private static SavedServerRegistry Servers => AppSettings.Servers;
 #endif
 
-    public ChangeAccountPage() => InitializeComponent();
+    public ChangeAccountPage()
+    {
+        InitializeComponent();
+        DitheredGradient.Attach(Aurora);
+    }
 
     /// <summary>Nothing behind it: no profile is open, so Back steps from the accounts to the rail, then leaves.</summary>
     private bool IsRoot => !Frame.CanGoBack;

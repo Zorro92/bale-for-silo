@@ -348,6 +348,39 @@ public sealed class XamlStartupSafetyTests
         Assert.DoesNotMatch(@"\.(Dispose|Close)\s*\(", release.Replace("shadow.Dispose();", string.Empty, StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("BrowsePage", "HeaderScrim")]
+    [InlineData("MainPage", "Aurora")]
+    [InlineData("ChangeAccountPage", "Aurora")]
+    [InlineData("ProfilesPage", "BackdropScrim")]
+    public void StaticDitheredScrimsKeepTheirXamlFallback(string page, string host)
+    {
+        var xaml = XDocument.Load(Path.Combine(XboxXamlRoot, page + ".xaml"));
+        var element = xaml.Descendants().Single(e => (string?)e.Attribute(Xaml + "Name") == host);
+        Assert.Equal("Rectangle", element.Name.LocalName);
+        Assert.Equal("False", (string?)element.Attribute("IsHitTestVisible"));
+        Assert.True(element.Attribute("Fill") is not null
+            || element.Descendants().Any(e => e.Name.LocalName == "LinearGradientBrush"));
+        var source = File.ReadAllText(Path.Combine(XboxSrcRoot, page + ".xaml.cs"));
+        Assert.Contains($"DitheredGradient.Attach({host});", source);
+    }
+
+    [Fact]
+    public void DitheredWashParticipatesInUiResidencyAndDetachesVisualsBeforeReleasingSurfaces()
+    {
+        var source = File.ReadAllText(Path.Combine(XboxSrcRoot, "Services", "DitheredGradient.cs"));
+        Assert.Contains("UiResidency.Register(host, this);", source);
+        Assert.Contains("host.Unloaded += OnUnloaded;", source);
+        var release = ExtractMethodBody(source, "public UiResourceCounts Release()");
+        Assert.Contains("_pending?.Cancel();", release);
+        var detachAt = release.IndexOf("ElementCompositionPreview.SetElementChildVisual(_host, null);", StringComparison.Ordinal);
+        var releaseAt = release.IndexOf("Remove(_outgoing);", StringComparison.Ordinal);
+        Assert.True(detachAt >= 0 && releaseAt > detachAt);
+        Assert.Contains("Remove(_current);", release);
+        Assert.Contains("_showFallback?.Invoke(true);", release);
+        Assert.DoesNotMatch(@"(?:Visual|_root)\.(?:Dispose|Close)\(", source);
+    }
+
     [Fact]
     public void CSharpResourceCastsAndLayoutPreviewOverridesMatchSkylineResourceTypes()
     {

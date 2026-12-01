@@ -92,10 +92,7 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         _active = true;
-        if (_tint is { } tint)
-        {
-            ShowTint(tint);
-        }
+        ShowTint(_tint);
 
         if (_returnTarget is not null && !_needsLoad && !_loading)
         {
@@ -752,24 +749,16 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
                 return;
             }
 
-            if (tint is { } color)
-            {
-                ShowTint(color);
-            }
-            else
-            {
-                _wash?.Dispose();
-                _wash = null;
-            }
+            ShowTint(tint);
         });
         return Task.CompletedTask;
     }
 
-    private void ShowTint(Color tint)
+    private void ShowTint(Color? tint)
     {
         try
         {
-            _wash ??= new AmbientTint.WashAnimation(Wash);
+            _wash ??= new AmbientTint.WashAnimation(Wash, Wash.Fill as LinearGradientBrush);
             _wash.Show(tint);
         }
         catch (Exception ex)

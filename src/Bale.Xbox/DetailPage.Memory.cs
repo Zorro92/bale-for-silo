@@ -61,7 +61,7 @@ public sealed partial class DetailPage
         {
             AttachTitleShadow(TitleText, TitleShadow);
             AttachTitleShadow(SubtitleText, SubtitleShadow);
-            _art ??= new MaskedArt(ArtBox, "ms-appx:///Assets/ArtMaskDetail.png");
+            _art ??= new MaskedArt(ArtBox, detail: true);
             if (_detail?.BackdropUrl is { } pending) _art.Show(pending);
         }
         catch (Exception ex) { Log.Error("Detail art", ex); }
