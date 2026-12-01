@@ -627,3 +627,10 @@ On the debug build of the Stage 4 commit, with the 5 % title-safe overlay (`scri
 Home card → Detail → Home round trip: no crash (the 0.2.866 crash was the glow visuals closed while XAML still
 referenced them). Unfocused captions are dimmed and the focused one bright, as on tvOS; Home rails left-aligned.
 Text-size preview (`layout text=default|tvos|floor`) compared on Home and Movies; D10 still open for the owner.
+
+### Stage 4 console check (0.2.873, 2026-12-01)
+
+1ee759c: Search (six 110 epx columns, centred captions; Enter → Detail → Back returns to the result), empty Watchlist
+(tvOS empty state; Sort/Filter row), Watch History (left captions, eight-wide rows), Person (header, filmography grid):
+no crash, all on the 48 epx line. Library Browse placeholders, Collections eyebrows and Clear filters not checked yet.
+Wording to raise with the maintainer: tvOS's empty Watchlist says "Tap the bookmark icon…", odd on a controller.

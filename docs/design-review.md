@@ -81,3 +81,15 @@ next launch. Use `layout margin=48` for the new default or `layout reset` to res
 
 - Text below Microsoft's minimum sizes (`docs/store-readiness.md`, "Decisions for the owner").
 - Accessibility work, deferred (same file): high contrast and contrast over artwork fit naturally into this review.
+
+## Official-app inconsistencies to raise with the Silo maintainer (owner, 2026-12-01)
+
+Collected as we find them; a short note for the owner to send later.
+
+- Title text case: Home's marquee shows a title without logo art as written; tvOS Detail upper-cases the same title
+  (`TVDetailHero.swift:550`), so the same title reads differently on two screens.
+- Side margins differ per screen on tvOS (library grid 8 epx, Home rows 40, Detail 50, player 80, Next Up 90).
+- The library grid ignores the TV safe area (posters at the screen edge, A–Z rail touching the right edge).
+- The focused episode's air date on series Detail runs into the bottom title-safe margin.
+- Empty Watchlist copy "Tap the bookmark icon on any item to add it here" assumes touch, on a TV app.
+- Android TV's leftover `tvPageStartPadding = 12.dp` puts History 12 dp from the edge; Home rows 44 left / 40 right.
