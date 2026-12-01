@@ -665,3 +665,10 @@ Bale currently has no Box Set section. Series retains Episodes, Cast, Collection
 - [ ] In Calendar, select a day and confirm it top-aligns and focuses the first card. Move up and down between occupied shelves and confirm bottom alignment and remembered card/offset. Check Detail return and Up to the date strip.
 - [ ] Open a Request Detail recommendation and return to its card and offset. Move between Requests hub rows and verify each row remembers its last card.
 - [ ] Check `layout text=default|tvos|floor` on request eyebrows. Repeat the Home → Detail → playback memory check in `docs/ui-memory.md` with the default tree teardown.
+
+### Stage 5 console check (0.2.875, 2026-12-01)
+
+5ee16e6: Home row right ×10 / left ×10 returns to the 48 epx start; Home return 375 ms to the same card; movie Detail
+order Cast → Trailers → (Collections/Similar) → Details; series Episodes captions above the bottom safe line;
+Calendar shelves; a 1080p play at 504 MiB; no crash. To check: Detail's "Details" panel background starts ~20 epx
+left of the 48 epx line (its text is on the line) — compare with tvOS's facts table.
