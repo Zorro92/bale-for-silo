@@ -59,6 +59,10 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
         if (_root is not null) return;
         _easing = _compositor.CreateCubicBezierEasingFunction(new Vector2(0.42f, 0), new Vector2(0.58f, 1));
         _maskSurface = LoadedImageSurface.StartLoadFromUri(_maskUri, DecodeSize);
+#if DEBUG_SERVER
+        DebugUiMemory.State.Count(DebugUiCounter.SurfaceCreated);
+        DebugUiMemory.State.Count(DebugUiCounter.ArtGraphCreated);
+#endif
         _mask = _compositor.CreateSurfaceBrush(_maskSurface);
         _mask.Stretch = CompositionStretch.Fill;
         _root = _compositor.CreateContainerVisual();
@@ -82,11 +86,24 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
 
     public void Show(Uri image)
     {
-        if (_disposed || Equals(image, _requested))
+        if (_disposed) return;
+        // A quiet refresh re-signs unchanged art (the signature rotates in the query; a new revision has a new path):
+        // keep the shown image, no second decode or crossfade, and restore later from the newest URL.
+        var sameImage = ArtworkIdentity.SameSource(image, _requested);
+#if DEBUG_SERVER
+        if (sameImage && !Equals(image, _requested)) DebugUiMemory.State.Count(DebugUiCounter.BackdropResigned);
+        // "art-reuse=off" brings back the full signed-URL comparison for a console A/B (docs/ui-memory.md).
+        if (!DebugReentry.Switches.Enabled("art-reuse")) sameImage = Equals(image, _requested);
+#endif
+        if (sameImage)
         {
+            _requested = image;
             return;
         }
 
+#if DEBUG_SERVER
+        DebugUiMemory.State.Count(DebugUiCounter.BackdropShow);
+#endif
         _requested = image;
         var request = ++_request;
         ClearPending();
@@ -136,6 +153,9 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
                 surface = LoadedImageSurface.StartLoadFromStream(stream, DecodeSize);
             }
 
+#if DEBUG_SERVER
+            DebugUiMemory.State.Count(DebugUiCounter.SurfaceCreated);
+#endif
             _pendingStream = stream;
             _pendingSurface = surface;
             surface.LoadCompleted += OnLoadCompleted;
@@ -163,7 +183,7 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
             || e.Status != LoadedImageSourceLoadStatus.Success)
         {
             Log.Info($"Art failed to load ({e.Status})");
-            sender.Dispose();
+            DisposeSurface(sender);
             return;
         }
 
@@ -207,7 +227,7 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
         if (_pendingSurface is { } surface)
         {
             surface.LoadCompleted -= OnLoadCompleted;
-            surface.Dispose();
+            DisposeSurface(surface);
             _pendingSurface = null;
         }
 
@@ -258,10 +278,13 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
         foreach (var layer in _retiring) layer.Dispose();
         _retiring.Clear();
         _root?.Dispose();
+#if DEBUG_SERVER
+        if (_root is not null) DebugUiMemory.State.Count(DebugUiCounter.ArtGraphDisposed);
+#endif
         _root = null;
         _mask?.Dispose();
         _mask = null;
-        _maskSurface?.Dispose();
+        if (_maskSurface is not null) DisposeSurface(_maskSurface);
         _maskSurface = null;
         _easing?.Dispose();
         _easing = null;
@@ -277,6 +300,14 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
         Release();
         _requested = null;
         UiResidency.Forget(_host, this);
+    }
+
+    private static void DisposeSurface(LoadedImageSurface surface)
+    {
+        surface.Dispose();
+#if DEBUG_SERVER
+        DebugUiMemory.State.Count(DebugUiCounter.SurfaceDisposed);
+#endif
     }
 
     private sealed partial class ArtLayer : IDisposable
@@ -331,7 +362,7 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
             Visual.Dispose();
             _brush.Dispose();
             _image.Dispose();
-            _surface.Dispose();
+            DisposeSurface(_surface);
         }
     }
 }

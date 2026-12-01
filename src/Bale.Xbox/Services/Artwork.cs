@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Runtime.CompilerServices;
 using Windows.Foundation;
 using Windows.Graphics.Imaging;
@@ -51,6 +49,9 @@ internal static class Artwork
     public static BitmapImage Load(Uri uri, int? width = null, int? height = null, bool priority = false, UiResourceOwner? owner = null)
     {
         var image = new BitmapImage { DecodePixelType = DecodePixelType.Logical };
+#if DEBUG_SERVER
+        DebugUiMemory.State.Track(image, DebugUiObjectKind.Bitmap);
+#endif
         if (width is { } w)
         {
             image.DecodePixelWidth = w;
@@ -82,6 +83,12 @@ internal static class Artwork
         return resource;
     }
 
+    // A signature-only refresh keeps the bound surface but updates its future restore/download recipe.
+    internal static void RefreshSource(BitmapImage? image, Uri? uri)
+    {
+        if (image is not null && uri is not null && Images.TryGetValue(image, out var resource)) resource.RefreshSource(uri);
+    }
+
     private sealed class BitmapResource(BitmapImage image, Uri uri, bool priority, bool direct = false,
         UiResourceOwner? owner = null, int? fitHeight = null) : IUiResource
     {
@@ -92,6 +99,7 @@ internal static class Artwork
         private Task _pending = Task.CompletedTask;
         private IAsyncAction? _decode;
         private CancellationTokenSource? _loading;
+        internal void RefreshSource(Uri source) => uri = source;
         public UiResourceCounts Registration => new(Images: 1);
         public UiResourceCounts Resident => new(Images: _resident ? 1 : 0);
 
@@ -112,6 +120,9 @@ internal static class Artwork
             // for a SetSourceAsync bitmap whose UriSource was already null. Keep the empty
             // BitmapImage bound: models, one-time x:Bind and recycled containers still agree.
             image.UriSource = null;
+#if DEBUG_SERVER
+            DebugUiMemory.State.Count(DebugUiCounter.BitmapRelease);
+#endif
             return new(Images: 1);
         }
 
@@ -119,6 +130,9 @@ internal static class Artwork
         {
             if (_resident || UiResidency.IsSuppressed || owner?.IsClosed == true) return default;
             _resident = true;
+#if DEBUG_SERVER
+            DebugUiMemory.State.Count(DebugUiCounter.BitmapFill);
+#endif
             var version = ++_version;
             _loading = new();
             _pending = FillAfterAsync(_pending, version, _loading.Token);
@@ -384,18 +398,7 @@ internal static class Artwork
         }
     }
 
-    private static string Key(Uri uri)
-    {
-        // Keep the extension, so a cached file can be identified by eye.
-        // Server art is keyed by path because its signed query changes while the image doesn't.
-        // DiceBear avatars are generated from the query (?seed=), so it must stay in the key or
-        // every preset of a style shares one file (ThumbhashImage.kt keys by URL by default).
-        var identity = uri.Host + uri.AbsolutePath;
-        if (uri.Host.EndsWith("dicebear.com", StringComparison.OrdinalIgnoreCase)) identity += uri.Query;
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(identity));
-        var extension = Path.GetExtension(uri.AbsolutePath);
-        return Convert.ToHexString(hash, 0, 16) + (extension.Length is > 1 and <= 5 ? extension.ToLowerInvariant() : ".img");
-    }
+    private static string Key(Uri uri) => ArtworkIdentity.CacheKey(uri);
 
     private static void Touch(string path)
     {

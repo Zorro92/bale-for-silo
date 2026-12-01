@@ -31,7 +31,58 @@ public class DebugUiMemoryTests
             GC.WaitForPendingFinalizers();
         }
         Assert.All(targets, target => Assert.False(target.TryGetTarget(out _)));
-        Assert.Equal("live pages=0 Detail=0 Detail models=0 Detail created=1; registered recipes images=0 surfaces=0 shadows=0 samples=0", state.Describe());
+        Assert.Equal("live pages=0 Detail=0 Detail models=0 Detail created=1; registered recipes images=0 surfaces=0 shadows=0 samples=0; cards=0/0 rows=0/0 bitmaps=0/0 (alive/created)", state.Describe());
+    }
+
+    [Fact]
+    public void ActivityTotalsAndCreatedObjectsSurviveCollectionWithoutRootingTheObjects()
+    {
+        var state = new DebugUiMemoryState();
+        var targets = RegisterCards(state);
+        Parallel.For(0, 1000, _ => state.Count(DebugUiCounter.BitmapFill));
+        state.Count(DebugUiCounter.ShadowCreated);
+        state.Count(DebugUiCounter.ShadowDisposed);
+        for (var i = 0; i < 2; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+        Assert.All(targets, target => Assert.False(target.TryGetTarget(out _)));
+        Assert.Contains("cards=0/1 rows=0/1 bitmaps=0/1 (alive/created)", state.Describe());
+        Assert.Contains("bitmap-fill=1000", state.DescribeActivity());
+        Assert.Contains("shadow-created=1 shadow-disposed=1", state.DescribeActivity());
+    }
+
+    [Fact]
+    public void EveryCounterHasOneDistinctNameInEnumOrder()
+    {
+        var counters = Enum.GetValues<DebugUiCounter>();
+        Assert.Equal(counters.Length, DebugUiMemoryState.CounterNames.Length);
+        Assert.Equal(DebugUiMemoryState.CounterNames.Length, DebugUiMemoryState.CounterNames.Distinct().Count());
+        // Each name is the enum member in kebab case, so a reordered or missing entry cannot mislabel a total.
+        for (var i = 0; i < counters.Length; i++)
+        {
+            var kebab = string.Concat(counters[i].ToString().Select((c, index) =>
+                char.IsUpper(c) ? (index > 0 ? "-" : "") + char.ToLowerInvariant(c) : c.ToString()));
+            Assert.Equal(kebab, DebugUiMemoryState.CounterNames[i]);
+        }
+        var state = new DebugUiMemoryState();
+        state.Count(DebugUiCounter.RailAttach);
+        Assert.EndsWith("rail-attach=1", state.DescribeActivity());
+        Assert.StartsWith("shell-return=0 home-read=0", state.DescribeActivity());
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference<object>[] RegisterCards(DebugUiMemoryState state)
+    {
+        var card = new object();
+        var row = new object();
+        var bitmap = new object();
+        state.Track(card, DebugUiObjectKind.Card);
+        state.Track(row, DebugUiObjectKind.Row);
+        state.Track(bitmap, DebugUiObjectKind.Bitmap);
+        Assert.Contains("cards=1/1 rows=1/1 bitmaps=1/1 (alive/created)", state.Describe());
+        return [new(card), new(row), new(bitmap)];
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

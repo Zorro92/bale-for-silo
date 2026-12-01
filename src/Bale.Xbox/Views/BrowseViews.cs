@@ -20,7 +20,13 @@ public sealed partial class RowView : INotifyPropertyChanged
     public const double ThumbWidth = 180;
     public const double ThumbHeight = ThumbWidth * 9 / 16;
 
-    public RowView(MediaRow row) => Update(row);
+    public RowView(MediaRow row)
+    {
+#if DEBUG_SERVER
+        Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.Row);
+#endif
+        Update(row);
+    }
 
     public MediaRow Row { get; private set; } = null!;
 
@@ -49,6 +55,9 @@ public sealed partial class RowView : INotifyPropertyChanged
     /// <summary>TvHomeScreen.kt refreshes quietly on resume: surviving cards keep their views and containers.</summary>
     public void Update(MediaRow row)
     {
+#if DEBUG_SERVER
+        Services.DebugUiMemory.State.Count(Services.DebugUiCounter.RowUpdate);
+#endif
         var rememberedIndex = LastFocused is { } last ? Cards.IndexOf(last) : -1;
         Row = row;
         var landscape = row.Shape == CardShape.Landscape;
@@ -108,6 +117,9 @@ public sealed partial class RowView : INotifyPropertyChanged
             LastFocused = Cards.Count > 0 ? Cards[Math.Clamp(rememberedIndex, 0, Cards.Count - 1)] : null;
         }
 
+#if DEBUG_SERVER
+        if (Services.DebugReentry.SilentBindings) return;
+#endif
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
     }
 }
@@ -125,6 +137,7 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
     {
         _artworkOwner = owner;
 #if DEBUG_SERVER
+        Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.Card);
         if (owner is not null) Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.DetailModel);
 #endif
         Update(card, rowTitle, width, height, landscape);
@@ -132,7 +145,18 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
 
     public void Update(MediaCard card, string rowTitle, double width, double height, bool landscape)
     {
-        var imageChanged = Card?.ImageUrl != card.ImageUrl || Width != width;
+        // A quiet refresh re-signs unchanged art (ArtworkIdentity): keep the decoded bitmap, update only its URL.
+        var sameImage = Services.ArtworkIdentity.SameSource(Card?.ImageUrl, card.ImageUrl);
+#if DEBUG_SERVER
+        if (Card is not null)
+        {
+            Services.DebugUiMemory.State.Count(Services.DebugUiCounter.CardUpdate);
+            if (sameImage && Card.ImageUrl != card.ImageUrl) Services.DebugUiMemory.State.Count(Services.DebugUiCounter.CardArtResigned);
+        }
+        // "art-reuse=off" brings back the full signed-URL comparison for a console A/B (docs/ui-memory.md).
+        if (!Services.DebugReentry.Switches.Enabled("art-reuse")) sameImage = Card?.ImageUrl == card.ImageUrl;
+#endif
+        var imageChanged = !sameImage || Width != width;
         Card = card;
         RowTitle = rowTitle;
         Width = width;
@@ -156,10 +180,23 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
 
         if (imageChanged)
         {
+#if DEBUG_SERVER
+            if (Image is not null) Services.DebugUiMemory.State.Count(Services.DebugUiCounter.CardArtNew);
+#endif
             // Decode at the drawn size (x2 device pixels) so long rows stay light on memory.
             Image = card.ImageUrl is { } image ? Services.Artwork.Load(image, width: (int)Math.Ceiling(width), owner: _artworkOwner) : null;
         }
+        else
+        {
+            // The bound bitmap restores (after a residency release) from the newest URL, whose signature is still valid.
+            Services.Artwork.RefreshSource(Image, card.ImageUrl);
+        }
 
+#if DEBUG_SERVER
+        if (Services.DebugReentry.SilentBindings) return;
+        // Only notifications a realized container's bindings receive.
+        if (PropertyChanged is not null) Services.DebugUiMemory.State.Count(Services.DebugUiCounter.CardNotify);
+#endif
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
     }
 

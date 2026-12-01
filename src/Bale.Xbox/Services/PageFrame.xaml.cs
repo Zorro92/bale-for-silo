@@ -30,6 +30,10 @@ public sealed partial class PageFrame : Frame
     private bool _wasHitTestVisible;
     private int _generation;
     private TaskCompletionSource<bool>? _transitionFinished;
+#if DEBUG_SERVER
+    // Re-entry ablation "fade" for the newest navigation (docs/ui-memory.md): cut to the returning shell once prepared.
+    private bool _debugCut;
+#endif
 
     internal Task WhenTransitionSettledAsync() => _transitionFinished?.Task ?? Task.CompletedTask;
     internal void FinishForBackground() => FinishTransition();
@@ -119,6 +123,13 @@ public sealed partial class PageFrame : Frame
         SetOpacity(incoming, 0);
         Canvas.SetZIndex(incoming, 1);
         Canvas.SetZIndex(_spare, 0);
+#if DEBUG_SERVER
+        // Re-entry ablations for the cached shell coming back (docs/ui-memory.md): "overlap" unloads the outgoing page
+        // before the shell enters, so the two are never in the tree together; "fade" cuts instead of the 500 ms fade.
+        var reentry = e.Content is ShellPage shell && shell.DebugNoteNavigation(e.NavigationMode);
+        if (reentry && !DebugReentry.Switches.Enabled("overlap")) _spare.Child = null;
+        _debugCut = reentry && !DebugReentry.Switches.Enabled("fade");
+#endif
         incoming.Child = e.Content as UIElement;
 
         _preparing = new CancellationTokenSource();
@@ -142,6 +153,13 @@ public sealed partial class PageFrame : Frame
             });
             await FocusRetry.WhenSettledAsync(page, cancellation);
             cancellation.ThrowIfCancellationRequested();
+#if DEBUG_SERVER
+            if (generation == _generation && _debugCut)
+            {
+                FinishTransition();
+                return;
+            }
+#endif
             if (generation == _generation) StartFade();
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)

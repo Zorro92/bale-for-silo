@@ -75,6 +75,7 @@
 #   scripts/bale-debug.sh media-fault [outage=0..600] [empty-tail=0..20]  outage: every Rust media request (range opens and blocks, HLS playlists and segments, progressive open) and open body read fails as a network error for that many seconds (0 ends it); empty-tail: the next HLS mount answers that many of a complete playlist's last segments itself with no media, as Silo does past a transcode's real end (0 disarms); memory only; no args = status + the Rust streams' recovery counters
 #   scripts/bale-debug.sh player-backend [mediaplayer|engine]   next playback attempt's player: engine (default, as in release) = IMFMediaEngine with Bale's controls, MediaPlayer only if it cannot open the stream; mediaplayer = Windows MediaPlayer; memory only; no args = status
 #   scripts/bale-debug.sh engine-target [auto|bgra|rgb10|fp16]   next engine attempt's swap-chain format (MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT): auto (default, follows output-depth policy) | force bgra | rgb10 | fp16; wins over output-depth; memory only; no args = status
+#   scripts/bale-debug.sh reentry [reset|<name>=on|off ...]   Home re-entry memory ablations (cached shell coming back on Back): each name=off drops one piece of the return work; art-reuse=off brings back the old signed-URL art comparison everywhere; memory only, all on after a restart; reset = all on; no args = status; names: read apply notify art-reuse watch marquee backdrop tint shadows fade overlap focus rail residency (docs/ui-memory.md, "Home re-entry bisect")
 #   scripts/bale-debug.sh output-depth [display|source]   next engine mount's output: display (default, as in release) caps SDR P010 at HDMI depth (AV1 too since 11-26), keeps HDR passthrough at rgb10; source always gives P010 rgb10; NV12/unknown stay bgra; memory only; no args = status
 #   scripts/bale-debug.sh av1-decoder [dav1d|rav1g]   next playback attempt's software AV1 decoder: rav1g (default, as in release since 11-26) = GPU decode on the fork's provider (bale_av1_decoder=1, 250 ms BufferTime, dav1d remount once at <=1080p on failure), only with a usable rav1g.dll | dav1d = CPU buffers/grain on D3D11, capped at 1080p; memory only; no args = status (+ whether rav1g.dll is packaged and usable)
 #   scripts/bale-debug.sh rav1g-tune [inflight=1-8|default] [perf=on|frames|off|default] [parse=1|2|default] [outtex=0-64|default] [images=0-16|default] [display=on|off|default] [flush=on|off|default]   rav1g provider knobs (fork bale.87: flush=off drains only after a seek; fork bale.52: feeder units in flight, rav1g CPU/GPU ms in the delivery line, frames in parse; bale.56: player-side texture cap, 0 = none); rav1g route only; memory only; no args = status
@@ -567,6 +568,29 @@ case "${1:-}" in
       exit 2
     fi
     curl --fail-with-body -sS --max-time 120 "$BASE/rust"
+    ;;
+  reentry)
+    reentry_usage='usage: scripts/bale-debug.sh reentry [reset|<name>=on|off ...]; names: read apply notify art-reuse watch marquee backdrop tint shadows fade overlap focus rail residency'
+    if [[ "$#" -eq 1 ]]; then
+      curl --fail-with-body -sS --max-time 5 "$BASE/reentry"
+    elif [[ "$#" -eq 2 && "$2" == reset ]]; then
+      curl --fail-with-body -sS --max-time 5 -X POST -G "$BASE/reentry" --data-urlencode 'reset=1'
+    else
+      reentry_args=()
+      declare -A reentry_seen=()
+      for reentry_arg in "${@:2}"; do
+        if [[ ! "$reentry_arg" =~ ^(read|apply|notify|art-reuse|watch|marquee|backdrop|tint|shadows|fade|overlap|focus|rail|residency)=(on|off)$ ]]; then
+          echo "$reentry_usage" >&2; exit 2
+        fi
+        reentry_name=${reentry_arg%%=*}
+        if [[ -n "${reentry_seen[$reentry_name]+seen}" ]]; then
+          echo "$reentry_usage" >&2; exit 2
+        fi
+        reentry_seen[$reentry_name]=1
+        reentry_args+=(--data-urlencode "$reentry_arg")
+      done
+      curl --fail-with-body -sS --max-time 5 -X POST -G "$BASE/reentry" "${reentry_args[@]}"
+    fi
     ;;
   mem)
     if [[ "$#" -gt 2 || ( "$#" -eq 2 && "$2" != gc && "$2" != peaks-reset ) ]]; then

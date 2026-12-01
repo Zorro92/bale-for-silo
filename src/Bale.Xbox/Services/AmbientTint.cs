@@ -18,7 +18,8 @@ internal static partial class AmbientTint
 {
     private const double TargetLuminance = 0.22;
 
-    private static readonly Dictionary<Uri, Color> Cache = new();
+    // Keyed by the art's stable identity (ArtworkIdentity): a re-signed URL for the same image is the same colour.
+    private static readonly Dictionary<string, Color> Cache = new();
     private static CancellationTokenSource _sampling = new();
     private static readonly ConditionalWeakTable<FrameworkElement, TintResource> Samples = new();
 
@@ -95,13 +96,21 @@ internal static partial class AmbientTint
     {
         if (UiResidency.IsSuppressed) return null;
         var cancellation = _sampling.Token;
-        if (Cache.TryGetValue(image, out var cached))
+        var key = ArtworkIdentity.Of(image);
+#if DEBUG_SERVER
+        // "art-reuse=off" keys by the full signed URL again, as before, for a console A/B (docs/ui-memory.md).
+        if (!DebugReentry.Switches.Enabled("art-reuse")) key = image.OriginalString;
+#endif
+        if (Cache.TryGetValue(key, out var cached))
         {
             return cached;
         }
 
         try
         {
+#if DEBUG_SERVER
+            DebugUiMemory.State.Count(DebugUiCounter.TintSample);
+#endif
             // From the artwork cache: the art box shows the same image, so it's downloaded once.
             if (await Artwork.ReadAsync(image) is not { } bytes || cancellation.IsCancellationRequested)
             {
@@ -127,7 +136,7 @@ internal static partial class AmbientTint
             }
 
             var tint = Normalize(r / count / 255, g / count / 255, b / count / 255);
-            Cache[image] = tint;
+            Cache[key] = tint;
             return tint;
         }
         catch (OperationCanceledException) { return null; }
@@ -171,6 +180,9 @@ internal static partial class AmbientTint
         public WashAnimation(FrameworkElement host)
         {
             _host = host;
+#if DEBUG_SERVER
+            DebugUiMemory.State.Count(DebugUiCounter.WashCreated);
+#endif
             _compositor = ElementCompositionPreview.GetElementVisual(host).Compositor;
             _easing = _compositor.CreateCubicBezierEasingFunction(new Vector2(0.42f, 0), new Vector2(0.58f, 1));
             _brush = _compositor.CreateLinearGradientBrush();
@@ -227,6 +239,9 @@ internal static partial class AmbientTint
 
             _brush.Dispose();
             _easing.Dispose();
+#if DEBUG_SERVER
+            DebugUiMemory.State.Count(DebugUiCounter.WashDisposed);
+#endif
         }
     }
 

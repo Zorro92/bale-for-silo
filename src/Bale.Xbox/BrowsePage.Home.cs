@@ -52,37 +52,39 @@ public sealed partial class BrowsePage
         {
 #if DEBUG_SERVER
             var empty = DebugServer.TakeHomeEmptyOrThrow();
+            // Re-entry ablations "read" and "apply" act on a returning Home's quiet reads only (docs/ui-memory.md):
+            // read=off keeps the rows Home has (no request, nothing to apply); apply=off reads but leaves the views.
+            var read = !request.Quiet || !DebugReentryOff("read");
+            var apply = read && (!request.Quiet || !DebugReentryOff("apply"));
+            if (read) DebugUiMemory.State.Count(DebugUiCounter.HomeRead);
+            var rows = !read ? _homeState.AvailableRows : empty ? Array.Empty<MediaRow>()
+                : await client.Browse.LoadHomeAsync(ArtworkWidths.Tv1080, load.Token);
 #else
             const bool empty = false;
-#endif
             var rows = empty ? Array.Empty<MediaRow>() : await client.Browse.LoadHomeAsync(ArtworkWidths.Tv1080, load.Token);
+#endif
             if (!IsCurrent()) return;
 
-            var previous = RememberedTarget();
-            var headerFocused = SeeAllButtonOf(FocusManager.GetFocusedElement() as DependencyObject) is not null;
             // An initial read may finish beneath Settings. Project the latest device choice, not
             // the preference captured before the editor's immediate saves.
             _homeState.SetLayout(HomeSectionSettings.Load(client));
             if (!_homeState.Apply(request, rows)) return;
             RememberHomeRows();
-            var restore = UpdateRows(_homeState.Rows, preserveFocus: request.Quiet && !_cardMenu.IsOpen);
-            Log.Info($"Home: loaded {_rows.Count} rows");
-            if (_rows.Count == 0)
+#if DEBUG_SERVER
+            // The state machine above still completes the request, so a pending or retried refresh is not lost.
+            if (!apply)
             {
-                ShowEmpty(CanFocusHome && restore);
+                Log.Info(read ? "Home: re-entry apply skipped" : "Home: re-entry read skipped");
+                FocusPendingHomeEntry();
             }
             else
             {
-                VisualStateManager.GoToState(this, "Content", false);
-                ShowMarquee((_lastCard?.Card as CardView) ?? _shownMarquee ?? _rows[0].Cards.OfType<CardView>().First(), refresh: true);
-                if (CanFocusHome && restore && !headerFocused)
-                {
-                    // TvSkylineSectionFeed.kt: unchanged rows never replay entry scrolling. Only a
-                    // moved/removed target needs re-pinning; surviving containers keep their offsets.
-                    RestoreCardFocus(preserveScroll: previous == RememberedTarget());
-                }
+                DebugUiMemory.State.Count(DebugUiCounter.HomeApply);
+                ApplyHomeRows(request);
             }
-            FocusPendingHomeEntry();
+#else
+            ApplyHomeRows(request);
+#endif
         }
         catch (OperationCanceledException) when (load.IsCancellationRequested)
         {
@@ -112,6 +114,36 @@ public sealed partial class BrowsePage
         }
 
         if (OwnsHome()) ContinueHome(client, profileId);
+    }
+
+    /// <summary>A finished read's rows into the visible rails, marquee and remembered focus.</summary>
+    private void ApplyHomeRows(HomeLoadRequest request)
+    {
+        // Captured before the rows change, as the read itself did before this was split out.
+        var previous = RememberedTarget();
+        var headerFocused = SeeAllButtonOf(FocusManager.GetFocusedElement() as DependencyObject) is not null;
+        var restore = UpdateRows(_homeState.Rows, preserveFocus: request.Quiet && !_cardMenu.IsOpen);
+        Log.Info($"Home: loaded {_rows.Count} rows");
+        if (_rows.Count == 0)
+        {
+            ShowEmpty(CanFocusHome && restore);
+        }
+        else
+        {
+            VisualStateManager.GoToState(this, "Content", false);
+            ShowMarquee((_lastCard?.Card as CardView) ?? _shownMarquee ?? _rows[0].Cards.OfType<CardView>().First(), refresh: true);
+#if DEBUG_SERVER
+            // Re-entry ablation "focus": a returning Home's refresh doesn't re-focus its remembered card either.
+            if (DebugReentryOff("focus")) restore = false;
+#endif
+            if (CanFocusHome && restore && !headerFocused)
+            {
+                // TvSkylineSectionFeed.kt: unchanged rows never replay entry scrolling. Only a
+                // moved/removed target needs re-pinning; surviving containers keep their offsets.
+                RestoreCardFocus(preserveScroll: previous == RememberedTarget());
+            }
+        }
+        FocusPendingHomeEntry();
     }
 
     /// <summary>After a read: its retry (HomeViewModel.kt refreshFromRealtime, 1b4732d90), else the refresh that waited.</summary>
@@ -199,6 +231,10 @@ public sealed partial class BrowsePage
     /// </summary>
     private void StartHomeWatch()
     {
+#if DEBUG_SERVER
+        // Re-entry ablation "watch" (docs/ui-memory.md): no events socket, so no subscription-triggered quiet read.
+        if (DebugReentryOff("watch")) return;
+#endif
         if (_homeWatch is not null || !_homeState.IsShown || Session.Client is not { ProfileId: { Length: > 0 } profileId } client) return;
         HomeWatchState? watch = null;
         try
@@ -208,6 +244,9 @@ public sealed partial class BrowsePage
                 note => Log.Info("Home events: " + note));
             _homeWatch = watch;
             watch.Start();
+#if DEBUG_SERVER
+            DebugUiMemory.State.Count(DebugUiCounter.WatchStart);
+#endif
         }
         catch (Exception error)
         {
@@ -239,6 +278,9 @@ public sealed partial class BrowsePage
 
     private void StopHomeWatch()
     {
+#if DEBUG_SERVER
+        if (_homeWatch is not null) DebugUiMemory.State.Count(DebugUiCounter.WatchStop);
+#endif
         _homeWatch?.Dispose();
         _homeWatch = null;
     }
@@ -327,11 +369,19 @@ public sealed partial class BrowsePage
         var version = ++_homeReturnVersion;
         try
         {
+#if DEBUG_SERVER
+            // Re-entry ablation "focus" (docs/ui-memory.md): this FocusContent restores no card, so focus stays where
+            // Windows puts it; Down from the bar still enters the rows. The return refresh below runs as usual.
+            _debugSkipCardFocus = DebugReentryOff("focus");
+#endif
             // TvMainShell.kt restores the launch card before allowing resume refreshes. PageFrame
             // waits on these same FocusRetry moves while the incoming shell is still transparent.
             ApplyHomeSectionLayout();
             ApplyPrefetchedHome();
             FocusContent();
+#if DEBUG_SERVER
+            _debugSkipCardFocus = false;
+#endif
             await FocusRetry.WhenSettledAsync(this, CancellationToken.None);
             if (version != _homeReturnVersion || !_homeActive || !_isLoaded) return;
             _homeReturnPending = false;
@@ -340,6 +390,9 @@ public sealed partial class BrowsePage
         }
         catch (Exception error)
         {
+#if DEBUG_SERVER
+            _debugSkipCardFocus = false;
+#endif
             Log.Error("Home return focus", error);
         }
     }

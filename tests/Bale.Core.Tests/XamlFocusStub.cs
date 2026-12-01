@@ -2,7 +2,7 @@
 // not UWP layout, actual focus movement, XAML/Composition integration or Native AOT behavior.
 namespace Windows.UI.Xaml
 {
-    internal class DependencyObject
+    public class DependencyObject
     {
         public DependencyObject? Parent { get; init; }
     }

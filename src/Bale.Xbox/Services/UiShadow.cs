@@ -51,6 +51,10 @@ internal static partial class UiShadow
 
         public UiResourceCounts Restore()
         {
+#if DEBUG_SERVER
+            // Re-entry ablation "shadows" (docs/ui-memory.md): hosts in the returning shell recreate no drop shadows.
+            if (DebugReentryVisuals.Disabled(_host, "shadows")) return default;
+#endif
             if (_root is not null || UiResidency.IsSuppressed || !_host.IsLoaded) return default;
             var compositor = ElementCompositionPreview.GetElementVisual(_host).Compositor;
             _root = compositor.CreateContainerVisual();
@@ -64,6 +68,9 @@ internal static partial class UiShadow
                     _ => throw new InvalidOperationException("Unsupported shadow mask"),
                 };
                 var shadow = compositor.CreateDropShadow();
+#if DEBUG_SERVER
+                DebugUiMemory.State.Count(DebugUiCounter.ShadowCreated);
+#endif
                 shadow.Color = settings.Color;
                 shadow.Opacity = settings.Opacity;
                 shadow.BlurRadius = settings.Blur;
@@ -102,6 +109,9 @@ internal static partial class UiShadow
                 shadow.Mask = null;
                 visual.Dispose();
                 shadow.Dispose();
+#if DEBUG_SERVER
+                DebugUiMemory.State.Count(DebugUiCounter.ShadowDisposed);
+#endif
                 // GetAlphaMask is shared with XAML, not an app-owned brush. Closing it leaves
                 // XAML's cached brush permanently closed on resume. Detach our reference only;
                 // XAML hides/releases its backing surface on unload/platform suspend.

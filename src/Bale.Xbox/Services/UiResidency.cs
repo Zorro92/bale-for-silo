@@ -161,6 +161,16 @@ internal static class UiResidency
     private static void RestoreVisible()
     {
         if (_root is null || IsSuppressed) return;
+#if DEBUG_SERVER
+        // Re-entry ablation "residency" (docs/ui-memory.md): no visible-art restore scan while the returning shell is
+        // shown. Scans run only once a background or playback release has happened.
+        if (_root is PageFrame { Content: ShellPage { DebugIsReentry: true } } && !DebugReentry.Switches.Enabled("residency"))
+        {
+            UpdateDescription();
+            return;
+        }
+        DebugUiMemory.State.Count(DebugUiCounter.ResidencyScan);
+#endif
         try
         {
             Visit(_root, visibleOnly: true);

@@ -245,6 +245,7 @@ Detail / Back acceptance steps 1–3, debug build, Bale Test profile, 10 differe
   card 11. With pages and models gone, the rest is outside Bale's object graph (XAML/compositor or system
   caches, or native heap that isn't returned); next step is to find which.
 - Focus returned to the same card after every Back.
+- Follow-up: the cost is on the return to Home, from any page; see "Home re-entry bisect" below.
 
 ### Console check (0.1.491, 2026-11-14)
 
@@ -257,3 +258,150 @@ Detail / Back acceptance steps 1–3, debug build, Bale Test profile, 10 differe
 - Not yet checked on console: art restore after a real suspend/resume.
 - The suspended-Bale GPU slowdown of another app is not caused by this memory (it persists after
   the release; the owner accepted it, see the bale-projects console rule).
+
+## Home re-entry bisect (debug build, 2026-11-30)
+
+Console readings that started this (debug build, `mem`, App memory = process commit):
+
+- Fresh launch: Home ~295 MiB; scrolling all 12 Home rows adds nothing. Detail ~285, Settings ~281 MiB (Home's
+  cached shell underneath, out of the visual tree).
+- **Back to Home from any page adds 140–180 MiB within 1–2 s** (handles briefly double, ~1500 → 3100), settling at
+  ~445 MiB, which survives `mem gc` (non-GC ~413–428). Later round trips add ~10 MiB each.
+- The return logs `Shell: navigated to`, `Home events: subscribed` and two `Home: quiet refresh` / `Home: loaded 12
+  rows`. MaskedArt surfaces go 2 → 0 while Home is covered and are recreated on return; shadows briefly 3–7.
+
+### What a return does (the suspects)
+
+The root `PageFrame` puts the cached `ShellPage` back into the tree, with the outgoing page still there for the
+500 ms fade, and the shell's whole subtree is loaded again: XAML and Composition rebuild its render state. None of
+the switches below can turn that off; it is what remains when every switch is off. On top of it:
+
+1. `BrowsePage.Loaded` creates a new tint wash and a new `MaskedArt` (mask surface plus backdrop decode); every
+   `UiShadow` host recreates its drop shadows on Loaded.
+2. Home is shown again: the events socket subscribes, and its subscription asks for a quiet read.
+3. PageFrame's prepare restores focus (`RestoreHomeFocusAsync`: remembered card, rail pin, row pin), then the
+   deferred return refresh reads Home: the second quiet read.
+4. Each quiet read parses Home and updates every row and card model (`RowView.Update`, `CardView.Update`): every
+   realized card is told `PropertyChanged("")`, so x:Bind re-reads all its properties, including new badge lists.
+   The marquee refreshes (facts, badges, logo, backdrop, tint).
+5. Artwork URLs carry a signature the server reissues per window (silo-server `internal/artworkurl/artworkurl.go`,
+   `internal/s3client/client.go`). Revisioned art (`original.<revision>.webp`-style keys) keeps its URL for a UTC day
+   (45 min with Cloudflare token delivery, `verify=`: a quarter of the default 3 h token). Art without a revision in
+   its key (older `original.webp`-style keys) keeps it for 15 minutes when the server serves it itself, but gets **a
+   fresh URL on every read** when it comes straight from S3/Cloudflare ("a zero window issues a fresh URL"). **Before this
+   change** every changed URL replaced the card's `BitmapImage` (a new decode, the old one waiting for collection),
+   and a re-signed marquee backdrop got a second decode with a 500 ms crossfade and a new tint sample. With such art
+   that happened for every affected card on both quiet reads of every return: the likeliest single cause of the
+   +150 MiB, and of the doubled handles (hundreds of cache-file reads and decodes at once). `art-reuse=off` confirms
+   or rules it out.
+6. After a background or playback release only: residency scans restore visible art on layout passes.
+
+**Fix kept on by default (all builds):** artwork is compared by its stable identity (`ArtworkIdentity`: host and path,
+DiceBear avatars with their query), the identity the disk cache has always keyed files by. A re-signed URL keeps the
+card's decoded bitmap, the shown backdrop and the cached tint colour; only the bitmap's reload URL moves to the newest
+signature (`Artwork.RefreshSource`), so a later residency restore or download uses a valid one. A different path (a
+new image revision or another image), a different drawn width, or art that comes or goes still loads anew. An image
+replaced in place under the same path was already served from the disk cache by this identity, so nothing shows older
+art than before. Home still re-reads on every return, and focus/scroll restore is unchanged. `card-art-resigned`
+counts the cards a read re-signed; `art-reuse=off` brings the old comparison back for the A/B.
+
+### Switches (`scripts/bale-debug.sh reentry`)
+
+DEBUG_SERVER builds only (`Services/DebugReentrySwitches.cs`), memory only: every switch is `on` (release behaviour)
+after a restart. `reentry` prints them, `reentry name=off [name=on …]` changes any of them (the `mem` output's
+`Reentry:` line repeats the state), `reentry reset` turns them all on. "Returning" means the cached shell came back on
+Back (from Detail, Settings, a person or catalog page, the player); a Browse page counts as returning from its second
+Loaded and stays so for the rest of its life (a tab switch creates a new page). Switches are read when the work
+happens, so set them right after launch, before the Back being measured.
+
+| Switch | `off` on a returning Home / shell | Visible side effects while off |
+|---|---|---|
+| `read` | Quiet reads keep the rows Home has: no request, nothing applied (`Home: re-entry read skipped`) | Home stops updating |
+| `apply` | Quiet reads still run, but their rows don't reach the rails, marquee or focus (`Home: re-entry apply skipped`) | Same |
+| `notify` | Row and card models take the new rows without `PropertyChanged`: x:Bind keeps the old values | Stale progress/badges |
+| `art-reuse` | **Global A/B of the fix**: cards, backdrops and the tint cache compare by full signed URL again, everywhere | None (costs only) |
+| `watch` | No events socket on a returning Home: no `Home events: subscribed`, no subscription-triggered read | No live updates |
+| `marquee` | `ShowMarquee` does nothing: text, facts, badges, logo, backdrop and tint stay as they were | Marquee frozen |
+| `backdrop` | No `MaskedArt` on a returning Home: no Composition graph, mask or backdrop decode | No marquee art |
+| `tint` | No wash and no tint sampling on a returning Home | No tint |
+| `shadows` | `UiShadow` hosts inside the returning shell recreate no drop shadows (any tab) | No shadows |
+| `fade` | The shell cuts in once prepared instead of the 500 ms fade (root frame) | No fade |
+| `overlap` | The outgoing page is unloaded before the shell enters, so the two are never in the tree together | Blank until prepared |
+| `focus` | No return focus restore, and the return refresh doesn't re-focus either; Down from the top bar still works | Focus not restored |
+| `rail` | Return focus restore without re-pinning the card's rail or the page (offsets stay) | None |
+| `residency` | No visible-art restore scans under the returning shell (they run only after a background/playback release) | Art may stay empty |
+
+Library and For You Browse pages are never ablated; `shadows`, `fade`, `overlap` and `residency` act on the returning
+shell whatever its tab, `art-reuse` on every page at once.
+
+### `mem` lines for the bisect
+
+```text
+UI lifetime: … ; cards=A/C rows=A/C bitmaps=A/C (alive/created)
+UI activity: shell-return=… home-read=… home-apply=… row-update=… card-update=… card-notify=… card-art-new=…
+  card-art-resigned=… watch-start=… watch-stop=… bitmap-fill=… bitmap-release=… backdrop-show=… backdrop-resigned=…
+  surface-created=… surface-disposed=… art-graph-created=… art-graph-disposed=… wash-created=… wash-disposed=…
+  tint-sample=… shadow-created=… shadow-disposed=… residency-scan=… rail-attach=…
+Reentry: read=on apply=on … residency=on
+```
+
+(`UI activity` is one line.) `cards`, `rows` and `bitmaps` are weak counts, alive now / created since launch, of
+`CardView` models (every page, Detail included), Browse `RowView` models and `Artwork.Load` BitmapImages. Activity
+counters are totals since launch; compare two readings:
+
+- `shell-return`: cached shell returns. `home-read` / `home-apply`: Home reads started / applied to the rails.
+- `row-update`, `card-update`: updates of existing row and card models (not their creation). `card-notify`: card
+  `PropertyChanged` events delivered to a realized container's bindings.
+- `card-art-resigned`: card updates whose image URL changed only in its signature, counted whether or not `art-reuse`
+  keeps the bitmap; `card-art-new`: existing cards that replaced (or dropped) their bitmap.
+- `bitmap-fill` / `bitmap-release`: Artwork decodes requested / residency releases.
+- `backdrop-show` / `backdrop-resigned`: `MaskedArt` new image requested / same image re-signed (Home, Detail,
+  Requests). `surface-created` / `surface-disposed`: its LoadedImageSurfaces (mask and art).
+  `art-graph-created` / `art-graph-disposed`: its Composition graphs.
+- `wash-created` / `wash-disposed`: tint washes; `tint-sample`: tint colours decoded (cache misses).
+- `shadow-created` / `shadow-disposed`: DropShadows of every `UiShadow` host.
+- `residency-scan`: visible-art restore scans. `rail-attach`: Browse row rails attached, one per row ListView;
+  growth on a return means the row containers were rebuilt.
+- `watch-start` / `watch-stop`: Home events socket subscriptions.
+
+### Console bisect plan (parent)
+
+Memory does not come back down after a return, so every experiment starts from a **fresh launch** (same profile,
+same Home, same Detail title, `mem` 20 s after the last input). Per run: launch → Home, wait, `mem` (H0) → set the
+switches → open the title and wait, `mem` (D) → real Back (`press b`), `mem` at once (peak and handles) and again
+after 20 s (H1) → `mem gc` (H1gc). Record App memory, non-GC, Handles and the activity deltas H0 → H1.
+
+1. **Baseline**, this build, all on (the fix included). Compare H1 with the ~445 MiB from before. The deltas say
+   what the return did: two `home-read`/`home-apply`, `card-notify` ≈ realized cards × 2, `card-art-resigned`
+   (cards whose URL the two reads re-signed), `card-art-new` and `bitmap-fill` (≈ 0 now unless art really changed),
+   `backdrop-show`, `surface-created`, `shadow-created`, `rail-attach` (0 if row containers survived).
+2. **The old art comparison**: fresh launch, `reentry art-reuse=off`, same run. If H1 goes back to ≈ H0 + 150 with
+   `card-art-new` and `bitmap-fill` up by about `card-art-resigned`, re-signed art was the cost and the default fix
+   removes it; check trips 2–5 the same way (step 5). If both runs match, the fix isn't the answer: go on.
+3. **Whatever the baseline still adds**, everything app-level off: `reentry read=off watch=off notify=off
+   marquee=off backdrop=off tint=off shadows=off focus=off rail=off`. If H1 doesn't move, Bale's return work is not
+   the cost: go to 4. If it drops, halve the set on the next fresh launches: {`read`, `watch`, `notify`} against
+   {`marquee`, `backdrop`, `tint`, `shadows`} against {`focus`, `rail`}, then single switches. `apply=off` separates
+   a read from its projection; `notify=off` separates the projection from binding updates.
+4. **The page swap**: `overlap=off`, then `fade=off`, then both. A smaller H1 points at the two-page peak
+   leaving a high-water mark rather than at the shell itself.
+5. **Repeat the winner** for trips 2–5 (the ~10 MiB per later trip), and once via Settings (no Detail art) to
+   separate Detail's own retirement from the shell's return.
+
+Reading the result:
+
+- `art-reuse` matters: the fix stands as shipped (on by default); verify on the console that posters, backdrop
+  crossfades and tint still change when the art really changes (another title, a new revision).
+- Only `overlap`/`fade` matter: avoid having both pages loaded at once on Back (e.g. drop the outgoing page before
+  the shell enters, keeping the fade on the shell alone).
+- Nothing matters: the cost is the cached shell re-entering the tree. Next experiments (not built): keep the
+  covered shell in the tree but collapsed instead of removing it after the fade; release Home's art while it is
+  covered, as under the player, and restore visible art lazily on return; or stop caching the shell and rebuild Home
+  from data on Back, as Detail does.
+- `notify` matters: binding churn. `CardView.Update` builds new `CornerTop`/`CornerBottom` lists on every refresh,
+  so every realized card regenerates its badges; keeping unchanged lists would avoid it.
+- `read`/`apply` matter but `notify` doesn't: the read itself or row/card reconciliation.
+- `watch` matters: the socket (TLS and its own HTTP handler) or the second read it triggers.
+- `marquee`, `backdrop`, `tint` or `shadows` matter: that Composition work on return.
+
+No console result yet; record runs here.

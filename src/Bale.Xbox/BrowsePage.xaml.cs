@@ -109,16 +109,31 @@ public sealed partial class BrowsePage : Page, IRestoresFocus
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+#if DEBUG_SERVER
+        DebugNoteLoaded();
+#endif
         _isLoaded = true;
         QueueSavedListFallback();
         try
         {
-            _wash = new AmbientTint.WashAnimation(Wash);
-            _wash.Show(_tint);
-            _art = new MaskedArt(ArtBox);
-            if (_shownMarquee?.Card.BackdropUrl is { } pending)
+#if DEBUG_SERVER
+            // Re-entry ablation "tint" (docs/ui-memory.md): a returning Home recreates no wash and samples no tint.
+            if (!DebugReentryOff("tint"))
+#endif
             {
-                _art.Show(pending);
+                _wash = new AmbientTint.WashAnimation(Wash);
+                _wash.Show(_tint);
+            }
+#if DEBUG_SERVER
+            // Re-entry ablation "backdrop": no Composition art graph, mask or backdrop decode on a returning Home.
+            if (!DebugReentryOff("backdrop"))
+#endif
+            {
+                _art = new MaskedArt(ArtBox);
+                if (_shownMarquee?.Card.BackdropUrl is { } pending)
+                {
+                    _art.Show(pending);
+                }
             }
         }
         catch (Exception ex)
@@ -293,7 +308,14 @@ public sealed partial class BrowsePage : Page, IRestoresFocus
                         _rows.Move(oldIndex, index);
                     }
 
+#if DEBUG_SERVER
+                    // Re-entry ablation "notify": row and card models take the new data, bindings are not told.
+                    DebugReentry.SilentBindings = DebugReentryOff("notify");
+                    try { existing.Update(row); }
+                    finally { DebugReentry.SilentBindings = false; }
+#else
                     existing.Update(row);
+#endif
                 }
 
                 index++;
@@ -605,6 +627,10 @@ public sealed partial class BrowsePage : Page, IRestoresFocus
             return;
         }
 
+#if DEBUG_SERVER
+        // A Browse row's rail is attached once per ListView: more on a return means the rows were rebuilt.
+        DebugUiMemory.State.Count(DebugUiCounter.RailAttach);
+#endif
         var rail = Rail.Attach(list);
         rail.Remembered = row.LastFocused;
         rail.ItemFocused += (_, item) =>
@@ -786,6 +812,11 @@ public sealed partial class BrowsePage : Page, IRestoresFocus
 
     private void RestoreCardFocus(bool preserveScroll = false)
     {
+#if DEBUG_SERVER
+        if (_debugSkipCardFocus) return;
+        // Re-entry ablation "rail" (docs/ui-memory.md): restore the card without re-pinning its rail or the page.
+        preserveScroll |= DebugReentryOff("rail");
+#endif
         var version = _focusVersion;
         FocusRetry.Until(Rows, () =>
         {
@@ -867,6 +898,10 @@ public sealed partial class BrowsePage : Page, IRestoresFocus
 
     private void ShowMarquee(CardView? view, bool refresh = false)
     {
+#if DEBUG_SERVER
+        // Re-entry ablation "marquee": a returning Home keeps its marquee as it was (text, badges, logo, art, tint).
+        if (DebugReentryOff("marquee")) return;
+#endif
         if (view is null || (!refresh && ReferenceEquals(view, _shownMarquee)))
         {
             return;
@@ -911,6 +946,9 @@ public sealed partial class BrowsePage : Page, IRestoresFocus
         {
             // TvRootHeroBackdrop.kt crossfades the old art into its replacement, never via black.
             _art?.Show(backdrop);
+#if DEBUG_SERVER
+            if (!DebugReentryOff("tint"))
+#endif
             _ = TintFromAsync(view, backdrop);
         }
         else

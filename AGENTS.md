@@ -231,6 +231,10 @@ Most focus bugs so far were the same few, re-solved page by page. Don't hand-rol
   elsewhere they do nothing, keeping focus on screen.
 - **Back to a page restores its focus** through `IRestoresFocus` + `FocusRetry`.
 - **UI artwork is disposable residency:** background/suspend and pages underneath the player release decoded bitmaps, backdrops/masks, samples and shadows through `UiResidency`; restore visible art lazily from the unchanged disk cache, preserving focus/scroll/page state. Pause does nothing. See `docs/ui-memory.md`.
+- **Compare artwork by `ArtworkIdentity`, never by its signed URL:** Silo re-signs unchanged art (on every read for some
+  keys), so a refresh must keep a card's bitmap, the backdrop and the tint when only the query changed. Debug
+  `bale-debug.sh reentry name=off` switches off single pieces of a Home return for memory bisects (docs/ui-memory.md,
+  "Home re-entry bisect").
 
 ## Platform docs (check before guessing)
 

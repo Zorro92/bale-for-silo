@@ -4,6 +4,45 @@ namespace Bale.Core.Tests;
 
 public class DebugPlaytestScriptTests
 {
+    [Fact]
+    public async Task ReentryUsesStatusResetOrValidatedIndependentSwitches()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        var status = await RunAsync(["reentry"]);
+        Assert.Equal(0, status.ExitCode);
+        Assert.Contains("/reentry\n", status.Arguments);
+        Assert.DoesNotContain("POST", status.Arguments);
+        var reset = await RunAsync(["reentry", "reset"]);
+        Assert.Equal(0, reset.ExitCode);
+        Assert.Contains("--data-urlencode\nreset=1\n", reset.Arguments);
+        foreach (var name in Bale.Xbox.Services.DebugReentrySwitches.Names.Split('|'))
+        {
+            var result = await RunAsync(["reentry", name + "=off"]);
+            Assert.Equal(0, result.ExitCode);
+            Assert.Contains("-X\nPOST\n-G\n", result.Arguments);
+            Assert.Contains("--data-urlencode\n" + name + "=off\n", result.Arguments);
+        }
+        var several = await RunAsync(["reentry", "fade=on", "watch=off"]);
+        Assert.Equal(0, several.ExitCode);
+        Assert.Contains("--data-urlencode\nfade=on\n--data-urlencode\nwatch=off\n", several.Arguments);
+        foreach (var args in new[]
+        {
+            new[] { "reentry", "fade=off", "fade=on" }, ["reentry", "read=OFF"], ["reentry", "unknown=off"],
+            ["reentry", "read=off&fade=off"], ["reentry", "reset", "fade=off"], ["reentry", ""], ["reentry", "tabs=off"],
+        })
+        {
+            var invalid = await RunAsync(args);
+            Assert.Equal(2, invalid.ExitCode);
+            Assert.Empty(invalid.Arguments);
+        }
+        // The script accepts exactly the app's switches: none it sends is unknown there, none is missing here.
+        var script = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "bale-debug.sh"));
+        var accepted = System.Text.RegularExpressions.Regex.Match(script, @"\^\(([a-z|-]+)\)=\(on\|off\)\$");
+        Assert.True(accepted.Success);
+        Assert.Equal(Bale.Xbox.Services.DebugReentrySwitches.Names, accepted.Groups[1].Value);
+        Assert.Contains("names: " + Bale.Xbox.Services.DebugReentrySwitches.Names.Replace('|', ' ') + "'", script);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("on")]
