@@ -47,7 +47,7 @@
     <!-- Library previews retain their scrim; TvMainShell.kt's profile dropdown has none. -->
     <Rectangle x:Name="PanelScrim" Fill="{StaticResource SkylineScrimDropdown}" Visibility="Collapsed" IsHitTestVisible="False" />
 
-    <Grid x:Name="TopBar" Margin="{StaticResource SkylineTopBarInset}" Height="{StaticResource SkylineBarHeight}" VerticalAlignment="Top">
+    <Grid x:Name="TopBar" Margin="44,28,44,0" Height="32" VerticalAlignment="Top">
       <Grid.OpacityTransition>
         <ScalarTransition Duration="0:0:0.2" />
       </Grid.OpacityTransition>
@@ -55,7 +55,7 @@
                  Foreground="{StaticResource SkylinePrimary}" VerticalAlignment="Center" HorizontalAlignment="Left" />
       <!-- Center cluster (TvTopMenuBar): Search just left of Home, the tabs, and an invisible twin of the
            search icon after them so the tabs themselves stay centered on screen. -->
-      <StackPanel Orientation="Horizontal" Spacing="{StaticResource SkylineTabGap}" HorizontalAlignment="Center" VerticalAlignment="Center" XYFocusKeyboardNavigation="Enabled">
+      <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center" XYFocusKeyboardNavigation="Enabled">
         <!-- TvTopMenuBar.kt: the style supplies the 19dp Material Outlined.Search vector. -->
         <Button x:Name="SearchButton" Style="{StaticResource SkylineBarIconStyle}" Click="OnSearchClick"
                 AutomationProperties.Name="Search" VerticalAlignment="Center" />
@@ -63,7 +63,7 @@
         <ItemsControl x:Name="Tabs" VerticalAlignment="Center" IsTabStop="False">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
-              <StackPanel Orientation="Horizontal" Spacing="{StaticResource SkylineTabGap}" />
+              <StackPanel Orientation="Horizontal" Spacing="4" />
             </ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>

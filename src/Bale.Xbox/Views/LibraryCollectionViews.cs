@@ -28,6 +28,7 @@ public sealed partial class LibraryCollectionCardView
         Poster = new CardView(new MediaCard(collection.Id, "collection", collection.Title, null, collection.Poster,
             null, null, null, null, null, null, null, null, [], null, null, null), string.Empty, width, width * 1.5, false)
         {
+            GridFocusVisual = RailFocusVisual.ExplorePoster,
         };
     }
 

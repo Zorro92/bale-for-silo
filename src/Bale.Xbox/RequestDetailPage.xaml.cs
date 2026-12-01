@@ -325,7 +325,7 @@ public sealed partial class RequestDetailPage : Page, IRestoresFocus, IBackHandl
     {
         if (args.OriginalSource is not ContentControl { Content: RequestCardView card } container) return;
         CardFocus.Apply(container, true);
-        if (!_restoringFocus) { _lastRecommendation = card; _focusArea = "recommendations"; }
+        if (!_restoringFocus) { _lastRecommendation = card; _focusArea = "recommendations"; PinRecommendations(); }
     }
 
     private void OnRecommendationBlur(object sender, RoutedEventArgs args)
@@ -354,9 +354,8 @@ public sealed partial class RequestDetailPage : Page, IRestoresFocus, IBackHandl
     private void PinRecommendations()
     {
         var top = RecommendationsSection.TransformToVisual(PageContent).TransformPoint(new Point(0, 0)).Y;
-        var target = DetailFocusScroll.Target(top, RecommendationsSection.ActualHeight, PageScroller.ViewportHeight,
-            PageScroller.ScrollableHeight);
-        PageScroller.ChangeView(null, target, null);
+        // Normal detail section anchor (TvItemDetailScreen.kt); no default bring-into-view.
+        PageScroller.ChangeView(null, Math.Max(0, top - Root.ActualHeight * .18), null);
     }
 
     private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs args)

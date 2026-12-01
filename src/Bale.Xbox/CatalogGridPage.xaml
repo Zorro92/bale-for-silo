@@ -79,7 +79,7 @@
             <Setter Target="PersonalHeader.Visibility" Value="Visible" />
             <Setter Target="PageTitle.Visibility" Value="Collapsed" />
             <Setter Target="Cards.Padding" Value="{StaticResource SkylinePersonalGridPadding}" />
-            <Setter Target="Cards.ItemContainerStyle" Value="{StaticResource SkylineCatalogGridItemStyle}" />
+            <Setter Target="Cards.ItemContainerStyle" Value="{StaticResource SkylinePersonalGridItemStyle}" />
             <Setter Target="ToolbarSlot.Margin" Value="{StaticResource SkylinePersonalControlsMargin}" />
           </VisualState.Setters>
         </VisualState>
@@ -89,7 +89,7 @@
             <Setter Target="PersonalInlineHeader.Visibility" Value="Visible" />
             <Setter Target="PageTitle.Visibility" Value="Collapsed" />
             <Setter Target="Cards.Padding" Value="{StaticResource SkylinePersonalInlineGridPadding}" />
-            <Setter Target="Cards.ItemContainerStyle" Value="{StaticResource SkylineCatalogGridItemStyle}" />
+            <Setter Target="Cards.ItemContainerStyle" Value="{StaticResource SkylinePersonalGridItemStyle}" />
             <Setter Target="ToolbarSlot.Margin" Value="{StaticResource SkylinePersonalControlsMargin}" />
           </VisualState.Setters>
         </VisualState>

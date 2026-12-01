@@ -11,7 +11,7 @@
          over TvAppNavigation.kt's mirrored MarqueeBackdrop, not the legacy TvAuroraBackdrop. -->
     <Rectangle Fill="{StaticResource SkylineProfileBackdropScrim}" IsHitTestVisible="False" />
     <!-- TvProfileSelectionScreen.kt: six 128dp columns, 14dp gaps, round 110dp avatars. -->
-    <Grid x:Name="PickerPanel" Margin="{StaticResource SkylineProfilesPickerInset}">
+    <Grid x:Name="PickerPanel" Margin="44,30">
       <Grid.RowDefinitions>
         <RowDefinition Height="*" />
         <RowDefinition Height="Auto" />

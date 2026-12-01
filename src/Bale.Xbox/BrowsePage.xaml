@@ -105,6 +105,7 @@
         </Grid>
         <ListView ItemsSource="{x:Bind Cards}" ItemTemplateSelector="{StaticResource TileTemplates}" Style="{StaticResource SkylineBrowseRailStyle}"
                   services:RailLayout.CardWidth="{x:Bind CardWidth, Mode=OneWay}" services:RailLayout.CardHeight="{x:Bind CardHeight, Mode=OneWay}"
+                  services:RailLayout.FocusVisual="{x:Bind FocusVisual, Mode=OneWay}"
                   ItemClick="OnCardClick" GotFocus="OnCardFocus" LostFocus="OnCardBlur" Loaded="OnRailLoaded" />
       </StackPanel>
     </DataTemplate>
@@ -161,34 +162,32 @@
       </Rectangle.Fill>
     </Rectangle>
 
-    <Grid Margin="{StaticResource SkylineLandingOffset}">
-      <!--
-        TvFocusMarquee: passive, never focusable, anchored just above the rows. Rows of 6: the logo
-        slot (84), the facts line (content-rating chip, then year · length · rating · genre), two lines
-        of synopsis, the cast line once the title's detail lands (20), and the format badges.
-      -->
-      <Grid x:Name="MarqueeRegion" Height="{StaticResource SkylineLandingMarqueeHeight}" VerticalAlignment="Top" IsHitTestVisible="False">
-        <StackPanel x:Name="Marquee" Margin="{StaticResource SkylineMarqueeInset}" Width="440" HorizontalAlignment="Left" VerticalAlignment="Bottom" Spacing="6">
-          <Grid x:Name="TitleSlot">
-            <TextBlock x:Name="MarqueeTitle" FontSize="{StaticResource SkylineMarqueeTitleSize}" FontWeight="Black"
-                       LineHeight="{StaticResource SkylineMarqueeTitleLine}" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap"
-                       MaxLines="2" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-            <Image x:Name="MarqueeLogo" MaxWidth="440" HorizontalAlignment="Left" Stretch="Uniform" Opacity="0" />
-          </Grid>
-          <StackPanel x:Name="MarqueeFacts" Orientation="Horizontal" Spacing="4" Height="18" />
-          <TextBlock x:Name="MarqueeSynopsis" FontSize="{StaticResource SkylineSynopsisSize}" LineHeight="{StaticResource SkylineSynopsisLine}"
-                     LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" MaxLines="2" TextTrimming="WordEllipsis" MaxWidth="390"
-                     HorizontalAlignment="Left" Foreground="{StaticResource SkylineSecondary}" />
-          <TextBlock x:Name="MarqueeDetailLine" Height="20" FontSize="12" Foreground="#B3EDEDED" TextTrimming="CharacterEllipsis" Margin="0,-4,0,0" />
-          <StackPanel x:Name="Badges" Orientation="Horizontal" Spacing="7" Margin="0,-6,0,0" />
-        </StackPanel>
-      </Grid>
-
-      <!-- TvSkylineSectionFeed.kt: enough trailing space to pin even the last row below the marquee. -->
-      <ScrollViewer x:Name="RowsScroller" Margin="{StaticResource SkylineLandingRowsInset}" VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled">
-        <ItemsControl x:Name="Rows" ItemTemplate="{StaticResource RowTemplate}" IsTabStop="False" Padding="0,0,0,260" />
-      </ScrollViewer>
+    <!--
+      TvFocusMarquee: passive, never focusable, anchored just above the rows. Rows of 6: the logo
+      slot (84), the facts line (content-rating chip, then year · length · rating · genre), two lines
+      of synopsis, the cast line once the title's detail lands (20), and the format badges.
+    -->
+    <Grid x:Name="MarqueeRegion" Height="266" VerticalAlignment="Top" IsHitTestVisible="False">
+      <StackPanel x:Name="Marquee" Margin="44,0,0,0" Width="440" HorizontalAlignment="Left" VerticalAlignment="Bottom" Spacing="6">
+        <Grid x:Name="TitleSlot">
+          <TextBlock x:Name="MarqueeTitle" FontSize="{StaticResource SkylineMarqueeTitleSize}" FontWeight="Black"
+                     LineHeight="{StaticResource SkylineMarqueeTitleLine}" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap"
+                     MaxLines="2" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          <Image x:Name="MarqueeLogo" MaxWidth="440" HorizontalAlignment="Left" Stretch="Uniform" Opacity="0" />
+        </Grid>
+        <StackPanel x:Name="MarqueeFacts" Orientation="Horizontal" Spacing="4" Height="18" />
+        <TextBlock x:Name="MarqueeSynopsis" FontSize="{StaticResource SkylineSynopsisSize}" LineHeight="{StaticResource SkylineSynopsisLine}"
+                   LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" MaxLines="2" TextTrimming="WordEllipsis" MaxWidth="390"
+                   HorizontalAlignment="Left" Foreground="{StaticResource SkylineSecondary}" />
+        <TextBlock x:Name="MarqueeDetailLine" Height="20" FontSize="12" Foreground="#B3EDEDED" TextTrimming="CharacterEllipsis" Margin="0,-4,0,0" />
+        <StackPanel x:Name="Badges" Orientation="Horizontal" Spacing="7" Margin="0,-6,0,0" />
+      </StackPanel>
     </Grid>
+
+    <!-- TvSkylineSectionFeed.kt: enough trailing space to pin even the last row below the marquee. -->
+    <ScrollViewer x:Name="RowsScroller" Margin="0,270,0,0" VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled">
+      <ItemsControl x:Name="Rows" ItemTemplate="{StaticResource RowTemplate}" IsTabStop="False" Padding="0,0,0,260" />
+    </ScrollViewer>
 
     <!-- TvLibraryDetailScreen.kt.RecommendedTab: partial scoped shelves stay usable, with a bottom warning and Retry. -->
     <Border x:Name="LibraryRefillWarning" Style="{StaticResource SkylineLibraryRefillWarningStyle}" Visibility="Collapsed" PreviewKeyDown="OnLibraryRefillKeyDown">

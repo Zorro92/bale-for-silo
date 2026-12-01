@@ -1,3 +1,4 @@
+using System.Numerics;
 using Bale.Core.Browse;
 using Bale.Core.Detail;
 using Bale.Xbox.Services;
@@ -189,12 +190,19 @@ public sealed partial class DetailPage
         }
     }
 
-    // TVMovieDetailView.swift:465 and TVSeriesDetailView.swift:1474 use 1.0 for trailers.
     private static void ApplyTrailerFocus(FrameworkElement root, bool focused)
     {
         if (root.FindName("TrailerFocusRing") is UIElement ring) ring.Opacity = focused ? 1 : 0;
         if (root.FindName("TrailerTitle") is TextBlock title) title.Opacity = focused ? 1 : 0.92;
         if (root.FindName("PlayScrim") is Border scrim) scrim.Opacity = focused ? 0.72 : 0.55;
+        // TvDetailTrailersSection.kt scales the entire card, unlike the shared art-only poster lift.
+        // Scale the inner TrailerLift: a ScaleTransition on the template root crashes on gamepad A,
+        // when the list item's press tilt sets a Projection on that root.
+        if (root.FindName("TrailerLift") is not FrameworkElement lift) return;
+        lift.ScaleTransition ??= new Vector3Transition { Duration = TimeSpan.FromMilliseconds(180) };
+        lift.CenterPoint = new Vector3((float)lift.ActualWidth / 2, (float)lift.ActualHeight / 2, 0);
+        var scale = focused ? CardRailMetrics.ArtScale : 1;
+        lift.Scale = new Vector3(scale, scale, 1);
     }
 
     /// <summary>A snapshot belongs to this exact stack entry; a per-type Frame cache cannot preserve nested Detail routes.</summary>

@@ -64,7 +64,7 @@
       </GridView.ItemsPanel>
       <GridView.ItemContainerStyle>
         <Style TargetType="GridViewItem" BasedOn="{StaticResource SkylineGridItemStyle}">
-          <Setter Property="Margin" Value="{StaticResource SkylineGridRowGap}" />
+          <Setter Property="Margin" Value="{StaticResource SkylinePersonGridGap}" />
         </Style>
       </GridView.ItemContainerStyle>
       <GridView.Header>

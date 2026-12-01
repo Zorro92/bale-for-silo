@@ -96,7 +96,7 @@ public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
 
     private double CardWidth() => CatalogGridLayout.Measure(
         (Root.ActualWidth > 0 ? Root.ActualWidth : Window.Current.Bounds.Width) - Scroller.Padding.Left - Scroller.Padding.Right,
-        LibraryCollectionsGrid.Columns, itemMargin: 20).CardWidth;
+        LibraryCollectionsGrid.Columns, Scroller.Padding.Right).CardWidth;
 
     private void BuildRows()
     {
@@ -185,14 +185,14 @@ public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
     private void OnCollectionFocus(object sender, RoutedEventArgs e)
     {
         if (e.OriginalSource is not ContentControl { Content: LibraryCollectionCardView view } container) return;
-        CardFocus.Apply(container, true);
+        CardFocus.Apply(container, true, artScale: 1.10f);
         _entry.LastFocusedId = view.Cell.Collection.Id;
         Reveal(container);
     }
 
     private void OnCollectionBlur(object sender, RoutedEventArgs e)
     {
-        if (e.OriginalSource is ContentControl { Content: LibraryCollectionCardView } container) CardFocus.Apply(container, false);
+        if (e.OriginalSource is ContentControl { Content: LibraryCollectionCardView } container) CardFocus.Apply(container, false, artScale: 1.10f);
     }
 
     private void OnCollectionClick(object sender, ItemClickEventArgs e)

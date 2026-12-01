@@ -206,6 +206,7 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
         {
             _cards.Add(new CardView(card, _entry.Source.Title, width, CardHeight(card, width), landscape: false)
             {
+                GridFocusVisual = RailFocusVisual.ExplorePoster,
             });
         }
 
@@ -353,14 +354,14 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
     {
         if (e.OriginalSource is ContentControl { Content: CardView view } item)
         {
-            CardFocus.Apply(item, true);
+            CardFocus.Apply(item, true, artScale: 1.10f);
             _lastFocusedIndex = _cards.IndexOf(view);
         }
     }
 
     private void OnCardBlur(object sender, RoutedEventArgs e)
     {
-        if (e.OriginalSource is ContentControl { Content: CardView } item) CardFocus.Apply(item, false);
+        if (e.OriginalSource is ContentControl { Content: CardView } item) CardFocus.Apply(item, false, artScale: 1.10f);
     }
 
     private void OnCardClick(object sender, ItemClickEventArgs e) => OpenCard(e.ClickedItem);

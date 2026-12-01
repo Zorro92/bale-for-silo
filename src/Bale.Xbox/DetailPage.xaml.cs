@@ -27,6 +27,9 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     /// <summary>TvDetailHero's 0.42 sampled-tint strength over black.</summary>
     private const double TintStrength = 0.42;
 
+    /// <summary>Where a body section's top lands when focus enters it (DetailSectionAnchorFraction).</summary>
+    private const double SectionAnchor = 0.18;
+
     private readonly Rail _seasonsRail;
     private readonly Rail _episodesRail;
     private readonly Rail _castRail;
@@ -968,13 +971,15 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     private void ScrollTo(double offset) => PageScroller.ChangeView(null, Math.Max(0, offset), null);
 
     /// <summary>
-    /// Centre the body section on entry (TVDetailFocusScroll.swift:76–82). Lateral steps belong to Rail.
+    /// A body section's top settles 18% down the screen when focus enters it (detailBodySectionAnchor), higher only
+    /// when a section that fits would otherwise leave its captions in Xbox's bottom title-safe inset
+    /// (TVDetailFocusScroll reveals complete sections). Lateral steps still belong to Rail.
     /// </summary>
     private void AnchorSection(FrameworkElement section)
     {
         var top = section.TransformToVisual(PageContent).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
         ScrollTo(DetailFocusScroll.Target(top, section.ActualHeight, PageScroller.ViewportHeight,
-            PageScroller.ScrollableHeight));
+            PageScroller.ScrollableHeight, top - PageScroller.ViewportHeight * SectionAnchor));
     }
 
     private void OnCardFocus(object sender, RoutedEventArgs e) => ApplyCardFocus(e.OriginalSource as ContentControl, true);
@@ -991,7 +996,8 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
 
         if (item.Content is EpisodeView)
         {
-            // TVEpisodeRail.swift:538–543 lifts the still. Keep Bale's inner ring and animation.
+            // TvDetailEpisodeRail.kt deliberately omits the shared card halo: 3px inside
+            // white@0.9 border and a 1.04 still-only lift, with a 180ms animation.
             if (root.FindName("EpisodeFocusRing") is UIElement ring)
             {
                 ring.Opacity = focused ? 1 : 0;
@@ -1001,7 +1007,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             {
                 art.ScaleTransition ??= new Vector3Transition { Duration = TimeSpan.FromMilliseconds(180) };
                 art.CenterPoint = new Vector3((float)art.ActualWidth / 2, (float)art.ActualHeight / 2, 0);
-                var scale = focused ? CardRailMetrics.ArtScale : 1;
+                var scale = focused ? CardRailMetrics.EpisodeScale : 1;
                 art.Scale = new Vector3(scale, scale, 1);
             }
         }
@@ -1011,8 +1017,8 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         }
         else if (item.Content is CollectionExploreAllView)
         {
-            // SectionExploreAllCard.swift:39 uses the shared poster lift.
-            CardFocus.Apply(item, focused);
+            // TvExploreAllCard.kt: a poster end card lifts 1.10 and brightens, as on Home (BrowsePage.ApplyTileFocus).
+            CardFocus.Apply(item, focused, 1.10f);
             if (root.FindName("ExploreAll") is Control surface) VisualStateManager.GoToState(surface, focused ? "Focused" : "Resting", false);
         }
         else if (item.Content is CardView)

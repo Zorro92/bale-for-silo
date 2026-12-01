@@ -19,6 +19,7 @@ public sealed partial class ExploreAllView : BrowseTileView, INotifyPropertyChan
     public SectionBrowseSource Source { get; private set; } = null!;
     public double Width { get; private set; }
     public double Height { get; private set; }
+    public float FocusScale => Height < Width ? 1.04f : 1.10f;
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public void Update(SectionBrowseSource source, double width, double height)
