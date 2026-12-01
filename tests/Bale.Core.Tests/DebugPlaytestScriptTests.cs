@@ -776,6 +776,79 @@ public class DebugPlaytestScriptTests
     }
 
     [Fact]
+    public async Task MemoryPressureStatusIsAPlainGet()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        var result = await RunAsync(["mem", "pressure"], "Memory pressure: held 0.0 MiB\n");
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains("http://debug.invalid:8790/mem-pressure\n", result.Arguments);
+        Assert.Contains("--max-time\n5\n", result.Arguments);
+        Assert.DoesNotContain("POST", result.Arguments);
+        Assert.DoesNotContain("--data-urlencode", result.Arguments);
+        Assert.Contains("Memory pressure: held 0.0 MiB", result.Output);
+        var script = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "bale-debug.sh"));
+        Assert.Contains("scripts/bale-debug.sh mem pressure [<MiB>|gpu <MiB>|release]", script);
+    }
+
+    [Theory]
+    [InlineData("1", null, "Cpu", 1)]
+    [InlineData("512", null, "Cpu", 512)]
+    [InlineData("4096", null, "Cpu", 4096)]
+    [InlineData("gpu", "1", "Gpu", 1)]
+    [InlineData("gpu", "512", "Gpu", 512)]
+    [InlineData("gpu", "4096", "Gpu", 4096)]
+    [InlineData("release", null, "Release", 0)]
+    public async Task MemoryPressurePostsExactlyARequestTheAppParses(string first, string? second, string kind, int mib)
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        var result = await RunAsync(second is null ? ["mem", "pressure", first] : ["mem", "pressure", first, second]);
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains("-X\nPOST\n-G\nhttp://debug.invalid:8790/mem-pressure\n", result.Arguments);
+        // Allocation touches every page on the console; release also destroys the GPU device.
+        Assert.Contains(kind == "Release" ? "--max-time\n30\n" : "--max-time\n120\n", result.Arguments);
+        // Parity: what the script sends is one query the app accepts, with the same meaning.
+        var lines = result.Arguments.Split('\n');
+        var query = new Dictionary<string, string>();
+        for (var i = 0; i + 1 < lines.Length; i++)
+        {
+            if (lines[i] != "--data-urlencode") continue;
+            var pair = lines[i + 1].Split('=', 2);
+            query.Add(pair[0], pair[1]);
+        }
+        Assert.True(Bale.Xbox.Services.DebugMemoryPressureRequest.TryParse(query, out var request));
+        Assert.Equal(new Bale.Xbox.Services.DebugMemoryPressureRequest(Enum.Parse<Bale.Xbox.Services.DebugMemoryPressureKind>(kind), mib), request);
+    }
+
+    [Fact]
+    public async Task InvalidMemoryPressureArgumentsNeverReachCurlAndTheAppRefusesTheSameSizes()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        foreach (var size in new[] { "0", "00", "0512", "4097", "9999", "10000", "-1", "+1", "1.5", "512MiB", "" })
+        {
+            foreach (var args in new[] { new[] { "mem", "pressure", size }, ["mem", "pressure", "gpu", size] })
+            {
+                var result = await RunAsync(args);
+                Assert.Equal(2, result.ExitCode);
+                Assert.Empty(result.Arguments);
+            }
+            foreach (var key in new[] { "cpu", "gpu" })
+                Assert.False(Bale.Xbox.Services.DebugMemoryPressureRequest.TryParse(new Dictionary<string, string> { [key] = size }, out _));
+        }
+        foreach (var args in new[]
+        {
+            new[] { "mem", "pressure", "gpu" }, ["mem", "pressure", "cpu", "512"], ["mem", "pressure", "GPU", "512"],
+            ["mem", "pressure", "RELEASE"], ["mem", "pressure", "release", "extra"], ["mem", "pressure", "512", "extra"],
+            ["mem", "pressure", "gpu", "512", "extra"], ["mem", "pressure", "gpu", "release"], ["mem", "PRESSURE"],
+            ["mem", "pressure", "512", "gpu"],
+        })
+        {
+            var result = await RunAsync(args);
+            Assert.Equal(2, result.ExitCode);
+            Assert.Empty(result.Arguments);
+        }
+    }
+
+    [Fact]
     public async Task GcReadoutIsAGetThatPreservesTheDiagnosticOutput()
     {
         if (!OperatingSystem.IsLinux()) return;

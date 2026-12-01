@@ -427,3 +427,94 @@ Fresh launch each run, Bale Test profile, one Detail round trip from Home's seco
 - Playback after a return (0.2.844, same 1080p HEVC title at 10 min, hardware decode, 25 s in): from a fresh launch
   508 MiB; after one Detail round trip to Home first, 625 MiB. Playback's UI release (resident images/surfaces/
   shadows 0 in both) does not give the return cost back: about 117 MiB of it stays during video.
+
+## Memory pressure (debug build, 2026-11-30)
+
+The first return to the cached Home leaves ~170 MiB that none of Bale's own pages, cards, images or shadows hold (bisect
+above): it sits with the XAML framework, the compositor or the graphics stack inside the process. Memory like that may be
+a cache the platform trims when the app runs short, or it may be held for good. `mem pressure` creates the shortage on
+purpose so a console run can tell which. DEBUG_SERVER builds only (`Services/DebugMemoryPressure.cs`; the request forms
+and limit arithmetic are in `DebugMemoryPressurePlan.cs`, tested on Linux). Memory only: nothing is held after a restart.
+
+| Command | Effect |
+|---|---|
+| `scripts/bale-debug.sh mem pressure <MiB>` | Holds that much more native memory, 1–4096 MiB per request; requests add up. 64 MiB blocks from `NativeMemory.AllocZeroed` with one byte written per 4 KiB page, so every page is committed, private and resident. |
+| `scripts/bale-debug.sh mem pressure gpu <MiB>` | The same as D3D11 textures on a Bale-owned device: RGBA8, 4096 wide, at most 64 MiB each, each cleared on the GPU and waited for. It reuses bale_gpu's debug memprobe ABI (`bale_memprobe_*`, docs/gpu-tone-map.md), so no native code was added. The device starts with memprobe's two 64 MiB copy-timing textures, which count toward the first GPU request, so that request must be at least 128 MiB. Each step also times one 64 MiB copy (the reply's `gpu:` line, with the DXGI budget). A failed step frees all GPU pressure. |
+| `scripts/bale-debug.sh mem pressure release` | Frees all of it, blocks and device. |
+| `scripts/bale-debug.sh mem pressure` | What is held, App memory and its level, and the platform's memory events. |
+
+Rules:
+
+- **Ceiling: AppMemoryUsageLimit − 200 MiB** (3128 MiB on the Series X). A request that would take App memory past it is
+  refused before anything is allocated (HTTP 409; the reply says how much fits now). Every 64 MiB chunk checks again, so
+  a request can stop early (`stopped early: the next chunk would cross the ceiling`) and keep what it took. CPU and GPU
+  pressure share the ceiling: textures count in the same 3328 MiB pool (docs/gpu-tone-map.md, "Measured limits").
+- **Held pressure goes by itself** when keeping it could end the app: on `AppMemoryUsageLevel` OverLimit, on an
+  `AppMemoryUsageLimitChanging` to a limit whose ceiling App memory is already above (going to the background), or when
+  App memory comes within 100 MiB of the limit (a 500 ms watch runs while anything is held). Each logs
+  `Memory pressure: released … (reason)`. Don't navigate while pressure is held: a Home return adds 140–180 MiB within
+  1–2 s (above), and a jump faster than the watch can still reach the limit.
+- Requests run on a dedicated worker thread, never the UI thread, so XAML stays free to react. They share the media-probe
+  gate (409 while memprobe or a playtest runs), and `memprobe` refuses while pressure is held. Release needs no gate and
+  stops an allocation in flight before its next chunk.
+
+A request answers with what it did and the new state:
+
+```text
+cpu +512.0 MiB in 8 chunks (… ms)
+Memory pressure: held 512.0 MiB (cpu 512.0 MiB in 8 blocks · gpu 0.0 MiB) · App memory without it … · ceiling 3128.0 MiB (limit - 200 MiB) · room …
+App memory: … of 3328.0 MiB · level …
+```
+
+`mem` now has these lines (the first one gained `level`):
+
+```text
+App memory: … of 3328.0 MiB · non-GC … · level Low|Medium|High|OverLimit
+Memory pressure: held … (cpu … in N blocks · gpu …) · App memory without it … · ceiling … (limit - 200 MiB) · room …
+Memory events: increased=… decreased=… limit-changing=… · last: <event>, N s ago
+```
+
+- `of …` is `AppMemoryUsageLimit` and `level` is `AppMemoryUsageLevel`. `non-GC` still includes the pressure.
+- **App memory without it** is App memory minus what the tool holds: Bale's own memory, the number to watch.
+- `Memory events` counts `AppMemoryUsageIncreased` and `AppMemoryUsageDecreased` (raised when the level changes) and
+  `AppMemoryUsageLimitChanging` since launch, with the last one and its age. Each event is also logged from launch,
+  with or without pressure: `Memory event: usage increased to Medium at … of … (pressure …, without it …)` or
+  `Memory event: limit changing … -> … at …, level … (pressure …)`. Requests log `Memory pressure: …` lines.
+- memprobe saw the level go from Low to Medium at ~1.7 GB and to High only at ~3.2 GB (docs/gpu-tone-map.md), which may be
+  above this ceiling. If `level` never reaches High at the ceiling, that is why; a smaller headroom is one constant
+  (`DebugMemoryPressurePlan.HeadroomBytes`) and the owner's call.
+
+### Console procedure (parent)
+
+Same conditions as the bisect: a fresh launch for each run, Bale Test profile, the same Home, no playback, and every
+reading 20 s after the last input (debug calls are not input; the console throttles 10–15 s after input). Follow the log
+(`scripts/bale-debug.sh log`) in a second terminal for the `Memory event:` and `Memory pressure:` lines.
+
+Run A, with a return:
+
+1. Fresh launch to Home, wait, `mem` (H0). Expect level Low and nothing held.
+2. One Detail round trip from Home's second row (`open <id>`, wait, then a real `press b`), wait, `mem` (H1, about
+   H0 + 170 MiB).
+3. `mem pressure 512`, then `mem` at once and again after 20 s. Repeat in +512 MiB steps while the reply shows room, then
+   finish with `mem pressure <MiB>` a little under the room left (e.g. room − 20) to stand just below the ceiling. For each
+   step record App memory, **without it**, level and the events.
+4. Hold at the ceiling for 60 s with `mem` every 20 s.
+5. `mem pressure release`, then `mem` at once, after 20 s, and `mem gc`: does memory that left stay away once the
+   pressure is gone, or come back?
+
+Run B, without a return: fresh launch to Home, wait, `mem` (H0), then the same steps 3–5 with no Detail trip.
+Run C (optional): run A with `mem pressure gpu 512` steps (the first at least 128 MiB), in case texture pressure acts
+differently from CPU pressure.
+
+Reading the result:
+
+- **Without it** falls by most of the ~170 MiB in run A and not in run B: the return cost is something the platform gives
+  back under pressure, not memory Bale loses for good.
+- **Without it** stays at H1 all the way to the ceiling: it is held, at least up to this ceiling. Go on with the next
+  experiments under the bisect results (a non-cached shell, playback after a return).
+- It falls only once the level reaches High, or right after a `Memory event`: that level or event is the trigger; note the
+  App memory at which it happened.
+- Run B falls too: the platform also trims what a fresh Home holds, so compare the size of the two drops, not whether
+  there is one.
+
+No console result yet; record runs here.

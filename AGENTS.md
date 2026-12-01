@@ -637,7 +637,10 @@ For Bale, a normal app with hevcPlayback on the Series X:
 - `mem [gc]` reports the managed GC heap/committed bytes, collection counts and
   `MemoryManager.AppMemoryUsage`; "non-GC" is app usage minus GC committed (native decoders, Media
   Foundation, WinRT, Composition). `gc` first forces two full blocking collections with finalizers, so
-  memory that drops afterwards was only awaiting collection, not leaked.
+  memory that drops afterwards was only awaiting collection, not leaked. It also shows `AppMemoryUsageLevel` and the
+  platform's memory-level events. `mem pressure <MiB>|gpu <MiB>|release` holds extra native memory or D3D11 textures (up
+  to AppMemoryUsageLimit − 200 MiB) to see whether the platform gives memory back under pressure (docs/ui-memory.md,
+  "Memory pressure").
 - `I` / gamepad View toggles the read-only stats panel; `scripts/bale-debug.sh where` includes the
   same rows even when hidden. Process CPU is the kernel+user `GetProcessTimes` delta divided by
   wall time: **cores**, then cores / `Environment.ProcessorCount` as a percentage, and that logical

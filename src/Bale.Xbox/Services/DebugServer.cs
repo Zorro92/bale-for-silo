@@ -76,8 +76,12 @@ namespace Bale.Xbox.Services;
 ///                         grain=dav1d|d3d11|off|on|default (production default=GPU, on/dav1d=dav1d; off=export-only; wrapper 2.1.0-bale.10+)
 ///   GET  /reentry         Home re-entry memory ablations, each on|off (docs/ui-memory.md, "Home re-entry bisect")
 ///   POST /reentry?read=off&fade=on…  change any of them (memory only; all on after a restart); reset=1 turns all on
-///   GET  /mem?gc=1        managed GC heap vs app memory; gc=1 first forces a full collection + finalizers
+///   GET  /mem?gc=1        managed GC heap vs app memory (with its level), held pressure, memory events; gc=1 first forces a full collection + finalizers
 ///   POST /mem?action=peaks-reset  reset GPU ledger peaks to current residency
+///   GET  /mem-pressure    what the pressure tool holds, App memory and its level, MemoryManager events (docs/ui-memory.md, "Memory pressure")
+///   POST /mem-pressure?cpu=512  hold that much more native memory (MiB 1-4096; 64 MiB blocks, committed and touched) until released;
+///                         gpu=512: D3D11 textures (bale_gpu memprobe device; the first request includes its 128 MiB timing pair);
+///                         action=release frees it all. Refused (409) past AppMemoryUsageLimit - 200 MiB; memory only
 ///   GET  /memprobe?mode=cpu|d3d11|d3d12|mixed&step=100&max=3400&cpu=1000  idle-only memory limit probe (MiB; cpu=mixed only)
 ///   GET  /gc              GC mode, playback lease, total pauses and last full-blocking/background/ephemeral collections
 ///   POST /gc?latency=...  batch|interactive|sustained|default; default restores the saved pre-playback mode; memory only
@@ -223,6 +227,8 @@ internal sealed partial class DebugServer
 
     public async Task StartAsync()
     {
+        // MemoryManager's level and limit events in the log from launch (docs/ui-memory.md, "Memory pressure").
+        DebugMemoryPressure.WatchPlatform();
         _listener.ConnectionReceived += (listener, args) => _ = HandleAsync(args.Socket);
         await _listener.BindServiceNameAsync(Port.ToString());
 
@@ -284,7 +290,7 @@ internal sealed partial class DebugServer
         var target = new Uri("http://bale" + parts[1]);
         var path = target.AbsolutePath.TrimEnd('/');
         var query = ParseQuery(target.Query, out var duplicateQueryKeys);
-        if (duplicateQueryKeys && path is ("/reentry" or "/open" or "/play" or "/play-url" or "/home" or "/navlog" or "/playtest-ffmpeg" or "/ffmpeg-tune" or "/delivery" or "/stats-rows" or "/frame-trace" or "/display-match" or "/gc" or "/frame-delivery" or "/frame-log" or "/stream-adapter" or "/player-backend" or "/start-budget" or "/seek-watchdog" or "/media-fault" or "/captions" or "/engine-target" or "/output-depth" or "/av1-decoder" or "/rav1g-tune" or "/av1-claim" or "/memprobe" or "/idle-test" or "/gpu-timing" or "/audio-out-test" or "/webview-test"))
+        if (duplicateQueryKeys && path is ("/reentry" or "/open" or "/play" or "/play-url" or "/home" or "/navlog" or "/playtest-ffmpeg" or "/ffmpeg-tune" or "/delivery" or "/stats-rows" or "/frame-trace" or "/display-match" or "/gc" or "/frame-delivery" or "/frame-log" or "/stream-adapter" or "/player-backend" or "/start-budget" or "/seek-watchdog" or "/media-fault" or "/captions" or "/engine-target" or "/output-depth" or "/av1-decoder" or "/rav1g-tune" or "/av1-claim" or "/memprobe" or "/mem-pressure" or "/idle-test" or "/gpu-timing" or "/audio-out-test" or "/webview-test"))
             return ("400 Bad Request", "query keys must appear at most once\n");
 
         switch (method, path)
@@ -465,6 +471,9 @@ internal sealed partial class DebugServer
                 if (query.Count != 1 || query.GetValueOrDefault("action") is not "peaks-reset")
                     return ("400 Bad Request", "usage: POST /mem?action=peaks-reset\n");
                 return ("200 OK", DebugGpuMemory.ResetPeaks() ? "GPU ledger: peaks reset to current bytes\n" : "GPU ledger: unavailable\n");
+
+            case ("GET" or "POST", "/mem-pressure"):
+                return await MemoryPressureAsync(method, query);
 
             case ("GET", "/threads"):
                 if (query.Count > 1 || (query.Count == 1 && !query.ContainsKey("seconds")))

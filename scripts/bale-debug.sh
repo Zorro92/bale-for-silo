@@ -58,7 +58,11 @@
 #                                               key i / where show applied settings and demand block waits (count/max/total ms)
 #   scripts/bale-debug.sh asstest [ms out.png]   libass in bale_gpu.dll: version, DirectWrite font lookups/fallback, render timings; with ms, saves the probe script frame as PNG
 #   scripts/bale-debug.sh rust                   Rust loader + GPU film grain: hardware/self-tests, 1080p correctness, 1080p/4K GPU and CPU timings (120 s timeout)
-#   scripts/bale-debug.sh mem [gc|peaks-reset]   GC/app/Xbox memory + GPU ledger; gc collects, peaks-reset resets ledger peaks
+#   scripts/bale-debug.sh mem [gc|peaks-reset]   GC/app/Xbox memory (App memory level, held pressure, memory events) + GPU ledger; gc collects, peaks-reset resets ledger peaks
+#   scripts/bale-debug.sh mem pressure [<MiB>|gpu <MiB>|release]   hold more memory until released (MiB 1-4096, adds up): native 64 MiB blocks,
+#                                               committed and touched, or gpu = D3D11 textures on a Bale-owned device (the first gpu request is >= 128 MiB:
+#                                               its two timing textures); refused past AppMemoryUsageLimit - 200 MiB; release frees it all; no args = what is
+#                                               held; memory only (docs/ui-memory.md, "Memory pressure")
 #   scripts/bale-debug.sh net [rcvbuf=4m|default]  socket receive buffer for Bale connections (saved; next launch)
 #   scripts/bale-debug.sh speed [check|test]     connection speed test state; check = read + due quick test; test = Test speed (accurate, manual)
 #   scripts/bale-debug.sh buffering [stall [ms]]   buffering-quality state; stall = inject a network stall (default 8000 ms; >= 6000 lowers on Auto)
@@ -593,11 +597,21 @@ case "${1:-}" in
     fi
     ;;
   mem)
-    if [[ "$#" -gt 2 || ( "$#" -eq 2 && "$2" != gc && "$2" != peaks-reset ) ]]; then
-      echo 'usage: scripts/bale-debug.sh mem [gc|peaks-reset]' >&2
+    mem_usage='usage: scripts/bale-debug.sh mem [gc|peaks-reset] | mem pressure [<MiB>|gpu <MiB>|release] (MiB 1-4096)'
+    # mem pressure sends the forms DebugMemoryPressureRequest takes: cpu or gpu = 1..4096 (no leading zero), or action=release.
+    mem_mib='^[1-9][0-9]{0,3}$'
+    if [[ "$#" -eq 2 && "$2" == pressure ]]; then
+      curl --fail-with-body -sS --max-time 5 "$BASE/mem-pressure"
+    elif [[ "$#" -eq 3 && "$2" == pressure && "$3" == release ]]; then
+      curl --fail-with-body -sS --max-time 30 -X POST -G "$BASE/mem-pressure" --data-urlencode 'action=release'
+    elif [[ "$#" -eq 3 && "$2" == pressure && "$3" =~ $mem_mib ]] && (( $3 <= 4096 )); then
+      curl --fail-with-body -sS --max-time 120 -X POST -G "$BASE/mem-pressure" --data-urlencode "cpu=$3"
+    elif [[ "$#" -eq 4 && "$2" == pressure && "$3" == gpu && "$4" =~ $mem_mib ]] && (( $4 <= 4096 )); then
+      curl --fail-with-body -sS --max-time 120 -X POST -G "$BASE/mem-pressure" --data-urlencode "gpu=$4"
+    elif [[ "$#" -gt 2 || ( "$#" -eq 2 && "$2" != gc && "$2" != peaks-reset ) ]]; then
+      echo "$mem_usage" >&2
       exit 2
-    fi
-    if [[ "${2-}" == gc ]]; then
+    elif [[ "${2-}" == gc ]]; then
       curl --fail-with-body -sS --max-time 60 "$BASE/mem?gc=1"
     elif [[ "${2-}" == peaks-reset ]]; then
       curl --fail-with-body -sS --max-time 5 -X POST -G "$BASE/mem" --data-urlencode 'action=peaks-reset'
