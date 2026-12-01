@@ -124,7 +124,7 @@ public sealed class Rav1gReleaseTests
     public void ReleaseClaimsFollowTheLibraryCheckAndPromiseRav1gsHdrAv1ToneMap()
     {
         var claims = Release("PlaybackClaims.cs.txt");
-        Assert.Contains("internal static async Task<(DeviceCapabilities Capabilities, bool SoftwareVideo, bool Rav1g)> DetectAsync(bool rav1g = true)", claims);
+        Assert.Contains("internal static async Task<(DeviceCapabilities Capabilities, bool SoftwareVideo, bool Rav1g)> DetectAsync(bool rav1g = true, bool hardwareOnlyAbove1080p = false)", claims);
         Assert.Contains("rav1g = rav1g && softwareVideo && (await Rav1gLibrary.Status).Usable;", claims);
         Assert.Contains("DisplayHdrOutput.DetectCapabilities(ConsoleEvidence.ForHardware(hardware, rav1g))", claims);
         Assert.Contains("Av1DynamicRangeMappingSupported = rav1g,", claims);
@@ -132,7 +132,7 @@ public sealed class Rav1gReleaseTests
         Assert.Contains("SetVersionMatch(probe.Result, rav1g.Result.Usable);", claims);
         Assert.Contains("var claims = ConsoleEvidence.ForHardware(hardware, rav1g && softwareVideo);", claims);
         var player = Release("PlayerPage.cs.txt");
-        Assert.Contains("var (capabilities, softwareVideo, rav1g) = await PlaybackClaims.DetectAsync();", player);
+        Assert.Contains("var (capabilities, softwareVideo, rav1g) = await PlaybackClaims.DetectAsync(hardwareOnlyAbove1080p: attempt.HardwareOnlyAbove1080p);", player);
         Assert.Contains("public string Av1Decoder => \"rav1g\";", player);
         Assert.Contains("var capabilities = await DetectClaimsAsync(attempt);", player);
         // The library check runs in every build, never under DEBUG_SERVER, and frees what it loaded.

@@ -2,6 +2,7 @@ using System.Globalization;
 using Bale.Core;
 using Bale.Core.Api.Models;
 using Bale.Core.Playback;
+using Bale.Core.Settings;
 using Bale.Xbox.Services;
 using Microsoft.Kiota.Abstractions;
 using Windows.ApplicationModel;
@@ -80,6 +81,8 @@ public sealed partial class PlayerPage : Page, IBackHandler
         public PlaybackVersionNotice VersionNotice { get; } = new();
         /// <summary>Keep the device's SDR Brightness (tone-map SDR white) through every open/remount of this attempt.</summary>
         public int SdrWhiteNits { get; } = AppSettings.SdrWhiteNits;
+        /// <summary>Keep the local decoder preference stable through replans, seeks and remounts.</summary>
+        public bool HardwareOnlyAbove1080p { get; } = AppSettings.HardwareDecodingMode == HardwareDecoding.Above1080p;
         /// <summary>The subtitle appearance read this attempt started with; a text subtitle load waits for it (bounded).</summary>
         public Task SubtitleAppearanceRead { get; set; } = Task.CompletedTask;
         /// <summary>In-band closed captions: whether a mount found them and whether the viewer picked CC (PlayerPage.Captions.cs).</summary>
@@ -427,10 +430,15 @@ public sealed partial class PlayerPage : Page, IBackHandler
     {
 #if DEBUG_SERVER
         var (capabilities, softwareVideo, rav1g) = await PlaybackClaims.DetectAsync(
-            rav1g: attempt.Av1ClaimMaxHeight == 2160 && attempt.Av1Decoder == "rav1g");
+            rav1g: attempt.Av1ClaimMaxHeight == 2160 && attempt.Av1Decoder == "rav1g",
+            hardwareOnlyAbove1080p: attempt.HardwareOnlyAbove1080p);
         // Keep the probed hardware claims; only rav1g's AV1 entry is added, also for dav1d.
         var forced = attempt.Av1ClaimDav1d && softwareVideo && !rav1g;
-        if (forced) capabilities = capabilities with { VideoDecode = ConsoleEvidence.BuildVideoDecode(await HardwareDecodeProbe.Limits, rav1g: true) };
+        if (forced)
+        {
+            capabilities = capabilities with { VideoDecode = ConsoleEvidence.BuildVideoDecode(await HardwareDecodeProbe.Limits, rav1g: true) };
+            capabilities = SoftwareDecodePolicy.ForHardwarePreference(capabilities, attempt.HardwareOnlyAbove1080p);
+        }
         // rav1g-tune display=off has the stage process rav1g's frames: HDR AV1 stays server tone-mapped, as before 2026-11-24.
         if (!DebugRav1gTuning.DisplayOutputOn) capabilities = capabilities with { Av1DynamicRangeMappingSupported = false };
         capabilities = DebugFfmpegPlayback.Capabilities(attempt.FfmpegMode, capabilities);
@@ -444,7 +452,7 @@ public sealed partial class PlayerPage : Page, IBackHandler
                 : "player: av1 claim=1080p60 (dav1d; debug av1-claim 1080)");
         return capabilities;
 #else
-        var (capabilities, softwareVideo, rav1g) = await PlaybackClaims.DetectAsync();
+        var (capabilities, softwareVideo, rav1g) = await PlaybackClaims.DetectAsync(hardwareOnlyAbove1080p: attempt.HardwareOnlyAbove1080p);
         if (softwareVideo)
             Log.Info(rav1g ? "player: av1 claim=2160p60 40 Mbps (rav1g)" : $"player: av1 claim=1080p60 (dav1d; {Rav1gLibrary.Detail})");
         return capabilities;

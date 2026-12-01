@@ -1,5 +1,6 @@
 using Bale.Core.Detail;
 using Bale.Core.Playback;
+using Bale.Core.Settings;
 
 namespace Bale.Xbox.Services;
 
@@ -25,7 +26,7 @@ internal static class PlaybackClaims
     /// applies only where rav1g.dll is usable and software video is measured; debug av1-decoder dav1d / av1-claim 1080 pass
     /// false.
     /// </param>
-    internal static async Task<(DeviceCapabilities Capabilities, bool SoftwareVideo, bool Rav1g)> DetectAsync(bool rav1g = true)
+    internal static async Task<(DeviceCapabilities Capabilities, bool SoftwareVideo, bool Rav1g)> DetectAsync(bool rav1g = true, bool hardwareOnlyAbove1080p = false)
     {
         var hardware = await HardwareDecodeProbe.Limits;
         var softwareVideo = SoftwareVideo();
@@ -42,6 +43,7 @@ internal static class PlaybackClaims
             // 2026-11-24), so HDR AV1 originals are promised like HEVC/VP9 ones wherever rav1g decodes them.
             Av1DynamicRangeMappingSupported = rav1g,
         };
+        capabilities = SoftwareDecodePolicy.ForHardwarePreference(capabilities, hardwareOnlyAbove1080p);
         capabilities = SoftwareDecodePolicy.ForSoftwareStage(capabilities, softwareStage && ConsoleToneMapRuntime.SupportsSdrDownscale);
         return (SoftwareDecodePolicy.ForSoftwareVideo(capabilities, softwareVideo), softwareVideo, rav1g);
     }
@@ -77,6 +79,7 @@ internal static class PlaybackClaims
             // The decode claims don't depend on the display, so this skips the HDR detection.
             var softwareVideo = SoftwareVideo();
             var claims = ConsoleEvidence.ForHardware(hardware, rav1g && softwareVideo);
+            claims = SoftwareDecodePolicy.ForHardwarePreference(claims, AppSettings.HardwareDecodingMode == HardwareDecoding.Above1080p);
             claims = SoftwareDecodePolicy.ForSoftwareVideo(claims, softwareVideo);
             match = DisplayHdrOutput.DetectVersionMatch(claims.VideoDecode);
         }

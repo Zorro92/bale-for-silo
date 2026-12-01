@@ -133,6 +133,22 @@ internal static class AppSettings
         }
     }
 
+    /// <summary>Device-wide hardware decoder preference, captured once per playback attempt. On leaves no stored override.</summary>
+    public static string HardwareDecodingMode
+    {
+        get
+        {
+            try { return HardwareDecoding.FromStored(Local.Values[nameof(HardwareDecodingMode)] as string); }
+            catch (Exception) { return HardwareDecoding.On; }
+        }
+        set
+        {
+            var mode = HardwareDecoding.FromStored(value);
+            if (mode == HardwareDecoding.On) Local.Values.Remove(nameof(HardwareDecodingMode));
+            else Local.Values[nameof(HardwareDecodingMode)] = mode;
+        }
+    }
+
     public static DateTimeOffset? AccessTokenExpiresAt
     {
         get => Servers.ActiveAccount?.AccessTokenExpiresAt;

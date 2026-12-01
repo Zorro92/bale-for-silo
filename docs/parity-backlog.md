@@ -6,6 +6,20 @@ Differences from the official Android TV app, found by reading its source next t
 they land and are verified on the console. Anything that needs the video player (playback itself,
 Watch Party, Shuffle, theme music, audiobook player, Cast standby) waits for the player.
 
+## Deliberate Bale deviation: Hardware Decoding
+
+Owner-approved **2026-11-30**. Checked the reference clients' `TvSettingsScreen.kt` and `TVPlaybackSettingsView.swift`:
+neither has a hardware/software decoder setting. Bale adds Settings › Playback › Video › **Hardware Decoding**, a
+Skyline value row and picker (**On**, the unchanged default; **Above 1080p**). It is stored in this Xbox's LocalSettings,
+never sent as a server/profile setting. The footer explains the software preference, hardware fallback and local scope.
+
+Above 1080p selects existing FFmpeg software routes at or below 1080p only inside the supported software envelopes,
+including HDR and Dolby Vision base layers through the existing GPU/output stages. Larger/unsupported/unknown streams
+keep the existing route; AV1 and software-only codecs are unchanged. Decoder claims stay bounded and hardware remains
+available. Reason: the console's shared hardware decoder can corrupt pictures until restart
+([hardware-decoder-corruption.md](hardware-decoder-corruption.md)). Tests run on Linux; console verification of focus,
+persistence, decoder stats, HDR/DV output and input-idle smoothness is pending. See [software-decode.md](software-decode.md).
+
 ## Wave 1: existing screens
 
 ### Detail (`screens/detail/TvItemDetailScreen.kt`, `TvDetailHero.kt`, `TvDetailEpisodeRail.kt`)

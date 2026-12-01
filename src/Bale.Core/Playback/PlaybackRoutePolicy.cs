@@ -4,14 +4,15 @@ using Bale.Core.Native;
 namespace Bale.Core.Playback;
 
 /// <param name="SoftwareFallback">
-/// A hardware codec (H.264/HEVC/VP9) the console's decoder can't take, inside a software envelope the attempt claims: FFmpeg
+/// A hardware codec (H.264/HEVC/VP9) inside a software envelope the attempt claims, selected when hardware cannot take it
+/// or by the device-local hardware-decoder preference: FFmpeg
 /// decodes it, through the console stage where one applies (docs/software-decode.md phases A and B; then
 /// <see cref="ConsoleStage"/> with <see cref="SoftwareVideo"/>). Any other software route of a hardware codec is refused
 /// (FfmpegSource), and the failure replan withdraws the codec.
 /// </param>
 public sealed record PlaybackRouteDecision(bool UseFfmpeg, bool SoftwareVideo, string? VideoCodec, string? AudioCodec, long? AudioOrdinal,
     long? VideoWidth, long? VideoHeight, bool DolbyVisionBaseLayer = false, bool ConsoleToneMap = false,
-    bool DolbyVision7BaseLayer = false, bool ConsoleDownscale = false, bool SoftwareFallback = false)
+    bool DolbyVision7BaseLayer = false, bool ConsoleDownscale = false, bool SoftwareFallback = false, bool SoftwarePreferred = false)
 {
     public bool SoftwareAudio => UseFfmpeg && SoftwareDecodePolicy.AudioCodecs.Contains(AudioCodec!);
     public bool RequiresD3D11 => ConsoleToneMap || DolbyVision7BaseLayer || ConsoleDownscale;
@@ -35,10 +36,12 @@ public static class PlaybackRoutePolicy
     /// The wrapper (bale.80+) and bale_gpu run the console stage on FFmpeg software frames too: a software fallback may take
     /// the tone map, and with <paramref name="sdrDownscale"/> the downscale (docs/software-decode.md phase B).
     /// </param>
+    /// <param name="hardwareOnlyAbove1080p">Prefer FFmpeg software for supported streams at 1080p and below; unsupported or
+    /// unknown streams retain the existing route. AV1 and software-only codecs are unchanged.</param>
     public static PlaybackRouteDecision Decide(PlaybackPlan plan, bool isHls, bool ffmpegEnabled = true, bool forceFfmpeg = false,
         bool sdrOutput = false, IReadOnlyList<FileVersion>? versions = null, bool hlsThroughFfmpeg = false,
         IReadOnlyList<VideoDecodeCapability>? hardwareDecode = null, (int Width, int Height)? display = null,
-        bool sdrDownscale = false, IReadOnlyList<VideoDecodeCapability>? softwareDecode = null, bool softwareStage = false) =>
+        bool sdrDownscale = false, IReadOnlyList<VideoDecodeCapability>? softwareDecode = null, bool softwareStage = false, bool hardwareOnlyAbove1080p = false) =>
         BaleCoreNative.Call("route.decide", writer =>
         {
             writer.Server("plan", plan);
@@ -59,6 +62,7 @@ public static class PlaybackRoutePolicy
             writer.Records("software_decode", (softwareDecode ?? []).Where(decode => !decode.Hardware).ToArray(),
                 BaleCoreJson.Default.VideoDecodeCapability);
             writer.WriteBoolean("software_stage", softwareStage);
+            writer.WriteBoolean("hardware_only_above_1080p", hardwareOnlyAbove1080p);
         }, BaleCoreJson.Default.PlaybackRouteDecision);
 
     /// <summary>MKV and WebM (Matroska-based); MP4 stays on Windows' own source.</summary>

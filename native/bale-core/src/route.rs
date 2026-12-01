@@ -48,6 +48,10 @@ pub struct DecideArgs {
     /// docs/software-decode.md).
     #[serde(default)]
     software_stage: bool,
+    /// Device-local Hardware Decoding → Above 1080p (owner, 2026-11-30). A preference, never an
+    /// override of software envelopes or stage availability; unknown/unsupported streams keep hardware.
+    #[serde(default)]
+    hardware_only_above_1080p: bool,
 }
 
 /// `PlaybackRouteDecision`.
@@ -66,11 +70,13 @@ pub struct RouteDecision {
     /// SDR HEVC/VP9/H.264 larger than the display: bale_gpu's scale-only stage to display size, on
     /// d3d11va frames or (phase B, wrapper bale.80+) FFmpeg software frames.
     pub console_downscale: bool,
-    /// A hardware codec (H.264/HEVC/VP9) the console's decoder can't take, inside a claimed software
+    /// A hardware codec (H.264/HEVC/VP9) the console's decoder can't take or the preference selects, inside a claimed software
     /// envelope: FFmpeg decodes it in software, through the console stage where one applies
     /// (docs/software-decode.md phases A and B). A software route of a hardware codec without it is
     /// refused (FfmpegSource).
     pub software_fallback: bool,
+    /// The bounded software route was selected by the device-local hardware-decoder preference.
+    pub software_preferred: bool,
 }
 
 pub fn decide(args: DecideArgs) -> RouteDecision {
@@ -136,15 +142,6 @@ pub fn decide(args: DecideArgs) -> RouteDecision {
     let source_video = normalize_codec(source.and_then(|s| s.video_codec.as_deref()));
     let attributes = source.filter(|_| source_video.as_deref() == video.as_deref());
     let video = video.as_deref();
-    let software_video = contains(FFMPEG_VIDEO_CODECS, video)
-        && !hardware_admits(
-            video,
-            attributes.and_then(|s| s.bit_depth),
-            attributes.and_then(|s| s.video_profile.as_deref()),
-            width,
-            height,
-            &args.hardware_decode,
-        );
     let software_audio =
         !contains(SYSTEM_AUDIO_CODECS, audio_ref) && contains(AUDIO_CODECS, audio_ref);
     let container = plan
@@ -169,6 +166,49 @@ pub fn decide(args: DecideArgs) -> RouteDecision {
             );
     let tone_map =
         tone_map::requires_tone_map(plan, args.sdr_output, args.versions.as_deref(), hls_ffmpeg);
+    let needs_software = contains(FFMPEG_VIDEO_CODECS, video)
+        && !hardware_admits(
+            video,
+            attributes.and_then(|s| s.bit_depth),
+            attributes.and_then(|s| s.video_profile.as_deref()),
+            width,
+            height,
+            &args.hardware_decode,
+        );
+    // Prefer software only for a known, unchanged video stream inside the attempt's *current*
+    // software claims. A transcode's catalog version describes its input, so it is never proof of
+    // the output's profile/rate. Remuxes can reuse it only when codec and dimensions agree.
+    let software_preferred = args.hardware_only_above_1080p
+        && width.is_some_and(|w| w > 0 && w <= 1920)
+        && height.is_some_and(|h| h > 0 && h <= 1080)
+        && (!tone_map || args.software_stage)
+        && (original
+            || delivery == Some(PROGRESSIVE_DELIVERY)
+            || delivery == Some("server_remux_hls"))
+        && (source
+            .and_then(|s| s.dolby_vision_profile)
+            .is_none_or(|p| p <= 0)
+            || dolby_vision_base_layer
+            || original
+                && source.and_then(|s| s.dolby_vision_profile) == Some(8)
+                && eq_ignore_case(
+                    plan.decision_reason.as_deref(),
+                    tone_map::MANAGED_DYNAMIC_RANGE_REASON,
+                )
+                && tone_map)
+        && delivered_version(plan, args.versions.as_deref()).is_some_and(|version| {
+            let track = version
+                .video_tracks
+                .as_ref()
+                .and_then(|tracks| tracks.first());
+            normalize_codec(version_codec(version)).as_deref() == video
+                && track.and_then(|t| t.width) == width
+                && track.and_then(|t| t.height) == height
+                && crate::formatting::frame_rate(track.and_then(|t| t.frame_rate.as_deref()))
+                    .is_some_and(|fps| fps > 0.0)
+                && fallback_admits(version, &args.software_decode)
+        });
+    let software_video = needs_software || software_preferred;
     // A forward-only progressive remux has no length or ranges for Windows' own sources: it always
     // takes FFmpeg's non-seekable input (PlaybackProgressive), with the system decoder.
     let progressive = delivery == Some(PROGRESSIVE_DELIVERY);
@@ -240,7 +280,7 @@ pub fn decide(args: DecideArgs) -> RouteDecision {
         && software_video
         && contains(SOFTWARE_FALLBACK_VIDEO_CODECS, video)
         && (!tone_map || args.software_stage)
-        && !dolby_vision_base_layer
+        && (!dolby_vision_base_layer || software_preferred)
         && (!above_1080p || display_fits || console_downscale || tone_map)
         && delivered_version(plan, args.versions.as_deref()).is_some_and(|version| {
             normalize_codec(version_codec(version)).as_deref() == video
@@ -249,6 +289,7 @@ pub fn decide(args: DecideArgs) -> RouteDecision {
     RouteDecision {
         console_downscale,
         software_fallback,
+        software_preferred: ffmpeg && software_preferred,
         use_ffmpeg: ffmpeg,
         software_video: ffmpeg && software_video,
         video_codec: video.map(str::to_owned),

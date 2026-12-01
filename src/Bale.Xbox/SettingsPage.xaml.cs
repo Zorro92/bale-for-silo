@@ -38,6 +38,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
     private CancellationTokenSource? _subtitleRead;
     private SubtitlePicker? _subtitlePicker;
     private Control? _subtitlePickerRow;
+    private bool _hardwareDecodingPicker;
     // Settings → Playback → Streaming / Connection (TvSettingsScreen.kt, TvConnectionSettings.kt).
     private readonly DispatcherTimer _connectionClock = new() { Interval = TimeSpan.FromSeconds(1) };
     private bool _testing;
@@ -49,6 +50,8 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
     public SettingsPage()
     {
         InitializeComponent();
+        HardwareDecodingLabel.Text = HardwareDecoding.Title;
+        HardwareDecodingDescription.Text = HardwareDecoding.Description;
         BufferingQualityLabel.Text = BufferingPickerTitle.Text = BufferingQualityModes.Title;
         BufferingQualityDescription.Text = BufferingQualityModes.Description;
         LearnedLimitValue.Text = ConnectionSettings.Reset;
@@ -127,6 +130,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
         UpdateAutoPlay();
         UpdateEpisodeSettings();
         UpdateSdrBrightness();
+        UpdateHardwareDecoding();
         UpdateConnection();
         UpdateSubtitles();
         UpdateIdentity();
@@ -157,6 +161,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
         DetachFocusBoundary();
         OptionSheet.Hide();
         _subtitlePicker = null;
+        _hardwareDecodingPicker = false;
         ResetPrompt.Hide();
         LinkPrompt.Hide();
         ProfilePicker.Visibility = Visibility.Collapsed;
@@ -274,7 +279,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
         SettingsCategory.Playback => new Control[]
             {
                 BufferingQualityButton, LearnedLimitButton, ConnectionSpeedButton, AutoPlayButton, AutoPlayProfileButton,
-                NextUpButton, IntroSkipButton, SkipCreditsButton, SkipCreditsProfileButton, SdrBrightnessButton,
+                NextUpButton, IntroSkipButton, SkipCreditsButton, SkipCreditsProfileButton, HardwareDecodingButton, SdrBrightnessButton,
             }.Where(item => item.Visibility == Visibility.Visible).ToArray(),
         SettingsCategory.Subtitles => new Control[]
             {
@@ -636,6 +641,35 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
         if (!profileShown && SettingsInput.IsWithin(FocusManager.GetFocusedElement() as DependencyObject, AutoPlayProfileButton))
             FocusTarget(AutoPlayButton);
         AutoPlayProfileButton.Visibility = profileShown ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void UpdateHardwareDecoding() => HardwareDecodingValue.Text = HardwareDecoding.Label(AppSettings.HardwareDecodingMode);
+
+    private void OnHardwareDecodingClick(object sender, RoutedEventArgs e)
+    {
+        if (!OwnsSettings) return;
+        _returnTarget = _subtitlePickerRow = HardwareDecodingButton;
+        _subtitlePicker = null;
+        _hardwareDecodingPicker = true;
+        OptionSheet.Show(HardwareDecoding.Picker(AppSettings.HardwareDecodingMode));
+    }
+
+    private void SaveHardwareDecoding(string id)
+    {
+        try
+        {
+            AppSettings.HardwareDecodingMode = id;
+            PlaybackError.Visibility = Visibility.Collapsed;
+            PlaybackClaims.RefreshVersionMatch();
+        }
+        catch (Exception error)
+        {
+            Log.Error("Settings hardware decoding write", error);
+            PlaybackError.Text = "Bale couldn’t save the hardware decoding preference on this Xbox. Try again.";
+            PlaybackError.Visibility = Visibility.Visible;
+        }
+        UpdateHardwareDecoding();
+        CloseSubtitlePicker();
     }
 
     private void UpdateSdrBrightness() => SdrBrightnessValue.Text = SdrBrightness.Label(AppSettings.SdrWhiteNits);
@@ -1002,6 +1036,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
         if (!OwnsSettings || _client is not { } client || sender is not Control row
             || !Enum.TryParse<SubtitlePicker>(row.Tag as string, out var picker)) return;
         _returnTarget = row;
+        _hardwareDecodingPicker = false;
         _subtitlePicker = picker;
         _subtitlePickerRow = row;
         var settings = client.SubtitleSettings;
@@ -1012,6 +1047,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
     {
         OptionSheet.Hide();
         _subtitlePicker = null;
+        _hardwareDecodingPicker = false;
         if (_subtitlePickerRow is { } row) FocusTarget(row);
     }
 
@@ -1021,6 +1057,11 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
     /// </summary>
     private async void OnSubtitleOptionChosen(string id)
     {
+        if (OwnsSettings && _hardwareDecodingPicker)
+        {
+            SaveHardwareDecoding(id);
+            return;
+        }
         if (!OwnsSettings || _client is not { } client || _subtitlePicker is not { } picker) return;
         CloseSubtitlePicker();
         var settings = client.SubtitleSettings;

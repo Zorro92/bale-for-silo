@@ -112,8 +112,8 @@ internal sealed partial class FfmpegVideoOutputGuard : IDisposable
                     if (!_failure && _rav1g.Accept(video.EncodingProperties, current?.DecoderEngine)) return;
                 }
                 else
-                // The stage's stream: d3d11va, or FFmpeg software on a software route (phase B); DV7 is d3d11va only.
-                if (!_failure && current?.DecoderEngine == (_softwareStage && _baseLayerStreamIndex is null
+                // The selected decoder, including software DV7 base layers; the base stream and HDR/SDR output guards still apply.
+                if (!_failure && current?.DecoderEngine == (_softwareStage
                         ? DecoderEngine.FFmpegSoftwareDecoder : DecoderEngine.FFmpegD3D11HardwareDecoder)
                     && (_baseLayerStreamIndex is null || current.StreamIndex == _baseLayerStreamIndex
                         && Bale.Core.Playback.SoftwareDecodePolicy.NormalizeCodec(current.CodecName) == "hevc")

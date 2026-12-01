@@ -199,7 +199,8 @@ public sealed partial class PlayerPage
                 softwareDecode: attempt.Start?.ClientCapabilities.VideoDecode,
                 // Phase B: the stage (tone map, downscale) takes FFmpeg software frames too (wrapper bale.80+).
                 softwareStage: ConsoleToneMapPolicy.SoftwareStageWrapperSupported(FfmpegWrapperVersion.Value)
-                    && ConsoleToneMapRuntime.IsAvailable);
+                    && ConsoleToneMapRuntime.IsAvailable,
+                hardwareOnlyAbove1080p: attempt.HardwareOnlyAbove1080p);
 #if DEBUG_SERVER
         DebugValidateUrlRoute(attempt, media);
 #endif

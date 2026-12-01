@@ -183,6 +183,40 @@ pub const FALLBACK_ENVELOPES: &[FallbackEnvelope] = &[
     },
 ];
 
+/// Ordinary hardware profiles, decoded in software only for the device-local "Above 1080p"
+/// preference (owner, 2026-11-30). Keep the measured 1920x1080 / 60 fps 4:2:0 ceiling; the existing
+/// fallback envelopes above still bound High 10, RExt and non-4:2:0. No VC-1/MPEG-2 software route
+/// is approved. AV1 and software-only codecs keep their existing claims and decoder choices.
+pub const HARDWARE_PREFERENCE_ENVELOPES: &[FallbackEnvelope] = &[
+    FallbackEnvelope {
+        codec: "h264",
+        profiles: &["constrained baseline", "baseline", "main", "high"],
+        bit_depths: &[8],
+        max_width: FALLBACK_MAX_WIDTH,
+        max_height: FALLBACK_MAX_HEIGHT,
+        max_frame_rate: 60.0,
+        max_bitrate_kbps: None,
+    },
+    FallbackEnvelope {
+        codec: "hevc",
+        profiles: &["main", "main 10"],
+        bit_depths: &[8, 10],
+        max_width: FALLBACK_MAX_WIDTH,
+        max_height: FALLBACK_MAX_HEIGHT,
+        max_frame_rate: 60.0,
+        max_bitrate_kbps: None,
+    },
+    FallbackEnvelope {
+        codec: "vp9",
+        profiles: &["profile 0", "profile 2"],
+        bit_depths: &[8, 10],
+        max_width: FALLBACK_MAX_WIDTH,
+        max_height: FALLBACK_MAX_HEIGHT,
+        max_frame_rate: 60.0,
+        max_bitrate_kbps: None,
+    },
+];
+
 /// A hardware codec's software entry above 1080p: it plays only through the console stage (or on a
 /// display that fits it), so a device whose stage can't take software frames doesn't claim it.
 pub fn needs_software_stage(

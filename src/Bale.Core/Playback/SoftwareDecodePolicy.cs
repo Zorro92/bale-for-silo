@@ -65,6 +65,17 @@ public static class SoftwareDecodePolicy
             writer.Text("device_form", deviceForm);
         }, BaleCoreJson.Default.Boolean);
 
+    /// <summary>
+    /// Adds the bounded 1080p software entries used by Hardware Decoding → Above 1080p. Retains hardware claims for larger
+    /// or unsupported streams; apply the ordinary software-device gate afterwards. On returns the original device unchanged.
+    /// </summary>
+    public static DeviceCapabilities ForHardwarePreference(DeviceCapabilities device, bool hardwareOnlyAbove1080p) =>
+        !hardwareOnlyAbove1080p ? device : device with
+        {
+            VideoDecode = [.. device.VideoDecode, .. BaleCoreNative.Call("evidence.hardware_preference_decode", (string?)null,
+                BaleCoreJson.Default.String, BaleCoreJson.Default.VideoDecodeCapabilityArray)],
+        };
+
     /// <summary>Drops only the bundled software video claims; audio fallbacks stay.</summary>
     public static DeviceCapabilities WithoutSoftwareVideo(DeviceCapabilities device) =>
         FilterDevice(device, "without_software_video");

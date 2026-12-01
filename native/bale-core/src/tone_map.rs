@@ -9,7 +9,7 @@ use crate::software_decode::{SOFTWARE_FALLBACK_VIDEO_CODECS, fallback_admits, no
 /// `PlaybackProtocol.ClientDolbyVision8BaseLayerReason`.
 pub const DOLBY_VISION8_BASE_LAYER_REASON: &str = "client_dv8_base_layer";
 /// `PlaybackProtocol.ClientManagedDynamicRangeReason`.
-const MANAGED_DYNAMIC_RANGE_REASON: &str = "client_managed_dynamic_range";
+pub(crate) const MANAGED_DYNAMIC_RANGE_REASON: &str = "client_managed_dynamic_range";
 
 pub fn has_hdr_output(hdr: &HdrCapabilities) -> bool {
     hdr.hdr10 || hdr.hdr10_plus || hdr.hlg || !hdr.dolby_vision_profiles.is_empty()

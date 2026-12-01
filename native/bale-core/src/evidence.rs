@@ -304,6 +304,27 @@ pub fn video_decode(hardware: Option<&Limits>, rav1g: bool) -> Vec<VideoDecodeCl
     claims
 }
 
+/// Extra bounded software entries for the device-local hardware-decoder preference. Hardware
+/// entries stay: streams outside these envelopes retain the hardware route. Callers apply the
+/// same Series/AVX2 software-device gate as for every software entry.
+pub fn hardware_preference_decode() -> Vec<VideoDecodeClaim> {
+    crate::software_decode::HARDWARE_PREFERENCE_ENVELOPES
+        .iter()
+        .map(|envelope| VideoDecodeClaim {
+            codec: envelope.codec,
+            decoder_name: Some("FFmpeg"),
+            profiles: envelope.profiles.to_vec(),
+            levels: vec![],
+            bit_depths: envelope.bit_depths.to_vec(),
+            max_width: Some(envelope.max_width),
+            max_height: Some(envelope.max_height),
+            max_frame_rate: Some(envelope.max_frame_rate),
+            max_bitrate_kbps: envelope.max_bitrate_kbps,
+            hardware: false,
+        })
+        .collect()
+}
+
 /// The software AV1 entries of [`video_decode`] (dav1d's 1080p60, and rav1g's 2160p60 at the 40 Mbps
 /// soft ceiling with `rav1g`), as Bale's own version matching reads them ([`crate::formatting::decodes`]).
 /// They don't depend on the hardware probe.

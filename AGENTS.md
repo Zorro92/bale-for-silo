@@ -32,6 +32,12 @@ unchanged. Gap analysis and phases: docs/apple-playback-parity.md.
 **Deliberate deviations.** These differ from the official apps on purpose. Keep them; don't
 "fix" them back.
 
+- **Hardware Decoding (owner, 2026-11-30):** Settings › Playback › Video has a device-local On / Above 1080p picker.
+  On keeps the existing decoder policy. Above 1080p prefers FFmpeg software for supported H.264/HEVC/VP9 streams at
+  1080p and below, including HDR and Dolby Vision base layers, inside the software envelopes; larger, unknown or
+  unsupported streams keep the existing hardware/fallback route. AV1 and software-only codecs are unchanged. The
+  official Android TV and tvOS Settings have no decoder preference (checked 2026-11-30); this avoids the shared Xbox
+  hardware-decoder corruption described in docs/hardware-decoder-corruption.md. Details: docs/software-decode.md.
 - **GPU film grain (owner, 2026-11-27):** AV1 on the dav1d path always applies grain on the GPU (D3D11, bale_gpu), with no
   setting: the Settings › Playback › EXPERIMENTAL toggle (2026-11-19) is gone. It needs no zero-copy or D3D12; CPU grain is only
   the fork's fallback when its open-time probe fails.
@@ -396,7 +402,8 @@ For Bale, a normal app with hevcPlayback on the Series X:
   60 fps, 8-bit H.264 4:2:2/4:4:4 up to 1080p60), nor see chroma (`rext` 12-bit is 4:2:0 and 4:2:2), so the route
   decides each mount (`route.software_fallback` → `FfmpegSource`): one of the attempt's current software entries must
   admit the delivered file's catalog version (`software_decode::fallback_admits` over `formatting::decodes`), a file not
-  known to be 4:2:0 stays at or under 30 fps, no DV base layer is involved, and a stage the route needs runs on software
+  known to be 4:2:0 stays at or under 30 fps, DV base layers require the explicit Hardware Decoding preference above,
+  and a stage the route needs runs on software
   frames (phase B, wrapper bale.80+, `software_stage`: the tone map for HDR on an SDR display; the downscale for a
   larger frame, required above 1080p unless the display is known to fit it, since Media Foundation must never scale
   those down); everything else is refused ("The video codec cannot use the local fallback"). On a software route

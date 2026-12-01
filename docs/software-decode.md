@@ -33,6 +33,44 @@ Answer first:
   release envelope (4K60, 4:2:2 at 60 fps); `threads=N` sets the software decoder's thread count; `decoder=software`
   forces FFmpeg software on files the hardware could take, to measure the software cost of 4K HEVC/VP9.
 
+## Hardware Decoding preference (owner, 2026-11-30)
+
+Settings › Playback › Video › **Hardware Decoding** is device-local (LocalSettings), with **On** (default, the existing
+policy) and **Above 1080p**. Neither official TV client offers this switch; it is an approved Bale deviation to avoid
+[the shared Xbox hardware decoder's corrupted pictures](hardware-decoder-corruption.md).
+
+Footer: “Above 1080p uses software for supported video at 1080p and below, and hardware for larger video or when software
+cannot play it. HDR and Dolby Vision still work. Only on this Xbox.” The attempt captures the value once; seeks,
+remounts and replans keep it. Switching accounts/profiles does not change it; On removes the stored override.
+
+Above 1080p prefers the existing software route for H.264, HEVC and VP9 only with known positive dimensions within
+1920×1080 and a known frame rate inside the attempt's current software claims. It adds three software claims only while
+enabled: H.264 constrained baseline/baseline/main/high 8-bit, HEVC main/main 10 8/10-bit, and VP9 profile 0/2 8/10-bit,
+each capped at 1920×1080 and 60 fps, no new bitrate allowance. The existing High 10/RExt/non-4:2:0 envelopes and the
+30 fps chroma rule still apply. No claims are added on devices outside the Series/AVX2 gate. Hardware claims stay for
+larger or unsupported streams; the preference never expands the software envelope. VC-1/MPEG-2 have no approved
+software route and retain hardware. AV1 keeps rav1g/dav1d unchanged; software-only codecs keep their existing routes.
+
+Original files and unchanged remuxes can use their catalog stream's codec, dimensions, profile, depth, rate and pixel
+format as evidence. A transcode's input catalog is not evidence about its output, so transcodes retain their existing
+route. Unknown/mismatched evidence and unavailable software stages retain the existing hardware/fallback route.
+
+HDR10/HLG keep the existing software stage on an SDR TV and the existing output stage on an HDR TV. DV7 and DV8
+base-layer plans can select software too; FFmpeg decodes only the base picture without applying RPU or enhancement
+pixels. DV7 still selects the first video in demux order and validates the selected decoder, stream and SDR/HDR10 output.
+Profile 5 gains no base-layer support or Dolby Vision passthrough promise. Stats use the opened stream's decoder
+(**FFmpeg software**), in both Options › Stats and debug `stats`. A failed software mount retains the existing single
+failure replan; this preference does not add retry budgets.
+
+Resource sizing is unchanged ([resource-budget.md](resource-budget.md)): no new threads, buffers, full-frame CPU work,
+output pools or histories; the 1080p software defaults and existing staged GPU upload/tone map are reused. The 1080p
+measurements (0.8–2.1 cores) leave room inside the three-core software budget. No production build or console test was
+run for this change. Console check: picker focus/Back/selected row; persistence across restart and profile changes;
+default and preferred decoder stats for H.264/HEVC/VP9; HDR10/HLG and DV7/DV8 base-layer output on SDR/HDR TVs;
+1081p/1440p/4K and unsupported rates keeping hardware; unchanged AV1; seek and resume; stalls, missed frames, CPU and
+memory after at least 15 seconds without controller input. HDR software output and phase B's checks below remain
+unverified on the owner's console.
+
 ## Phase A in release (2026-11-24)
 
 Approved by the owner after the console measurements. **Claims** (`software_decode::FALLBACK_ENVELOPES`, sent by

@@ -214,6 +214,9 @@ fn dispatch(name: &str, input: &[u8]) -> Result<Vec<u8>, String> {
         "software_decode.without_failed_fallbacks" => {
             with_json(name, input, software_decode::without_failed_fallbacks)
         }
+        "evidence.hardware_preference_decode" => {
+            with_json(name, input, |(): ()| evidence::hardware_preference_decode())
+        }
         "evidence.baseline" => with_json(name, input, |(): ()| evidence::baseline()),
         "evidence.embedded_bitmap_subtitle_codecs" => with_json(name, input, |(): ()| {
             evidence::EMBEDDED_BITMAP_SUBTITLE_CODECS

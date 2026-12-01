@@ -173,6 +173,18 @@
                   <TextBlock Text="Use Profile Setting" Style="{StaticResource SkylineSettingsRowTextStyle}" />
                 </Button>
               </StackPanel>
+              <!-- Owner-approved Bale deviation (2026-11-30): no decoder preference in TvSettingsScreen.kt or
+                   TVPlaybackSettingsView.swift. Reuse their Settings value-row, footer and picker chrome. -->
+              <StackPanel Style="{StaticResource SkylineSettingsGroupStyle}">
+                <TextBlock Text="VIDEO" Style="{StaticResource SkylineSettingsGroupHeaderStyle}" />
+                <Button x:Name="HardwareDecodingButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnHardwareDecodingClick">
+                  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <TextBlock x:Name="HardwareDecodingLabel" Style="{StaticResource SkylineSettingsRowTextStyle}" />
+                    <TextBlock x:Name="HardwareDecodingValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
+                  </Grid>
+                </Button>
+                <TextBlock x:Name="HardwareDecodingDescription" Style="{StaticResource SkylineSettingsFooterStyle}" />
+              </StackPanel>
               <!-- Owner-requested deviation from the official Silo apps (they never tone-map on the device): the SDR white of
                    the console tone map (Bale's stage and rav1g's display pass), a value row and picker like Buffering Quality's. -->
               <StackPanel Style="{StaticResource SkylineSettingsGroupStyle}">

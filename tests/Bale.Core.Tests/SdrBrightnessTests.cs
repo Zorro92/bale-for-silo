@@ -241,9 +241,9 @@ public sealed class SdrBrightnessTests
         var pane = Named(page, "PlaybackPane");
         var groups = pane.Elements(Ui + "StackPanel").ToArray();
         // The official groups keep their order; Bale's own groups follow them.
-        Assert.Equal(new[] { "STREAMING", "CONNECTION", "EPISODES", "HDR ON SDR TVS" },
+        Assert.Equal(new[] { "STREAMING", "CONNECTION", "EPISODES", "VIDEO", "HDR ON SDR TVS" },
             groups.Select(candidate => (string?)candidate.Element(Ui + "TextBlock")?.Attribute("Text")));
-        var group = groups[3];
+        var group = groups[^1];
         Assert.Equal("{StaticResource SkylineSettingsGroupStyle}", (string?)group.Attribute("Style"));
         Assert.Equal("{StaticResource SkylineSettingsGroupHeaderStyle}", (string?)group.Element(Ui + "TextBlock")!.Attribute("Style"));
         Assert.Contains("deviation from the official Silo apps", Assert.IsType<XComment>(group.PreviousNode).Value);
@@ -307,11 +307,11 @@ public sealed class SdrBrightnessTests
         Assert.Contains("private void UpdateSdrBrightness() => SdrBrightnessValue.Text = SdrBrightness.Label(AppSettings.SdrWhiteNits);", code);
         Assert.Contains("label.Text = SdrBrightness.Label(SdrBrightnessNits(option));", code);
         foreach (var name in Options) Assert.Contains($"({name}, {name}Text)", code);
-        Assert.Contains("UpdateSdrBrightness();\n        UpdateConnection();", code);
+        Assert.Contains("UpdateSdrBrightness();\n        UpdateHardwareDecoding();\n        UpdateConnection();", code);
         // The row: Up/Down walk the pane's rows only and stop at its ends (never sideways); Left goes back to the rail.
         var actions = code[code.IndexOf("private Control[] DetailActions", StringComparison.Ordinal)..
             code.IndexOf("private SettingsCategory CategoryOf", StringComparison.Ordinal)];
-        Assert.Contains("AutoPlayButton, AutoPlayProfileButton,\n                NextUpButton, IntroSkipButton, SkipCreditsButton, SkipCreditsProfileButton, SdrBrightnessButton,", actions);
+        Assert.Contains("AutoPlayButton, AutoPlayProfileButton,\n                NextUpButton, IntroSkipButton, SkipCreditsButton, SkipCreditsProfileButton, HardwareDecodingButton, SdrBrightnessButton,", actions);
         Assert.Contains("FocusTarget(actions[Math.Clamp(index + vertical, 0, actions.Length - 1)]);", code);
         Assert.Contains("_returnTarget = SdrBrightnessButton;", code);
         // The sheet: the checked option takes focus; Up/Down stop at its ends; Left/Right/Tab do nothing; focus can't leave it.

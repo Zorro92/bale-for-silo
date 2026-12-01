@@ -102,12 +102,12 @@ public sealed class Dav1dGpuGrainTests
         var pane = page.Descendants().Single(element => (string?)element.Attribute(xaml + "Name") == "PlaybackPane");
         var headers = pane.Elements(ui + "StackPanel")
             .Select(group => (string?)group.Element(ui + "TextBlock")?.Attribute("Text")).ToArray();
-        Assert.Equal(new[] { "STREAMING", "CONNECTION", "EPISODES", "HDR ON SDR TVS" }, headers);
+        Assert.Equal(new[] { "STREAMING", "CONNECTION", "EPISODES", "VIDEO", "HDR ON SDR TVS" }, headers);
         Assert.DoesNotContain(page.Descendants(), element => (string?)element.Attribute("Text") == "EXPERIMENTAL"
             || (string?)element.Attribute(xaml + "Name") is "Dav1dGpuFilmGrainButton" or "Dav1dGpuFilmGrainValue");
         var code = Read("SettingsPage.cs.txt");
         Assert.DoesNotContain("Dav1dGpuFilmGrain", code);
-        Assert.Contains("SkipCreditsProfileButton, SdrBrightnessButton,\n", code);
+        Assert.Contains("SkipCreditsProfileButton, HardwareDecodingButton, SdrBrightnessButton,\n", code);
     }
 
     private static void AssertNoZeroCopy(FFmpegInteropX.MediaSourceConfig config)

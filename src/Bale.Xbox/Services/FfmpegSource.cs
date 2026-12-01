@@ -41,7 +41,9 @@ internal static class FfmpegSource
             ? !SoftwareDecodePolicy.VideoCodecs.Contains(route.VideoCodec!) && !route.SoftwareFallback
             : route.VideoCodec is not null && !SoftwareDecodePolicy.SystemVideoCodecs.Contains(route.VideoCodec)))
             throw new InvalidDataException("The video codec cannot use the local fallback.");
-        if (route.SoftwareFallback)
+        if (route.SoftwarePreferred)
+            Log.Info($"player: software decode codec={route.VideoCodec} {route.VideoWidth}x{route.VideoHeight} (Hardware Decoding Above 1080p{stageWords})");
+        else if (route.SoftwareFallback)
             Log.Info($"player: software fallback codec={route.VideoCodec} {route.VideoWidth}x{route.VideoHeight} (past the hardware decoder{stageWords})");
         if (route.DolbyVision7BaseLayer && route.VideoCodec != "hevc")
             throw new InvalidDataException("DV7 base-layer playback requires HEVC.");
@@ -356,10 +358,11 @@ internal static class FfmpegSource
             var video = source.VideoStreams[index];
             // Fail before creating the item if FFmpeg preferred a separate EL or lost the BL.
             // Only this base stream is ever enabled; unused EL decoders may be unsupported.
+            var engine = route.SoftwareVideo ? DecoderEngine.FFmpegSoftwareDecoder : DecoderEngine.FFmpegD3D11HardwareDecoder;
             if (SoftwareDecodePolicy.NormalizeCodec(video.CodecName) != "hevc"
-                || video.DecoderEngine != DecoderEngine.FFmpegD3D11HardwareDecoder
+                || video.DecoderEngine != engine
                 || source.CurrentVideoStream?.StreamIndex != video.StreamIndex)
-                throw new InvalidDataException("DV7 requires its HDR10 base layer through d3d11va.");
+                throw new InvalidDataException("DV7 requires its HDR10 base layer through the selected decoder.");
             return;
         }
         // ForceSystemDecoder falls back to FFmpeg for codecs with no compressed provider in 2.1.0.
