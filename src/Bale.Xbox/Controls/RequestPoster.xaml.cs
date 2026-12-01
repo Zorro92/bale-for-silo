@@ -39,12 +39,12 @@ public sealed partial class RequestPoster : UserControl
     {
         if (_view is not { } view) return;
         var item = view.Item;
-        CaptionTitle.Text = item.Title;
+        TitleText.Text = FocusCaption.Text = item.Title;
         PosterImage.Source = view.Image;
         var own = item.Record is not null;
         Status.Show(own ? item.Progress : null);
-        CaptionSubtitle.Text = item.Year is > 0 ? item.Year.Value.ToString() : string.Empty;
-        CaptionSubtitle.Visibility = SubtitleSlot.Visibility = !own && item.Year is > 0 ? Visibility.Visible : Visibility.Collapsed;
+        YearText.Text = item.Year is > 0 ? item.Year.Value.ToString() : string.Empty;
+        YearText.Visibility = !own && item.Year is > 0 ? Visibility.Visible : Visibility.Collapsed;
         Badge.ApplyTemplate();
         VisualStateManager.GoToState(Badge, own ? "Unavailable" : item.Progress?.Display.ToString() ?? "Unavailable", false);
         Windows.UI.Xaml.Automation.AutomationProperties.SetName(this,

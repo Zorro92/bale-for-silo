@@ -25,12 +25,6 @@ internal static partial class UiShadow
         resource.Restore();
     }
 
-    internal static void Detach(FrameworkElement host)
-    {
-        if (Shadows.TryGetValue(host, out var old)) old.Dispose();
-        Shadows.Remove(host);
-    }
-
     private sealed partial class ShadowResource : IUiResource, IDisposable
     {
         private readonly FrameworkElement _host;

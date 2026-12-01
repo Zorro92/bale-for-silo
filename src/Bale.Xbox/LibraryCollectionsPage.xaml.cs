@@ -16,8 +16,7 @@ namespace Bale.Xbox;
 public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
 {
     private readonly ObservableCollection<LibraryCollectionRowView> _rows = [];
-    private readonly List<CardView> _cards = [];
-    private readonly Dictionary<CardView, LibraryCollectionCell> _cells = [];
+    private readonly List<LibraryCollectionCardView> _cards = [];
     private readonly CancellationTokenSource _lifetime = new();
     private LibraryCollectionsEntry _entry = null!;
     private LibraryCollectionsGrid _grid = new([]);
@@ -104,16 +103,7 @@ public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
         _focusGeneration++;
         _grid = new LibraryCollectionsGrid(_entry.Sections ?? []);
         _cards.Clear();
-        _cells.Clear();
-        var width = CardWidth();
-        foreach (var cell in _grid.Cells)
-        {
-            var collection = cell.Collection;
-            var card = new CardView(new MediaCard(collection.Id, "collection", collection.Title, null, collection.Poster,
-                null, null, null, null, null, null, null, null, [], null, null, null), string.Empty, width, width * 1.5, MediaCardKind.GridPoster);
-            _cards.Add(card);
-            _cells[card] = cell;
-        }
+        _cards.AddRange(_grid.Cells.Select(cell => new LibraryCollectionCardView(cell, CardWidth())));
         _rows.Clear();
         foreach (var row in _grid.Rows)
             _rows.Add(new LibraryCollectionRowView(row.Header, row.Cells.Select(cell => _cards[cell.Index]).ToList()));
@@ -170,7 +160,7 @@ public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
         try
         {
             // CollectionsTab's enter requester applies to every entry, not only the initial load.
-            if (Within(args.OldFocusedElement, Rows) || args.NewFocusedElement is not ContentControl { Content: CardView }
+            if (Within(args.OldFocusedElement, Rows) || args.NewFocusedElement is not ContentControl { Content: LibraryCollectionCardView }
                 || _grid.Entry(_entry.LastFocusedId) is not { } entry) return;
             var target = Containers(Rows).FirstOrDefault(item => ReferenceEquals(item.Content, _cards[entry.Index]));
             if (target is not null && !ReferenceEquals(target, args.NewFocusedElement)) args.TrySetNewFocusedElement(target);
@@ -180,45 +170,45 @@ public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
 
     private void OnGridPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Handled || e.OriginalSource is not ContentControl { Content: CardView card } || !_cells.TryGetValue(card, out var cell) || Direction(e.Key) is not { } direction) return;
+        if (e.Handled || e.OriginalSource is not ContentControl { Content: LibraryCollectionCardView view } || Direction(e.Key) is not { } direction) return;
         e.Handled = true;
-        if (direction == GridDirection.Up && cell.Row == _grid.Cells[0].Row)
+        if (direction == GridDirection.Up && view.Cell.Row == _grid.Cells[0].Row)
         {
             _focusGeneration++;
             ShellPage.Current?.FocusSelectedTab();
             return;
         }
-        var target = _grid.Move(cell.Index, direction);
-        if (target != cell.Index) FocusAt(target);
+        var target = _grid.Move(view.Cell.Index, direction);
+        if (target != view.Cell.Index) FocusAt(target);
     }
 
     private void OnCollectionFocus(object sender, RoutedEventArgs e)
     {
-        if (e.OriginalSource is not ContentControl { Content: CardView card } container || !_cells.TryGetValue(card, out var cell)) return;
+        if (e.OriginalSource is not ContentControl { Content: LibraryCollectionCardView view } container) return;
         CardFocus.Apply(container, true);
-        _entry.LastFocusedId = cell.Collection.Id;
+        _entry.LastFocusedId = view.Cell.Collection.Id;
         Reveal(container);
     }
 
     private void OnCollectionBlur(object sender, RoutedEventArgs e)
     {
-        if (e.OriginalSource is ContentControl { Content: CardView } container) CardFocus.Apply(container, false);
+        if (e.OriginalSource is ContentControl { Content: LibraryCollectionCardView } container) CardFocus.Apply(container, false);
     }
 
     private void OnCollectionClick(object sender, ItemClickEventArgs e)
     {
-        if (e.ClickedItem is not CardView card || !_cells.TryGetValue(card, out var cell) || !_entry.IsCurrent) return;
-        _entry.LastFocusedId = cell.Collection.Id;
-        OpenCollection(cell);
+        if (e.ClickedItem is not LibraryCollectionCardView view || !_entry.IsCurrent) return;
+        _entry.LastFocusedId = view.Cell.Collection.Id;
+        OpenCollection(view);
     }
 
-    private void OpenCollection(LibraryCollectionCell cell)
+    private void OpenCollection(LibraryCollectionCardView view)
     {
         if (ShellPage.Current is not { } shell || !_entry.IsCurrent) return;
         _focusGeneration++;
         // navigation/TvAppNavigation.kt opens an outer collection route; Back returns to the cached
         // Collections tab, whose saved ID is restored through ShellPage + IRestoresFocus/FocusRetry.
-        var source = LibraryCatalogSource.Collection(_entry.LibraryId, _entry.MediaScope, cell.Collection, _entry.Client.LibraryBrowse);
+        var source = LibraryCatalogSource.Collection(_entry.LibraryId, _entry.MediaScope, view.Cell.Collection, _entry.Client.LibraryBrowse);
         shell.Frame.Navigate(typeof(CatalogGridPage), new CatalogGridEntry(source, _entry.Client));
     }
 
@@ -228,8 +218,8 @@ public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
     {
         if (_entry is null) return;
         var width = CardWidth();
-        foreach (var card in _cards)
-            if (card.Width != width) card.Update(card.Card, string.Empty, width, width * 1.5, MediaCardKind.GridPoster);
+        foreach (var view in _cards)
+            if (view.Poster.Width != width) view.Poster.Update(view.Poster.Card, string.Empty, width, width * 1.5, false);
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
@@ -242,7 +232,7 @@ public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
 
     private static IEnumerable<ContentControl> Containers(DependencyObject root)
     {
-        if (root is ContentControl { Content: CardView } container) yield return container;
+        if (root is ContentControl { Content: LibraryCollectionCardView } container) yield return container;
         for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
             foreach (var child in Containers(VisualTreeHelper.GetChild(root, index))) yield return child;
     }

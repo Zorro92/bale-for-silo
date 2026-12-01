@@ -20,6 +20,47 @@
         <Ellipse Style="{StaticResource SkylineCalendarSelectedDotStyle}" Visibility="{x:Bind InvertedDotVisibility, Mode=OneWay}" />
       </Grid>
     </DataTemplate>
+    <DataTemplate x:Key="BadgeTemplate" x:DataType="views:CalendarBadgeView">
+      <Border Style="{StaticResource SkylineCalendarBadgeStyle}">
+        <TextBlock Text="{x:Bind Text}" Style="{StaticResource SkylineCalendarBadgeTextStyle}" />
+      </Border>
+    </DataTemplate>
+    <!-- Browse/Search's Art + FocusRing card pattern and shared CardFocus animation, adapted to
+         CalendarEventCard: portrait, white premiere/finale pills, watched check and real air time. -->
+    <DataTemplate x:Key="CardTemplate" x:DataType="views:CalendarCardView">
+      <StackPanel Width="{StaticResource SkylineCalendarPosterWidth}" Spacing="{StaticResource SkylineCalendarCaptionGap}"
+                  Opacity="{x:Bind WatchedOpacity, Mode=OneWay}">
+        <Grid x:Name="Art" Style="{StaticResource SkylineCalendarPosterStyle}">
+          <Grid Style="{StaticResource SkylineCalendarPosterSurfaceStyle}">
+            <TextBlock Text="{x:Bind Title, Mode=OneWay}" Visibility="{x:Bind FallbackVisibility, Mode=OneWay}" Style="{StaticResource SkylineCalendarFallbackStyle}" />
+            <Image Source="{x:Bind Image, Mode=OneWay}" Stretch="UniformToFill" SizeChanged="OnPosterSizeChanged" />
+            <ItemsControl ItemsSource="{x:Bind Badges, Mode=OneWay}" ItemTemplate="{StaticResource BadgeTemplate}"
+                          Margin="{StaticResource SkylineCalendarOverlayInset}" HorizontalAlignment="Left" VerticalAlignment="Top"
+                          IsTabStop="False" IsHitTestVisible="False">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Spacing="{StaticResource SkylineCalendarBadgeGap}" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <Border Style="{StaticResource SkylineCalendarWatchedStyle}" Visibility="{x:Bind WatchedVisibility, Mode=OneWay}">
+              <FontIcon Glyph="&#xE73E;" Style="{StaticResource SkylineCalendarWatchedIconStyle}" AutomationProperties.Name="Watched" />
+            </Border>
+            <Border Style="{StaticResource SkylineCalendarTimeStyle}" Visibility="{x:Bind AirTimeVisibility, Mode=OneWay}">
+              <TextBlock Text="{x:Bind AirTime, Mode=OneWay}" Style="{StaticResource SkylineCalendarTimeTextStyle}" />
+            </Border>
+          </Grid>
+          <Border x:Name="FocusRing" Style="{StaticResource SkylineCalendarFocusRingStyle}" />
+        </Grid>
+        <StackPanel Spacing="{StaticResource SkylineCalendarCaptionLineGap}">
+          <Grid>
+            <TextBlock Text="{x:Bind Title, Mode=OneWay}" Style="{StaticResource SkylineCalendarCardTitleStyle}" />
+            <TextBlock x:Name="FocusCaption" Text="{x:Bind Title, Mode=OneWay}" Style="{StaticResource SkylineCalendarCardTitleStyle}"
+                       Foreground="{StaticResource SkylineCalendarWhite}" Opacity="0" />
+          </Grid>
+          <TextBlock Text="{x:Bind Subtitle, Mode=OneWay}" Visibility="{x:Bind SubtitleVisibility, Mode=OneWay}"
+                     Style="{StaticResource SkylineCalendarCardSubtitleStyle}" />
+        </StackPanel>
+      </StackPanel>
+    </DataTemplate>
     <DataTemplate x:Key="ShelfTemplate" x:DataType="views:CalendarDayView">
       <StackPanel Spacing="{StaticResource SkylineCalendarControlGap}">
         <TextBlock Text="{x:Bind Header, Mode=OneWay}" Opacity="{x:Bind HeaderOpacity, Mode=OneWay}" Style="{StaticResource SkylineCalendarHeaderStyle}" />
@@ -28,7 +69,7 @@
           <FontIcon Glyph="&#xE787;" Style="{StaticResource SkylineCalendarNothingIconStyle}" />
           <TextBlock Text="Nothing scheduled" Style="{StaticResource SkylineCalendarNothingStyle}" />
         </StackPanel>
-        <ListView ItemsSource="{x:Bind Cards}" ItemTemplate="{StaticResource SkylineCalendarCardTemplate}" ItemContainerStyle="{StaticResource SkylineCalendarCardItemStyle}"
+        <ListView ItemsSource="{x:Bind Cards}" ItemTemplate="{StaticResource CardTemplate}" ItemContainerStyle="{StaticResource SkylineCalendarCardItemStyle}"
                   Style="{StaticResource SkylineCalendarCardRailStyle}" Visibility="{x:Bind EventVisibility, Mode=OneWay}"
                   ItemClick="OnCardClick" GotFocus="OnCardFocus" LostFocus="OnCardBlur" Loaded="OnRailLoaded" />
       </StackPanel>

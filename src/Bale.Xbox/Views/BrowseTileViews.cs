@@ -12,13 +12,13 @@ public abstract partial class BrowseTileView
     public abstract string Key { get; }
 }
 
-public partial class ExploreAllView : BrowseTileView, INotifyPropertyChanged
+public sealed partial class ExploreAllView : BrowseTileView, INotifyPropertyChanged
 {
     // TvMediaRow.kt: content IDs cannot contain NUL, so this identity survives row refreshes safely.
     public override string Key => BrowseFocus.ExploreAllKey;
     public SectionBrowseSource Source { get; private set; } = null!;
-    public double Width { get; protected set; }
-    public double Height { get; protected set; }
+    public double Width { get; private set; }
+    public double Height { get; private set; }
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public void Update(SectionBrowseSource source, double width, double height)

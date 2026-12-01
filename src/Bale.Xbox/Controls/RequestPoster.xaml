@@ -14,16 +14,13 @@
       <Border x:Name="FocusGlow" Style="{StaticResource SkylineDetailPosterGlowStyle}" />
       <Border x:Name="FocusRing" Style="{StaticResource SkylineDetailPosterRingStyle}" />
     </Grid>
-    <StackPanel x:Name="Caption" Spacing="{StaticResource SkylineCaptionLineGap}">
+    <StackPanel>
       <Grid>
-        <Grid x:Name="CaptionTitleGlow" IsHitTestVisible="False" />
-        <TextBlock x:Name="CaptionTitle" Style="{StaticResource SkylineRequestCardTitleStyle}" />
+        <TextBlock x:Name="TitleText" Style="{StaticResource SkylineRequestCardTitleStyle}" />
+        <TextBlock x:Name="FocusCaption" Style="{StaticResource SkylineRequestFocusedTitleStyle}" Opacity="0" />
       </Grid>
       <controls:RequestStatusView x:Name="Status" />
-      <Grid x:Name="SubtitleSlot">
-        <Grid x:Name="CaptionSubtitleGlow" IsHitTestVisible="False" />
-        <TextBlock x:Name="CaptionSubtitle" Style="{StaticResource SkylineRequestCardSubtitleStyle}" />
-      </Grid>
+      <TextBlock x:Name="YearText" Style="{StaticResource SkylineRequestSecondaryStyle}" />
     </StackPanel>
   </StackPanel>
 </UserControl>

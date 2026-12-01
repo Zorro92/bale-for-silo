@@ -75,7 +75,7 @@ public sealed partial class DetailPage
         _similarCards = cards;
         _similarRail.Remembered = null;
         // Match SkylineDetailRelatedWidth/Height (TvMediaRow's default 130x195); CardView needs the size for artwork/badge scaling.
-        Similar.ItemsSource = cards.Select(card => new CardView(card, SimilarHeader.Text, 130, 195, MediaCardKind.DetailPoster, owner: _artworkOwner)).ToList();
+        Similar.ItemsSource = cards.Select(card => new CardView(card, SimilarHeader.Text, 130, 195, landscape: false, owner: _artworkOwner)).ToList();
         SimilarSection.Visibility = cards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 

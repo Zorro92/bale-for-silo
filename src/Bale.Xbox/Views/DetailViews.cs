@@ -7,16 +7,10 @@ namespace Bale.Xbox.Views;
 
 /// <summary>
 /// The Explore all card that ends a title page's collection preview and opens the collection (TvItemCollectionsRow.kt,
-/// SectionExploreAllCard.swift:39): the preview's poster bounds, no caption, no card menu.
+/// TvExploreAllCard.kt): the preview's poster bounds, no caption, no card menu.
 /// </summary>
-public sealed partial class CollectionExploreAllView : ExploreAllView
+public sealed partial class CollectionExploreAllView : BrowseTileView
 {
-    public CollectionExploreAllView(double width, double height)
-    {
-        Width = width;
-        Height = height;
-    }
-
     public override string Key => ItemCollectionsRow.ExploreAllKey;
 }
 

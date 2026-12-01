@@ -24,7 +24,7 @@ public sealed class XamlStartupSafetyTests
         RegexOptions.Compiled);
 
     private static readonly Regex PreviewOverrideRegex = new(
-        @"Override(?:Inset|Double)?\(""(?<key>[^""]+)"",\s*(?<expr>new Thickness\([^)]*\)|\w+)" +
+        @"Override(?:Inset)?\(""(?<key>[^""]+)"",\s*(?<expr>new Thickness\([^)]*\)|\w+)" +
         @"(?:,\s*typeof\((?<target>\w+)\),\s*(?<property>\w+\.\w+)(?:,\s*""(?<style>[^""]+)"")+)?\);",
         RegexOptions.Compiled);
 
@@ -69,7 +69,7 @@ public sealed class XamlStartupSafetyTests
         Assert.StartsWith("#if DEBUG_SERVER", previewSource.TrimStart());
         Assert.EndsWith("#endif", previewSource.TrimEnd());
         Assert.Matches(@"#if DEBUG_SERVER\s*(?://[^\r\n]*\s*)?DebugLayoutPreview\.ApplySaved\(\(\) => Resources\);\s*#endif", onLaunched);
-        Assert.Matches(@"if \(margin != ""tvos"" && offset != ""28"" && text is not \(""tvos"" or ""floor""\)\)\s*return;\s*try\s*\{\s*(?://[^\r\n]*\s*)*var resources = getResources\(\);", previewSource);
+        Assert.Matches(@"if \(margin != ""tvos"" && offset != ""28""\)\s*return;\s*try\s*\{\s*(?://[^\r\n]*\s*)*var resources = getResources\(\);", previewSource);
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class XamlStartupSafetyTests
         var previewSource = File.ReadAllText(Path.Combine(XboxSrcRoot, "Services", "DebugLayoutPreview.cs"));
         Assert.Contains("var preview = new ResourceDictionary();", previewSource);
         Assert.DoesNotMatch(@"\bSource\s*=|MergedDictionaries\s*\[|resources\[[^\]]+\]\s*=", previewSource);
-        Assert.Contains("void Override(string key, object value) => preview[key] = value;", previewSource);
+        Assert.Contains("void Override(string key, object value) => preview.Add(key, value);", previewSource);
         Assert.Contains("resources[styleKey] is not Style basedOn", previewSource);
         Assert.Contains("new Style(targetType) { BasedOn = basedOn }", previewSource);
         Assert.Contains("style.Setters.Add(new Setter(property, value));", previewSource);
@@ -95,15 +95,14 @@ public sealed class XamlStartupSafetyTests
     public void PreviewShadowsStylesWhoseEffectiveSettersUseAnOverriddenToken()
     {
         var previewSource = File.ReadAllText(Path.Combine(XboxSrcRoot, "Services", "DebugLayoutPreview.cs"));
-        var overrideMatches = PreviewOverrideRegex.Matches(previewSource).Cast<Match>().ToList();
-        var overriddenKeys = overrideMatches.Select(match => match.Groups["key"].Value).ToHashSet(StringComparer.Ordinal);
+        var overrides = PreviewOverrideRegex.Matches(previewSource).ToDictionary(match => match.Groups["key"].Value);
         var skyline = XDocument.Load(Path.Combine(XboxXamlRoot, "Themes", "Skyline.xaml"));
         var styles = skyline.Root!.Elements()
             .Where(entry => entry.Name.LocalName == "Style")
             .ToDictionary(entry => entry.Attribute(Xaml + "Key")?.Value ?? entry.Attribute("TargetType")!.Value);
         var errors = new List<string>();
 
-        var actual = overrideMatches
+        var actual = overrides.Values
             .SelectMany(match => match.Groups["style"].Captures.Select(style =>
                 (Token: match.Groups["key"].Value, Style: style.Value, Target: match.Groups["target"].Value,
                     Property: match.Groups["property"].Value)))
@@ -127,16 +126,13 @@ public sealed class XamlStartupSafetyTests
 
                     var reference = ResourceMarkupRegex.Match(setter.Attribute("Value")?.Value ?? string.Empty);
                     var token = reference.Groups[2].Value;
-                    if (!overriddenKeys.Contains(token))
+                    if (!overrides.ContainsKey(token))
                         continue;
 
                     var dependencyProperty = property switch
                     {
                         "services:RailLayout.ContentInset" => "RailLayout.ContentInsetProperty",
                         "Margin" => "FrameworkElement.MarginProperty",
-                        "Height" => "FrameworkElement.HeightProperty",
-                        "FontSize" => "TextBlock.FontSizeProperty",
-                        "LineHeight" => "TextBlock.LineHeightProperty",
                         "Padding" when targetType == "ScrollViewer" => "Control.PaddingProperty",
                         "Padding" => $"{targetType}.PaddingProperty",
                         _ => throw new InvalidOperationException($"Unhandled preview setter '{property}' in {styleKey}."),
@@ -300,17 +296,14 @@ public sealed class XamlStartupSafetyTests
 
     private static Dictionary<string, string> LoadSkylineResourceTypes()
     {
+        var skyline = XDocument.Load(Path.Combine(XboxXamlRoot, "Themes", "Skyline.xaml"));
         var types = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var theme in new[] { "Skyline.xaml", "MediaCards.xaml" })
+        foreach (var entry in skyline.Root!.Elements())
         {
-            var doc = XDocument.Load(Path.Combine(XboxXamlRoot, "Themes", theme));
-            foreach (var entry in doc.Root!.Elements())
+            var key = (string?)entry.Attribute(Xaml + "Key");
+            if (key is not null)
             {
-                var key = (string?)entry.Attribute(Xaml + "Key");
-                if (key is not null)
-                {
-                    types[key] = entry.Name.LocalName;
-                }
+                types[key] = entry.Name.LocalName;
             }
         }
 

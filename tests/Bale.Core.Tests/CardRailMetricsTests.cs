@@ -81,16 +81,4 @@ public class CardRailMetricsTests
         Assert.True(headroom >= focusedTop + CardRailMetrics.SafetyMargin);
         Assert.True(headroom < focusedTop + CardRailMetrics.SafetyMargin + 1);
     }
-
-    [Theory]
-    [InlineData(132, 1.05f, 11, 0)]
-    [InlineData(101.25, 1.05f, 7, 0)]
-    [InlineData(195, 1.05f, 8, 0.875)]
-    [InlineData(198, 1.05f, 8, 0.95)]
-    [InlineData(165, 1.05f, 8, 0.125)]
-    [InlineData(132, 1.0f, 7, 0)]
-    public void FocusedCaptionDropsOnlyWhenScaledArtworkEntersClearance(double height, float scale, double spacing, double expected)
-    {
-        Assert.Equal(expected, CardRailMetrics.CaptionFocusDrop(height, scale, spacing), precision: 3);
-    }
 }

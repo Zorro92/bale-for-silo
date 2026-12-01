@@ -11,14 +11,11 @@ internal static class DebugLayoutPreview
 {
     private const string MarginKey = "debug.layout.margin";
     private const string LandingOffsetKey = "debug.layout.landingOffset";
-    private const string TextKey = "debug.layout.text";
 
     private static string _activeMargin = "48";
     private static string _activeOffset = "0";
-    private static string _activeText = "default";
     private static string SavedMargin => ReadSaved(MarginKey, "default");
     private static string SavedOffset => ReadSaved(LandingOffsetKey, "0");
-    private static string SavedText => ReadSaved(TextKey, "default");
 
     private static string ReadSaved(string key, string fallback) =>
         ApplicationData.Current.LocalSettings.Values.TryGetValue(key, out var value) && value is string saved ? saved : fallback;
@@ -27,8 +24,7 @@ internal static class DebugLayoutPreview
     {
         var margin = SavedMargin;
         var offset = SavedOffset;
-        var text = SavedText;
-        if (margin != "tvos" && offset != "28" && text is not ("tvos" or "floor"))
+        if (margin != "tvos" && offset != "28")
             return;
 
         try
@@ -38,19 +34,13 @@ internal static class DebugLayoutPreview
             // Build the overlay before attaching it so a failed style lookup leaves the default layout.
             var resources = getResources();
             var preview = new ResourceDictionary();
-            void Override(string key, object value) => preview[key] = value;
+            void Override(string key, object value) => preview.Add(key, value);
 
-            void OverrideStyled(string key, object value, Type targetType, DependencyProperty property, params string[] styleKeys)
+            void OverrideInset(string key, Thickness value, Type targetType, DependencyProperty property, params string[] styleKeys)
             {
                 Override(key, value);
                 foreach (var styleKey in styleKeys)
                 {
-                    if (preview.TryGetValue(styleKey, out var existing) && existing is Style shadow)
-                    {
-                        shadow.Setters.Add(new Setter(property, value));
-                        continue;
-                    }
-
                     if (resources[styleKey] is not Style basedOn)
                         throw new InvalidOperationException($"Skyline layout style is missing: {styleKey}");
 
@@ -59,12 +49,6 @@ internal static class DebugLayoutPreview
                     preview.Add(styleKey, style);
                 }
             }
-
-            void OverrideInset(string key, Thickness value, Type targetType, DependencyProperty property, params string[] styleKeys)
-                => OverrideStyled(key, value, targetType, property, styleKeys);
-
-            void OverrideDouble(string key, double value, Type targetType, DependencyProperty property, params string[] styleKeys)
-                => OverrideStyled(key, value, targetType, property, styleKeys);
 
             if (margin == "tvos")
             {
@@ -160,73 +144,10 @@ internal static class DebugLayoutPreview
             if (offset == "28")
                 Override("SkylineLandingOffset", new Thickness(0, 28, 0, 0));
 
-            if (text is "tvos" or "floor")
-            {
-                var tvos = text == "tvos";
-                // D10 comparison: tvOS sizes halved vs Microsoft Xbox minimums (>=15 main, >=12 minor).
-                var captionTitle = tvos ? 12d : 15d;
-                var captionTitleLine = tvos ? 15d : 18d;
-                var captionSubtitle = tvos ? 10d : 12d;
-                var captionSubtitleLine = tvos ? 13d : 15.5d;
-                var episodeTitle = tvos ? 10d : 15d;
-                var episodeTitleLine = tvos ? 12d : 18d;
-                var episodeMeta = tvos ? 8.5d : 12d;
-                var episodeMetaLine = tvos ? 11d : 15d;
-                var trailerTitle = tvos ? 10.5d : 15d;
-                var trailerSecondary = tvos ? 8.5d : 12d;
-                var calendarTitle = tvos ? 14d : 15.05d;
-                var calendarTitleLine = tvos ? 17d : 17.63d;
-                var calendarSubtitle = tvos ? 11d : 12.04d;
-                var calendarSubtitleLine = tvos ? 14d : 15.48d;
-                var settingsHeader = tvos ? 9.5d : 12.04d;
-                var monoEyebrow = tvos ? 7d : 12.04d;
-
-                OverrideDouble("SkylineCaptionTitleSize", captionTitle, typeof(TextBlock), TextBlock.FontSizeProperty,
-                    "SkylineMediaCardTitleStyle", "SkylineDetailPosterTitleStyle", "SkylineCatalogCardTitleStyle",
-                    "SkylineRequestCardTitleStyle", "SkylineRequestFocusedTitleStyle");
-                OverrideDouble("SkylineCaptionTitleLineHeight", captionTitleLine, typeof(TextBlock), TextBlock.LineHeightProperty,
-                    "SkylineMediaCardTitleStyle", "SkylineCatalogCardTitleStyle",
-                    "SkylineRequestCardTitleStyle", "SkylineRequestFocusedTitleStyle");
-                OverrideDouble("SkylineCaptionSubtitleSize", captionSubtitle, typeof(TextBlock), TextBlock.FontSizeProperty,
-                    "SkylineMediaCardSubtitleStyle", "SkylineMediaCardFallbackStyle", "SkylineDetailPosterSubtitleStyle",
-                    "SkylineCatalogCardSubtitleStyle", "SkylineRequestCardSubtitleStyle");
-                OverrideDouble("SkylineCaptionSubtitleLineHeight", captionSubtitleLine, typeof(TextBlock), TextBlock.LineHeightProperty,
-                    "SkylineMediaCardSubtitleStyle", "SkylineCatalogCardSubtitleStyle", "SkylineRequestCardSubtitleStyle");
-                OverrideDouble("SkylineDetailEpisodeTitleSize", episodeTitle, typeof(TextBlock), TextBlock.FontSizeProperty,
-                    "SkylineDetailEpisodeTitleStyle");
-                OverrideDouble("SkylineDetailEpisodeTitleLineHeight", episodeTitleLine, typeof(TextBlock), TextBlock.LineHeightProperty,
-                    "SkylineDetailEpisodeTitleStyle");
-                OverrideDouble("SkylineDetailEpisodeTitleLineHeight", episodeTitleLine, typeof(Border), FrameworkElement.HeightProperty,
-                    "SkylineDetailEpisodeSkeletonTitleStyle");
-                OverrideDouble("SkylineDetailEpisodeMetadataSize", episodeMeta, typeof(TextBlock), TextBlock.FontSizeProperty,
-                    "SkylineDetailEpisodeMetadataStyle");
-                OverrideDouble("SkylineDetailEpisodeMetadataLineHeight", episodeMetaLine, typeof(TextBlock), TextBlock.LineHeightProperty,
-                    "SkylineDetailEpisodeMetadataStyle");
-                OverrideDouble("SkylineDetailEpisodeMetadataLineHeight", episodeMetaLine, typeof(Border), FrameworkElement.HeightProperty,
-                    "SkylineDetailEpisodeSkeletonMetadataStyle");
-                OverrideDouble("SkylineDetailTrailerTitleSize", trailerTitle, typeof(TextBlock), TextBlock.FontSizeProperty,
-                    "SkylineDetailTrailerTitleStyle");
-                OverrideDouble("SkylineDetailTrailerSecondarySize", trailerSecondary, typeof(TextBlock), TextBlock.FontSizeProperty,
-                    "SkylineDetailTrailerSecondaryStyle");
-                OverrideDouble("SkylineCalendarTitleSize", calendarTitle, typeof(TextBlock), TextBlock.FontSizeProperty,
-                    "SkylineCalendarCardTitleStyle");
-                OverrideDouble("SkylineCalendarTitleLineHeight", calendarTitleLine, typeof(TextBlock), TextBlock.LineHeightProperty,
-                    "SkylineCalendarCardTitleStyle");
-                OverrideDouble("SkylineCalendarSubtitleSize", calendarSubtitle, typeof(TextBlock), TextBlock.FontSizeProperty,
-                    "SkylineCalendarCardSubtitleStyle", "SkylineCalendarFallbackStyle");
-                OverrideDouble("SkylineCalendarSubtitleLineHeight", calendarSubtitleLine, typeof(TextBlock), TextBlock.LineHeightProperty,
-                    "SkylineCalendarCardSubtitleStyle", "SkylineCalendarFallbackStyle");
-                OverrideDouble("SkylineSettingsGroupHeaderSize", settingsHeader, typeof(TextBlock), TextBlock.FontSizeProperty,
-                    "SkylineSettingsGroupHeaderStyle");
-                OverrideDouble("SkylineMonoEyebrowSize", monoEyebrow, typeof(TextBlock), TextBlock.FontSizeProperty,
-                    "SkylineMonoEyebrowStyle");
-            }
-
             resources.MergedDictionaries.Add(preview);
             _activeMargin = margin == "tvos" ? "tvos" : "48";
             _activeOffset = offset;
-            _activeText = text is "tvos" or "floor" ? text : "default";
-            Log.Info($"Debug layout preview applied: margin={_activeMargin} landing-offset={_activeOffset} text={_activeText}");
+            Log.Info($"Debug layout preview applied: margin={_activeMargin} landing-offset={_activeOffset}");
         }
         catch (Exception ex)
         {
@@ -235,8 +156,8 @@ internal static class DebugLayoutPreview
     }
 
     internal static string Describe() =>
-        $"layout active: margin={_activeMargin} landing-offset={_activeOffset} text={_activeText}\n" +
-        $"layout next launch: margin={SavedMargin} landing-offset={SavedOffset} text={SavedText}\n";
+        $"layout active: margin={_activeMargin} landing-offset={_activeOffset}\n" +
+        $"layout next launch: margin={SavedMargin} landing-offset={SavedOffset}\n";
 
     internal static bool TrySet(IReadOnlyDictionary<string, string> query)
     {
@@ -245,7 +166,6 @@ internal static class DebugLayoutPreview
         {
             values.Remove(MarginKey);
             values.Remove(LandingOffsetKey);
-            values.Remove(TextKey);
             return true;
         }
 
@@ -253,14 +173,12 @@ internal static class DebugLayoutPreview
         {
             "margin" => option.Value is not ("tvos" or "48"),
             "landing-offset" => option.Value is not ("0" or "28"),
-            "text" => option.Value is not ("tvos" or "floor" or "default"),
             _ => true,
         }))
             return false;
 
         if (query.TryGetValue("margin", out var margin)) values[MarginKey] = margin;
         if (query.TryGetValue("landing-offset", out var offset)) values[LandingOffsetKey] = offset;
-        if (query.TryGetValue("text", out var text)) values[TextKey] = text;
         return true;
     }
 }

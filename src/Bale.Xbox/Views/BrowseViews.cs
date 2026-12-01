@@ -121,52 +121,27 @@ public sealed partial class RowView : INotifyPropertyChanged
     }
 }
 
-/// <summary>Card family that chooses caption gap, alignment (D3), and vertical-grid headroom.</summary>
-public enum MediaCardKind
-{
-    /// <summary>Home / library landing poster rail: 11 epx caption gap, left-aligned (MediaCard.swift:663,700).</summary>
-    HomePoster,
-    /// <summary>Home / library landing landscape rail: 7 epx caption gap, left-aligned (EpisodeThumbCard.swift:62,87).</summary>
-    HomeLandscape,
-    /// <summary>Root grid (Library Browse, Watchlist/Favorites, Collections, Search, Person): 8 epx gap, centred (TVMediaCard.swift:67,271).</summary>
-    GridPoster,
-    /// <summary>Pushed catalog grid (History, Section catalog, Collection detail): 8 epx gap, left-aligned (CatalogGrid.swift:239).</summary>
-    PushedGridPoster,
-    /// <summary>Detail poster rail (Similar, Collections preview, Also in, box sets): 8 epx gap, centred (TVMediaCard.swift:67,271).</summary>
-    DetailPoster,
-}
-
 public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
 {
     private readonly Services.UiResourceOwner? _artworkOwner;
     /// <summary>The row's identity for this card (<see cref="BrowseFocus.CardKey"/>); the content id elsewhere.</summary>
     public string? FocusKey { get; init; }
     public override string Key => FocusKey ?? Card.ContentId;
-    public MediaCardKind Kind { get; private set; }
-
     public CardView(MediaCard card, string rowTitle, double width, double height, bool landscape)
-        : this(card, rowTitle, width, height, landscape ? MediaCardKind.HomeLandscape : MediaCardKind.HomePoster, null) { }
+        : this(card, rowTitle, width, height, landscape, null) { }
 
-    public CardView(MediaCard card, string rowTitle, double width, double height, MediaCardKind kind)
-        : this(card, rowTitle, width, height, kind, null) { }
-
-    internal CardView(MediaCard card, string rowTitle, double width, double height, MediaCardKind kind, Services.UiResourceOwner? owner)
+    internal CardView(MediaCard card, string rowTitle, double width, double height, bool landscape, Services.UiResourceOwner? owner)
     {
         _artworkOwner = owner;
 #if DEBUG_SERVER
         Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.Card);
         if (owner is not null) Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.DetailModel);
 #endif
-        Update(card, rowTitle, width, height, kind);
+        Update(card, rowTitle, width, height, landscape);
     }
 
     public void Update(MediaCard card, string rowTitle, double width, double height, bool landscape)
-        => Update(card, rowTitle, width, height, landscape ? MediaCardKind.HomeLandscape : MediaCardKind.HomePoster);
-
-    public void Update(MediaCard card, string rowTitle, double width, double height, MediaCardKind kind)
     {
-        var landscape = kind == MediaCardKind.HomeLandscape;
-        Kind = kind;
         // A quiet refresh re-signs unchanged art (ArtworkIdentity): keep the decoded bitmap, update only its URL.
         var sameImage = Services.ArtworkIdentity.SameSource(Card?.ImageUrl, card.ImageUrl);
 #if DEBUG_SERVER
@@ -183,18 +158,7 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
         RowTitle = rowTitle;
         Width = width;
         Height = height;
-        CaptionSpacing = kind switch
-        {
-            MediaCardKind.HomePoster => 11,
-            MediaCardKind.HomeLandscape => 7,
-            _ => 8,
-        };
-        CaptionAlignment = kind is MediaCardKind.GridPoster or MediaCardKind.DetailPoster
-            ? TextAlignment.Center
-            : TextAlignment.Left;
-        CardMargin = kind is MediaCardKind.GridPoster or MediaCardKind.PushedGridPoster
-            ? GridHeadroom
-            : new Thickness(0);
+        CaptionSpacing = landscape ? 7 : 11;
         ProgressPercent = (card.Progress ?? 0) * 100;
         ProgressVisibility = card.Progress is > 0 ? Visibility.Visible : Visibility.Collapsed;
         // TvCollectionCard.kt: a collection without a poster shows the VideoLibrary glyph, not its title.
@@ -236,7 +200,7 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>A personal-state write keeps the view/container, artwork and rail position intact.</summary>
-    public void UpdateCard(MediaCard card) => Update(card, RowTitle, Width, Height, Kind);
+    public void UpdateCard(MediaCard card) => Update(card, RowTitle, Width, Height, Height < Width);
 
     public MediaCard Card { get; private set; } = null!;
 
@@ -269,18 +233,14 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
     /// <summary>TvMediaCardActions: off where the official row passes its cards no actions (a title page's collections row).</summary>
     public bool HasCardMenu { get; init; } = true;
 
+    /// <summary>Catalog posters use the 1.10 focus lift from TvMediaCard / siloCardDefaults.</summary>
+
     /// <summary>Vertical grids need the same focus envelope inside each item when it scrolls into view.</summary>
     public Thickness GridHeadroom => new(0, Math.Max(Services.CardRailMetrics.GridTopInset,
         Services.CardRailMetrics.Headroom(Height)), 0, 0);
 
-    /// <summary>GridHeadroom on vertical grids, 0 on rails (where RailLayout provides the envelope).</summary>
-    public Thickness CardMargin { get; private set; }
-
-    /// <summary>Gap between the art and its caption: 11 Home posters, 7 Home landscape, 8 grids and Detail rails.</summary>
+    /// <summary>Gap between the art and its caption: 11 under posters, 7 under thumbs.</summary>
     public double CaptionSpacing { get; private set; }
-
-    /// <summary>D3: centred on grids and Detail poster rails, left-aligned on Home rails and pushed catalog pages.</summary>
-    public TextAlignment CaptionAlignment { get; private set; } = TextAlignment.Left;
 
     public double ProgressPercent { get; private set; }
 

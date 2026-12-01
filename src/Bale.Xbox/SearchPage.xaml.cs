@@ -562,7 +562,7 @@ public sealed partial class SearchPage : Page, IRestoresFocus
         foreach (var card in _state.Items.Skip(_cards.Count))
         {
             var height = card.Type is "audiobook" or "audiobooks" ? _posterWidth : _posterWidth * PosterAspect;
-            _cards.Add(new CardView(card, "Search", _posterWidth, height, MediaCardKind.GridPoster));
+            _cards.Add(new CardView(card, "Search", _posterWidth, height, landscape: false));
         }
 
         HookResults();
