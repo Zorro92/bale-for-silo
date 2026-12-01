@@ -373,6 +373,8 @@ public sealed partial class BrowsePage
             // Re-entry ablation "focus" (docs/ui-memory.md): this FocusContent restores no card, so focus stays where
             // Windows puts it; Down from the bar still enters the rows. The return refresh below runs as usual.
             _debugSkipCardFocus = DebugReentryOff("focus");
+            // Experiments "shell-cache" and "home-tree": rebuilt rails take back their offsets before focus returns.
+            DebugRestoreHomeOffsets();
 #endif
             // TvMainShell.kt restores the launch card before allowing resume refreshes. PageFrame
             // waits on these same FocusRetry moves while the incoming shell is still transparent.

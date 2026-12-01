@@ -30,6 +30,17 @@ internal sealed partial class DebugServer
         DebugNavigationHistory.Shared.Add("page", $"{page} mode={e.NavigationMode} {parameters}".TrimEnd());
     }
 
+    /// <summary>
+    /// A Back to the shell is prepared (return focus restored; the 500 ms fade-in starts now): how long it took from the
+    /// navigation's start, and whether the shell was the cached one or built anew ("shell-cache", docs/ui-memory.md).
+    /// </summary>
+    internal static void RecordShellReturn(bool fresh, long elapsedMs)
+    {
+        var shell = fresh ? "fresh" : "cached";
+        DebugNavigationHistory.Shared.Add("page", $"ShellPage return prepared ms={elapsedMs} shell={shell}");
+        Log.Info($"Shell: return prepared in {elapsedMs} ms ({shell} shell)");
+    }
+
     private static string NavigationFocus() => FocusManager.GetFocusedElement() is FrameworkElement element
         ? DebugNavigationHistory.Identity(element.GetType().Name) + "#" + DebugNavigationHistory.Identity(element.Name)
         : "none";

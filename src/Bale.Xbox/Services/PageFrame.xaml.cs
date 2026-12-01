@@ -33,6 +33,8 @@ public sealed partial class PageFrame : Frame
 #if DEBUG_SERVER
     // Re-entry ablation "fade" for the newest navigation (docs/ui-memory.md): cut to the returning shell once prepared.
     private bool _debugCut;
+    // When the newest navigation began, for the shell-return timing in navlog (docs/ui-memory.md, "Fresh shell and Home tree").
+    private long _debugNavigatingAt;
 #endif
 
     internal Task WhenTransitionSettledAsync() => _transitionFinished?.Task ?? Task.CompletedTask;
@@ -87,6 +89,9 @@ public sealed partial class PageFrame : Frame
         // Programmatic redirects (notably session expiry) must not be dropped by the input gate.
         // Finish the old fade before starting their replacement; stale preparation is canceled.
         FinishTransition();
+#if DEBUG_SERVER
+        _debugNavigatingAt = Environment.TickCount64;
+#endif
         if (!e.Cancel && _current?.Child is not null)
         {
             _blocksInput = true;
@@ -106,7 +111,13 @@ public sealed partial class PageFrame : Frame
 
 #if DEBUG_SERVER
         DebugServer.RecordNavigation(e);
-        DebugUiMemory.State.Track(e.Content, e.Content is DetailPage ? DebugUiObjectKind.DetailPage : DebugUiObjectKind.Page);
+        DebugUiMemory.State.Track(e.Content, e.Content switch
+        {
+            DetailPage => DebugUiObjectKind.DetailPage,
+            ShellPage => DebugUiObjectKind.ShellPage,
+            BrowsePage => DebugUiObjectKind.BrowsePage,
+            _ => DebugUiObjectKind.Page,
+        });
 #endif
         UiResidency.NavigationChanged(this, e.Content);
         ApplyTemplate();
@@ -154,6 +165,9 @@ public sealed partial class PageFrame : Frame
             await FocusRetry.WhenSettledAsync(page, cancellation);
             cancellation.ThrowIfCancellationRequested();
 #if DEBUG_SERVER
+            // Back until the returning shell is ready to fade in, cached or built anew ("shell-cache", docs/ui-memory.md).
+            if (generation == _generation && restoreFocus && page is ShellPage shell)
+                DebugServer.RecordShellReturn(fresh: !shell.DebugIsReentry, Environment.TickCount64 - _debugNavigatingAt);
             if (generation == _generation && _debugCut)
             {
                 FinishTransition();

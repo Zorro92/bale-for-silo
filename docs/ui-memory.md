@@ -330,24 +330,29 @@ happens, so set them right after launch, before the Back being measured.
 | `focus` | No return focus restore, and the return refresh doesn't re-focus either; Down from the top bar still works | Focus not restored |
 | `rail` | Return focus restore without re-pinning the card's rail or the page (offsets stay) | None |
 | `residency` | No visible-art restore scans under the returning shell (they run only after a background/playback release) | Art may stay empty |
+| `shell-cache` | No cached shell: a shell leaving the root Frame drops out of its page cache, and Back builds a fresh ShellPage and Home from the rows it handed over (no read). See "Fresh shell and Home tree" | Search's query, sub-pages and other tabs' rows are not kept |
+| `home-tree` | The cached shell stays, but Home drops its rails and cards (and their art) while the shell is covered and rebuilds them from its rows on return. Same section | Art decodes again |
 
 Library and For You Browse pages are never ablated; `shadows`, `fade`, `overlap` and `residency` act on the returning
-shell whatever its tab, `art-reuse` on every page at once.
+shell whatever its tab, `art-reuse` on every page at once. `shell-cache` and `home-tree` are read when the shell is left,
+not when it returns; the other switches never act on a fresh shell.
 
 ### `mem` lines for the bisect
 
 ```text
-UI lifetime: … ; cards=A/C rows=A/C bitmaps=A/C (alive/created)
+UI lifetime: … ; cards=A/C rows=A/C bitmaps=A/C shells=A/C browse=A/C (alive/created)
 UI activity: shell-return=… home-read=… home-apply=… row-update=… card-update=… card-notify=… card-art-new=…
   card-art-resigned=… watch-start=… watch-stop=… bitmap-fill=… bitmap-release=… backdrop-show=… backdrop-resigned=…
   surface-created=… surface-disposed=… art-graph-created=… art-graph-disposed=… wash-created=… wash-disposed=…
-  tint-sample=… shadow-created=… shadow-disposed=… residency-scan=… rail-attach=…
-Reentry: read=on apply=on … residency=on
+  tint-sample=… shadow-created=… shadow-disposed=… residency-scan=… rail-attach=… shell-uncached=… shell-restored=…
+  shell-retired=… home-seeded=… home-tree-detached=… home-tree-rebuilt=…
+Reentry: read=on apply=on … residency=on shell-cache=on home-tree=on
 ```
 
 (`UI activity` is one line.) `cards`, `rows` and `bitmaps` are weak counts, alive now / created since launch, of
-`CardView` models (every page, Detail included), Browse `RowView` models and `Artwork.Load` BitmapImages. Activity
-counters are totals since launch; compare two readings:
+`CardView` models (every page, Detail included), Browse `RowView` models and `Artwork.Load` BitmapImages; `shells` and
+`browse` of ShellPage and BrowsePage instances (by identity; they count in `live pages` too). Activity counters are
+totals since launch; compare two readings:
 
 - `shell-return`: cached shell returns. `home-read` / `home-apply`: Home reads started / applied to the rails.
 - `row-update`, `card-update`: updates of existing row and card models (not their creation). `card-notify`: card
@@ -363,6 +368,8 @@ counters are totals since launch; compare two readings:
 - `residency-scan`: visible-art restore scans. `rail-attach`: Browse row rails attached, one per row ListView;
   growth on a return means the row containers were rebuilt.
 - `watch-start` / `watch-stop`: Home events socket subscriptions.
+- `shell-uncached` / `shell-restored` / `shell-retired` / `home-seeded`, `home-tree-detached` / `home-tree-rebuilt`: the
+  two experiments below. `shell-return` counts cached returns only.
 
 ### Console bisect plan (parent)
 
@@ -527,3 +534,109 @@ Run A: fresh Home 296 MiB → one Detail round trip → 455 MiB, then `mem press
 After `mem pressure release`: 453 MiB, level Low. The Home return cost is not a cache the platform gives back
 under pressure; it stays until the process ends. Run B (no return) wasn't needed: nothing moved in run A.
 Next: the non-cached shell experiment.
+
+## Fresh shell and Home tree (debug build, 2026-11-30)
+
+Everything Bale owns is freed after a Home return (bisect above), playback's UI release doesn't give the cost back, and
+neither does memory pressure. What is left is the hypothesis that XAML putting the cached shell's large tree back into the
+root Frame is what keeps the ~160 MiB. Two `reentry` switches test it (DEBUG_SERVER builds only, memory only, both `on`
+after a restart, read when the shell is **left**: set them before the round trip):
+
+- `scripts/bale-debug.sh reentry shell-cache=off`: no cached shell. Back builds a new ShellPage and Home page.
+- `scripts/bale-debug.sh reentry home-tree=off`: the cached shell stays; only Home's rails and cards are dropped while
+  it is covered and built again on return.
+
+With both `on`, debug builds behave as before and release builds contain none of it (`DebugShellCacheTests` checks the
+release view of the touched pages).
+
+### `shell-cache=off`
+
+- **Leaving** (`ShellPage.OnNavigatedFrom`, any page pushed over the shell: Detail, Settings, the player, a person or
+  catalog page, Change Account…): the shell sets its `NavigationCacheMode` to Disabled. While a page still has its Frame
+  that removes its cache entry at once (microsoft-ui-xaml `Page_Partial.cpp` → `Frame::RemovePageFromCache` →
+  `NavigationCache::UncachePageContent`), so Back creates a new ShellPage; the new one is `Required` from its XAML and is
+  cached as usual until it is left in turn. The dropped shell leaves a data-only hand-over (`DebugShellHandoffs`): its
+  root tabs, the selected one, the Search / Settings / profile-menu return flags, the library-collections probe result
+  and, if Home was showing, Home's rows as read and where its rails stood (remembered card, each row's remembered card,
+  each rail's horizontal offset, the page's vertical offset, the marquee's card). Sign-out, Switch Profile and a shell
+  left before its tab bar was built leave none; the next shell then starts as a first entry does (Home read again).
+- **Back**: the new shell takes the hand-over (only a Back to a new ShellPage, for the same session and profile, once;
+  any other shell navigation drops it). It builds its tabs from it (no library-tabs read), opens the same root (Home on
+  the way back from Settings, as the cached shell does), and its Home builds its rails from the handed-over rows (no Home
+  read). Return focus then runs the usual `IRestoresFocus` path: the other rails' offsets and the page's vertical offset
+  are put back without animation, then the remembered card is focused and pinned as on a cached return. The return
+  refresh (one quiet read once focus is back) and the events socket run as on a cached return.
+- **The dropped shell** retires once its fade has unloaded it: Home's card bitmaps released (`UriSource=null`), its rails'
+  ItemsSource cleared and models dropped, `UiResidency.RetirePage` over the whole shell (backdrop, tint, shadows, reload
+  recipes), tab bar cleared. After `mem gc` it must be gone: `shells=1/N` (alive 1).
+- **If the Frame kept it anyway** (the uncache did not take): Back hands back the retired shell, which logs `Shell: the
+  Frame kept the dropped shell (its cache entry was not removed); rebuilding it`, makes itself cached again and rebuilds
+  its tabs and Home from the hand-over. `shells` created stays 1 and `shell-return` counts it. Such a run measured
+  nothing about a fresh shell: report it instead of its memory.
+- **Not kept** by a fresh shell: Search comes back empty (no query); a library tab comes back on its Recommended page,
+  For You on Recommendations (not a section or saved list opened from its dropdown), and both, like Calendar, read their
+  rows again and focus their first card; a Requests page pushed inside the shell; personal-list sort/filter picks; an
+  open dropdown. The profile header's subtitle is read again (one small request). Home's art decodes again from the disk
+  cache, as on a first Home.
+
+### `home-tree=off`
+
+- **Leaving**: when Home's page unloads with its shell (after the fade), it records where its rails stood, releases the
+  cards' bitmaps, clears the rails' ItemsSource and drops the row and card models. The marquee (text, logo), the tint
+  colour and the rows' data stay. A late Unloaded of a page already back in the tree changes nothing.
+- **Back**: at the start of the next Loaded, before the marquee art is created, Home builds the rows and cards again from
+  the rows it holds (no read), reattaches them and puts back the remembered cards; offsets and focus follow as above.
+- A tab switch or a Requests page pushed inside the shell also drops a Home page this way (it is discarded anyway).
+
+### Counters, logs and timing
+
+- `mem` → `UI lifetime: … shells=A/C browse=A/C (alive/created)`. A fresh launch at Home reads `shells=1/1 browse=1/1`.
+- `mem` → `UI activity`: `shell-uncached` (shells dropped from the cache), `shell-restored` (fresh shells that took a
+  hand-over), `shell-retired` (dropped shells that released their tree), `home-seeded` (fresh Homes built from handed-over
+  rows), `home-tree-detached` / `home-tree-rebuilt`. Every rebuild also adds one `rail-attach` per row and one
+  `bitmap-fill` per card.
+- Log lines: `Shell: dropped from the page cache (shell-cache=off) handoff=kept|none`, `Shell: dropped shell retired
+  rail-images=N images=… surfaces=… shadows=… samples=…`, `Shell: fresh shell restored tab=N home-rows=kept|none`,
+  `Home: seeded N rows from the dropped shell (no read)`, `Home: rebuilt rails offsets restored=N/M`, `Home: tree detached
+  (home-tree=off) rows=N images=M`, `Home: tree rebuilt rows=N (home-tree=off)`.
+- `navlog`: every Back to the shell (switches on too) adds `page ShellPage return prepared ms=N shell=fresh|cached`: from
+  the start of the Back until return focus has settled; the shell then fades in over 500 ms. The log has the same line
+  (`Shell: return prepared in N ms (fresh shell)`).
+
+### Console procedure (parent)
+
+Same conditions as the bisect: a fresh launch for each run, Bale Test profile, the same Home, the same Detail title, no
+playback, every reading 20 s after the last input. Run 0 is the bisect's baseline (0.2.844, all on: Home 294 → Back +2 s
+484 → +20 s 468 → `mem gc` 464 MiB); repeat it on this build if anything else changed. Run A: `shell-cache=off`. Run B:
+`home-tree=off`.
+
+1. Fresh launch to Home, wait, `mem` (H0): `shells=1/1 browse=1/1`, `Reentry: … shell-cache=on home-tree=on`.
+2. `scripts/bale-debug.sh reentry shell-cache=off` (A) or `reentry home-tree=off` (B).
+3. With real input, leave Home in a state worth restoring: e.g. `press down right right right` (the second row scrolled
+   to its fourth card), then `press down right right` (the third row, its third card focused). Record `focus` and a
+   screenshot.
+4. `open <id>`, wait, `mem` (D). A: `shell-uncached=1`, then `shell-retired=1` once the fade is over. B:
+   `home-tree-detached=1`.
+5. Real Back (`press b`). `mem` at once (+2 s: peak, handles), `navlog 10` for the `return prepared` line, `focus` and a
+   screenshot: the same tab, the same card focused, the second row still scrolled, the marquee on that card.
+6. `mem` after 20 s (H1), then `mem gc` (H1gc). A: `shell-restored=1 home-seeded=1`, and after `gc` `shells=1/2
+   browse=1/2`. B: `home-tree-rebuilt=1`, `rail-attach` up by the row count, cards created doubled with alive back to
+   one Home's worth after `gc`.
+7. Trips 2–5: steps 4–6 again (the bisect saw ~10 MiB per later trip). A: shells created grows by one per trip, alive
+   stays 1.
+8. Once through Settings instead of Detail (avatar → Settings → Back): Home comes back as after Settings on the cached
+   shell, with its rows and focus.
+
+Reading the result:
+
+- **A: H1 near H0** (plus little): putting the cached shell back is the cost. The fix to build is a shell (or Home)
+  rebuilt from data on return, as Detail already is, instead of a cached tree; A's return time says what that costs.
+- **B near A**: Home's rails and cards are what costs; dropping them while the shell is covered keeps the shell cached
+  and is the smaller fix.
+- **A drops, B doesn't**: the cost is elsewhere in the shell's tree (top bar, panels, marquee) or the page itself.
+- **Neither drops**: not the cached tree. Any Home tree built after a Detail costs it (platform or XAML caches filled on
+  first use); trips 2–5 tell whether it grows.
+- **A: `shells` alive 2 after `mem gc`**: something still holds the dropped shell, and A's memory includes it; find what
+  before reading the numbers.
+
+No console result yet; record runs here.

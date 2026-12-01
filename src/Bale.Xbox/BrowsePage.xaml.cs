@@ -111,6 +111,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus
     {
 #if DEBUG_SERVER
         DebugNoteLoaded();
+        // Re-entry experiment "home-tree" (docs/ui-memory.md): rails dropped while the shell was covered are rebuilt first.
+        DebugReattachHomeTree();
 #endif
         _isLoaded = true;
         QueueSavedListFallback();
@@ -158,6 +160,10 @@ public sealed partial class BrowsePage : Page, IRestoresFocus
         _art = null;
         _wash?.Dispose();
         _wash = null;
+#if DEBUG_SERVER
+        // Re-entry experiment "home-tree" (docs/ui-memory.md): with it off, Home's rails go until the shell comes back.
+        DebugDetachHomeTree();
+#endif
     }
 
     public static string LibraryParameter(string libraryId, string libraryName) => $"library:{libraryId}:{libraryName}";
@@ -185,6 +191,10 @@ public sealed partial class BrowsePage : Page, IRestoresFocus
         }
 
         VisualStateManager.GoToState(this, _forYou ? "ForYou" : _libraryId is null ? "Home" : "Library", false);
+#if DEBUG_SERVER
+        // Re-entry experiment "shell-cache" (docs/ui-memory.md): a fresh shell's Home starts from the dropped Home's rows.
+        if (DebugSeedHome()) return;
+#endif
         await LoadAsync();
     }
 

@@ -3,12 +3,14 @@ namespace Bale.Xbox.Services;
 
 /// <summary>
 /// Home re-entry memory ablations (docs/ui-memory.md, "Home re-entry bisect"): each switch turns off or alters one piece
-/// of work the cached shell does when it comes back (Back from Detail, Settings, the player…). Memory only: every switch
-/// is on (release behaviour) after a restart, and nothing is saved to settings or the art cache.
+/// of work the cached shell does when it comes back (Back from Detail, Settings, the player…). Two more replace the cached
+/// tree instead (same doc, "Fresh shell and Home tree"): "shell-cache" off builds a new shell on every return, "home-tree"
+/// off drops Home's rails while the shell is covered. Memory only: every switch is on (release behaviour) after a
+/// restart, and nothing is saved to settings or the art cache.
 /// </summary>
 internal sealed class DebugReentrySwitches
 {
-    internal const string Names = "read|apply|notify|art-reuse|watch|marquee|backdrop|tint|shadows|fade|overlap|focus|rail|residency";
+    internal const string Names = "read|apply|notify|art-reuse|watch|marquee|backdrop|tint|shadows|fade|overlap|focus|rail|residency|shell-cache|home-tree";
     private static readonly string[] Keys = Names.Split('|');
     private int _disabled;
 

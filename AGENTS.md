@@ -234,7 +234,8 @@ Most focus bugs so far were the same few, re-solved page by page. Don't hand-rol
 - **Compare artwork by `ArtworkIdentity`, never by its signed URL:** Silo re-signs unchanged art (on every read for some
   keys), so a refresh must keep a card's bitmap, the backdrop and the tint when only the query changed. Debug
   `bale-debug.sh reentry name=off` switches off single pieces of a Home return for memory bisects (docs/ui-memory.md,
-  "Home re-entry bisect").
+  "Home re-entry bisect"); `shell-cache=off` / `home-tree=off` build a fresh shell or fresh Home rails on return instead of
+  the cached ones (same doc, "Fresh shell and Home tree").
 
 ## Platform docs (check before guessing)
 

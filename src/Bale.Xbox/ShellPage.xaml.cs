@@ -184,6 +184,10 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
         // the rating-source probe first, so the Sort panels' Rotten Tomatoes gate isn't held back.
         _ = RefreshRatingSourcesAsync();
         _ = RefreshRequestsCapabilityAsync();
+#if DEBUG_SERVER
+        // Re-entry experiment "shell-cache" (docs/ui-memory.md): Back built this shell anew; it opens where the dropped one was.
+        if (DebugRestoreFreshShell(e.NavigationMode)) return;
+#endif
 
         // Back from a detail page: the cached shell keeps its tabs and content; just restore focus.
         if (e.NavigationMode == NavigationMode.Back && _tabs.Count > 0)
@@ -206,17 +210,7 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
         }
 
         _settingsReturnHome = false;
-        var name = Session.ProfileName ?? Session.Client?.Account?.Username ?? "?";
-        AvatarInitial.Text = PanelInitial.Text = name.Substring(0, 1).ToUpperInvariant();
-        PanelProfileName.Text = name;
-        PanelServer.Text = Session.Client?.Server.Host.ToUpperInvariant() ?? string.Empty;
-        _ = LoadProfileSubtitleAsync();
-        if (Session.ProfileAvatar is { } avatar)
-        {
-            AvatarPicture.Fill = new ImageBrush { ImageSource = ProfileView.AvatarImage(avatar, 28), Stretch = Stretch.UniformToFill };
-            PanelPicture.Fill = new ImageBrush { ImageSource = ProfileView.AvatarImage(avatar, 32), Stretch = Stretch.UniformToFill };
-            AvatarPicture.Visibility = PanelPicture.Visibility = Visibility.Visible;
-        }
+        ShowProfileHeader();
 
         _rootTabs.Clear();
         _rootTabs.Add(new TabView("Home", null));
@@ -258,6 +252,22 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
         Tabs.UpdateLayout();
         // A cached shell coming back from Settings may lay the new bar out only after this; RestoreFocus checks it again.
         _tabsRefiltered = true;
+    }
+
+    /// <summary>The avatar and the profile dropdown's header for the acting profile; the subtitle loads after.</summary>
+    private void ShowProfileHeader()
+    {
+        var name = Session.ProfileName ?? Session.Client?.Account?.Username ?? "?";
+        AvatarInitial.Text = PanelInitial.Text = name.Substring(0, 1).ToUpperInvariant();
+        PanelProfileName.Text = name;
+        PanelServer.Text = Session.Client?.Server.Host.ToUpperInvariant() ?? string.Empty;
+        _ = LoadProfileSubtitleAsync();
+        if (Session.ProfileAvatar is { } avatar)
+        {
+            AvatarPicture.Fill = new ImageBrush { ImageSource = ProfileView.AvatarImage(avatar, 28), Stretch = Stretch.UniformToFill };
+            PanelPicture.Fill = new ImageBrush { ImageSource = ProfileView.AvatarImage(avatar, 32), Stretch = Stretch.UniformToFill };
+            AvatarPicture.Visibility = PanelPicture.Visibility = Visibility.Visible;
+        }
     }
 
     private async Task LoadProfileSubtitleAsync()
@@ -318,6 +328,10 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
         {
             Current = null;
         }
+#if DEBUG_SERVER
+        // Re-entry experiment "shell-cache" (docs/ui-memory.md): with it off, this shell drops out of the Frame's page cache.
+        DebugLeave(e);
+#endif
     }
 
 #if DEBUG_SERVER
