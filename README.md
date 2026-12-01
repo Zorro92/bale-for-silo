@@ -66,8 +66,8 @@ Don't edit the generated files by hand.
 
    Add `XBOX_USER` and `XBOX_PASS` if Device Portal asks for a login.
 4. See what's on the TV without getting up: `XBOX_HOST=<your Xbox IP> ./scripts/xbox-screenshot.sh`
-   If a launch fails with HTTP 400, `deploy-xbox.sh` says why: a signed-out console user, or a system update installing
-   (wait for it with `XBOX_HOST=<your Xbox IP> ./scripts/xbox-wait-update.sh`).
+   If a launch fails with HTTP 400, `deploy-xbox.sh` says why: a signed-out console user (`scripts/xbox-signin.sh`), or
+   an app that died at start (look for a crash dump with `scripts/bale-debug.sh alive`).
 5. Read Bale's log from the console: `XBOX_HOST=<your Xbox IP> ./scripts/xbox-logs.sh`
 6. Drive and inspect the running app from Linux (debug-server builds only, which CI's push builds are): `./scripts/bale-debug.sh log`, `press down a`, `type dune`, `focus`, `tree`. See `Services/DebugServer.cs`. A local build gets the debug server only with `-p:BaleDebugServer=true`; the default build is the one to ship (see `docs/store-readiness.md`).
 

@@ -165,14 +165,11 @@ LAUNCH_CODE="$("${CURL[@]}" -o "$LAUNCH_BODY" -w '%{http_code}' --data '' -H "X-
 if [[ "$LAUNCH_CODE" != 200 ]]; then
   ERROR_CODE="$(jq -r '.ErrorCode // empty' "$LAUNCH_BODY" 2>/dev/null || true)"
   echo "Installed Bale $INSTALLED_VERSION, but the launch failed: HTTP $LAUNCH_CODE${ERROR_CODE:+ (ErrorCode $ERROR_CODE)}." >&2
-  if XBOX_HOST="$XBOX_HOST" "$(dirname "$0")/xbox-wait-update.sh" --check >/dev/null 2>&1; then
-    case "$ERROR_CODE" in
-      -2147219190) echo "0x8004090a: the console user is signed out; sign in on the console, then launch again." >&2 ;;
-      *) echo "No system update is running; launch Bale from the console or run this again." >&2 ;;
-    esac
-  else
-    echo "The Xbox is installing a system update (or restarting): wait with scripts/xbox-wait-update.sh, then launch." >&2
-  fi
+  case "$ERROR_CODE" in
+    -2147219190) echo "0x8004090a: the console user is signed out; run scripts/xbox-signin.sh (or sign in on the console), then launch again." >&2 ;;
+    -2147219196) echo "0x80040904: the app started and died at once. Look for a new crash dump (scripts/bale-debug.sh alive; enable dumps for this package, see AGENTS.md) before blaming the console." >&2 ;;
+    *) echo "Check scripts/bale-debug.sh alive for a crash dump; if the console is mid-restart, try again in a minute." >&2 ;;
+  esac
   exit 1
 fi
 echo "Launched Bale $INSTALLED_VERSION."
