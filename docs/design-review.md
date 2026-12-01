@@ -47,6 +47,26 @@ Console check (0.2.853, 2026-12-01, screenshots with the 5 % overlay): Search sh
 
 The maintainer recommends the tvOS app as the UI reference (2026-11-30). A first, unverified comparison is in [tvos-ui-comparison.md](tvos-ui-comparison.md); the repo's App Store screenshots (silo-apple `project-images/app-store/apple-tv/`, 2026-11-25) show Home, both Detail pages and Who's Watching and look close to Bale. Screenshots of the top-bar menus, the player, its playback menu, Next Up and the A–Z rail are to be asked of the maintainer.
 
+## Apple TV screenshots (2026-12-01)
+
+Six real 1920×1080 screenshots from an Apple TV (kept outside the repo: they show a personal library): series
+Detail with an episode focused, a Movies library grid, the Next Up page, the player Info panel, the player
+controls, and Home with the For You menu open. Measured (px at 1080p; epx = px / 2):
+
+- Side edges differ per screen: Home rows 80 px (40 epx); Detail 100 px (50); player controls 160 px (80);
+  Next Up page 180 px (90); the library grid and its Sort / Filter / Shuffle toolbar start at 16 px (8 epx), and
+  the A–Z rail touches the right edge. tvOS has no single margin, and its grid ignores the TV safe area.
+- Home's "Continue Watching" header sits at 604–635 px; Bale's at about 630–655 px. tvOS rows are not lower than
+  Bale's, so the 28 epx landing offset read from the code doesn't show as rows sitting lower on screen.
+- Series Detail: the focused episode's air date ends at 1044 px, below the 1026 px title-safe line (Bale now keeps
+  it above, design-review #4).
+- Confirmed from the screenshots: unfocused card captions dimmed and the focused one bright; Home metadata with
+  "40m left"; the For You menu opens with no page darkening, a spaced uppercase "FOR YOU" header and icons, in the
+  order Watchlist, Favorites, Recommendations; a rating (star) button on Detail; the player's right-hand buttons
+  are Next Up, Playback Menu and Close, with coloured intro and credits bands on the progress bar; the Next Up page
+  shows the video shrunk at the left, Play Next Up with a countdown, Keep Watching, Exit Playback, "Auto-play is
+  On" and an On Deck row; the player's Info panel has Info / Stats / Video / Audio / Subtitles tabs.
+
 ## UI structure (modular layout)
 
 [ui-structure-audit.md](ui-structure-audit.md) (2026-12-01, judged against tvOS) inventories every rail, grid, header, page frame and dialog, proposes shared components and tvOS layout tokens in 7 stages, and lists owner decisions 1–12. The row-by-row check of the Gemini comparison is [tvos-ui-comparison-verified.md](tvos-ui-comparison-verified.md).
