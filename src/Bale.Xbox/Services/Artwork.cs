@@ -76,7 +76,7 @@ internal static class Artwork
 
     // Also include package/XAML brushes (avatars, backgrounds) without reading XAML resources
     // from code, which is unsafe under Native AOT. Stream artwork was registered by Load.
-    internal static IUiResource? Track(BitmapImage image, FrameworkElement? host)
+    internal static IUiResource? Track(BitmapImage image, FrameworkElement? host = null)
     {
         if (!Images.TryGetValue(image, out var resource))
         {
