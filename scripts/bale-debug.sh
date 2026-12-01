@@ -230,7 +230,7 @@ bale_process_state() {
 bale_latest_dump() {
   command curl -fsSk --max-time 6 "${PORTAL_AUTH[@]}" "$PORTAL/api/debug/dump/usermode/dumps" 2>/dev/null \
     | jq -r '[.CrashDumps[]? | select((.PackageFullName // "" | startswith("Bale.")) or (.FileName // "" | test("^Bale"; "i")))]
-             | sort_by(.FileDateAsNumber // 0) | last | select(. != null) | "\(.FileDate // "?") \(.FileName // "?")"' 2>/dev/null || true
+             | sort_by(.FileDateAsNumber // ((.FileDate // "") | try (strptime("%m/%d/%Y %I:%M:%S %p") | mktime) catch 0)) | last | select(. != null) | "\(.FileDate // "?") \(.FileName // "?")"' 2>/dev/null || true
 }
 # Explain a failed debug-port request: crashed/closed, hung or unreachable.
 diagnose_debug_port() {
@@ -270,7 +270,9 @@ curl() {
   body="$(mktemp "$command_tmp/body.XXXXXX")"
   code="$(mktemp "$command_tmp/code.XXXXXX")"
   # Preserve failed response bodies too. The last output/write-out options belong to this wrapper.
-  local curl_args=() argument
+  # The debug port is on the LAN: a closed app must fail in seconds, not after the OS's ~2 minute
+  # TCP connect timeout (2026-12-01: a crashed Bale stalled a test run for minutes per command).
+  local curl_args=(--connect-timeout 3) argument
   for argument in "$@"; do
     if [[ "$argument" == -fsS ]]; then curl_args+=(--fail-with-body -sS); else curl_args+=("$argument"); fi
   done
