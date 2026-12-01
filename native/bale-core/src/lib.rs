@@ -7,6 +7,8 @@
 //! Nothing here logs. Error messages never carry argument values: they could hold URLs, tokens or
 //! media titles.
 
+mod counting_allocator;
+
 pub mod abi;
 pub mod abi_buffering;
 pub mod abi_home_events;

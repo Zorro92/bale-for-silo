@@ -27,6 +27,10 @@ internal static class UiResidency
     private static bool _queued;
     private static bool _hasReleased;
     private static string _description = "foreground releases=0 resumes=0";
+#if DEBUG_SERVER
+    private static long _artworkBytes = -1;
+    internal static ulong? EstimatedArtworkBytes => Volatile.Read(ref _artworkBytes) is var bytes && bytes >= 0 ? (ulong)bytes : null;
+#endif
 
     internal static bool IsSuppressed => State.IsSuppressed;
     internal static int Generation => State.Generation;
@@ -285,9 +289,18 @@ internal static class UiResidency
         catch (ArgumentException) { return false; } // A just-retired fade slot is no longer rooted.
     }
 
-    private static void UpdateDescription() => Volatile.Write(ref _description,
-        $"{(State.IsBackground ? "background" : State.IsPlayback ? "playback" : "foreground")} releases={State.Releases} resumes={State.Resumes} "
-        + $"resident {State.Resident}; released {State.LastReleased}; restored {State.Restored}");
+    private static void UpdateDescription()
+    {
+        Volatile.Write(ref _description,
+            $"{(State.IsBackground ? "background" : State.IsPlayback ? "playback" : "foreground")} releases={State.Releases} resumes={State.Resumes} "
+            + $"resident {State.Resident}; released {State.LastReleased}; restored {State.Restored}");
+#if DEBUG_SERVER
+        // Pixel/surface sizes are UI-thread properties. Publish alongside residency at foreground layouts and release;
+        // mem reads this cached snapshot without dispatching into a suspended UI or retaining any artwork.
+        try { Volatile.Write(ref _artworkBytes, State.EstimatedArtworkBytes); }
+        catch (Exception) { Volatile.Write(ref _artworkBytes, -1); }
+#endif
+    }
 
     // Debug server is on a worker: never touch XAML or iterate the UI registry from that thread.
     internal static string Describe() => Volatile.Read(ref _description);

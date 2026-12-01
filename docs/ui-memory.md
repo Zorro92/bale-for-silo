@@ -803,3 +803,53 @@ repeat Home → Detail → Back three times, then play and read `mem` after 25 s
 Back too. Default increments `home-tree-detached` / `home-tree-rebuilt`; playback counters still describe takeover.
 Linux tests verify switch defaults/reset, release-path wiring and existing data-only focus/offset restoration;
 Windows CI compiles/packages it. This commit has no new console measurement.
+
+
+## Memory split (DEBUG_SERVER, 2026-12-01)
+
+`scripts/bale-debug.sh mem` adds one attributed-memory line; the detailed ledger/residency lines stay:
+
+```text
+Memory split: total 508 MiB = video 210 + Rust 12 counted (core 3, gpu 9, rav1g n/a) + .NET 25 + artwork ~40 + other 221 (UI framework, system, uncounted)
+```
+
+Numbers here are illustrative, not console measurements. Components:
+
+- **total:** the same `MemoryManager.AppMemoryUsage` sample as the App memory line, in the Xbox's shared CPU/GPU pool.
+- **video:** exactly the GPU ledger's counted total, using the same snapshot printed below the split. This includes
+  tracked video/subtitle textures, buffers, engine targets, decoder resources and the estimated player swap chain;
+  it is not all GPU/driver memory. An unavailable/old native ledger is `n/a`, never zero.
+- **Rust:** live requested allocation bytes in each DLL's Rust global allocator, including Rust dependencies.
+  `bale_core` and `bale_gpu` each wrap `std::alloc::System` with relaxed atomic add/subtract operations in every build.
+  Successful alloc/alloc_zeroed add layout size, dealloc subtracts it, and successful realloc adjusts the size delta;
+  failed calls do not change the total. No allocation/lock/logging on the counting path. This is not system heap
+  committed memory: allocator metadata, fragmentation, retained pages and C/C++/COM allocations stay in other.
+  GPU resources are ledger bytes, not Rust heap bytes, so they are not counted twice.
+- **rav1g:** `n/a`. The pinned `v0.9.0-alpha.2` header has memory requirements/configuration APIs, not a live Rust
+  heap byte read-out. That DLL/repo is unchanged. It would need a thread-safe, allocation-free `uint64_t` read-out
+  of live global-allocator requested bytes (same alloc/free/realloc semantics, excluding GPU resource sizes).
+  Until available, its Rust heap stays in other. `Rust … counted` means the sum of available heaps; a missing heap
+  is spelled `n/a`. If all are unavailable, Rust itself is `n/a`.
+- **.NET:** `GC.GetGCMemoryInfo().TotalCommittedBytes`, the same committed value as the existing managed line.
+- **artwork ~:** an **approximation** from Bale's weak UI residency registrations, counted once per resource.
+  A resident BitmapImage with decoded pixels contributes `PixelWidth × PixelHeight × 4`; an empty, released or
+  not-yet-decoded bitmap contributes zero. MaskedArt adds `LoadedImageSurface.DecodedPhysicalSize` at four bytes
+  per pixel for its mask, pending, current and retiring images. Sizes are physical pixels (including raster scale).
+  This excludes the disk/encoded cache, tint samples, shadows, extra platform copies, texture alignment and
+  unregistered framework art. Shared framework image backing may also differ from per-bitmap estimates.
+  The UI thread refreshes the size snapshot alongside residency on layout/release/restore; `mem` reads it without
+  dispatching into a suspended UI, and without holding any bitmap/page alive. Before a snapshot or on a failed
+  size read it is `n/a`. Like the existing residency snapshot it can lag the most recent decode/collection until
+  the next UI update.
+- **other:** total minus available counted parts. It includes UI framework/compositor/system/driver memory,
+  native C/C++ decoder heaps, all missing counters and estimator error. It does not isolate a framework's heap.
+
+Values round to 0.1 MiB (trailing zero omitted); Rust and other are calculated from the displayed components so
+that the line adds up, within that display precision. Samples are independent, not an atomic process snapshot.
+If estimates temporarily exceed total the residual stays negative rather than wrapping/clamping it away.
+
+The read-outs `bale_core_debug_heap_bytes` / `bale_gpu_debug_heap_bytes` are Cargo `debug-probes` exports only,
+called exclusively by DEBUG_SERVER C#. CI's required/absent export lists, the source gate tests and the package
+marker checker cover both. Production has the cheap counters but no read-out or memory-split code; no production
+build was dispatched for this change. Tests cover allocator success/failure/realloc/alignment/concurrency, split
+arithmetic/precision/missing counters, weak artwork ownership and release/restore, plus Windows source wiring.

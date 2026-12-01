@@ -59,6 +59,7 @@
 #   scripts/bale-debug.sh asstest [ms out.png]   libass in bale_gpu.dll: version, DirectWrite font lookups/fallback, render timings; with ms, saves the probe script frame as PNG
 #   scripts/bale-debug.sh rust                   Rust loader + GPU film grain: hardware/self-tests, 1080p correctness, 1080p/4K GPU and CPU timings (120 s timeout)
 #   scripts/bale-debug.sh mem [gc|peaks-reset]   GC/app/Xbox memory (App memory level, held pressure, memory events) + GPU ledger; gc collects, peaks-reset resets ledger peaks
+#     Memory split: app total = counted video + live Rust heaps (core/gpu; rav1g n/a) + GC committed + approximate decoded artwork + other; missing counters stay in other (DEBUG_SERVER only).
 #   scripts/bale-debug.sh mem pressure [<MiB>|gpu <MiB>|release]   hold more memory until released (MiB 1-4096, adds up): native 64 MiB blocks,
 #                                               committed and touched, or gpu = D3D11 textures on a Bale-owned device (the first gpu request is >= 128 MiB:
 #                                               its two timing textures); refused past AppMemoryUsageLimit - 200 MiB; release frees it all; no args = what is

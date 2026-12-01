@@ -646,7 +646,11 @@ For Bale, a normal app with hevcPlayback on the Series X:
   `MemoryManager.AppMemoryUsage`; "non-GC" is app usage minus GC committed (native decoders, Media
   Foundation, WinRT, Composition). `gc` first forces two full blocking collections with finalizers, so
   memory that drops afterwards was only awaiting collection, not leaked. It also shows `AppMemoryUsageLevel` and the
-  platform's memory-level events. `mem pressure <MiB>|gpu <MiB>|release` holds extra native memory or D3D11 textures (up
+  platform's memory-level events. DEBUG_SERVER also adds `Memory split`: the counted video ledger, live requested
+  Rust heap bytes (core/gpu; rav1g `n/a` until its DLL exposes them), GC committed, approximate registered decoded
+  artwork and the uncounted residual. Artwork sizes are cached UI-thread snapshots, not measured compositor bytes.
+  The Rust System-allocator counters run in every build; their read-out exports are `debug-probes` only, checked by
+  CI/package export guards. Details/limits: docs/ui-memory.md, "Memory split". `mem pressure <MiB>|gpu <MiB>|release` holds extra native memory or D3D11 textures (up
   to AppMemoryUsageLimit − 200 MiB) to see whether the platform gives memory back under pressure (docs/ui-memory.md,
   "Memory pressure").
 - `I` / gamepad View toggles the read-only stats panel; `scripts/bale-debug.sh where` includes the

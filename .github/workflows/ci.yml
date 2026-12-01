@@ -601,7 +601,7 @@ jobs:
             # production caller in the app or the fork, so a production DLL must not export them.
             $debugOnly = @('bale_tonemap_debug_timing_enable', 'bale_tonemap_debug_timing_read', 'bale_tonemap_debug_bench', 'bale_tonemap_peak_read',
               'bale_tonemap_debug_churn', 'bale_grain_gpu_probe', 'bale_gpu_std_probe', 'bale_gpu_d3d11_probe', 'bale_gpu_audio_probe',
-              'bale_audio_out_init_variants', 'bale_mem_snapshot', 'bale_mem_reset_peaks', 'bale_mem_underflows',
+              'bale_gpu_debug_heap_bytes', 'bale_audio_out_init_variants', 'bale_mem_snapshot', 'bale_mem_reset_peaks', 'bale_mem_underflows',
               'bale_gpu_device_release_counts', 'bale_gpu_engine_probe', 'bale_gpu_engine_probe_source',
               'bale_gpu_engine_present', 'bale_gpu_engine_session_open', 'bale_gpu_engine_session_volume', 'bale_gpu_engine_session_frame_log',
               'bale_frame_observer_create', 'bale_frame_observer_attach_engine', 'bale_frame_observer_mark', 'bale_frame_observer_drain',
@@ -676,6 +676,7 @@ jobs:
               'bale_core_home_events_create', 'bale_core_home_events_destroy', 'bale_core_home_events_call')
             # Frame delivery/trace is debug-server code only (Cargo feature debug-probes).
             $coreDebugOnly = @(
+              'bale_core_debug_heap_bytes',
               'bale_core_frames_create', 'bale_core_frames_destroy', 'bale_core_frames_add_snapshot',
               'bale_core_frames_snapshot_for', 'bale_core_frames_process', 'bale_core_frames_read',
               'bale_core_frames_describe', 'bale_core_frames_reset_trace',

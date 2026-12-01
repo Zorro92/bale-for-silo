@@ -10,6 +10,8 @@
 //! The debug probes and readouts exist only with the `debug-probes` feature (Cargo.toml), which CI enables for
 //! debug-server packages alone; production DLLs export none of them (ci.yml's export lists).
 
+mod counting_allocator;
+
 #[cfg(windows)]
 mod ass;
 pub mod audio_out;

@@ -9,7 +9,8 @@ publish = false
 [features]
 # Debug-server builds only (ci.yml), and the Linux library the .NET tests load, since they run the debug server's
 # code: the media fault switch (bale-debug.sh media-fault, media_fault.rs: the outage hook and empty tail) and the HTTP
-# probe (http_probe.rs), plus frame delivery/trace handle exports (abi_meters.rs, frames.rs). Production
+# probe (http_probe.rs), frame delivery/trace handle exports (abi_meters.rs, frames.rs), and the live Rust heap
+# read-out (counting_allocator.rs; allocations count in every build). Production
 # bale_core.dll has none of these debug JSON calls or frame exports; CI checks the packaged DLL.
 debug-probes = []
 

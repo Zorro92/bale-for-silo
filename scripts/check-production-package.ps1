@@ -26,9 +26,11 @@ $DebugMarkers = @(
     @{ File = 'Bale.exe'; Encoding = 'utf-16'; Text = '/playtest-ffmpeg' }
     @{ File = 'bale_gpu.dll'; Encoding = 'utf-8'; Text = 'Audio passthrough probe: default render endpoint' }
     @{ File = 'bale_gpu.dll'; Encoding = 'utf-8'; Text = 'libass probe: panicked' }
+    @{ File = 'bale_gpu.dll'; Encoding = 'utf-8'; Text = 'bale_gpu_debug_heap_bytes' }
     @{ File = 'bale_gpu.dll'; Encoding = 'utf-8'; Text = 'bale_frame_observer_create' }
     @{ File = 'bale_gpu.dll'; Encoding = 'utf-8'; Text = 'bale_gpu_engine_present' }
     @{ File = 'bale_gpu.dll'; Encoding = 'utf-8'; Text = 'bale_gpu_engine_session_open' }
+    @{ File = 'bale_core.dll'; Encoding = 'utf-8'; Text = 'bale_core_debug_heap_bytes' }
     @{ File = 'bale_core.dll'; Encoding = 'utf-8'; Text = 'bale_core_frames_create' }
     @{ File = 'bale_core.dll'; Encoding = 'utf-8'; Text = 'bale_core_delivery_create' }
     @{ File = 'bale_core.dll'; Encoding = 'utf-8'; Text = 'bale_core_trace_create' }

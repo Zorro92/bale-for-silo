@@ -21,6 +21,7 @@ public sealed partial class BaleGpuDebugExportTests
         Assert.True(exports["bale_tonemap_peak_read"]);
         Assert.True(exports["bale_frame_observer_create"]);
         Assert.True(exports["bale_gpu_engine_present"]);
+        Assert.True(exports["bale_gpu_debug_heap_bytes"]);
         Assert.True(exports["bale_gpu_engine_session_open"]);
         Assert.True(exports["bale_gpu_engine_session_volume"]);
         Assert.False(exports["bale_gpu_engine_session_open_target"]);
@@ -46,7 +47,8 @@ public sealed partial class BaleGpuDebugExportTests
         var exports = Exports("core");
         var gated = exports.Where(export => export.Value).Select(export => export.Key).Order().ToArray();
         Assert.Equal(gated, List("coreDebugOnly").Order());
-        Assert.Equal(19, gated.Length);
+        Assert.Equal(20, gated.Length);
+        Assert.True(exports["bale_core_debug_heap_bytes"]);
         foreach (var name in List("coreCommon"))
             Assert.False(exports.GetValueOrDefault(name, true), $"{name} must be an ungated bale_core export");
         Assert.True(exports["bale_core_frames_create"]);

@@ -91,6 +91,9 @@ internal static class Artwork
 
     private sealed class BitmapResource(BitmapImage image, Uri uri, bool priority, bool direct = false,
         UiResourceOwner? owner = null, int? fitHeight = null) : IUiResource
+#if DEBUG_SERVER
+        , IDebugArtworkMemory
+#endif
     {
         private readonly int _width = image.DecodePixelWidth;
         private readonly bool _direct = direct;
@@ -102,6 +105,10 @@ internal static class Artwork
         internal void RefreshSource(Uri source) => uri = source;
         public UiResourceCounts Registration => new(Images: 1);
         public UiResourceCounts Resident => new(Images: _resident ? 1 : 0);
+#if DEBUG_SERVER
+        // A requested but unfinished decode has zero pixel size; release is zero even if XAML keeps old dimensions.
+        public long EstimatedDecodedBytes => _resident ? DebugArtworkMemory.Pixels(image.PixelWidth, image.PixelHeight) : 0;
+#endif
 
         public UiResourceCounts Release()
         {

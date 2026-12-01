@@ -17,6 +17,9 @@ namespace Bale.Xbox.Services;
 ///   magick -size 614x378 xc:white -alpha set -channel A -fx 'min(1, (i/w)/0.68) * (j/h &lt; 0.58 ? 1 : 1 - (j/h - 0.58)/0.42)' +channel PNG32:ArtMask.png
 /// </summary>
 internal sealed partial class MaskedArt : IDisposable, IUiResource
+#if DEBUG_SERVER
+    , IDebugArtworkMemory
+#endif
 {
     // TvRootHeroBackdrop.kt / TvFocusMarqueeModel.kt: first art snaps in, later swaps crossfade
     // for 500 ms with the same easing as the tint. Never hide the outgoing image before decoding.
@@ -74,6 +77,21 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
     public UiResourceCounts Resident => new(Surfaces:
         (_maskSurface is null ? 0 : 1) + (_pendingSurface is null ? 0 : 1)
         + (_current is null ? 0 : 1) + _retiring.Count);
+
+#if DEBUG_SERVER
+    public long EstimatedDecodedBytes
+    {
+        get
+        {
+            var bytes = SurfaceBytes(_maskSurface) + SurfaceBytes(_pendingSurface) + (_current?.EstimatedDecodedBytes ?? 0);
+            foreach (var layer in _retiring) bytes += layer.EstimatedDecodedBytes;
+            return bytes;
+        }
+    }
+
+    private static long SurfaceBytes(LoadedImageSurface? surface) => surface is null ? 0
+        : DebugArtworkMemory.Pixels(surface.DecodedPhysicalSize.Width, surface.DecodedPhysicalSize.Height);
+#endif
 
     public UiResourceCounts Restore()
     {
@@ -335,6 +353,9 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
         }
 
         public SpriteVisual Visual { get; }
+#if DEBUG_SERVER
+        internal long EstimatedDecodedBytes => SurfaceBytes(_surface);
+#endif
 
         public void SetRetirement(CompositionScopedBatch batch, TypedEventHandler<object, CompositionBatchCompletedEventArgs> completed)
         {

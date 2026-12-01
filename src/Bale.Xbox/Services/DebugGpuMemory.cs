@@ -19,8 +19,11 @@ internal static partial class DebugGpuMemory
 
     private static string MiB(double bytes) => (bytes / (1024 * 1024)).ToString("0.0", CultureInfo.InvariantCulture) + " MiB";
 
-    internal static unsafe string Describe()
+    internal static string Describe() => Describe(out _);
+
+    internal static unsafe string Describe(out ulong? countedBytes)
     {
+        countedBytes = null;
         try
         {
             if (bale_mem_abi_version() != 1) return "GPU ledger: unavailable\n";
@@ -28,11 +31,11 @@ internal static partial class DebugGpuMemory
             var entries = stackalloc Entry[64];
             var count = Math.Min(64u, bale_mem_snapshot(entries, 64));
             var builder = new StringBuilder("GPU ledger:\n");
-            double total = 0;
+            ulong total = 0;
             for (var i = 0u; i < count; i++)
             {
                 var entry = entries[i];
-                total += entry.Bytes;
+                total += (ulong)Math.Max(0, entry.Bytes);
                 builder.Append("  ").Append(entry.Category.ToString(CultureInfo.InvariantCulture))
                     .Append(' ').Append(Name(entry.Category)).Append(": count ")
                     .Append(entry.Count.ToString(CultureInfo.InvariantCulture))
@@ -42,6 +45,7 @@ internal static partial class DebugGpuMemory
                 builder.Append('\n');
             }
             builder.Append("  counted total: ").Append(MiB(total)).Append('\n');
+            countedBytes = total;
             // With hevcPlayback the app has ONE pool (3328 MiB on Series X): D3D textures count in AppMemoryUsage
             // and GetExtendedMemoryInfo's graphics partition reads 0 of 0 (measured 2026-11-20). So the rest is
             // app memory minus the ledger, not a graphics-only remainder.

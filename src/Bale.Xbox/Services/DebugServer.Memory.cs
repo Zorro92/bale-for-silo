@@ -35,9 +35,11 @@ internal sealed partial class DebugServer
         builder.Append("Collections: gen0=").Append(GC.CollectionCount(0))
             .Append(" gen1=").Append(GC.CollectionCount(1))
             .Append(" gen2=").Append(GC.CollectionCount(2)).Append('\n');
+        ulong? total = null;
         try
         {
             var usage = MemoryManager.AppMemoryUsage;
+            total = usage;
             var limit = MemoryManager.AppMemoryUsageLimit;
             // "of" is AppMemoryUsageLimit, "level" AppMemoryUsageLevel (Low/Medium/High/OverLimit). non-GC includes held pressure.
             builder.Append("App memory: ").Append(MiB((long)usage))
@@ -64,7 +66,10 @@ internal sealed partial class DebugServer
             .Append("; rav1g-prewarm=").Append(Rav1gPrewarm.Requested ? "requested" : "not-requested").Append('\n');
         builder.Append("UI activity: ").Append(DebugUiMemory.State.DescribeActivity()).Append('\n');
         builder.Append("Reentry: ").Append(DebugReentry.Switches.Describe()).Append('\n');
-        builder.Append(DebugGpuMemory.Describe());
+        var ledger = DebugGpuMemory.Describe(out var videoBytes);
+        builder.Append(DebugMemorySplit.Describe(total, videoBytes, DebugRustMemory.CoreBytes(), DebugRustMemory.GpuBytes(),
+            rav1g: null, managed: (ulong)Math.Max(0, info.TotalCommittedBytes), artwork: UiResidency.EstimatedArtworkBytes)).Append('\n');
+        builder.Append(ledger);
         return ("200 OK", builder.ToString());
     }
 

@@ -101,6 +101,10 @@ internal sealed class UiResidencyState(Action<Exception>? failure = null)
         }
     }
 
+#if DEBUG_SERVER
+    internal long EstimatedArtworkBytes => DebugArtworkMemory.Total(_resources);
+#endif
+
     private UiResourceCounts Run(Func<UiResourceCounts> action)
     {
         try { return action(); }
