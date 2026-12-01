@@ -542,3 +542,10 @@ Subtitle Language: each opens with focus on the checked current value; Up stops 
 returns focus to its row. Choosing "Skip automatically" in Skip Intros closed the sheet, updated the row value and kept
 focus on the row (then restored to "Ask to skip"). Profile Selection shows each option's explanation line; Subtitle
 Language scrolls inside the card. Rows show label, value and chevron. Accounts (Remove Server) not checked yet.
+
+### Stage 3 console check (0.2.868, 2026-12-01)
+
+78ee2ab (shared MediaCards with safe glow teardown): four title pages opened and every row focused in turn, a
+Home card → Detail → Home round trip: no crash (the 0.2.866 crash was the glow visuals closed while XAML still
+referenced them). Unfocused captions are dimmed and the focused one bright, as on tvOS; Home rails left-aligned.
+Text-size preview (`layout text=default|tvos|floor`) compared on Home and Movies; D10 still open for the owner.
