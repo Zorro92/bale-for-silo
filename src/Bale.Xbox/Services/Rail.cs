@@ -29,6 +29,9 @@ internal sealed class Rail
     private readonly ItemsControl _list;
     private readonly RailScrollState _scrollState = new();
     private ScrollViewer? _scroller;
+    private UIElement? _scrollContent;
+    private bool _pin = true;
+    private bool _center;
     private bool _hasFocus;
     private bool _preserveHorizontalOffset;
 
@@ -47,10 +50,28 @@ internal sealed class Rail
     public static Rail Attach(ItemsControl list) => new(list);
 
     /// <summary>Slide the focused item to the rail's start padding (cards), or only reveal it (chips).</summary>
-    public bool Pin { get; set; } = true;
+    public bool Pin
+    {
+        get => _pin;
+        set
+        {
+            if (_pin == value) return;
+            _pin = value;
+            ApplyScrollOwnership();
+        }
+    }
 
     /// <summary>With <see cref="Pin"/> off, keep the focused item in the middle of the rail (TvSeasonPicker); the ends stay clamped.</summary>
-    public bool Center { get; set; }
+    public bool Center
+    {
+        get => _center;
+        set
+        {
+            if (_center == value) return;
+            _center = value;
+            ApplyScrollOwnership();
+        }
+    }
 
     /// <summary>The item focus last sat on; where focus returns when it comes back to the rail.</summary>
     public object? Remembered { get; set; }
@@ -257,9 +278,10 @@ internal sealed class Rail
             return;
         }
 
-        var x = container.TransformToVisual(scroller).TransformPoint(new Windows.Foundation.Point(0, 0)).X;
+        var index = _list.IndexFromContainer(container);
+        var x = index == 0 ? 0 : container.TransformToVisual(scroller).TransformPoint(new Windows.Foundation.Point(0, 0)).X;
         var padding = _list is Control control ? control.Padding.Left : 0;
-        ScrollTo(scroller, scroller.HorizontalOffset + x - padding);
+        ScrollTo(scroller, RailScrollState.PinStartOffset(index, scroller.HorizontalOffset, x, padding));
     }
 
     private void CenterOn(FrameworkElement container)
@@ -279,6 +301,27 @@ internal sealed class Rail
         if (!scroller.ChangeView(target, null, null)) _scrollState.Reset();
     }
 
+    private bool OwnsHorizontalScroll => _pin || _center;
+
+    private void ApplyScrollOwnership()
+    {
+        if (_scroller is not null)
+        {
+            _scroller.BringIntoViewOnFocusChange = !OwnsHorizontalScroll;
+        }
+    }
+
+    private void OnScrollContentBringIntoViewRequested(UIElement sender, BringIntoViewRequestedEventArgs args)
+    {
+        // When Rail owns horizontal scrolling (Pin/Center), suppress the ListView's internal
+        // ScrollViewer bring-into-view so returning left to index 0 cannot align the item's left
+        // edge to viewport x=0 (offset = Padding.Left) instead of restoring offset 0 (ContentInset).
+        if (OwnsHorizontalScroll)
+        {
+            args.Handled = true;
+        }
+    }
+
     private ScrollViewer? Scroller()
     {
         var scroller = FindChild<ScrollViewer>(_list);
@@ -289,6 +332,12 @@ internal sealed class Rail
         {
             scroller.ViewChanging += OnViewChanging;
             scroller.ViewChanged += OnViewChanged;
+            ApplyScrollOwnership();
+            if (scroller.Content is UIElement content)
+            {
+                _scrollContent = content;
+                content.BringIntoViewRequested += OnScrollContentBringIntoViewRequested;
+            }
         }
         return scroller;
     }
@@ -303,6 +352,11 @@ internal sealed class Rail
 
     private void ReleaseScroller()
     {
+        if (_scrollContent is { } content)
+        {
+            content.BringIntoViewRequested -= OnScrollContentBringIntoViewRequested;
+        }
+        _scrollContent = null;
         if (_scroller is { } scroller)
         {
             scroller.ViewChanging -= OnViewChanging;

@@ -56,6 +56,15 @@ internal sealed class RailScrollState
         _stepFull = false;
     }
 
+    /// <summary>
+    /// Target horizontal scroll offset for pinning an item to the rail's start padding.
+    /// Index 0 always restores the resting start offset (0) so returning to the first card
+    /// lands on the rail's exact ContentInset left margin rather than drifting with transient
+    /// transforms, virtualization offsets, or bring-into-view alignment.
+    /// </summary>
+    public static double PinStartOffset(int itemIndex, double horizontalOffset, double itemX, double startPadding) =>
+        itemIndex == 0 ? 0 : horizontalOffset + itemX - startPadding;
+
     /// <summary>Arm before ChangeView's first frame; a clamped/no-op pin must not lock the row.</summary>
     public double? Begin(double offset, double requestedOffset, double scrollableWidth, long? nowMs = null)
     {

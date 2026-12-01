@@ -157,4 +157,33 @@ public class RailScrollStateTests
         state.Stepped(513, held: true);
         Assert.Equal(333, state.PaceMs);
     }
+
+    [Theory]
+    [InlineData(108, -60, 48)]   // Home portrait (88 + 20) returning from index 1
+    [InlineData(142, -94, 48)]   // Calendar portrait (124 + 18) returning from index 1
+    [InlineData(200, -152, 48)]  // Home landscape (180 + 20) returning from index 1
+    [InlineData(48, 0, 48)]      // BringIntoView aligned index 0 to viewport x=0 instead of 48 epx inset
+    [InlineData(108, -48, 48)]   // Transient transform drift while returning to index 0
+    [InlineData(696, -630, 48)]  // Long portrait rail after scrolling all the way right and back
+    public void ReturningToIndexZeroAlwaysRestoresTheRestingStartOffset(
+        double horizontalOffset, double itemX, double startPadding)
+    {
+        var requested = RailScrollState.PinStartOffset(0, horizontalOffset, itemX, startPadding);
+        Assert.Equal(0, requested);
+
+        var state = new RailScrollState();
+        Assert.Equal(0, state.Begin(horizontalOffset, requested, scrollableWidth: 800));
+    }
+
+    [Theory]
+    [InlineData(1, 0, 156, 48, 108)]     // Home portrait index 1 pinned to 48 epx start padding
+    [InlineData(1, 0, 190, 48, 142)]     // Calendar portrait index 1 pinned to 48 epx start padding
+    [InlineData(2, 108, 156, 48, 216)]   // Advancing right from index 1 to index 2
+    [InlineData(1, 216, -60, 48, 108)]   // Returning left from index 2 to index 1
+    [InlineData(-1, 108, 0, 48, 60)]     // Unknown index falls back to visual position minus padding
+    public void NonFirstItemsPinToStartPadding(
+        int itemIndex, double horizontalOffset, double itemX, double startPadding, double expected)
+    {
+        Assert.Equal(expected, RailScrollState.PinStartOffset(itemIndex, horizontalOffset, itemX, startPadding));
+    }
 }
