@@ -1,0 +1,95 @@
+using System.Xml.Linq;
+using Bale.Xbox.Services;
+
+namespace Bale.Core.Tests;
+
+public sealed class MediaRailWiringTests
+{
+    private static readonly XNamespace Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+    private static readonly XNamespace Ui = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+    private static readonly XName RailControl = XName.Get("MediaRail", "using:Bale.Xbox.Controls");
+
+    [Theory]
+    [InlineData("BrowsePage", "SkylineBrowseRailStyle", "ItemTemplateSelector", "SkylineBrowseTileTemplates")]
+    [InlineData("DetailPage", "SkylineDetailEpisodeRailStyle", "ItemTemplate", "SkylineEpisodeCardTemplate")]
+    [InlineData("DetailPage", "SkylineDetailCastRailStyle", "ItemTemplate", "CastTemplate")]
+    [InlineData("DetailPage", "SkylineDetailExtraRailStyle", "ItemTemplate", "TrailerTemplate")]
+    [InlineData("DetailPage", "SkylineDetailRelatedRailStyle", "ItemTemplateSelector", "SkylineBrowseTileTemplates")]
+    [InlineData("DetailPage", "SkylineDetailRelatedRailStyle", "ItemTemplate", "SkylineMediaCardTemplate")]
+    [InlineData("SearchPage", "SkylineSearchPeopleRailStyle", "ItemTemplate", "PersonTemplate")]
+    [InlineData("CalendarPage", "SkylineCalendarCardRailStyle", "ItemTemplate", "SkylineCalendarCardTemplate")]
+    [InlineData("RequestsPage", "SkylineRequestRailStyle", "ItemTemplate", "SkylineRequestCardTemplate")]
+    [InlineData("RequestDetailPage", "SkylineRequestDetailRailStyle", "ItemTemplate", "SkylineRequestCardTemplate")]
+    public void CardsUseTheSharedRailWithTheCorrectTemplate(string page, string style, string property, string template)
+    {
+        var document = Document(page + ".xaml");
+        Assert.Contains(document.Descendants(RailControl), rail =>
+            (string?)rail.Attribute("ListStyle") == Resource(style) &&
+            (string?)rail.Attribute(property) == Resource(template));
+        Assert.Empty(document.Descendants(Ui + "ListView"));
+    }
+
+    [Fact]
+    public void SharedControlDeclaresItsListAndRequestsUseTheTypedCardTemplate()
+    {
+        var list = Document("Controls/MediaRail.xaml").Descendants(Ui + "ListView").Single();
+        Assert.Equal(Resource("SkylineCardRailStyle"), (string?)list.Attribute("Style"));
+        var request = Token(Document("Themes/MediaCards.xaml"), "SkylineRequestCardTemplate");
+        Assert.Equal("views:RequestCardView", (string?)request.Attribute(Xaml + "DataType"));
+        var poster = request.Elements().Single();
+        Assert.Equal("{x:Bind Width}", (string?)poster.Attribute("CardWidth"));
+        Assert.Equal("{x:Bind Height}", (string?)poster.Attribute("CardHeight"));
+    }
+
+    [Fact]
+    public void HomeKeepsTheWaitingRowAndRoutesBothAttachmentPathsThroughTheSameRail()
+    {
+        var home = Document("BrowsePage.xaml").Descendants(RailControl).Single();
+        Assert.Equal("{x:Bind PlaceholderHeight, Mode=OneWay}", (string?)home.Attribute("MinHeight"));
+        Assert.Equal("{x:Bind RailVisibility, Mode=OneWay}", (string?)home.Attribute("CardsVisibility"));
+        Assert.Equal(Resource("SkylineRowHeaderGap"), (string?)home.Attribute("HeaderGap"));
+        var theme = Document("Themes/Skyline.xaml");
+        Assert.Equal(HomeRowVirtualization.HeaderToRailGap.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Token(theme, "SkylineRowHeaderGap").Value);
+        Assert.Equal(HomeRowVirtualization.HeaderTitleLineHeight.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Token(theme, "SkylineSectionHeaderLineHeight").Value);
+        Assert.Equal($"0,0,0,{HomeRowVirtualization.RowBottomMargin}", Token(theme, "SkylineRowGap").Value);
+
+        Assert.Contains("AttachRail(shelf, row);", Source("BrowsePage.xaml.cs"));
+        Assert.Contains("AttachRail(shelf, row);", Source("BrowsePage.Tree.cs"));
+        Assert.Contains("FinishRailSetup(shelf.List, row);", Source("BrowsePage.xaml.cs"));
+        Assert.Contains("if (_navigation is { } navigation) return navigation;", Source("Controls/MediaRail.xaml.cs"));
+        Assert.Contains("EnsureScroller();", Source("BrowsePage.Tree.cs"));
+        Assert.Contains("TryRestoreRailOffset(row, list", Source("BrowsePage.Tree.cs"));
+    }
+
+    [Fact]
+    public void MovieOrderMatchesTheVisualTreeAndNavigation()
+    {
+        var sections = Document("DetailPage.xaml").Descendants(Ui + "StackPanel")
+            .Single(panel => (string?)panel.Attribute(Xaml + "Name") == "SupportingSections");
+        Assert.Equal(["CastSection", "TrailersSection", "CollectionsSection", "SimilarSection"],
+            sections.Elements(RailControl).Select(section => (string?)section.Attribute(Xaml + "Name")));
+        var code = Source("DetailPage.Sections.cs");
+        var trailers = code.IndexOf("stops.Add((Trailers,", StringComparison.Ordinal);
+        var movieCollections = code.IndexOf("if (_collectionsShown && !series)", StringComparison.Ordinal);
+        var similar = code.IndexOf("stops.Add((Similar,", StringComparison.Ordinal);
+        Assert.True(trailers >= 0 && trailers < movieCollections && movieCollections < similar);
+    }
+
+    [Fact]
+    public void CalendarUsesTheBottomAnchorOnlyBetweenShelves()
+    {
+        var code = Source("CalendarPage.xaml.cs");
+        Assert.Contains("bottomAlign: region == CalendarFocusRegion.DayRow", code);
+        Assert.Contains("bottomAlign ? top + shelf.ActualHeight - CalendarScroller.ViewportHeight : top", code);
+        Assert.Contains("FocusDay(day, CalendarFocusEntry.First);", code);
+        Assert.Contains("preserveHorizontalOffset: true", code);
+    }
+
+    private static string Resource(string name) => $"{{StaticResource {name}}}";
+    private static XElement Token(XDocument document, string key) =>
+        document.Root!.Elements().Single(element => (string?)element.Attribute(Xaml + "Key") == key);
+    private static XDocument Document(string path) => XDocument.Load(Path.Combine(AppContext.BaseDirectory, "xbox-xaml", path));
+    private static string Source(string path) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", path));
+}

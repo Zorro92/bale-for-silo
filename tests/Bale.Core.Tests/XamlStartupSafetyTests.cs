@@ -40,6 +40,10 @@ public sealed class XamlStartupSafetyTests
         ["FontSize"] = "Double",
         ["LineHeight"] = "Double",
         ["ItemTemplate"] = "DataTemplate",
+        ["HeaderGap"] = "Double",
+        ["ListStyle"] = "Style",
+        ["HeaderLayoutStyle"] = "Style",
+        ["TitleStyle"] = "Style",
         ["MinWidth"] = "Double",
         ["MinHeight"] = "Double",
         ["MaxWidth"] = "Double",
@@ -285,33 +289,33 @@ public sealed class XamlStartupSafetyTests
             .Select(File.ReadAllText).ToArray();
 
         // Mirror the item types at the C# ItemsSource assignments, including restored Detail entries.
-        AssertTemplate(controls["Episodes"].Single(), "ItemTemplate", "EpisodeView");
+        AssertTemplate(controls["EpisodesSectionRail"].Single(), "ItemTemplate", "EpisodeView");
         AssertSource(@"\bvar views = [^;]+ => new EpisodeView\([^;]+;[\s\S]+?Episodes\.ItemsSource = views;");
         AssertSource(@"\bvar episodes = [^;]+ => new EpisodeView\([^;]+;\s*Episodes\.ItemsSource = episodes;");
-        foreach (var (name, itemType) in new[]
+        foreach (var (name, source, itemType) in new[]
         {
-            ("Cast", "CastView"), ("Trailers", "TrailerView"), ("Similar", "CardView"), ("DetailFacts", "DetailFactView"),
+            ("CastSection", "Cast", "CastView"), ("TrailersSection", "Trailers", "TrailerView"),
+            ("DetailFacts", "DetailFacts", "DetailFactView"),
         })
         {
             AssertTemplate(controls[name].Single(), "ItemTemplate", itemType);
-            AssertSource($@"\b{name}\.ItemsSource\s*=\s*[^;]+ => new {itemType}\(");
+            AssertSource($@"\b{source}\.ItemsSource\s*=\s*[^;]+ => new {itemType}\(");
         }
-        AssertTemplate(controls["CollectionCards"].Single(), "ItemTemplate", "CardView");
-        AssertSource(@"\bList<CardView> _collectionCardViews\b");
-        AssertSource(@"\bCollectionCards\.ItemsSource = _collectionCardViews;");
+        AssertTemplate(controls["SimilarSection"].Single(), "ItemTemplate", "CardView");
+        AssertSource(@"\bSimilar\.ItemsSource = cards\.Select\(card => DetailPoster\(");
+        AssertSource(@"\bCardView DetailPoster\(");
 
-        var preview = controls["CollectionPreview"].Single();
-        var selector = Resolve(preview, "ItemTemplateSelector");
+        var selector = Resolve(controls["CollectionsSection"].Single(), "ItemTemplateSelector");
         Assert.Equal("BrowseTileTemplateSelector", selector.Name.LocalName);
         AssertTemplate(selector, "MediaTemplate", "CardView");
         AssertTemplate(selector, "ExploreTemplate", "ExploreAllView");
-        AssertSource(@"\bCollectionPreview\.ItemsSource = _collectionTiles;");
-        AssertSource(@"\b_collectionTiles\.Add\(new CardView\(");
+        AssertSource(@"\bCollectionsSection\.ItemsSource = _collectionTiles;");
+        AssertSource(@"\b_collectionTiles\.Add\(DetailPoster\(");
         AssertSource(@"\b_collectionTiles\.Add\(new CollectionExploreAllView\(");
         var collectionViews = File.ReadAllText(Path.Combine(XboxSrcRoot, "Views", "DetailViews.cs"));
         Assert.Matches(@"class CollectionExploreAllView\s*:\s*ExploreAllView\b", collectionViews);
 
-        var boundControls = new[] { "Episodes", "Cast", "Trailers", "Similar", "CollectionCards", "DetailFacts", "CollectionPreview" };
+        var boundControls = new[] { "Episodes", "Cast", "Trailers", "Similar", "DetailFacts", "CollectionsSection" };
         foreach (var name in boundControls)
         {
             Assert.All(sources, text => Assert.DoesNotMatch($@"\b{name}\.(ItemTemplate|ItemTemplateSelector|ItemContainerStyle)\s*=", text));

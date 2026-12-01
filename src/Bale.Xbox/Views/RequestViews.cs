@@ -7,17 +7,23 @@ using Windows.UI.Xaml.Media.Imaging;
 namespace Bale.Xbox.Views;
 
 // XAML collection objects are partial for the Native AOT collection projections.
-public sealed partial class RequestCardView(RequestTitle item) : INotifyPropertyChanged
+public sealed partial class RequestCardView(RequestTitle item, int width = RequestCardView.HubWidth) : INotifyPropertyChanged
 {
+    public const int HubWidth = 88;
+    // RequestCardRail.swift:9: 220 points on the recommendations rail.
+    public const int RecommendationWidth = 110;
+
+    public double Width => width;
+    public double Height => width * 3 / 2;
     public RequestTitle Item { get; private set; } = item;
-    public BitmapImage? Image { get; private set; } = item.PosterUrl is { } poster ? Artwork.Load(poster, 88, 132) : null;
+    public BitmapImage? Image { get; private set; } = item.PosterUrl is { } poster ? Artwork.Load(poster, width, width * 3 / 2) : null;
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public void Update(RequestTitle item)
     {
         if (Item.PosterUrl != item.PosterUrl)
         {
-            Image = item.PosterUrl is { } poster ? Artwork.Load(poster, 88, 132) : null;
+            Image = item.PosterUrl is { } poster ? Artwork.Load(poster, width, width * 3 / 2) : null;
         }
         Item = item;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
@@ -30,7 +36,6 @@ public sealed partial class RequestRowView(RequestRow row) : INotifyPropertyChan
     public string Key { get; } = row.Key;
     public string Title { get; private set; } = row.Title;
     public string? Eyebrow { get; private set; } = row.Eyebrow;
-    public Windows.UI.Xaml.Visibility EyebrowVisibility => Eyebrow is null ? Windows.UI.Xaml.Visibility.Collapsed : Windows.UI.Xaml.Visibility.Visible;
     public ObservableCollection<RequestCardView> Cards { get; } = new(row.Items.Select(item => new RequestCardView(item)));
     public RequestCardView? LastFocused { get; set; }
     internal Rail? Rail { get; set; }

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Bale.Core.Browse;
+using Bale.Xbox.Controls;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
 using Windows.UI;
@@ -497,31 +498,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
             VirtualKey.Up or VirtualKey.GamepadDPadUp or VirtualKey.GamepadLeftThumbstickUp => -1,
             _ => 0,
         };
-        var header = SeeAllButtonOf(e.OriginalSource as DependencyObject);
-        if (header is not null && e.Key is VirtualKey.Left or VirtualKey.Right or VirtualKey.GamepadDPadLeft or VirtualKey.GamepadDPadRight
-            or VirtualKey.GamepadLeftThumbstickLeft or VirtualKey.GamepadLeftThumbstickRight)
-        {
-            e.Handled = true;
-            return;
-        }
-
         if (step == 0 || RowIndexOf(e.OriginalSource as DependencyObject) is not { } index)
         {
-            return;
-        }
-
-        // TvSectionHeader is outside the LazyRow's focus group: Up reaches its action, Down re-enters
-        // the remembered rail. Don't let the platform turn either handoff into a sideways card move.
-        if (header is not null && step > 0)
-        {
-            e.Handled = true;
-            FocusRow(index);
-            return;
-        }
-
-        if (header is null && step < 0 && FocusSeeAll(index))
-        {
-            e.Handled = true;
             return;
         }
 
@@ -541,7 +519,6 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
             LibraryRefillRetryButton.Focus(FocusState.Keyboard);
             return;
         }
-        if (step > 0 && FocusSeeAll(targetIndex)) return;
         FocusRow(targetIndex);
     }
 
@@ -563,35 +540,6 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
             || target.ItemsPanelRoot is not { Children.Count: > 0 }) return false;
         return target.Tag is Rail rail ? rail.Focus(FocusState.Keyboard) : target.Focus(FocusState.Keyboard);
     }
-
-    private bool FocusSeeAll(int index)
-    {
-        if (index < 0 || index >= _rows.Count || !_rows[index].Row.OffersSeeAll) return false;
-        // The header shows while its row waits; Down from it enters the rail, so build the row with it.
-        RealizeRow(index, "focus");
-        QueueRowsAhead();
-        return Rows.ContainerFromIndex(index) is DependencyObject container
-            && FindChild<Button>(container)?.Focus(FocusState.Keyboard) == true;
-    }
-
-    private static Button? SeeAllButtonOf(DependencyObject? element)
-    {
-        for (var node = element; node is not null; node = VisualTreeHelper.GetParent(node))
-        {
-            if (node is Button { Name: "SeeAllButton" } button) return button;
-        }
-
-        return null;
-    }
-
-    private void OnSeeAllFocus(object sender, RoutedEventArgs e)
-    {
-        _focusVersion++;
-        if (RowIndexOf(sender as DependencyObject) is { } index && Rows.ContainerFromIndex(index) is DependencyObject container
-            && FindChild<ListView>(container) is { } row) PinRow(row);
-    }
-
-    private void OnSeeAllClick(object sender, RoutedEventArgs e) => ShellPage.Current?.OpenForYou();
 
     /// <summary>The index of the row holding <paramref name="element"/>.</summary>
     private int? RowIndexOf(DependencyObject? element)
@@ -670,20 +618,20 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     private void OnRailLoaded(object sender, RoutedEventArgs e)
     {
         // A Home row still waiting to be built gets its rail when RealizeRow builds it.
-        if (sender is ListView { Tag: null, DataContext: RowView { IsRealized: true } row } list)
+        if (sender is MediaRail { List.Tag: null, DataContext: RowView { IsRealized: true } row } shelf)
         {
-            AttachRail(list, row);
+            AttachRail(shelf, row);
         }
     }
 
-    private void AttachRail(ListView list, RowView row)
+    private void AttachRail(MediaRail shelf, RowView row)
     {
 #if DEBUG_SERVER
         var started = DebugHomeReturnTiming.Shared.Now();
         // A Browse row's rail is attached once per built ListView: more on a return means the rows were rebuilt.
         DebugUiMemory.State.Count(DebugUiCounter.RailAttach);
 #endif
-        var rail = Rail.Attach(list);
+        var rail = shelf.Attach();
         rail.Remembered = row.LastFocused;
         rail.ItemFocused += (_, item) =>
         {
@@ -692,8 +640,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
                 row.LastFocused = item as BrowseTileView;
             }
         };
-        list.Tag = rail;
-        FinishRailSetup(list, row);
+        FinishRailSetup(shelf.List, row);
 #if DEBUG_SERVER
         DebugHomeReturnTiming.Shared.RecordRailAttach(started);
 #endif
@@ -702,11 +649,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     /// <summary>The focused row moves up to sit right under the marquee.</summary>
     private void PinRow(ListView row)
     {
-        if (VisualTreeHelper.GetParent(row) is FrameworkElement rowPanel)
-        {
-            var top = rowPanel.TransformToVisual(Rows).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
-            RowsScroller.ChangeView(null, Math.Max(0, top), null);
-        }
+        if (RowIndexOf(row) is { } index && RowTop(index) is { } top)
+            RowsScroller.ChangeView(null, top, null);
     }
 
     private void OnCardBlur(object sender, RoutedEventArgs e)

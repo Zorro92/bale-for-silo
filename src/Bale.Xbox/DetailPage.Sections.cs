@@ -30,7 +30,7 @@ public sealed partial class DetailPage
         TrailersSection.Visibility = detail.ShowsSupportingSections && detail.Trailers.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         DetailFacts.ItemsSource = detail.Details.Select((fact, index) => new DetailFactView(fact, index)).ToList();
         DetailsSection.Visibility = detail.ShowsSupportingSections && detail.Details.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        SimilarHeader.Text = detail.SimilarTitle;
+        SimilarSection.Title = detail.SimilarTitle;
     }
 
     private async Task LoadSimilarAsync(ItemDetail detail)
@@ -74,8 +74,7 @@ public sealed partial class DetailPage
     {
         _similarCards = cards;
         _similarRail.Remembered = null;
-        // Match SkylineDetailRelatedWidth/Height (TvMediaRow's default 130x195); CardView needs the size for artwork/badge scaling.
-        Similar.ItemsSource = cards.Select(card => new CardView(card, SimilarHeader.Text, 130, 195, MediaCardKind.DetailPoster, owner: _artworkOwner)).ToList();
+        Similar.ItemsSource = cards.Select(card => DetailPoster(card, SimilarSection.Title ?? string.Empty)).ToList();
         SimilarSection.Visibility = cards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -174,11 +173,12 @@ public sealed partial class DetailPage
         }
 
         if (CastSection.Visibility == Visibility.Visible) stops.Add((Cast, () => _castRail.Focus(FocusState.Keyboard)));
-        // TvItemDetailScreen.kt: the collections row follows Cast & Crew on a series page and Trailers on a movie page.
+        // TVSeriesDetailView.swift:302-309 places Collections before Trailers. TVMovieDetailView.swift:121-139
+        // places Collections after Trailers and the optional Box Set section.
         var series = _detail?.IsSeries == true;
-        if (_collectionsShown && series) stops.Add((CollectionsSection, () => CollectionsRail.Focus(FocusState.Keyboard)));
+        if (_collectionsShown && series) stops.Add((CollectionsSection, () => _collectionsRail.Focus(FocusState.Keyboard)));
         if (TrailersSection.Visibility == Visibility.Visible) stops.Add((Trailers, () => _trailersRail.Focus(FocusState.Keyboard)));
-        if (_collectionsShown && !series) stops.Add((CollectionsSection, () => CollectionsRail.Focus(FocusState.Keyboard)));
+        if (_collectionsShown && !series) stops.Add((CollectionsSection, () => _collectionsRail.Focus(FocusState.Keyboard)));
         if (SimilarSection.Visibility == Visibility.Visible) stops.Add((Similar, () => _similarRail.Focus(FocusState.Keyboard)));
         if (DetailsSection.Visibility == Visibility.Visible) stops.Add((DetailsSection, () => DetailsSection.Focus(FocusState.Keyboard)));
         var index = stops.FindIndex(stop => IsWithin(source, stop.Region));
@@ -345,9 +345,9 @@ public sealed partial class DetailPage
         else if (_returnCollectionsKey is { } key && _collectionsShown && _collections is { } collections)
         {
             // TvItemCollectionsRow.returnIndex: the title, Explore all or "Also in" card that opened the page.
-            list = collections.IsPreview ? CollectionPreview : CollectionCards;
-            rail = CollectionsRail;
-            target = CollectionsView(collections, collections.ReturnIndex(key));
+            list = CollectionsSection.List;
+            rail = _collectionsRail;
+            target = CollectionsView(collections.ReturnIndex(key));
         }
 
         if (list is not null && rail is not null && target is not null)

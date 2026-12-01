@@ -2,6 +2,7 @@
     x:Class="Bale.Xbox.SearchPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Bale.Xbox.Controls"
     xmlns:views="using:Bale.Xbox.Views"
     Background="{StaticResource SkylineBackground}">
 
@@ -10,7 +11,7 @@
       <ToggleButton Content="{x:Bind Label}" IsChecked="{x:Bind Selected, Mode=OneWay}" Margin="0,0,12,0"
                     Style="{StaticResource SkylineFilterChipStyle}" Click="OnFilterClick" />
     </DataTemplate>
-    <!-- TvSearchPeopleRow.kt reuses TvCastCard: circular 100px portraits, 22px gaps. -->
+    <!-- SearchView.swift:259-263 uses the Cast rail for People. -->
     <DataTemplate x:Key="PersonTemplate" x:DataType="views:SearchPersonView">
       <StackPanel Width="100">
         <Grid x:Name="Art" Width="100" Height="100">
@@ -59,17 +60,10 @@
             </ItemsControl.ItemsPanel>
           </ItemsControl>
 
-          <StackPanel x:Name="PeopleSection" Margin="{StaticResource SkylineSearchPeopleSectionMargin}" Visibility="Collapsed" Spacing="4">
-            <TextBlock Text="People" Margin="{StaticResource SkylineSearchPeopleHeaderInset}" FontSize="15.5" LineHeight="18.9" FontWeight="SemiBold" Foreground="White" />
-            <ListView x:Name="People" ItemTemplate="{StaticResource PersonTemplate}" Style="{StaticResource SkylineSearchPeopleRailStyle}"
-                      ItemClick="OnPersonClick" GotFocus="OnPersonFocus" LostFocus="OnPersonBlur">
-              <ListView.ItemContainerStyle>
-                <Style TargetType="ListViewItem" BasedOn="{StaticResource SkylineCardItemStyle}">
-                  <Setter Property="Margin" Value="0,0,22,0" />
-                </Style>
-              </ListView.ItemContainerStyle>
-            </ListView>
-          </StackPanel>
+          <controls:MediaRail x:Name="PeopleSection" Title="People" Margin="{StaticResource SkylineSearchPeopleSectionMargin}"
+                              Visibility="Collapsed" HeaderGap="{StaticResource SkylineDetailHeaderGap}" ItemTemplate="{StaticResource PersonTemplate}"
+                              ListStyle="{StaticResource SkylineSearchPeopleRailStyle}"
+                              CardClick="OnPersonClick" CardFocused="OnPersonFocus" CardBlurred="OnPersonBlur" />
 
           <!-- SearchView.swift:274-279: the result count sits 24 epx (48 pt) above the grid, less the cards' 13 epx headroom. -->
           <TextBlock x:Name="Status" Margin="0,8,0,11" Style="{StaticResource SkylineSearchStatusStyle}" />

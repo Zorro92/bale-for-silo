@@ -19,6 +19,7 @@ namespace Bale.Xbox;
 public sealed partial class RequestDetailPage : Page, IRestoresFocus, IBackHandler
 {
     private readonly ObservableCollection<RequestCardView> _recommendations = new();
+    private ListView Recommendations => RecommendationsSection.List;
     private readonly Rail _actionRail;
     private readonly Rail _recommendationRail;
     private RequestDetailEntry? _entry;
@@ -48,7 +49,7 @@ public sealed partial class RequestDetailPage : Page, IRestoresFocus, IBackHandl
         Recommendations.ItemsSource = _recommendations;
         _actionRail = Rail.Attach(Actions);
         _actionRail.Pin = false;
-        _recommendationRail = Rail.Attach(Recommendations);
+        _recommendationRail = RecommendationsSection.Attach();
         _recommendationRail.EntryItem = () => _lastRecommendation ?? _recommendations.FirstOrDefault();
         _recommendationRail.Entered += () => { if (!_restoringFocus) PinRecommendations(); };
         PageContent.BringIntoViewRequested += (_, args) => args.Handled = true;
@@ -237,7 +238,7 @@ public sealed partial class RequestDetailPage : Page, IRestoresFocus, IBackHandl
         foreach (var item in items)
         {
             var existing = _recommendations.Skip(index).FirstOrDefault(card => card.Item.Key == item.Key);
-            if (existing is null) _recommendations.Insert(index, new RequestCardView(item));
+            if (existing is null) _recommendations.Insert(index, new RequestCardView(item, RequestCardView.RecommendationWidth));
             else
             {
                 var previous = _recommendations.IndexOf(existing);

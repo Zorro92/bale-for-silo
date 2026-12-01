@@ -634,3 +634,34 @@ Text-size preview (`layout text=default|tvos|floor`) compared on Home and Movies
 (tvOS empty state; Sort/Filter row), Watch History (left captions, eight-wide rows), Person (header, filmography grid):
 no crash, all on the 48 epx line. Library Browse placeholders, Collections eyebrows and Clear filters not checked yet.
 Wording to raise with the maintainer: tvOS's empty Watchlist says "Tap the bookmark icon…", odd on a controller.
+
+
+### Stage 5 console check
+
+`Controls/MediaRail` supplies a stationary header and a horizontal list using the shared card templates.
+The page selects the list preset and owns vertical navigation. `Rail` still owns horizontal focus, pinning,
+and repeat pacing. Home and the Detail collection preview use the shared Browse tile selector for an optional
+Explore-All end card. The Home header is passive (`MediaRow.swift:399-404`).
+
+| Surface | Reference and resting geometry in epx |
+|---|---|
+| Section and Request headers | Section 18 SemiBold (`TVSectionHeader.swift:8-11`, `Typography.swift:14`); Request 15 SemiBold with an optional eyebrow (`RequestCardRail.swift:68-76,102-115`). The eyebrow keeps its 12.04 epx size pending D10, and `layout text=tvos` previews 8.5. |
+| Home and library landings | Header gap 10, progress icon 16 + gap 7, card gap 20 (`MediaRow.swift:756-785`); row gap 5 and card padding 7 (`SiloTheme.swift:347-351`). |
+| Detail | Similar and Collections 110×165, card gap 22, header gap 7 and padding 6 (`TVSimilarRail.swift:33-36,59-63,70-85`, `TVItemCollectionsRow.swift:24-27,69-76`, `TVDetailHero.swift:17`). Cast uses 100 epx circles, gap 30, padding 6 (`TVDetailCastRail.swift:15-16,34`); its header gap is 7 (`TVMovieDetailView.swift:473-475`). Trailers retain 235×132, gap 24, header gap 7 and padding 6 (`TVTrailersRail.swift:24-26,49-51,75-77`). Episodes use 6 top and bottom with a right-edge bleed (`TVEpisodeRail.swift:386-403`, `TVSeriesDetailView.swift:929-941`). The series hero top moves from 33 to 37 to use that reclaimed space above the episodes while keeping both caption lines in the title-safe area. |
+| Search People | Same geometry as Cast (`SearchView.swift:254-263`). |
+| Calendar | 130×195 (`CalendarEventCard.swift:38-42`, `SiloTheme.swift:150-152`), gap 20, padding 12 and header gap 10 (`CalendarDayShelf.swift:125-147`). D-pad shelf-to-shelf moves align the bottom. Selecting a day still aligns the top (`CalendarView.swift:350-357,398-417`). |
+| Requests | Hub header gap 2, card gap 20, card padding 13 (`TVRequestsPage.swift:284-296`, `SiloTheme.swift:351`). Recommendations are 110×165, gap 16, header gap 10 and net vertical padding 0 (`RequestCardRail.swift:9-14,31-52`, `RequestDetailView.swift:499-508`). |
+
+Resting side insets use 48 epx, per D1 and D12. Movie Detail follows Cast, Trailers, Collections, Similar
+(D11, `TVMovieDetailView.swift:121-139`). tvOS places Box Set between Trailers and Collections when one exists.
+Bale currently has no Box Set section. Series retains Episodes, Cast, Collections, Trailers, Similar
+(`TVSeriesDetailView.swift:302-309`).
+
+- [ ] Cold launch and open Home, a Recommended library feed, Search, Calendar and both Requests surfaces. Confirm the headers, spacings and 48 epx resting edges.
+- [ ] On Home, move several cards right, move between rows and navigate into Detail and Back. Check card identity and per-row offsets, then scroll to a row that was off-screen and check its restored offset. Step back to index zero and confirm the 48 epx alignment. Repeat on the library feed and activate Explore all with A.
+- [ ] Open a series, change seasons and step through Episodes to the bleeding right edge. Check the focused card's title and metadata above the bottom title-safe line. Move through the supporting rows and confirm centring.
+- [ ] Open a movie with Cast, Trailers, Collections and Similar. Verify their on-screen and D-pad order. Open a person, a collection preview or Explore all, a similar title and a trailer, and check the return target each time.
+- [ ] In Search, move from filters through People into the grid and back. Open a person and return to the People rail.
+- [ ] In Calendar, select a day and confirm it top-aligns and focuses the first card. Move up and down between occupied shelves and confirm bottom alignment and remembered card/offset. Check Detail return and Up to the date strip.
+- [ ] Open a Request Detail recommendation and return to its card and offset. Move between Requests hub rows and verify each row remembers its last card.
+- [ ] Check `layout text=default|tvos|floor` on request eyebrows. Repeat the Home → Detail → playback memory check in `docs/ui-memory.md` with the default tree teardown.

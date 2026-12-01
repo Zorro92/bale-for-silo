@@ -122,7 +122,6 @@ public sealed partial class BrowsePage
         if (StoreDetachedRows(_homeState.Rows)) return;
         // Captured before the rows change, as the read itself did before this was split out.
         var previous = RememberedTarget();
-        var headerFocused = SeeAllButtonOf(FocusManager.GetFocusedElement() as DependencyObject) is not null;
         var restore = UpdateRows(_homeState.Rows, preserveFocus: request.Quiet && !_cardMenu.IsOpen);
         Log.Info($"Home: loaded {_rows.Count} rows");
         if (_rows.Count == 0)
@@ -137,7 +136,7 @@ public sealed partial class BrowsePage
             // Re-entry ablation "focus": a returning Home's refresh doesn't re-focus its remembered card either.
             if (DebugReentryOff("focus")) restore = false;
 #endif
-            if (CanFocusHome && restore && !headerFocused)
+            if (CanFocusHome && restore)
             {
                 // TvSkylineSectionFeed.kt: unchanged rows never replay entry scrolling. Only a
                 // moved/removed target needs re-pinning; surviving containers keep their offsets.

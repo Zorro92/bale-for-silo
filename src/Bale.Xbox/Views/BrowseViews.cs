@@ -95,8 +95,6 @@ public sealed partial class RowView : INotifyPropertyChanged
     /// <summary>Progress rows (Continue Watching, Next Up) get the play glyph before their title.</summary>
     public Visibility IconVisibility => Row.Shape == CardShape.Landscape ? Visibility.Visible : Visibility.Collapsed;
 
-    public Visibility SeeAllVisibility => Row.OffersSeeAll ? Visibility.Visible : Visibility.Collapsed;
-
     public ObservableCollection<BrowseTileView> Cards { get; } = new();
 
     /// <summary>The card/end card focus last sat on: Up/Down come back to it (TvMediaRow's focusRestorer).</summary>

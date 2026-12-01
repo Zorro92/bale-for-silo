@@ -18,6 +18,14 @@ public sealed partial class RequestPoster : UserControl
         DataContextChanged += (_, _) => { if (_loaded) BindCard(); };
     }
 
+    public double CardWidth
+    {
+        get => Art.Width;
+        set => Poster.Width = Art.Width = value;
+    }
+
+    public double CardHeight { get => Art.Height; set => Art.Height = value; }
+
     private void Unbind()
     {
         if (_view is not null) _view.PropertyChanged -= OnChanged;

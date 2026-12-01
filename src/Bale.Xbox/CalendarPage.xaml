@@ -2,6 +2,7 @@
     x:Class="Bale.Xbox.CalendarPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Bale.Xbox.Controls"
     xmlns:views="using:Bale.Xbox.Views"
     Background="{StaticResource SkylineBackground}">
 
@@ -21,17 +22,19 @@
       </Grid>
     </DataTemplate>
     <DataTemplate x:Key="ShelfTemplate" x:DataType="views:CalendarDayView">
-      <StackPanel Spacing="{StaticResource SkylineCalendarControlGap}">
-        <TextBlock Text="{x:Bind Header, Mode=OneWay}" Opacity="{x:Bind HeaderOpacity, Mode=OneWay}" Style="{StaticResource SkylineCalendarHeaderStyle}" />
-        <StackPanel Orientation="Horizontal" Margin="{StaticResource SkylineCalendarSafeInset}" Spacing="{StaticResource SkylineCalendarShelfGap}"
-                    Visibility="{x:Bind EmptyVisibility, Mode=OneWay}">
-          <FontIcon Glyph="&#xE787;" Style="{StaticResource SkylineCalendarNothingIconStyle}" />
-          <TextBlock Text="Nothing scheduled" Style="{StaticResource SkylineCalendarNothingStyle}" />
-        </StackPanel>
-        <ListView ItemsSource="{x:Bind Cards}" ItemTemplate="{StaticResource SkylineCalendarCardTemplate}" ItemContainerStyle="{StaticResource SkylineCalendarCardItemStyle}"
-                  Style="{StaticResource SkylineCalendarCardRailStyle}" Visibility="{x:Bind EventVisibility, Mode=OneWay}"
-                  ItemClick="OnCardClick" GotFocus="OnCardFocus" LostFocus="OnCardBlur" Loaded="OnRailLoaded" />
-      </StackPanel>
+      <controls:MediaRail Title="{x:Bind Header, Mode=OneWay}" HeaderOpacity="{x:Bind HeaderOpacity, Mode=OneWay}"
+                          HeaderGap="{StaticResource SkylineRowHeaderGap}" ItemsSource="{x:Bind Cards}"
+                          ItemTemplate="{StaticResource SkylineCalendarCardTemplate}" ListStyle="{StaticResource SkylineCalendarCardRailStyle}"
+                          CardsVisibility="{x:Bind EventVisibility, Mode=OneWay}"
+                          CardClick="OnCardClick" CardFocused="OnCardFocus" CardBlurred="OnCardBlur" Loaded="OnRailLoaded">
+        <controls:MediaRail.EmptyContent>
+          <StackPanel Orientation="Horizontal" Margin="{StaticResource SkylineCalendarSafeInset}" Spacing="{StaticResource SkylineCalendarControlGap}"
+                      Visibility="{x:Bind EmptyVisibility, Mode=OneWay}">
+            <FontIcon Glyph="&#xE787;" Style="{StaticResource SkylineCalendarNothingIconStyle}" />
+            <TextBlock Text="Nothing scheduled" Style="{StaticResource SkylineCalendarNothingStyle}" />
+          </StackPanel>
+        </controls:MediaRail.EmptyContent>
+      </controls:MediaRail>
     </DataTemplate>
     <DataTemplate x:Key="ActionTemplate" x:DataType="views:CalendarActionView">
       <Button Content="{x:Bind Label}" Style="{StaticResource SkylineCalendarMessageActionStyle}" Click="OnActionClick" />
@@ -109,7 +112,7 @@
 
         <ItemsControl x:Name="DayShelves" ItemTemplate="{StaticResource ShelfTemplate}" IsTabStop="False">
           <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><StackPanel Spacing="{StaticResource SkylineCalendarShelfGap}" /></ItemsPanelTemplate>
+            <ItemsPanelTemplate><StackPanel Spacing="{StaticResource SkylineCalendarDayShelfGap}" /></ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
         </ItemsControl>
         <Grid x:Name="StatePanel" Height="{Binding ActualHeight, ElementName=CalendarScroller}" Visibility="Collapsed">

@@ -14,25 +14,16 @@ internal static class HomeRowVirtualization
     internal const double DefaultViewportHeight = 270.0;
 
     /// <summary>SkylineRowGap: each row's bottom margin, outside its measured height.</summary>
-    internal const double RowBottomMargin = 14.0;
+    internal const double RowBottomMargin = 5.0;
 
-    /// <summary>SkylineRowHeaderGap: the row StackPanel's Spacing between header and rail.</summary>
-    internal const double HeaderToRailGap = 12.0;
+    /// <summary>SkylineRowHeaderGap: MediaRail.HeaderGap on Browse rows.</summary>
+    internal const double HeaderToRailGap = 10.0;
 
     /// <summary>SkylineBrowseRailInset top + bottom (7 + 7); RailLayout keeps that net sum around the focus envelope.</summary>
     internal const double RailVerticalInset = 14.0;
 
-    /// <summary>SkylineBrowseHeaderInset's bottom margin.</summary>
-    internal const double HeaderBottomMargin = 4.0;
-
-    /// <summary>SkylineSectionHeaderStyle's LineHeight (BlockLineHeight).</summary>
-    internal const double HeaderTitleLineHeight = 18.92;
-
-    /// <summary>SkylineBrowseProgressIconStyle's Height (progress rows).</summary>
-    internal const double ProgressIconHeight = 22.0;
-
-    /// <summary>SkylineSeeAllButtonStyle: its 17.2 line height plus 4 + 4 padding.</summary>
-    internal const double SeeAllButtonHeight = 25.2;
+    /// <summary>SkylineSectionHeaderStyle's LineHeight (BlockLineHeight), taller than the 16 epx progress icon.</summary>
+    internal const double HeaderTitleLineHeight = 22.0;
 
     /// <summary>SkylineCaptionTitleLineHeight.</summary>
     internal const double CaptionTitleLineHeight = 16.0;
@@ -51,17 +42,8 @@ internal static class HomeRowVirtualization
     internal const double PosterCaptionSpacing = 11.0;
     internal const double LandscapeCaptionSpacing = 7.0;
 
-    /// <summary>The header grid and its bottom margin: the title, the progress icon, or See all, whichever is tallest.</summary>
-    internal static double EstimateHeaderHeight(MediaRow row)
-    {
-        var content = HeaderTitleLineHeight;
-        if (row.Shape == CardShape.Landscape) content = Math.Max(content, ProgressIconHeight);
-        if (row.OffersSeeAll) content = Math.Max(content, SeeAllButtonHeight);
-        return content + HeaderBottomMargin;
-    }
-
-    /// <summary>Where the rail's resting box starts below the row's top; the header above it is drawn while the row waits.</summary>
-    internal static double EstimateRailTop(MediaRow row) => EstimateHeaderHeight(row) + HeaderToRailGap;
+    /// <summary>Where the rail's resting box starts below the row's top; the header is drawn while the row waits.</summary>
+    internal static double EstimateRailTop => HeaderTitleLineHeight + HeaderToRailGap;
 
     /// <summary>
     /// A built row's height without its bottom margin, from Skyline.xaml and MediaCards.xaml (BrowsePage's RowTemplate).
@@ -76,7 +58,7 @@ internal static class HomeRowVirtualization
         var captionSpacing = landscape ? LandscapeCaptionSpacing : PosterCaptionSpacing;
         var caption = CaptionTitleLineHeight + CaptionLineGap
             + (row.Cards.Any(card => !string.IsNullOrEmpty(card.Subtitle)) ? CaptionSubtitleLineHeight : 0);
-        return EstimateRailTop(row) + RailVerticalInset + art + captionSpacing + caption;
+        return EstimateRailTop + RailVerticalInset + art + captionSpacing + caption;
     }
 
     /// <summary>Each row's height: the one measured when Home was left, else the estimate.</summary>

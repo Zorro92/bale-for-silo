@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Bale.Core;
 using Bale.Core.Requests;
+using Bale.Xbox.Controls;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
 using Windows.Foundation;
@@ -190,19 +191,17 @@ public sealed partial class RequestsPage : Page, IRestoresFocus, IBackHandler
 
     private void OnRailLoaded(object sender, RoutedEventArgs args)
     {
-        if (sender is not ListView { DataContext: RequestRowView row } list) return;
-        if (list.Tag is Rail existing) { row.Rail = existing; return; }
-        var rail = Rail.Attach(list);
+        if (sender is not MediaRail { DataContext: RequestRowView row } shelf) return;
+        if (shelf.List.Tag is Rail existing) { row.Rail = existing; return; }
+        var rail = shelf.Attach();
         rail.EntryItem = () => row.LastFocused ?? row.Cards.FirstOrDefault();
-        rail.Entered += () => PinRow(list);
+        rail.Entered += () => PinRow(shelf);
         row.Rail = rail;
-        list.Tag = rail;
     }
 
-    private void PinRow(ListView list)
+    private void PinRow(MediaRail shelf)
     {
-        if (VisualTreeHelper.GetParent(list) is not FrameworkElement panel) return;
-        var top = panel.TransformToVisual(Rows).TransformPoint(new Point(0, 0)).Y;
+        var top = shelf.TransformToVisual(Rows).TransformPoint(new Point(0, 0)).Y;
         RowsScroller.ChangeView(null, Math.Max(0, top), null);
     }
 
@@ -211,11 +210,10 @@ public sealed partial class RequestsPage : Page, IRestoresFocus, IBackHandler
         if (args.OriginalSource is not ContentControl { Content: RequestCardView card } container) return;
         CardFocus.Apply(container, true);
         if (_updating || _leaving || !_active) return;
-        if (sender is ListView { DataContext: RequestRowView row } list)
+        if (sender is ListView { DataContext: RequestRowView row })
         {
             _lastRow = row;
             row.LastFocused = card;
-            PinRow(list);
         }
         _pendingPreview = card;
         _previewTimer.Stop();

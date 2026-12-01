@@ -19,9 +19,9 @@ public sealed class HomeRowVirtualizationTests
             ExploreSource = seeAll ? new SectionBrowseSource(id, "For You") : null,
         };
 
-    // Continue Watching (landscape) on top, then poster rows: 193.75 / 225.42 epx tall, 207.75 / 239.42 apart.
-    private static readonly double[] Heights = Enumerable.Range(0, 12).Select(i => i == 0 ? 193.75 : 225.42).ToArray();
-    private static readonly double[] RailTops = Enumerable.Range(0, 12).Select(i => i == 0 ? 38 : 34.92).ToArray();
+    // Continue Watching (landscape) on top, then poster rows: 187.75 / 222.5 epx tall, 192.75 / 227.5 apart.
+    private static readonly double[] Heights = Enumerable.Range(0, 12).Select(i => i == 0 ? 187.75 : 222.5).ToArray();
+    private static readonly double[] RailTops = Enumerable.Repeat(32d, 12).ToArray();
 
     [Fact]
     public void RowHeightsFollowSkylineGeometryAndMeasuredHeightsWin()
@@ -29,24 +29,21 @@ public sealed class HomeRowVirtualizationTests
         var poster = Row("recent", CardShape.Poster, false, Card("p1"));
         var noSubtitle = Row("nosub", CardShape.Poster, false, Card("n1", null));
         var landscape = Row("continue", CardShape.Landscape, false, Card("c1", "Pilot", "episode"));
-        var seeAll = Row("foryou", CardShape.Poster, true, Card("f1"));
         var square = Row("books", CardShape.Poster, false, Card("b1", type: "audiobook"));
 
-        // Header 18.92 + 4, gap 12, rail insets 7 + 7, 132 art, 11 caption gap, caption 16 + 2 + 15.5.
-        Assert.Equal(34.92, HomeRowVirtualization.EstimateRailTop(poster), 3);
-        Assert.Equal(225.42, HomeRowVirtualization.EstimateInnerRowHeight(poster), 3);
+        // Header line 22, gap 10, rail insets 7 + 7, 132 art, 11 caption gap, caption 16 + 2 + 15.5.
+        Assert.Equal(32, HomeRowVirtualization.EstimateRailTop, 3);
+        Assert.Equal(222.5, HomeRowVirtualization.EstimateInnerRowHeight(poster), 3);
         // StackPanel.Spacing keeps the 2 epx line gap for a collapsed subtitle (AGENTS.md).
-        Assert.Equal(209.92, HomeRowVirtualization.EstimateInnerRowHeight(noSubtitle), 3);
-        // The 22 epx progress icon sets a landscape header; 101.25 art and a 7 epx caption gap.
-        Assert.Equal(38, HomeRowVirtualization.EstimateRailTop(landscape), 3);
-        Assert.Equal(193.75, HomeRowVirtualization.EstimateInnerRowHeight(landscape), 3);
-        // See all (25.2) sets the For You header; square audiobook covers are 88 epx.
-        Assert.Equal(231.7, HomeRowVirtualization.EstimateInnerRowHeight(seeAll), 3);
-        Assert.Equal(181.42, HomeRowVirtualization.EstimateInnerRowHeight(square), 3);
+        Assert.Equal(207, HomeRowVirtualization.EstimateInnerRowHeight(noSubtitle), 3);
+        // The progress icon fits the shared title line; 101.25 art and a 7 epx caption gap.
+        Assert.Equal(187.75, HomeRowVirtualization.EstimateInnerRowHeight(landscape), 3);
+        // Square audiobook covers are 88 epx.
+        Assert.Equal(178.5, HomeRowVirtualization.EstimateInnerRowHeight(square), 3);
 
         var resolved = HomeRowVirtualization.ResolveInnerRowHeights([landscape, poster, noSubtitle],
             new Dictionary<string, double> { ["continue"] = 199.5, ["recent"] = 0 });
-        Assert.Equal([199.5, 225.42, 209.92], resolved.Select(height => Math.Round(height, 2)));
+        Assert.Equal([199.5, 222.5, 207], resolved.Select(height => Math.Round(height, 2)));
     }
 
     [Fact]
@@ -57,13 +54,13 @@ public sealed class HomeRowVirtualizationTests
         Assert.Equal([0, 1], HomeRowVirtualization.RowsToBuild(Heights, RailTops, 0, 270, 0, buffer: 0));
         Assert.Equal([0, 1, 2], HomeRowVirtualization.RowsToBuild(Heights, RailTops, 0, 270, 0, buffer: 1));
 
-        // Row 3 pinned under the marquee: only the next row's header peeks in, and the placeholder draws it.
+        // Row 3 pinned under the marquee: the next row's shorter header and gap now leave part of its rail visible.
         var row3 = HomeRowVirtualization.EstimateRowTop(Heights, 3);
-        Assert.Equal(207.75 + 2 * 239.42, row3, 3);
-        Assert.Equal(new RowRealizationWindow(3, 3), HomeRowVirtualization.VisibleRails(Heights, RailTops, row3, 270));
-        Assert.Equal([3], HomeRowVirtualization.RowsToBuild(Heights, RailTops, row3, 270, 3, buffer: 0));
-        // Then one beyond on either side, the row below first.
-        Assert.Equal([3, 4, 2], HomeRowVirtualization.RowsToBuild(Heights, RailTops, row3, 270, 3, buffer: 1));
+        Assert.Equal(192.75 + 2 * 227.5, row3, 3);
+        Assert.Equal(new RowRealizationWindow(3, 4), HomeRowVirtualization.VisibleRails(Heights, RailTops, row3, 270));
+        Assert.Equal([3, 4], HomeRowVirtualization.RowsToBuild(Heights, RailTops, row3, 270, 3, buffer: 0));
+        // Then one beyond the visible rails, ordered by distance from the focused row.
+        Assert.Equal([3, 4, 2, 5], HomeRowVirtualization.RowsToBuild(Heights, RailTops, row3, 270, 3, buffer: 1));
 
         // The last row clamps; a focused row away from the viewport is built as well, nearest to it first.
         var last = HomeRowVirtualization.EstimateRowTop(Heights, 11);
@@ -101,12 +98,12 @@ public sealed class HomeRowVirtualizationTests
         Assert.Equal(220, row.KnownHeight);
 
         // A quiet refresh updates a waiting row's data, never its cards; a measured height outlives it.
-        row.NoteMeasuredHeight(225.42);
+        row.NoteMeasuredHeight(222.5);
         row.Update(media with { Title = "Recently Added Movies" });
         Assert.False(row.IsRealized);
         Assert.Empty(row.Cards);
         Assert.Equal("Recently Added Movies", row.Title);
-        Assert.Equal(225.42, row.PlaceholderHeight);
+        Assert.Equal(222.5, row.PlaceholderHeight);
 
         // Restoring the dropped tree builds the focused row and leaves the others their remembered card.
         var focused = new RowView(Row("continue", CardShape.Landscape, false, Card("c1"), Card("c2")), realize: false, placeholderHeight: 194);
@@ -201,7 +198,7 @@ public sealed class HomeRowVirtualizationTests
     {
         var xaml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-xaml", "BrowsePage.xaml"));
         Assert.Contains("MinHeight=\"{x:Bind PlaceholderHeight, Mode=OneWay}\"", xaml);
-        Assert.Contains("Visibility=\"{x:Bind RailVisibility, Mode=OneWay}\"", xaml);
+        Assert.Contains("CardsVisibility=\"{x:Bind RailVisibility, Mode=OneWay}\"", xaml);
 
         var browse = Source("BrowsePage.xaml.cs");
         var tree = Source("BrowsePage.Tree.cs");
@@ -209,7 +206,7 @@ public sealed class HomeRowVirtualizationTests
         // Scrolling builds what its destination shows; a rail attaches once, when its row has cards.
         Assert.Contains("RowsScroller.ViewChanging += OnRowsViewChanging;", browse);
         Assert.Contains("RowsScroller.ViewChanged += OnRowsViewChanged;", browse);
-        Assert.Contains("sender is ListView { Tag: null, DataContext: RowView { IsRealized: true } row } list", browse);
+        Assert.Contains("sender is MediaRail { List.Tag: null, DataContext: RowView { IsRealized: true } row } shelf", browse);
         foreach (var handler in new[] { "private void OnRowsViewChanging(", "private void OnRowsViewChanged(", "private void BuildNextRowAhead(" })
             Assert.Contains("catch (Exception ex)", Section(tree, handler, "\n    }\n"));
         // Focus positions a rail itself: a waiting offset goes before the return/refresh guard.

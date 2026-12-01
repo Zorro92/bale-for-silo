@@ -234,14 +234,9 @@
           </ItemsControl>
           <!-- TvItemDetailScreen.kt keeps the rail footprint and tabs mounted on empty/failed loads. -->
           <Grid Height="{StaticResource SkylineDetailEpisodeRailHeight}">
-            <ListView x:Name="Episodes" ItemTemplate="{StaticResource SkylineEpisodeCardTemplate}" Style="{StaticResource SkylineDetailEpisodeRailStyle}"
-                      ItemClick="OnEpisodeClick" GotFocus="OnCardFocus" LostFocus="OnCardBlur">
-              <ListView.ItemContainerStyle>
-                <Style TargetType="ListViewItem" BasedOn="{StaticResource SkylineCardItemStyle}">
-                  <Setter Property="Margin" Value="0,0,20,0" />
-                </Style>
-              </ListView.ItemContainerStyle>
-            </ListView>
+            <controls:MediaRail x:Name="EpisodesSectionRail" ItemTemplate="{StaticResource SkylineEpisodeCardTemplate}"
+                                ListStyle="{StaticResource SkylineDetailEpisodeRailStyle}"
+                                CardClick="OnEpisodeClick" CardFocused="OnCardFocus" CardBlurred="OnCardBlur" />
             <TextBlock x:Name="NoEpisodes" Text="No episodes available" Style="{StaticResource SkylineDetailNoEpisodesStyle}" Visibility="Collapsed" />
             <!-- TvDetailEpisodeRail.kt clips its five non-interactive skeleton cards to the rail,
                  not the page, so the last placeholder cannot spill into supporting sections. -->
@@ -288,71 +283,27 @@
         </StackPanel>
 
         <StackPanel x:Name="SupportingSections" Margin="{StaticResource SkylineDetailLeafBodyInset}" Spacing="{StaticResource SkylineDetailSectionGap}">
-          <StackPanel x:Name="CastSection" Spacing="14" Visibility="Collapsed">
-            <TextBlock Text="Cast &amp; Crew" Margin="{StaticResource SkylineDetailHeaderInset}" Style="{StaticResource SkylineDetailSectionHeaderStyle}" />
-            <ListView x:Name="Cast" ItemTemplate="{StaticResource CastTemplate}" Style="{StaticResource SkylineDetailCastRailStyle}"
-                      ItemClick="OnCastClick" GotFocus="OnCardFocus" LostFocus="OnCardBlur">
-              <ListView.ItemContainerStyle>
-                <Style TargetType="ListViewItem" BasedOn="{StaticResource SkylineCardItemStyle}">
-                  <Setter Property="Margin" Value="0,0,22,0" />
-                </Style>
-              </ListView.ItemContainerStyle>
-            </ListView>
-          </StackPanel>
+          <controls:MediaRail x:Name="CastSection" Title="Cast &amp; Crew" Visibility="Collapsed"
+                              HeaderLayoutStyle="{StaticResource SkylineDetailRailHeaderLayoutStyle}" HeaderGap="{StaticResource SkylineDetailHeaderGap}" ListStyle="{StaticResource SkylineDetailCastRailStyle}"
+                              ItemTemplate="{StaticResource CastTemplate}" CardClick="OnCastClick" CardFocused="OnCardFocus" CardBlurred="OnCardBlur" />
 
-          <!-- TvItemCollectionsRow.kt (Android cb2c32d8a): one collection's other titles under its name, then Explore all,
-               or "Also in" with the collections' posters. Below Cast & Crew on a series page; on a movie page after the box
-               set row (which Bale doesn't build), so after Trailers. DetailPage.Collections.cs places it and adds it to the
-               panel only while it has a row: StackPanel.Spacing also spaces collapsed children. -->
-          <StackPanel x:Name="CollectionsSection" Spacing="{StaticResource SkylineDetailRelatedGapSize}">
-            <TextBlock x:Name="CollectionsHeader" Margin="{StaticResource SkylineDetailHeaderInset}" Style="{StaticResource SkylineDetailSectionHeaderStyle}" />
-            <Grid>
-              <ListView x:Name="CollectionPreview" Style="{StaticResource SkylineDetailCollectionPreviewRailStyle}" ItemTemplateSelector="{StaticResource SkylineBrowseTileTemplates}"
-                        ItemClick="OnCollectionClick" GotFocus="OnCardFocus" LostFocus="OnCardBlur">
-                <ListView.ItemContainerStyle>
-                  <Style TargetType="ListViewItem" BasedOn="{StaticResource SkylineCardItemStyle}">
-                    <Setter Property="Margin" Value="{StaticResource SkylineDetailRailGap}" />
-                  </Style>
-                </ListView.ItemContainerStyle>
-              </ListView>
-              <ListView x:Name="CollectionCards" Style="{StaticResource SkylineDetailCollectionRailStyle}" ItemTemplate="{StaticResource SkylineMediaCardTemplate}"
-                        ItemClick="OnCollectionClick" GotFocus="OnCardFocus" LostFocus="OnCardBlur" Visibility="Collapsed">
-                <ListView.ItemContainerStyle>
-                  <Style TargetType="ListViewItem" BasedOn="{StaticResource SkylineCardItemStyle}">
-                    <Setter Property="Margin" Value="{StaticResource SkylineDetailRailGap}" />
-                  </Style>
-                </ListView.ItemContainerStyle>
-              </ListView>
-            </Grid>
-          </StackPanel>
+          <controls:MediaRail x:Name="TrailersSection" Title="Trailers &amp; More" Visibility="Collapsed"
+                              HeaderLayoutStyle="{StaticResource SkylineDetailRailHeaderLayoutStyle}" HeaderGap="{StaticResource SkylineDetailHeaderGap}" ListStyle="{StaticResource SkylineDetailExtraRailStyle}"
+                              ItemTemplate="{StaticResource TrailerTemplate}" CardClick="OnTrailerClick" CardFocused="OnCardFocus" CardBlurred="OnCardBlur" />
 
-          <!-- TvItemDetailScreen.kt: Cast → Trailers → Related/Recommended → Details, omitting empty sections. -->
-          <StackPanel x:Name="TrailersSection" Spacing="{StaticResource SkylineDetailHeaderGap}" Visibility="Collapsed">
-            <TextBlock Text="Trailers &amp; More" Margin="{StaticResource SkylineDetailHeaderInset}" Style="{StaticResource SkylineDetailSectionHeaderStyle}" />
-            <ListView x:Name="Trailers" Style="{StaticResource SkylineDetailExtraRailStyle}" ItemTemplate="{StaticResource TrailerTemplate}"
-                      ItemClick="OnTrailerClick" GotFocus="OnCardFocus" LostFocus="OnCardBlur">
-              <ListView.ItemContainerStyle>
-                <Style TargetType="ListViewItem" BasedOn="{StaticResource SkylineCardItemStyle}">
-                  <Setter Property="Margin" Value="{StaticResource SkylineDetailTrailerGap}" />
-                </Style>
-              </ListView.ItemContainerStyle>
-            </ListView>
-          </StackPanel>
-          <StackPanel x:Name="SimilarSection" Spacing="{StaticResource SkylineDetailRelatedGapSize}" Visibility="Collapsed">
-            <TextBlock x:Name="SimilarHeader" Margin="{StaticResource SkylineDetailHeaderInset}" Style="{StaticResource SkylineDetailSectionHeaderStyle}" />
-            <ListView x:Name="Similar" Style="{StaticResource SkylineDetailRelatedRailStyle}" ItemTemplate="{StaticResource SkylineMediaCardTemplate}"
-                      ItemClick="OnSimilarClick" GotFocus="OnCardFocus" LostFocus="OnCardBlur">
-              <ListView.ItemContainerStyle>
-                <Style TargetType="ListViewItem" BasedOn="{StaticResource SkylineCardItemStyle}">
-                  <Setter Property="Margin" Value="{StaticResource SkylineDetailRailGap}" />
-                </Style>
-              </ListView.ItemContainerStyle>
-            </ListView>
-          </StackPanel>
+          <!-- The collection preview uses the same list and adds an Explore-All end card. -->
+          <controls:MediaRail x:Name="CollectionsSection" HeaderLayoutStyle="{StaticResource SkylineDetailRailHeaderLayoutStyle}" HeaderGap="{StaticResource SkylineDetailHeaderGap}"
+                              ListStyle="{StaticResource SkylineDetailRelatedRailStyle}" ItemTemplateSelector="{StaticResource SkylineBrowseTileTemplates}"
+                              CardClick="OnCollectionClick" CardFocused="OnCardFocus" CardBlurred="OnCardBlur" />
+
+          <controls:MediaRail x:Name="SimilarSection" Visibility="Collapsed"
+                              HeaderLayoutStyle="{StaticResource SkylineDetailRailHeaderLayoutStyle}" HeaderGap="{StaticResource SkylineDetailHeaderGap}" ListStyle="{StaticResource SkylineDetailRelatedRailStyle}"
+                              ItemTemplate="{StaticResource SkylineMediaCardTemplate}"
+                              CardClick="OnSimilarClick" CardFocused="OnCardFocus" CardBlurred="OnCardBlur" />
           <Button x:Name="DetailsSection" Style="{StaticResource SkylineDetailFactsStopStyle}" Visibility="Collapsed"
                   GotFocus="OnDetailsFocus" AutomationProperties.Name="Details">
             <StackPanel Spacing="{StaticResource SkylineDetailFactsGap}">
-              <TextBlock Text="Details" Style="{StaticResource SkylineDetailSectionHeaderStyle}" />
+              <TextBlock Text="Details" Style="{StaticResource SkylineSectionHeaderStyle}" />
               <ItemsControl x:Name="DetailFacts" Width="{StaticResource SkylineDetailFactsWidth}" MaxWidth="{StaticResource SkylineDetailFactsWidth}" HorizontalAlignment="Left"
                             HorizontalContentAlignment="Stretch" ItemTemplate="{StaticResource DetailFactTemplate}" IsTabStop="False" />
             </StackPanel>

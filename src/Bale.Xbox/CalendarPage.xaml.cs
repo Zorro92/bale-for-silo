@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Bale.Core;
 using Bale.Core.Browse;
+using Bale.Xbox.Controls;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
 using Windows.System;
@@ -361,7 +362,7 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
         FocusRetry.Until(WeekDates, () => !_active || version != _focusVersion || _dateRail.Focus());
     }
 
-    private void FocusDay(CalendarDayView day, CalendarFocusEntry entry = CalendarFocusEntry.Remembered)
+    private void FocusDay(CalendarDayView day, CalendarFocusEntry entry, bool bottomAlign = false)
     {
         var version = ++_focusVersion;
         FocusRetry.Until(DayShelves, () =>
@@ -371,7 +372,7 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
                 return true;
             }
 
-            PinShelf(day);
+            PinShelf(day, bottomAlign);
             if (ShelfList(day) is not { Tag: Rail rail })
             {
                 return false;
@@ -458,7 +459,7 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
                     FocusSelectedDay();
                     break;
                 case CalendarFocusRegion.DayRow when DayShelves.Visibility == Visibility.Visible:
-                    FocusDay(_days[target.DayIndex], target.Entry);
+                    FocusDay(_days[target.DayIndex], target.Entry, bottomAlign: region == CalendarFocusRegion.DayRow);
                     break;
                 case CalendarFocusRegion.StateActions when StatePanel.Visibility == Visibility.Visible && !_loading:
                     _focusVersion++;
@@ -544,11 +545,10 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
 
     private void OnRailLoaded(object sender, RoutedEventArgs e)
     {
-        if (sender is ListView { Tag: null, DataContext: CalendarDayView day } list)
+        if (sender is MediaRail { List.Tag: null, DataContext: CalendarDayView day } shelf)
         {
-            var rail = Rail.Attach(list);
+            var rail = shelf.Attach();
             rail.Remembered = day.LastFocused;
-            rail.Entered += () => PinShelf(day);
             rail.ItemFocused += (_, item) =>
             {
                 if (!_updating && !_returning)
@@ -556,7 +556,6 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
                     day.LastFocused = item as CalendarCardView;
                 }
             };
-            list.Tag = rail;
         }
     }
 
@@ -687,12 +686,14 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
         });
     }
 
-    private void PinShelf(CalendarDayView day)
+    private void PinShelf(CalendarDayView day, bool bottomAlign = false)
     {
         if (ItemContainer(DayShelves, day) is FrameworkElement shelf)
         {
             var top = shelf.TransformToVisual(CalendarContent).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
-            CalendarScroller.ChangeView(null, Math.Max(0, top), null);
+            // CalendarView.swift:398-417 aligns the bottom only when moving between shelves.
+            var offset = bottomAlign ? top + shelf.ActualHeight - CalendarScroller.ViewportHeight : top;
+            CalendarScroller.ChangeView(null, Math.Max(0, offset), null);
         }
     }
 

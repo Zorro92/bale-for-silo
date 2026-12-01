@@ -1,4 +1,5 @@
 using Bale.Core.Browse;
+using Bale.Xbox.Controls;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
 using Windows.UI.Core;
@@ -347,8 +348,8 @@ public sealed partial class BrowsePage
 #endif
         var row = _rows[index];
         row.Realize();
-        if (Rows.ContainerFromIndex(index) is DependencyObject container && FindChild<ListView>(container) is { Tag: null } list)
-            AttachRail(list, row);
+        if (Rows.ContainerFromIndex(index) is DependencyObject container && FindChild<MediaRail>(container) is { List.Tag: null } shelf)
+            AttachRail(shelf, row);
 #if DEBUG_SERVER
         if (DebugHomeReturnTiming.Shared.IsActive) DebugHomeReturnTiming.Shared.RecordRowBuilt(started, row.Cards.Count);
         else Log.Info($"Home: row {index + 1}/{_rows.Count} built ({reason}) cards={row.Cards.Count} in {DebugHomeReturnTiming.Shared.ElapsedMs(started)} ms");
@@ -369,7 +370,7 @@ public sealed partial class BrowsePage
         for (var i = 0; i < _rows.Count; i++)
         {
             heights[i] = MeasureRowInnerHeight(i, _rows[i]);
-            railTops[i] = HomeRowVirtualization.EstimateRailTop(_rows[i].Row);
+            railTops[i] = HomeRowVirtualization.EstimateRailTop;
         }
         // Until RestoreTreeOffsets runs, the page is still where the dropped tree left it: plan for where it is going.
         var offset = verticalOffset ?? (_pendingTreeOffsets is not null ? _pendingVerticalOffset : RowsScroller.VerticalOffset);

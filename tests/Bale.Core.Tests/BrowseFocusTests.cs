@@ -90,6 +90,6 @@ public class BrowseFocusTests
         Assert.Contains("_list.ContainerFromItem(item) is DependencyObject container && Containers().Contains(container)", rail);
         Assert.DoesNotContain("Containers().FirstOrDefault(container => ReferenceEquals(ItemOf(container), item))", rail);
         // The Detail page's collection row restores focus after a reload the same way.
-        Assert.Contains("CollectionsRail.Reveal(target);", source("DetailPage.Collections.cs"));
+        Assert.Contains("_collectionsRail.Reveal(target);", source("DetailPage.Collections.cs"));
     }
 }

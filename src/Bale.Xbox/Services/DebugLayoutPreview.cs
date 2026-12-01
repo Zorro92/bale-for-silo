@@ -85,12 +85,12 @@ internal static class DebugLayoutPreview
                 Override("SkylineMarqueeInset", new Thickness(chrome, 0, 0, 0));
                 OverrideInset("SkylineBrowseRailInset", new Thickness(chrome, 7, content, 7),
                     typeof(ListView), RailLayout.ContentInsetProperty, "SkylineBrowseRailStyle");
-                OverrideInset("SkylineBrowseHeaderInset", new Thickness(chrome, 0, content, 4),
-                    typeof(Grid), FrameworkElement.MarginProperty, "SkylineBrowseHeaderStyle");
-                OverrideInset("SkylineRequestsRailInset", new Thickness(chrome, 7, chrome, 7),
+                OverrideInset("SkylineBrowseHeaderInset", new Thickness(chrome, 0, content, 0),
+                    typeof(StackPanel), FrameworkElement.MarginProperty, "SkylineBrowseHeaderLayoutStyle");
+                OverrideInset("SkylineRequestsRailInset", new Thickness(chrome, 13, chrome, 13),
                     typeof(ListView), RailLayout.ContentInsetProperty, "SkylineRequestRailStyle");
-                OverrideInset("SkylineRequestsHeaderInset", new Thickness(chrome, 0, chrome, 4),
-                    typeof(Grid), FrameworkElement.MarginProperty, "SkylineRequestsHeaderStyle");
+                OverrideInset("SkylineRequestsHeaderInset", new Thickness(chrome, 0, chrome, 0),
+                    typeof(StackPanel), FrameworkElement.MarginProperty, "SkylineRequestsHeaderLayoutStyle");
                 OverrideInset("SkylineRequestMarqueeInset", new Thickness(chrome, 70, 0, 0),
                     typeof(StackPanel), FrameworkElement.MarginProperty, "SkylineRequestMarqueeStyle", "SkylineRequestPreviewSkeletonStyle");
                 OverrideInset("SkylineRequestSkeletonRowInset", new Thickness(chrome, 270, 0, 0),
@@ -99,9 +99,10 @@ internal static class DebugLayoutPreview
                     typeof(Border), FrameworkElement.MarginProperty, "SkylineRequestToastStyle");
                 OverrideInset("SkylineSettingsLayoutInset", new Thickness(chrome, 40, chrome, 40),
                     typeof(Grid), Grid.PaddingProperty, "SkylineSettingsLayoutStyle");
-                OverrideInset("SkylineCalendarSafeInset", new Thickness(content, 0, content, 0),
-                    typeof(TextBlock), FrameworkElement.MarginProperty, "SkylineCalendarHeaderStyle");
-                OverrideInset("SkylineCalendarRailInset", new Thickness(content, 8, content, 4),
+                Override("SkylineCalendarSafeInset", new Thickness(content, 0, content, 0));
+                OverrideInset("SkylineMediaRailHeaderInset", new Thickness(content, 0, content, 0),
+                    typeof(StackPanel), FrameworkElement.MarginProperty, "SkylineMediaRailHeaderLayoutStyle");
+                OverrideInset("SkylineCalendarRailInset", new Thickness(content, 12, content, 12),
                     typeof(ListView), RailLayout.ContentInsetProperty, "SkylineCalendarCardRailStyle");
                 Override("SkylineCalendarEmptyMessageInset", new Thickness(content, 32, content, 0));
                 // A grid container already contributes the final 20 epx horizontal gap.
@@ -128,32 +129,30 @@ internal static class DebugLayoutPreview
                     typeof(Grid), FrameworkElement.MarginProperty, "SkylineAuthLayoutStyle");
                 Override("SkylineSearchResultsPadding", new Thickness(content, 2, content - 20, 40));
                 Override("SkylineSearchPeopleSectionMargin", new Thickness(-content, 12, 20 - content, 0));
-                Override("SkylineSearchPeopleHeaderInset", new Thickness(content, 0, content, 4));
-                OverrideInset("SkylineSearchPeopleRailInset", new Thickness(content, 12, content, 4),
+                OverrideInset("SkylineSearchPeopleRailInset", new Thickness(content, 6, content, 6),
                     typeof(ListView), RailLayout.ContentInsetProperty, "SkylineSearchPeopleRailStyle");
-                Override("SkylineDetailHeaderInset", new Thickness(detail, 0, detail, 0));
+                OverrideInset("SkylineDetailHeaderInset", new Thickness(detail, 0, detail, 0),
+                    typeof(StackPanel), FrameworkElement.MarginProperty, "SkylineDetailRailHeaderLayoutStyle");
                 Override("SkylineDetailHeroInset", new Thickness(detail, 58, detail, 0));
-                Override("SkylineDetailSeriesHeroInset", new Thickness(detail, 33, detail, 0));
+                Override("SkylineDetailSeriesHeroInset", new Thickness(detail, 37, detail, 0));
                 Override("SkylineDetailSeasonInset", new Thickness(detail, 4, detail, 4));
-                OverrideInset("SkylineDetailCastInset", new Thickness(detail, 12, detail, 12),
+                OverrideInset("SkylineDetailCastInset", new Thickness(detail, 6, detail, 6),
                     typeof(ListView), RailLayout.ContentInsetProperty, "SkylineDetailCastRailStyle");
                 OverrideInset("SkylineDetailEpisodeSkeletonInset", new Thickness(detail, 6, detail, 6),
                     typeof(StackPanel), StackPanel.PaddingProperty, "SkylineDetailEpisodeSkeletonRailStyle");
                 OverrideInset("SkylineDetailNoEpisodesInset", new Thickness(detail, 8, detail, 8),
                     typeof(TextBlock), TextBlock.PaddingProperty, "SkylineDetailNoEpisodesStyle");
-                OverrideInset("SkylineDetailEpisodeRailInset", new Thickness(detail, 10, 0, 6),
+                OverrideInset("SkylineDetailEpisodeRailInset", new Thickness(detail, 6, 0, 6),
                     typeof(ListView), RailLayout.ContentInsetProperty, "SkylineDetailEpisodeRailStyle");
                 OverrideInset("SkylineDetailTrailerRailInset", new Thickness(detail, 6, detail, 6),
                     typeof(ListView), RailLayout.ContentInsetProperty, "SkylineDetailExtraRailStyle");
-                OverrideInset("SkylineDetailRelatedRailInset", new Thickness(detail, 0, detail, 24),
-                    typeof(ListView), RailLayout.ContentInsetProperty, "SkylineDetailRelatedRailStyle", "SkylineDetailCollectionPreviewRailStyle");
-                OverrideInset("SkylineDetailCollectionRailInset", new Thickness(detail, 0, detail, 0),
-                    typeof(ListView), RailLayout.ContentInsetProperty, "SkylineDetailCollectionRailStyle");
+                OverrideInset("SkylineDetailRelatedRailInset", new Thickness(detail, 6, detail, 6),
+                    typeof(ListView), RailLayout.ContentInsetProperty, "SkylineDetailRelatedRailStyle");
                 OverrideInset("SkylineDetailFactsInset", new Thickness(detail - 20, 0, detail - 20, 0),
                     typeof(Button), FrameworkElement.MarginProperty, "SkylineDetailFactsStopStyle");
                 OverrideInset("SkylineRequestHeroInset", new Thickness(detail, 58, detail, 0),
                     typeof(StackPanel), FrameworkElement.MarginProperty, "SkylineRequestHeroStyle");
-                OverrideInset("SkylineRequestDetailRailInset", new Thickness(detail, 8, detail, 8),
+                OverrideInset("SkylineRequestDetailRailInset", new Thickness(detail, 0, detail, 0),
                     typeof(ListView), RailLayout.ContentInsetProperty, "SkylineRequestDetailRailStyle");
             }
 
@@ -181,6 +180,7 @@ internal static class DebugLayoutPreview
                 var settingsHeader = tvos ? 9.5d : 12.04d;
                 var monoEyebrow = tvos ? 7d : 12.04d;
                 var collectionsEyebrow = tvos ? 11d : 12.04d;
+                var requestEyebrow = tvos ? 8.5d : 12.04d;
                 var gridEmptyTitle = tvos ? 14d : 15.48d;
                 var gridEmptyBody = tvos ? 11d : 12.04d;
 
@@ -225,6 +225,8 @@ internal static class DebugLayoutPreview
                     "SkylineMonoEyebrowStyle");
                 OverrideDouble("SkylineCollectionsEyebrowSize", collectionsEyebrow, typeof(TextBlock), TextBlock.FontSizeProperty,
                     "SkylineCollectionsGroupHeaderStyle");
+                OverrideDouble("SkylineRequestEyebrowSize", requestEyebrow, typeof(TextBlock), TextBlock.FontSizeProperty,
+                    "SkylineRequestEyebrowStyle");
                 OverrideDouble("SkylineGridEmptyTitleSize", gridEmptyTitle, typeof(TextBlock), TextBlock.FontSizeProperty,
                     "SkylineGridEmptyTitleStyle");
                 OverrideDouble("SkylineGridEmptyBodySize", gridEmptyBody, typeof(TextBlock), TextBlock.FontSizeProperty,

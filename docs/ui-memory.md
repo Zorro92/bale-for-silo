@@ -811,16 +811,16 @@ Owner, 2026-12-01: Back to Home from a title page or Settings felt sluggish on t
 (~12 rows, ~230 cards) prepared the return in 1.65–1.9 s against ~1.0 s for the cached tree (0.2.846/0.2.849 above).
 Memory during playback belongs to playback and menu memory matters less, but the return should feel quick. On the
 960×540 canvas `RowsScroller`'s viewport below the 270 epx marquee band is 270 epx tall, and a pinned row fills it
-(poster rows 225 epx plus the 14 epx gap, Continue Watching 194): a return shows one rail (two under a landscape row)
+(poster rows 223 epx plus the 5 epx gap, Continue Watching 188 after Stage 5): a return shows one rail (two under a landscape row)
 of the twelve it built.
 
 Home's rebuild (`BrowsePage.Tree.cs`, `Services/HomeRowVirtualization.cs`, `RowView`) now builds rows lazily:
 
 - **Every row still comes back as a `RowView`**, so row order, identity, `Rows.ContainerFromIndex` and the page extent
   are as before. A waiting row has no `CardView`s (no bitmaps, decodes or card containers), its `ListView` is collapsed
-  and its row `StackPanel` keeps `MinHeight` = the height measured when Home was left (`BrowseTreeView.RowHeights`,
+  and its row `MediaRail` keeps `MinHeight` = the height measured when Home was left (`BrowseTreeView.RowHeights`,
   captured with the offsets; `HomeRowVirtualization.EstimateInnerRowHeight` from the Skyline geometry only for a row
-  never measured, such as one a refresh added). Its header (title, progress icon, See all) shows while it waits.
+  never measured, such as one a refresh added). Its title and optional progress icon show while it waits.
 - **The return builds** the rows whose rail intersects the viewport at the offset Home reopens at, plus the focused row
   (`HomeRowVirtualization.RowsToBuild`, buffer 0); a row whose header alone peeks in at the bottom waits. That offset is
   the focused row's top in the rebuilt stack (`ReturnVerticalOffset`): the rows above are placeholders of their measured
@@ -831,7 +831,7 @@ Home's rebuild (`BrowsePage.Tree.cs`, `Services/HomeRowVirtualization.cs`, `RowV
   beyond the visible rails and the focused row are built, one per `CoreDispatcherPriority.Low` callback
   (`QueueRowsAhead`, held while a return is prepared so it never adds to it). Every later focus move or finished scroll
   queues the same, so Up/Down normally find the next row built. The rest wait until a scroll's destination shows their
-  rail (`RowsScroller.ViewChanging` builds at `FinalView`) or focus needs them (`FocusRow`, `FocusSeeAll` and
+  rail (`RowsScroller.ViewChanging` builds at `FinalView`) or focus needs them (`FocusRow` and
   `RestoreCardFocus` build their row first; a rail built a moment ago is entered once it has card containers, through
   `FocusRetry`). Built rows stay built until Home is left again.
 - **Focus and scroll stay exact:** the focused row's rail and the page are put back before `FocusContent`, as before. A

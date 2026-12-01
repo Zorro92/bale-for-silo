@@ -3,7 +3,7 @@
 
 Only a control's own ItemsPanel / horizontal scrolling is inspected, not horizontal
 panels in its card template/header. Follow BasedOn so page-specific Skyline styles
-work. Non-card lists need an immediately preceding `rail-layout: non-card — reason`
+work. MediaRail passes a named preset to its own shared ListView. Non-card lists need an immediately preceding `rail-layout: non-card — reason`
 comment. Code-built lists must be declared in XAML to use the style safely under AOT;
 non-card code-built lists can opt out with the same marker in a // comment.
 
@@ -20,6 +20,8 @@ import xml.etree.ElementTree as ET
 SHARED_STYLE = "SkylineCardRailStyle"
 XAML = "{http://schemas.microsoft.com/winfx/2006/xaml}"
 CONTROLS = {"ListView", "GridView", "ItemsControl"}
+MEDIA_RAIL = "{using:Bale.Xbox.Controls}MediaRail"
+MEDIA_RAIL_CLASS = "Bale.Xbox.Controls.MediaRail"
 OPT_OUT = re.compile(r"rail-layout:\s*non-card\s*[—:-]\s*\S")
 
 
@@ -73,7 +75,7 @@ def check(source):
     def style_chain(element):
         if tag(element) != "Style":
             inline = next((child for child in element if tag(child).endswith(".Style")), None)
-            element = next(iter(inline), None) if inline is not None else styles.get(resource_key(element.get("Style", "")))
+            element = next(iter(inline), None) if inline is not None else styles.get(resource_key(element.get("ListStyle" if element.tag == MEDIA_RAIL else "Style", "")))
         chain = []
         while element is not None and element not in chain:
             chain.append(element)
@@ -92,12 +94,15 @@ def check(source):
                     for prior, child in zip(list(parent), list(parent)[1:])}
         for element in root.iter():
             is_style = tag(element) == "Style" and element.get("TargetType") in CONTROLS
-            if tag(element) not in CONTROLS and not is_style:
+            is_media_rail = element.tag == MEDIA_RAIL
+            if tag(element) not in CONTROLS and not is_style and not is_media_rail:
                 continue
             prior = previous.get(element)
             if prior is not None and prior.tag is ET.Comment and OPT_OUT.search(prior.text or ""):
                 non_cards += not is_style
                 continue
+            is_inner = (root.get(XAML + "Class") == MEDIA_RAIL_CLASS
+                        and element.get(XAML + "Name") == "Cards")
             chain = style_chain(element)
             nodes = [element] + chain if not is_style else chain
             settings = {}
@@ -105,21 +110,24 @@ def check(source):
                 settings.update(properties(node))
             uses_shared = shared is not None and shared in chain
             horizontal = any(horizontal_panel(node) for node in nodes) or settings.get("ScrollViewer.HorizontalScrollMode") == "Enabled"
-            if not horizontal and not uses_shared:
+            if not horizontal and not uses_shared and not is_media_rail and not is_inner:
                 continue
             name = element.get(XAML + "Name") or element.get(XAML + "Key") or "unnamed"
             location = f"{path}: {tag(element)} '{name}'"
             if not uses_shared:
                 errors.append(f"{location}: horizontal list must use {SHARED_STYLE} (or explicitly opt out as non-card)")
                 continue
-            rails += not is_style
-            if not is_style:
+            # MediaRail's inner ListView supplies the base; its caller sets the preset and any dynamic dimensions.
+            rails += not is_style and not is_inner
+            if not is_style and not is_inner:
                 for dimension in ("CardWidth", "CardHeight"):
-                    if settings.get("RailLayout." + dimension, "0") in {"", "0"}:
+                    value = element.get(dimension) if is_media_rail else None
+                    if (value or settings.get("RailLayout." + dimension, "0")) in {"", "0"}:
                         errors.append(f"{location}: supply RailLayout.{dimension} for the focus envelope")
             own = properties(element)
-            if any(key in own for key in ("Padding", "Margin", "Template")) or any(
-                    tag(child).endswith((".Padding", ".Margin", ".Template")) for child in element):
+            reserved = ("Padding", "Template") if is_media_rail else ("Padding", "Margin", "Template")
+            if any(key in own for key in reserved) or any(
+                    tag(child).endswith(tuple("." + key for key in reserved)) for child in element):
                 errors.append(f"{location}: rail padding/margins/template belong to the shared layout, not the page/style")
             if not is_style and "RailLayout.ContentInset" in own:
                 errors.append(f"{location}: resting insets belong in a derived Skyline style")

@@ -2,33 +2,27 @@
     x:Class="Bale.Xbox.BrowsePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Bale.Xbox.Controls"
     xmlns:views="using:Bale.Xbox.Views"
-    xmlns:services="using:Bale.Xbox.Services"
     Background="{StaticResource SkylineBackground}">
 
   <Page.Resources>
     <DataTemplate x:Key="RowTemplate" x:DataType="views:RowView">
-      <!-- TvMediaRow.kt / TvSkylineSectionFeed.kt: shared resting geometry plus RailLayout's focus envelope. -->
-      <StackPanel Style="{StaticResource SkylineBrowseRowStyle}" MinHeight="{x:Bind PlaceholderHeight, Mode=OneWay}">
-        <Grid Style="{StaticResource SkylineBrowseHeaderStyle}">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
-            <Grid Style="{StaticResource SkylineBrowseProgressIconStyle}" Visibility="{x:Bind IconVisibility, Mode=OneWay}">
-              <!-- TvHomeScreen.kt: Icons.Filled.PlayCircle, scaled from its Material 24-unit path. -->
-              <Viewbox>
-                <Path Style="{StaticResource SkylineBrowseProgressGlyphStyle}" Data="M12,2 C6.48,2 2,6.48 2,12 C2,17.52 6.48,22 12,22 C17.52,22 22,17.52 22,12 C22,6.48 17.52,2 12,2 Z M10,16.5 L10,7.5 L16,12 Z" />
-              </Viewbox>
-            </Grid>
-            <TextBlock Text="{x:Bind Title, Mode=OneWay}" Style="{StaticResource SkylineBrowseHeaderTitleStyle}" />
-          </StackPanel>
-          <Button x:Name="SeeAllButton" Grid.Column="1" Style="{StaticResource SkylineSeeAllButtonStyle}" Visibility="{x:Bind SeeAllVisibility, Mode=OneWay}"
-                  Click="OnSeeAllClick" GotFocus="OnSeeAllFocus" AutomationProperties.Name="See all" />
-        </Grid>
-        <ListView ItemsSource="{x:Bind Cards}" ItemTemplateSelector="{StaticResource SkylineBrowseTileTemplates}" Style="{StaticResource SkylineBrowseRailStyle}"
-                  Visibility="{x:Bind RailVisibility, Mode=OneWay}"
-                  services:RailLayout.CardWidth="{x:Bind CardWidth, Mode=OneWay}" services:RailLayout.CardHeight="{x:Bind CardHeight, Mode=OneWay}"
-                  ItemClick="OnCardClick" GotFocus="OnCardFocus" LostFocus="OnCardBlur" Loaded="OnRailLoaded" />
-      </StackPanel>
+      <controls:MediaRail Margin="{StaticResource SkylineRowGap}" MinHeight="{x:Bind PlaceholderHeight, Mode=OneWay}"
+                          Title="{x:Bind Title, Mode=OneWay}" HeaderLayoutStyle="{StaticResource SkylineBrowseHeaderLayoutStyle}"
+                          HeaderGap="{StaticResource SkylineRowHeaderGap}"
+                          ItemsSource="{x:Bind Cards}" ItemTemplateSelector="{StaticResource SkylineBrowseTileTemplates}"
+                          ListStyle="{StaticResource SkylineBrowseRailStyle}" CardsVisibility="{x:Bind RailVisibility, Mode=OneWay}"
+                          CardWidth="{x:Bind CardWidth, Mode=OneWay}" CardHeight="{x:Bind CardHeight, Mode=OneWay}"
+                          CardClick="OnCardClick" CardFocused="OnCardFocus" CardBlurred="OnCardBlur" Loaded="OnRailLoaded">
+        <controls:MediaRail.LeadingContent>
+          <Grid Style="{StaticResource SkylineBrowseProgressIconStyle}" Visibility="{x:Bind IconVisibility, Mode=OneWay}">
+            <Viewbox>
+              <Path Style="{StaticResource SkylineBrowseProgressGlyphStyle}" Data="M12,2 C6.48,2 2,6.48 2,12 C2,17.52 6.48,22 12,22 C17.52,22 22,17.52 22,12 C22,6.48 17.52,2 12,2 Z M10,16.5 L10,7.5 L16,12 Z" />
+            </Viewbox>
+          </Grid>
+        </controls:MediaRail.LeadingContent>
+      </controls:MediaRail>
     </DataTemplate>
   </Page.Resources>
 

@@ -6,18 +6,12 @@
     xmlns:controls="using:Bale.Xbox.Controls"
     Background="{StaticResource SkylineBackground}">
   <Page.Resources>
-    <DataTemplate x:Key="CardTemplate" x:DataType="views:RequestCardView"><controls:RequestPoster /></DataTemplate>
     <DataTemplate x:Key="RowTemplate" x:DataType="views:RequestRowView">
-      <StackPanel Style="{StaticResource SkylineBrowseRowStyle}">
-        <Grid Style="{StaticResource SkylineRequestsHeaderStyle}">
-          <StackPanel>
-            <TextBlock Text="{x:Bind Eyebrow, Mode=OneWay}" Visibility="{x:Bind EyebrowVisibility, Mode=OneWay}" Style="{StaticResource SkylineRequestEyebrowStyle}" />
-            <TextBlock Text="{x:Bind Title, Mode=OneWay}" Style="{StaticResource SkylineRequestHeaderStyle}" />
-          </StackPanel>
-        </Grid>
-        <ListView ItemsSource="{x:Bind Cards}" ItemTemplate="{StaticResource CardTemplate}" Style="{StaticResource SkylineRequestRailStyle}"
-                  Loaded="OnRailLoaded" ItemClick="OnCardClick" GotFocus="OnCardFocus" LostFocus="OnCardBlur" />
-      </StackPanel>
+      <controls:MediaRail Margin="{StaticResource SkylineRequestRowGap}" Title="{x:Bind Title, Mode=OneWay}"
+                          Eyebrow="{x:Bind Eyebrow, Mode=OneWay}" TitleStyle="{StaticResource SkylineRequestHeaderStyle}"
+                          HeaderLayoutStyle="{StaticResource SkylineRequestsHeaderLayoutStyle}" HeaderGap="{StaticResource SkylineRequestHubHeaderGap}" ItemsSource="{x:Bind Cards}"
+                          ItemTemplate="{StaticResource SkylineRequestCardTemplate}" ListStyle="{StaticResource SkylineRequestRailStyle}"
+                          Loaded="OnRailLoaded" CardClick="OnCardClick" CardFocused="OnCardFocus" CardBlurred="OnCardBlur" />
     </DataTemplate>
   </Page.Resources>
   <Grid>

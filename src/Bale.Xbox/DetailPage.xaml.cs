@@ -22,6 +22,11 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     internal string DebugRoute => $"content={_contentId}";
 #endif
 
+    private ListView Episodes => EpisodesSectionRail.List;
+    private ListView Cast => CastSection.List;
+    private ListView Trailers => TrailersSection.List;
+    private ListView Similar => SimilarSection.List;
+
     private const double LogoHeight = 80;
 
     /// <summary>TvDetailHero's 0.42 sampled-tint strength over black.</summary>
@@ -86,12 +91,12 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         _seasonsRail.EntryItem = () => _selectedTab;
         _seasonsRail.Entered += () => ScrollTo(0);
 
-        _episodesRail = Rail.Attach(Episodes);
+        _episodesRail = EpisodesSectionRail.Attach();
         _episodesRail.Entered += () => ScrollTo(0);
         _episodesRail.ItemFocused += (_, item) => OnEpisodeFocused(item as EpisodeView);
         _episodesRail.EdgeReached += step => _ = StepSeasonAsync(step);
 
-        _castRail = Rail.Attach(Cast);
+        _castRail = CastSection.Attach();
         _castRail.Entered += () =>
         {
             if (!_swapping)
@@ -100,15 +105,13 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             }
         };
 
-        _trailersRail = Rail.Attach(Trailers);
+        _trailersRail = TrailersSection.Attach();
         _trailersRail.Entered += () => AnchorSection(TrailersSection);
-        _similarRail = Rail.Attach(Similar);
+        _similarRail = SimilarSection.Attach();
         _similarRail.Entered += () => AnchorSection(SimilarSection);
-        CollectionPreview.ItemsSource = _collectionTiles;
-        _collectionPreviewRail = Rail.Attach(CollectionPreview);
-        _collectionPreviewRail.Entered += () => AnchorSection(CollectionsSection);
-        _collectionCardsRail = Rail.Attach(CollectionCards);
-        _collectionCardsRail.Entered += () => AnchorSection(CollectionsSection);
+        CollectionsSection.ItemsSource = _collectionTiles;
+        _collectionsRail = CollectionsSection.Attach();
+        _collectionsRail.Entered += () => AnchorSection(CollectionsSection);
         // The section joins the page only once it has a row (PlaceCollectionsSection).
         SupportingSections.Children.Remove(CollectionsSection);
 

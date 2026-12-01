@@ -5,8 +5,8 @@
     xmlns:controls="using:Bale.Xbox.Controls"
     IsTabStop="False" IsHitTestVisible="False">
   <!-- The art lifts and the caption brightens independently (Services/CardFocus). -->
-  <StackPanel Style="{StaticResource SkylineRequestPosterStyle}">
-    <Grid x:Name="Art" Style="{StaticResource SkylineRequestArtStyle}">
+  <StackPanel x:Name="Poster" Spacing="{StaticResource SkylineCaptionGapHome}">
+    <Grid x:Name="Art">
       <Grid Style="{StaticResource SkylineRequestArtSurfaceStyle}">
         <Image x:Name="PosterImage" Stretch="UniformToFill" />
         <ContentControl x:Name="Badge" Style="{StaticResource SkylineRequestBadgeStyle}" />

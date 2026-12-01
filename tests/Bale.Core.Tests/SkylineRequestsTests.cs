@@ -10,18 +10,21 @@ public class SkylineRequestsTests
     private static readonly XDocument Theme = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Skyline.xaml"));
 
     [Fact]
-    public void DensePostersUseOfficialDimensionsAndSharedRailLayout()
+    public void HubAndRecommendationPostersUseTheirSizesOnTheSharedRail()
     {
         // TvRequestComponents.kt: the default dense poster is 88 × 132dp, caption gap 11dp.
         Assert.Equal("88", Resource("SkylineRequestPosterWidth").Value);
         Assert.Equal("132", Resource("SkylineRequestPosterHeight").Value);
-        Assert.Equal("11", Value("SkylineRequestPosterStyle", "Spacing"));
+        Assert.Equal("11", Resource("SkylineCaptionGapHome").Value);
         Assert.Equal("{StaticResource SkylineBrowseRailStyle}", (string?)Resource("SkylineRequestRailStyle").Attribute("BasedOn"));
         Assert.Equal("{StaticResource SkylineRequestPosterWidth}", Value("SkylineRequestRailStyle", "services:RailLayout.CardWidth"));
         Assert.Equal("{StaticResource SkylineRequestPosterHeight}", Value("SkylineRequestRailStyle", "services:RailLayout.CardHeight"));
-        Assert.Equal("{StaticResource SkylineRequestRailStyle}", (string?)Resource("SkylineRequestDetailRailStyle").Attribute("BasedOn"));
+        Assert.Equal("48,13,48,13", Resource("SkylineRequestsRailInset").Value);
+        Assert.Equal("{StaticResource SkylineCardRailStyle}", (string?)Resource("SkylineRequestDetailRailStyle").Attribute("BasedOn"));
+        Assert.Equal("110", Value("SkylineRequestDetailRailStyle", "services:RailLayout.CardWidth"));
+        Assert.Equal("165", Value("SkylineRequestDetailRailStyle", "services:RailLayout.CardHeight"));
         Assert.Equal("{StaticResource SkylineRequestDetailRailInset}", Value("SkylineRequestDetailRailStyle", "services:RailLayout.ContentInset"));
-        Assert.Equal("48,8,48,8", Resource("SkylineRequestDetailRailInset").Value);
+        Assert.Equal("48,0,48,0", Resource("SkylineRequestDetailRailInset").Value);
     }
 
     [Fact]

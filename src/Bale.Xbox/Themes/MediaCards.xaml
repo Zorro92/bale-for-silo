@@ -2,7 +2,12 @@
     x:Class="Bale.Xbox.Themes.MediaCards"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Bale.Xbox.Controls"
     xmlns:views="using:Bale.Xbox.Views">
+
+  <DataTemplate x:Key="SkylineRequestCardTemplate" x:DataType="views:RequestCardView">
+    <controls:RequestPoster CardWidth="{x:Bind Width}" CardHeight="{x:Bind Height}" />
+  </DataTemplate>
 
   <!-- Shared card overlay badge (CardOverlays, Classic preset). -->
   <DataTemplate x:Key="SkylineBadgeTemplate" x:DataType="views:BadgeView">

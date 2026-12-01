@@ -18,21 +18,20 @@ namespace Bale.Xbox;
 /// </summary>
 public sealed partial class DetailPage
 {
-    // TvItemCollectionsRow.kt: tvCardWidth posters, 2:3 (SkylineDetailRelatedWidth/Height).
-    private const double CollectionCardWidth = 130;
-    private const double CollectionCardHeight = 195;
+    // TVSimilarRail.swift:33-35 and TVItemCollectionsRow.swift:25-27 use 220 pt posters (SkylineDetailRelatedWidth/Height).
+    private const double DetailPosterWidth = 110;
+    private const double DetailPosterHeight = 165;
 
-    private readonly Rail _collectionPreviewRail;
-    private readonly Rail _collectionCardsRail;
+    private CardView DetailPoster(MediaCard card, string title, bool hasCardMenu = true) =>
+        new(card, title, DetailPosterWidth, DetailPosterHeight, MediaCardKind.DetailPoster, owner: _artworkOwner) { HasCardMenu = hasCardMenu };
+
+    private readonly Rail _collectionsRail;
     private readonly ObservableCollection<BrowseTileView> _collectionTiles = new();
-    private List<CardView> _collectionCardViews = [];
     private ItemCollectionsRow? _collections;
     private CancellationTokenSource? _collectionsLoad;
     private bool _collectionsShown;
     // The collections-row card a page was opened from (TvDetailReturnRail.Collections), by its ReturnIndex key.
     private string? _returnCollectionsKey;
-
-    private Rail CollectionsRail => _collections?.IsPreview == true ? _collectionPreviewRail : _collectionCardsRail;
 
     private async Task LoadCollectionsAsync(ItemDetail detail)
     {
@@ -70,20 +69,19 @@ public sealed partial class DetailPage
             if (hadFocus) MoveSectionFocus(focused, FocusNavigationDirection.Up);
             _collections = null;
             _collectionTiles.Clear();
-            _collectionCardViews = [];
-            CollectionCards.ItemsSource = null;
+            _collectionsRail.Remembered = null;
             PlaceCollectionsSection(false);
             return;
         }
 
         var previous = _collections;
         _collections = row;
-        CollectionsHeader.Text = row.Title;
+        CollectionsSection.Title = row.Title;
         if (previous is not null && previous.IsPreview == row.IsPreview
             && previous.Cards.Select(card => card.ContentId).SequenceEqual(row.Cards.Select(card => card.ContentId), StringComparer.Ordinal))
         {
             // The same cards: refresh what RelatedTemplate binds one way (watched, episodes left), keeping the art it shows.
-            var views = row.IsPreview ? _collectionTiles.OfType<CardView>().ToList() : _collectionCardViews;
+            var views = _collectionTiles.OfType<CardView>().ToList();
             for (var index = 0; index < views.Count && index < row.Cards.Count; index++)
             {
                 var shown = views[index].Card;
@@ -97,49 +95,32 @@ public sealed partial class DetailPage
 
         var key = hadFocus ? FocusedCollectionsKey(focused) : null;
         _collectionTiles.Clear();
-        _collectionCardViews = [];
+        foreach (var card in row.Cards)
+            _collectionTiles.Add(DetailPoster(card, row.Title, hasCardMenu: !row.IsPreview));
         if (row.IsPreview)
-        {
-            // TvItemCollectionsRow.kt passes the preview's TvMediaRow no card actions.
-            foreach (var card in row.Cards)
-            {
-                _collectionTiles.Add(new CardView(card, row.Title, CollectionCardWidth, CollectionCardHeight, MediaCardKind.DetailPoster, owner: _artworkOwner) { HasCardMenu = false });
-            }
+            _collectionTiles.Add(new CollectionExploreAllView(DetailPosterWidth, DetailPosterHeight));
 
-            _collectionTiles.Add(new CollectionExploreAllView(CollectionCardWidth, CollectionCardHeight));
-            CollectionCards.ItemsSource = null;
-        }
-        else
-        {
-            _collectionCardViews = row.Cards.Select(card => new CardView(card, row.Title, CollectionCardWidth, CollectionCardHeight, MediaCardKind.DetailPoster, owner: _artworkOwner)).ToList();
-            CollectionCards.ItemsSource = _collectionCardViews;
-        }
-
-        CollectionPreview.Visibility = row.IsPreview ? Visibility.Visible : Visibility.Collapsed;
-        CollectionCards.Visibility = row.IsPreview ? Visibility.Collapsed : Visibility.Visible;
-        _collectionPreviewRail.Remembered = null;
-        _collectionCardsRail.Remembered = null;
+        _collectionsRail.Remembered = null;
         PlaceCollectionsSection(true);
         if (hadFocus)
         {
-            var target = key is null ? null : CollectionsView(row, row.ReturnIndex(key));
+            var target = key is null ? null : CollectionsView(row.ReturnIndex(key));
             var generation = ++_focusGeneration;
             FocusRetry.Until(PageContent, () =>
             {
                 if (!_active || generation != _focusGeneration) return true;
-                if (target is null) return CollectionsRail.Focus(FocusState.Keyboard);
-                if (CollectionsRail.FocusItem(target, FocusState.Keyboard)) return true;
+                if (target is null) return _collectionsRail.Focus(FocusState.Keyboard);
+                if (_collectionsRail.FocusItem(target, FocusState.Keyboard)) return true;
                 // A reloaded row starts at its first card; a remembered card further along has no container yet.
-                CollectionsRail.Reveal(target);
+                _collectionsRail.Reveal(target);
                 return false;
             });
         }
     }
 
     /// <summary>The view at a <see cref="ItemCollectionsRow.ReturnIndex"/>: a title or Explore all, or an "Also in" card.</summary>
-    private object? CollectionsView(ItemCollectionsRow row, int index) => index < 0 ? null
-        : row.IsPreview ? index < _collectionTiles.Count ? _collectionTiles[index] : null
-        : index < _collectionCardViews.Count ? _collectionCardViews[index] : null;
+    private BrowseTileView? CollectionsView(int index) =>
+        index >= 0 && index < _collectionTiles.Count ? _collectionTiles[index] : null;
 
     private static string? FocusedCollectionsKey(DependencyObject? focused)
     {
@@ -152,9 +133,9 @@ public sealed partial class DetailPage
     }
 
     /// <summary>
-    /// TvItemDetailScreen.kt: below Cast &amp; Crew on a series page, below the box set row on a movie page (Bale builds no
-    /// box set row, so after Trailers). The section is in the panel only while it has a row: StackPanel.Spacing also
-    /// spaces collapsed children.
+    /// TVSeriesDetailView.swift:302-309 places Collections after Cast. The XAML declares the movie order
+    /// (TVMovieDetailView.swift:121-139). Only add Collections when it has cards, since StackPanel.Spacing counts
+    /// collapsed children.
     /// </summary>
     private void PlaceCollectionsSection(bool shown)
     {
@@ -167,10 +148,14 @@ public sealed partial class DetailPage
             return;
         }
 
-        var anchor = _detail?.IsSeries == true ? CastSection : TrailersSection;
-        if (index >= 0 && index == children.IndexOf(anchor) + 1) return;
+        var afterCast = _detail?.IsSeries == true;
+        if (index >= 0 && (afterCast
+            ? index == children.IndexOf(CastSection) + 1
+            : index == children.IndexOf(SimilarSection) - 1)) return;
+
         if (index >= 0) children.RemoveAt(index);
-        children.Insert(children.IndexOf(anchor) + 1, CollectionsSection);
+        var target = afterCast ? children.IndexOf(CastSection) + 1 : children.IndexOf(SimilarSection);
+        children.Insert(target, CollectionsSection);
     }
 
     private void OnCollectionClick(object sender, ItemClickEventArgs e)
@@ -186,7 +171,7 @@ public sealed partial class DetailPage
     }
 
     private bool IsCollectionsItem(object item) =>
-        item is BrowseTileView tile && (_collectionTiles.Contains(tile) || (tile is CardView view && _collectionCardViews.Contains(view)));
+        item is BrowseTileView tile && _collectionTiles.Contains(tile);
 
     /// <summary>
     /// TvAppNavigation.kt onOpenCollection / onCollectionItem: Explore all and "Also in" cards open their collection; a

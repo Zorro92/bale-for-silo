@@ -21,6 +21,7 @@ public sealed partial class SearchPage : Page, IRestoresFocus
 
     // Search lays out under the shell's top bar at the console's 960 epx width (SearchLayoutTests).
     private const double LayoutWidth = 960;
+    private ListView People => PeopleSection.List;
     // Keep TvArtworkDimens.GridPosterWidth (138 dp at Android’s insets) as the artwork request width.
     private static readonly ArtworkWidths SearchArtwork = ArtworkWidths.Tv1080 with { Poster = 276 };
 
@@ -67,7 +68,7 @@ public sealed partial class SearchPage : Page, IRestoresFocus
         _filterRail.Pin = false;
         _filterRail.EntryItem = () => _filterViews.FirstOrDefault(view => view.Selected);
         _filterRail.Entered += ScrollHeaderIntoView;
-        _peopleRail = Rail.Attach(People);
+        _peopleRail = PeopleSection.Attach();
         _peopleRail.Entered += ScrollHeaderIntoView;
         // TvCatalogGrid.kt / SearchView.swift: Up from the first row reaches people, else the filters; nothing sideways.
         _results.UpFromTop = _ => _peopleViews.Count > 0 ? _peopleRail.Focus() : FocusSelectedFilter();

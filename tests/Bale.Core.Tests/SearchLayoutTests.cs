@@ -74,7 +74,7 @@ public class SearchLayoutTests
         var style = Resource("SkylineSearchPeopleRailStyle");
         var setter = style.Elements(Ui + "Setter").Single(element =>
             (string?)element.Attribute("Property") == "services:RailLayout.ContentInset");
-        Assert.Equal((48d, 12d, 48d, 4d), Thickness(Attribute(setter, "Value")));
+        Assert.Equal((48d, 6d, 48d, 6d), Thickness(Attribute(setter, "Value")));
     }
 
     private static XElement Named(string name) =>

@@ -56,8 +56,8 @@ public class DetailSeriesLayoutTests
     [Fact]
     public void CastHasBothDetailSideInsetsWhileEpisodesBleedAtTheEnd()
     {
-        Assert.Equal((48d, 12d, 48d, 12d), Thickness(StyleSetter("SkylineDetailCastRailStyle", "services:RailLayout.ContentInset")));
-        Assert.Equal((48d, 10d, 0d, 6d), Thickness(StyleSetter("SkylineDetailEpisodeRailStyle", "services:RailLayout.ContentInset")));
+        Assert.Equal((48d, 6d, 48d, 6d), Thickness(StyleSetter("SkylineDetailCastRailStyle", "services:RailLayout.ContentInset")));
+        Assert.Equal((48d, 6d, 0d, 6d), Thickness(StyleSetter("SkylineDetailEpisodeRailStyle", "services:RailLayout.ContentInset")));
     }
 
     [Fact]

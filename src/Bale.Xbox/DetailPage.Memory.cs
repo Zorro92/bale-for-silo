@@ -10,18 +10,20 @@ public sealed partial class DetailPage
     private bool _playbackTreeTornDown;
     private DetailTreeView? _pendingDetailOffsets;
 
-    private IEnumerable<ItemsControl> DetailLists() => [Seasons, Episodes, Cast, Trailers, Similar, CollectionPreview, CollectionCards];
+    private IEnumerable<(string Key, ItemsControl List)> DetailLists() =>
+        [(nameof(Seasons), Seasons), (nameof(Episodes), Episodes), (nameof(Cast), Cast),
+         (nameof(Trailers), Trailers), (nameof(Similar), Similar), (nameof(CollectionsSection), CollectionsSection.List)];
 
     private DetailTreeView CaptureDetailTreeView() => new(PageScroller.VerticalOffset,
-        DetailLists().ToDictionary(list => list.Name, list => FindChild<ScrollViewer>(list)?.HorizontalOffset ?? 0));
+        DetailLists().ToDictionary(entry => entry.Key, entry => FindChild<ScrollViewer>(entry.List)?.HorizontalOffset ?? 0));
 
     private void RestoreDetailTreeOffsets()
     {
         if (_pendingDetailOffsets is not { } saved) return;
         _pendingDetailOffsets = null;
         UpdateLayout();
-        foreach (var list in DetailLists())
-            if (saved.RailOffsets.TryGetValue(list.Name, out var offset))
+        foreach (var (key, list) in DetailLists())
+            if (saved.RailOffsets.TryGetValue(key, out var offset))
                 FindChild<ScrollViewer>(list)?.ChangeView(offset, null, null, true);
         PageScroller.ChangeView(null, saved.VerticalOffset, null, true);
         UpdateLayout();
@@ -112,15 +114,14 @@ public sealed partial class DetailPage
 
         // Drop realized containers and their one-time x:Bind models as well as unrealized items.
         // Browse's cached tree and all journal snapshots, focus returns and scroll memories stay intact.
-        foreach (var list in new[] { Seasons, Episodes, Cast, Trailers, Similar, CollectionPreview, CollectionCards })
+        foreach (var (_, list) in DetailLists())
             list.ItemsSource = null;
-        foreach (var rail in new[] { _seasonsRail, _episodesRail, _castRail, _trailersRail, _similarRail, _collectionPreviewRail, _collectionCardsRail })
+        foreach (var rail in new[] { _seasonsRail, _episodesRail, _castRail, _trailersRail, _similarRail, _collectionsRail })
             rail.Remembered = null;
         DetailFacts.ItemsSource = null;
         _tabs.Clear();
         _selectedTab = null;
         _collectionTiles.Clear();
-        _collectionCardViews.Clear();
         _similarCards = [];
         _collections = null;
         _detail = null;
