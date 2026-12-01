@@ -424,3 +424,6 @@ Fresh launch each run, Bale Test profile, one Detail round trip from Home's seco
 - Next experiments, not built: a non-cached shell (rebuild on return) to see whether the cached tree is the
   owner; and measuring memory during playback after a return against playback from a fresh launch, to see
   whether playback's UI release gives it back.
+- Playback after a return (0.2.844, same 1080p HEVC title at 10 min, hardware decode, 25 s in): from a fresh launch
+  508 MiB; after one Detail round trip to Home first, 625 MiB. Playback's UI release (resident images/surfaces/
+  shadows 0 in both) does not give the return cost back: about 117 MiB of it stays during video.
