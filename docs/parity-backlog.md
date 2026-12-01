@@ -18,7 +18,9 @@ including HDR and Dolby Vision base layers through the existing GPU/output stage
 keep the existing route; AV1 and software-only codecs are unchanged. Decoder claims stay bounded and hardware remains
 available. Reason: the console's shared hardware decoder can corrupt pictures until restart
 ([hardware-decoder-corruption.md](hardware-decoder-corruption.md)). Tests run on Linux; console verification of focus,
-persistence, decoder stats, HDR/DV output and input-idle smoothness is pending. See [software-decode.md](software-decode.md).
+persistence, decoder stats, HDR/DV output and input-idle smoothness was pending. See [software-decode.md](software-decode.md).
+
+Console 0.2.841 (2026-11-30): the row, footer and picker work; with Above 1080p, 1080p HEVC 10-bit and 1080p H.264 play as FFmpeg software (0 dropped, about 1 core), a seek resumes in 0.14 s, and 4K Dolby Vision HEVC stays on hardware (FFmpeg D3D11, console tone map, 0 dropped). Still to check: a 1080p HDR title in software, and the choice after an app restart.
 
 ## Wave 1: existing screens
 

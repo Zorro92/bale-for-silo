@@ -225,6 +225,27 @@ failure), overlap with both global gates, weak debug page/model/recipe tracking 
 The full existing residency suite still applies. Windows XAML/CsWinRT/Native AOT build validation is
 CI's responsibility; this document does not claim console acceptance from a build or test pass.
 
+### Console check (0.2.843, 2026-11-30)
+
+Detail / Back acceptance steps 1–3, debug build, Bale Test profile, 10 different titles from one Home rail, `mem`
+20 s after each Back. Compared with the same run on 0.2.826 (2026-11-29):
+
+| | 0.2.826 | 0.2.843 |
+|---|---:|---:|
+| Home after launch | 354 MiB | 300 MiB |
+| After trips 1–10 | 563–717 MiB | 453–530 MiB |
+| After trip 10 | 669 MiB | 511 MiB |
+| After `mem gc` | 554 MiB | 487 MiB |
+
+- Pages are collected: after `mem gc`, live Detail=0, Detail models=0, Detail created=10; ten `detail retired`
+  log lines. Before GC, one or two departed pages wait for collection.
+- Memory levels off from trip 5 (about 510–530 MiB); it no longer swings up to 700+.
+- Not met: the target of Home plus a small cache. About 185 MiB stays after GC (non-GC 440 MiB), most of it
+  added on the first visit (+150 MiB). Registered images went 229 → 243 only because Home's rail scrolled to
+  card 11. With pages and models gone, the rest is outside Bale's object graph (XAML/compositor or system
+  caches, or native heap that isn't returned); next step is to find which.
+- Focus returned to the same card after every Back.
+
 ### Console check (0.1.491, 2026-11-14)
 
 - Playback start released 270 images, 2 surfaces and 2 shadows. A 4K HEVC system-decoder playback

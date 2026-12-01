@@ -32,6 +32,10 @@ Title-safe findings come from the 2026-11-30 pass on 0.2.838 (screenshots with a
 Already inside the safe area: the player's controls and Options panel, Detail's hero, Settings' content, the
 profile menu and Who's Watching.
 
+## tvOS comparison
+
+The maintainer recommends the tvOS app as the UI reference (2026-11-30). A first, unverified comparison is in [tvos-ui-comparison.md](tvos-ui-comparison.md); the repo's App Store screenshots (silo-apple `project-images/app-store/apple-tv/`, 2026-11-25) show Home, both Detail pages and Who's Watching and look close to Bale. Screenshots of the top-bar menus, the player, its playback menu, Next Up and the A–Z rail are to be asked of the maintainer.
+
 ## Related open decisions
 
 - Text below Microsoft's minimum sizes (`docs/store-readiness.md`, "Decisions for the owner").
