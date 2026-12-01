@@ -176,7 +176,8 @@ public sealed partial class BrowsePage
         _returnPinsRow = !DebugReentryOff("rail");
 #endif
         _pendingVerticalOffset = HomeRowVirtualization.ReturnVerticalOffset(heights, focused, view.VerticalOffset, !_returnPinsRow);
-        var build = HomeRowVirtualization.RowsToBuild(heights, shown.Select(HomeRowVirtualization.EstimateRailTop).ToList(),
+        var railTops = Enumerable.Repeat(HomeRowVirtualization.EstimateRailTop, shown.Count).ToArray();
+        var build = HomeRowVirtualization.RowsToBuild(heights, railTops,
             _pendingVerticalOffset, RowsViewportHeight, focused, buffer: 0);
         _updatingRows = true;
         try
