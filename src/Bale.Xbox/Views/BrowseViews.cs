@@ -40,9 +40,6 @@ public sealed partial class RowView : INotifyPropertyChanged
     /// <summary>Progress rows (Continue Watching, Next Up) get the play glyph before their title.</summary>
     public Visibility IconVisibility => Row.Shape == CardShape.Landscape ? Visibility.Visible : Visibility.Collapsed;
 
-    public Services.RailFocusVisual FocusVisual => Row.OffersExploreAll && Row.Shape == CardShape.Poster
-        ? Services.RailFocusVisual.ExplorePoster : Services.RailFocusVisual.Card;
-
     public Visibility SeeAllVisibility => Row.OffersSeeAll ? Visibility.Visible : Visibility.Collapsed;
 
     public ObservableCollection<BrowseTileView> Cards { get; } = new();
@@ -237,11 +234,10 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
     public bool HasCardMenu { get; init; } = true;
 
     /// <summary>Catalog posters use the 1.10 focus lift from TvMediaCard / siloCardDefaults.</summary>
-    public Services.RailFocusVisual GridFocusVisual { get; init; } = Services.RailFocusVisual.Card;
 
     /// <summary>Vertical grids need the same focus envelope inside each item when it scrolls into view.</summary>
     public Thickness GridHeadroom => new(0, Math.Max(Services.CardRailMetrics.GridTopInset,
-        Services.CardRailMetrics.Headroom(Height, GridFocusVisual)), 0, 0);
+        Services.CardRailMetrics.Headroom(Height)), 0, 0);
 
     /// <summary>Gap between the art and its caption: 11 under posters, 7 under thumbs.</summary>
     public double CaptionSpacing { get; private set; }

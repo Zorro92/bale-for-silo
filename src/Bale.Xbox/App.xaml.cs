@@ -113,6 +113,10 @@ public sealed partial class App : Application
                 // Draw edge to edge so artwork reaches the TV's edges; pages keep text inside the safe area themselves.
                 ApplicationView.GetForCurrentView().SetDesiredBoundsMode(ApplicationViewBoundsMode.UseCoreWindow);
             }
+#if DEBUG_SERVER
+            // After App.xaml loads and before the first page opens; accessing Resources in App() throws E_UNEXPECTED.
+            DebugLayoutPreview.ApplySaved(() => Resources);
+#endif
 
             // Inter for everything under the root frame (literal path: resources can't be read from code under AOT).
             frame = new PageFrame { FontFamily = new Windows.UI.Xaml.Media.FontFamily("ms-appx:///Assets/Fonts/InterVariable.ttf#Inter Variable") };
