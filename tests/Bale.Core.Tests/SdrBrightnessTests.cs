@@ -18,12 +18,7 @@ public sealed class SdrBrightnessTests
     private const string WhiteLog = "player: tone map SDR white";
     private static readonly XNamespace Ui = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
     private static readonly XNamespace Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
-
-    private static readonly string[] Options =
-    [
-        "SdrBrightnessDefaultOption", "SdrBrightness80Option", "SdrBrightness120Option", "SdrBrightness150Option",
-        "SdrBrightness200Option", "SdrBrightness250Option", "SdrBrightness300Option",
-    ];
+    private static readonly XNamespace Controls = "using:Bale.Xbox.Controls";
 
     /// <summary>HDR10 HEVC on a known SDR display: the stage route (bale_tonemap=1).</summary>
     private static PlaybackRouteDecision ToneMap() => new(true, false, "hevc", "eac3", 0, 3840, 2160, ConsoleToneMap: true);
@@ -247,18 +242,17 @@ public sealed class SdrBrightnessTests
         Assert.Equal("{StaticResource SkylineSettingsGroupStyle}", (string?)group.Attribute("Style"));
         Assert.Equal("{StaticResource SkylineSettingsGroupHeaderStyle}", (string?)group.Element(Ui + "TextBlock")!.Attribute("Style"));
         Assert.Contains("deviation from the official Silo apps", Assert.IsType<XComment>(group.PreviousNode).Value);
-        var row = Assert.Single(group.Elements(Ui + "Button"));
+        Assert.Empty(group.Elements(Ui + "Button"));
+        var row = Assert.Single(group.Elements(Controls + "SettingsValueRow"));
         Assert.Equal("SdrBrightnessButton", (string?)row.Attribute(Xaml + "Name"));
         Assert.Equal("OnSdrBrightnessClick", (string?)row.Attribute("Click"));
-        // The same value row as Lower quality when buffering: the label, then the value on the right.
+        // The same shared value row as Lower quality when buffering: the label, then the value on the right. Its label is
+        // the sheet's title.
         var buffering = Named(page, "BufferingQualityButton");
-        Assert.Equal((string?)buffering.Attribute("Style"), (string?)row.Attribute("Style"));
-        Assert.Equal(buffering.Descendants(Ui + "TextBlock").Select(text => (string?)text.Attribute("Style")),
-            row.Descendants(Ui + "TextBlock").Select(text => (string?)text.Attribute("Style")));
-        var texts = row.Descendants(Ui + "TextBlock").ToArray();
-        Assert.Equal("SDR Brightness", (string?)texts[0].Attribute("Text"));
-        Assert.Equal("SdrBrightnessValue", (string?)texts[1].Attribute(Xaml + "Name"));
-        Assert.Equal("1", (string?)texts[1].Attribute("Grid.Column"));
+        Assert.Equal(buffering.Name, row.Name);
+        Assert.Null(row.Attribute("Style"));
+        Assert.Equal(SdrBrightness.Title, (string?)row.Attribute("Label"));
+        Assert.Equal("SDR Brightness", SdrBrightness.Title);
         var footer = Assert.Single(group.Elements(Ui + "TextBlock").Skip(1));
         Assert.Equal("How bright HDR video looks when this Xbox tone-maps it for an SDR TV. Higher is brighter; Default matches "
             + "the reference white of 100 nits.", (string?)footer.Attribute("Text"));
@@ -266,70 +260,49 @@ public sealed class SdrBrightnessTests
     }
 
     [Fact]
-    public void PickerIsTheBufferingSheetWithOneOptionPerChoiceInOrder()
+    public void PickerIsTheSharedSheetWithOneOptionPerChoiceInOrder()
     {
+        // Every Settings picker is the one shared sheet (SettingsPickerWiringTests); this one has no sheet of its own.
         var page = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "SettingsPage.xaml"));
-        var picker = Named(page, "SdrBrightnessPicker");
-        var buffering = Named(page, "BufferingPicker");
-        Assert.Equal("Collapsed", (string?)picker.Attribute("Visibility"));
-        Assert.Equal((string?)buffering.Attribute("Background"), (string?)picker.Attribute("Background"));
-        // The same card, header ("Choose an option", "Back to close"), divider and option list as the buffering sheet.
-        static string[] Shape(XElement sheet) => sheet.Descendants()
-            .Where(element => !element.AncestorsAndSelf(Ui + "Button").Any())
-            .Select(element => element.Name.LocalName + " " + (string?)element.Attribute("Style")).ToArray();
-        Assert.Equal(Shape(buffering), Shape(picker));
-        var title = picker.Descendants(Ui + "TextBlock").Select(text => (string?)text.Attribute("Text")).ToArray();
-        Assert.Equal(new[] { "SDR Brightness", "Choose an option", "Back to close" }, title.Where(text => text is not null).Take(3));
-        var options = picker.Descendants(Ui + "Button").ToArray();
-        Assert.Equal(Options, options.Select(option => (string?)option.Attribute(Xaml + "Name")));
-        Assert.Equal(SdrBrightness.Choices.Select(nits => nits.ToString(CultureInfo.InvariantCulture)),
-            options.Select(option => (string?)option.Attribute("Tag")));
-        foreach (var option in options)
-        {
-            Assert.Equal("{StaticResource SkylineSettingsPickerOptionStyle}", (string?)option.Attribute("Style"));
-            Assert.Equal("OnSdrBrightnessOptionClick", (string?)option.Attribute("Click"));
-            var label = Assert.Single(option.Elements());
-            Assert.Equal(Ui + "TextBlock", label.Name);
-            Assert.Equal((string?)option.Attribute(Xaml + "Name") + "Text", (string?)label.Attribute(Xaml + "Name"));
-            Assert.Equal("{StaticResource SkylineSettingsRowTextStyle}", (string?)label.Attribute("Style"));
-        }
-        // Over the page and under the sign-out dialog, like the other sheets.
-        var layers = Named(page, "Root").Elements().Select(element => (string?)element.Attribute(Xaml + "Name")).ToList();
-        Assert.True(layers.IndexOf("BufferingPicker") < layers.IndexOf("SdrBrightnessPicker"));
-        Assert.True(layers.IndexOf("SdrBrightnessPicker") < layers.IndexOf("SignOutPrompt"));
+        Assert.DoesNotContain(page.Descendants(), element => ((string?)element.Attribute(Xaml + "Name"))?.StartsWith("SdrBrightness", StringComparison.Ordinal) == true
+            && (string?)element.Attribute(Xaml + "Name") != "SdrBrightnessButton");
+        // Default first, then dimmer to brighter, each labelled as the row's value is; an option's id is its nits.
+        var picker = SdrBrightness.Picker(null);
+        Assert.Equal("SDR Brightness", picker.Title);
+        Assert.Equal(SdrBrightness.Choices.Select(nits => nits.ToString(CultureInfo.InvariantCulture)), picker.Options.Select(option => option.Id));
+        Assert.Equal(SdrBrightness.Choices.Select(SdrBrightness.Label), picker.Options.Select(option => option.Label));
+        Assert.All(picker.Options, option => Assert.Null(option.Detail));
+        // This Xbox's stored white is checked and takes focus; nothing stored, or a value that is no choice, checks Default.
+        Assert.Equal(("100", 0), (picker.SelectedId, picker.FocusIndex));
+        var brighter = SdrBrightness.Picker(150);
+        Assert.Equal(("150", 3), (brighter.SelectedId, brighter.FocusIndex));
+        Assert.Equal("100", SdrBrightness.Picker(999).SelectedId);
+        // A chosen id is stored as its choice; anything else reads as Default.
+        Assert.Equal(250, SdrBrightness.FromId("250"));
+        Assert.Equal(80, SdrBrightness.FromId(SdrBrightness.Id(80)));
+        foreach (var id in new[] { null, "", "999", "-80", "1e2", "profile" }) Assert.Equal(SdrBrightness.DefaultNits, SdrBrightness.FromId(id));
     }
 
     [Fact]
-    public void CodeLabelsTheOptionsAndKeepsFocusInsideThePickerAndThePaneColumn()
+    public void CodeLabelsTheRowAndKeepsFocusInsideThePickerAndThePaneColumn()
     {
         var code = Read("SettingsPage.cs.txt");
         // One label source for the row's value and every option.
-        Assert.Contains("private void UpdateSdrBrightness() => SdrBrightnessValue.Text = SdrBrightness.Label(AppSettings.SdrWhiteNits);", code);
-        Assert.Contains("label.Text = SdrBrightness.Label(SdrBrightnessNits(option));", code);
-        foreach (var name in Options) Assert.Contains($"({name}, {name}Text)", code);
+        Assert.Contains("private void UpdateSdrBrightness() => SdrBrightnessButton.Value = SdrBrightness.Label(AppSettings.SdrWhiteNits);", code);
         Assert.Contains("UpdateSdrBrightness();\n        UpdateHardwareDecoding();\n        UpdateConnection();", code);
         // The row: Up/Down walk the pane's rows only and stop at its ends (never sideways); Left goes back to the rail.
         var actions = code[code.IndexOf("private Control[] DetailActions", StringComparison.Ordinal)..
             code.IndexOf("private SettingsCategory CategoryOf", StringComparison.Ordinal)];
         Assert.Contains("AutoPlayButton, AutoPlayProfileButton,\n                NextUpButton, IntroSkipButton, SkipCreditsButton, SkipCreditsProfileButton, HardwareDecodingButton, SdrBrightnessButton,", actions);
         Assert.Contains("FocusTarget(actions[Math.Clamp(index + vertical, 0, actions.Length - 1)]);", code);
-        Assert.Contains("_returnTarget = SdrBrightnessButton;", code);
-        // The sheet: the checked option takes focus; Up/Down stop at its ends; Left/Right/Tab do nothing; focus can't leave it.
-        var keys = code[code.IndexOf("if (SdrBrightnessPicker.Visibility == Visibility.Visible)\n        {\n            if (vertical != 0)",
-            StringComparison.Ordinal)..];
-        keys = keys[..keys.IndexOf("return;", StringComparison.Ordinal)];
-        Assert.Contains("var options = SdrBrightnessOptions;", keys);
-        Assert.Contains("options[Math.Clamp(index + vertical, 0, options.Length - 1)].Focus(FocusState.Keyboard);", keys);
-        Assert.Contains("if (horizontal != 0 || e.Key == VirtualKey.Tab) e.Handled = true;", keys);
-        Assert.Contains("if (!e.TrySetNewFocusedElement(SelectedSdrBrightnessOption)) e.Cancel = true;", code);
-        Assert.Contains("SdrBrightnessPicker.Visibility != Visibility.Visible || selected.Focus(FocusState.Programmatic));", code);
-        // Back or a choice closes it and returns to the row; leaving the page hides it.
-        Assert.Contains("if (SdrBrightnessPicker.Visibility == Visibility.Visible)\n        {\n            CloseSdrBrightnessPicker();\n            return true;",
-            code);
-        Assert.Contains("SdrBrightnessPicker.Visibility = Visibility.Collapsed;\n        FocusTarget(SdrBrightnessButton);", code);
-        Assert.Contains("SdrBrightnessPicker.Visibility = Visibility.Collapsed;\n        SignOutPrompt.Hide();", code);
+        // The sheet: opened from the row on this Xbox's white, so Back or a choice returns to the row (the shared sheet's
+        // keys and focus boundary are SettingsPickerWiringTests').
+        Assert.Contains("if (OwnsSettings) ShowPicker(SettingsSheet.SdrBrightness, SdrBrightnessButton, SdrBrightness.Picker(AppSettings.SdrWhiteNits));", code);
+        var chosen = code[code.IndexOf("private async void OnPickerChosen(", StringComparison.Ordinal)..code.IndexOf("public bool OnBack()", StringComparison.Ordinal)];
+        Assert.True(chosen.IndexOf("ClosePicker();", StringComparison.Ordinal) < chosen.IndexOf("case SettingsSheet.SdrBrightness: SaveSdrBrightness(id); break;", StringComparison.Ordinal));
+        Assert.Contains("case SettingsSheet.SdrBrightness: SaveSdrBrightness(id); break;", chosen);
         // A choice is stored on this Xbox, and a failed write says so.
-        Assert.Contains("AppSettings.SdrWhiteNits = SdrBrightnessNits(sender);", code);
+        Assert.Contains("AppSettings.SdrWhiteNits = SdrBrightness.FromId(id);", code);
         Assert.Contains("PlaybackError.Text = \"Bale couldn’t save the SDR brightness preference on this Xbox. Try again.\";", code);
     }
 

@@ -7,9 +7,9 @@ using Windows.UI.Xaml.Controls;
 namespace Bale.Xbox.Controls;
 
 /// <summary>
-/// TvSettingsPickerSheet for pickers whose rows come from Bale.Core (Settings › Subtitles): the checked row takes focus
-/// (else the first), a choice raises <see cref="Chosen"/> with the row's id. The page keeps the keys and the focus
-/// boundary, as for its fixed pickers: Up/Down call <see cref="Move"/>, focus that strays returns to
+/// TvSettingsPickerSheet / TVSettingsPickerSheet, the one sheet every Settings picker uses, its rows built from a Bale.Core
+/// SettingsPickerModel: the checked row takes focus (else the first), a choice raises <see cref="Chosen"/> with the row's
+/// id. The page keeps the keys and the focus boundary: Up/Down call <see cref="Move"/>, focus that strays returns to
 /// <see cref="FocusTarget"/>, Back closes. All chrome is Skyline.xaml's.
 /// </summary>
 public sealed partial class SettingsPickerSheet : UserControl
@@ -33,7 +33,8 @@ public sealed partial class SettingsPickerSheet : UserControl
 
     public void Show(SettingsPickerModel model)
     {
-        _options = [.. model.Options.Select((option, index) => new SettingsPickerOptionView(option.Id, option.Label, option.Id == model.SelectedId, index))];
+        _options = [.. model.Options.Select((option, index) =>
+            new SettingsPickerOptionView(option.Id, option.Label, option.Detail, option.Id == model.SelectedId, index))];
         _focusIndex = Math.Min(model.FocusIndex, Math.Max(0, _options.Count - 1));
         TitleText.Text = model.Title;
         Options.ItemsSource = _options;

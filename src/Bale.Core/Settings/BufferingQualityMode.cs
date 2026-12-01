@@ -54,4 +54,13 @@ public static class BufferingQualityModes
         BufferingQualityMode.Ask => "Ask first",
         _ => "Automatically",
     };
+
+    /// <summary>
+    /// The picker (TvSettingsScreen.kt PlaybackPicker.BufferingQualityMode; TVSettingsComponents.swift:91-93 after
+    /// useProfileSetting): "Use profile setting" leads, then the modes. It is checked while this device has no value of its
+    /// own, else this device's mode.
+    /// </summary>
+    public static SettingsPickerModel Picker(BufferingQualitySetting setting) => new(Title,
+        [SettingsChoice.UseProfile, .. All.Select(mode => new SettingsChoice(Wire(mode), Label(mode)))],
+        setting.DeviceOverride ? Wire(setting.Value) : SettingsChoice.UseProfileId);
 }

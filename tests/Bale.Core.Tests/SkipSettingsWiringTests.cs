@@ -48,16 +48,24 @@ public class SkipSettingsWiringTests
         Assert.Equal(["AutoPlayButton", "AutoPlayProfileButton", "AutoPlayDescription", "NextUpButton", "IntroSkipButton",
             "SkipCreditsButton", "SkipCreditsProfileButton"], rows);
         Assert.Equal("Collapsed", Named(page, "SkipCreditsProfileButton").Attribute("Visibility")?.Value);
-        var picker = Named(page, "IntroSkipPicker");
-        Assert.Equal("Collapsed", picker.Attribute("Visibility")?.Value);
-        Assert.Equal(["profile", "never", "ask", "always"],
-            picker.Descendants().Where(element => element.Name.LocalName == "Button").Select(element => element.Attribute("Tag")?.Value));
+        // TvSettingsScreen.kt PlaybackPicker.IntroSkipMode on the shared sheet: "Use profile setting" leads, then the three modes,
+        // the first checked while this Xbox has no value of its own (profileLayered), else this Xbox's mode.
+        var picker = IntroSkipModes.Picker(new IntroSkipSetting());
+        Assert.Equal(IntroSkipModes.Title, picker.Title);
+        Assert.Equal(["profile", "never", "ask", "always"], picker.Options.Select(option => option.Id));
+        Assert.Equal(["Use profile setting", "Never", "Ask to skip", "Skip automatically"], picker.Options.Select(option => option.Label));
+        Assert.Equal(("profile", 0), (picker.SelectedId, picker.FocusIndex));
+        Assert.Equal("always", IntroSkipModes.Picker(new IntroSkipSetting(IntroSkipMode.Always, DeviceOverride: true)).SelectedId);
+        Assert.Equal(2, IntroSkipModes.Picker(new IntroSkipSetting(IntroSkipMode.Ask, DeviceOverride: true)).FocusIndex);
 
         var code = Read("SettingsPage.cs.txt");
         Assert.Contains("AutoPlayButton, AutoPlayProfileButton,\n                NextUpButton, IntroSkipButton, SkipCreditsButton, SkipCreditsProfileButton,", code);
-        InOrder(Section(code, "public bool OnBack()", "private void OnPreviewKeyDown("), "CloseBufferingPicker();", "CloseIntroSkipPicker();");
-        InOrder(Section(code, "private async void OnIntroSkipOptionClick(", "private async void OnSkipCreditsClick("),
-            "CloseIntroSkipPicker();", "client.Settings.UseProfileIntroSkipModeAsync()", "client.Settings.SetIntroSkipModeAsync(mode)");
+        Assert.Contains("ShowPicker(SettingsSheet.IntroSkip, IntroSkipButton, IntroSkipModes.Picker(_client?.Settings.IntroSkip ?? new IntroSkipSetting()));",
+            Section(code, "private void OnIntroSkipClick(", "private Task ChangeIntroSkipAsync("));
+        InOrder(Section(code, "private async void OnPickerChosen(", "public bool OnBack()"), "ClosePicker();",
+            "case SettingsSheet.IntroSkip when client is not null: await ChangeIntroSkipAsync(client, id);");
+        InOrder(Section(code, "private Task ChangeIntroSkipAsync(", "private async void OnSkipCreditsClick("),
+            "id == SettingsChoice.UseProfileId", "client.Settings.UseProfileIntroSkipModeAsync()", "client.Settings.SetIntroSkipModeAsync(mode)");
         InOrder(Section(code, "private async void OnSkipCreditsProfileClick(", "private async Task ChangeEpisodeSettingAsync("),
             "FocusTarget(SkipCreditsButton);", "client.Settings.UseProfileAutoSkipCreditsAsync()");
     }
@@ -66,21 +74,30 @@ public class SkipSettingsWiringTests
     public void ShowNextUpIsAProfileLayeredPickerOfTheTvChoices()
     {
         var page = XDocument.Parse(Read("SettingsPage.xaml"));
-        var picker = Named(page, "NextUpPicker");
-        Assert.Equal("Collapsed", picker.Attribute("Visibility")?.Value);
-        // TvSettingsScreen.kt PlaybackPicker.NextUpPrompt: "Use profile setting" leads, then NextUpPromptOptions.
-        var tags = picker.Descendants().Where(element => element.Name.LocalName == "Button").Select(element => element.Attribute("Tag")?.Value).ToList();
+        // TvSettingsScreen.kt PlaybackPicker.NextUpPrompt on the shared sheet: "Use profile setting" leads, then
+        // NextUpPromptOptions, each labelled as the row's value is.
+        var picker = NextUpPromptChoices.Picker(new IntegerSetting(NextUpPromptChoices.Default));
+        var tags = picker.Options.Select(option => option.Id).ToList();
         Assert.Equal(["profile", "0", "10", "30", "60", "120"], tags);
         Assert.Equal([NextUpPromptChoices.UseProfileId, .. NextUpPromptChoices.Seconds.Select(NextUpPromptChoices.Id)], tags);
+        Assert.Equal([ConnectionSettings.UseProfileSetting, .. NextUpPromptChoices.Seconds.Select(NextUpPromptChoices.Label)],
+            picker.Options.Select(option => option.Label));
+        Assert.Equal(NextUpPromptChoices.Title, picker.Title);
+        // Checked: "Use profile setting" without a value of this Xbox's own, else its lead; a lead that is no choice checks
+        // none, and focus starts on the first row.
+        Assert.Equal(("profile", 0), (picker.SelectedId, picker.FocusIndex));
+        var minute = NextUpPromptChoices.Picker(new IntegerSetting(60, DeviceOverride: true));
+        Assert.Equal(("60", 4), (minute.SelectedId, minute.FocusIndex));
+        var slider = NextUpPromptChoices.Picker(new IntegerSetting(45, DeviceOverride: true));
+        Assert.Equal(((string?)null, 0), (slider.SelectedId, slider.FocusIndex));
         Assert.Equal("OnNextUpClick", Named(page, "NextUpButton").Attribute("Click")?.Value);
 
         var code = Read("SettingsPage.cs.txt");
-        InOrder(Section(code, "public bool OnBack()", "private void OnPreviewKeyDown("), "CloseBufferingPicker();", "CloseNextUpPicker();",
-            "CloseIntroSkipPicker();");
-        InOrder(Section(code, "private void OnPreviewKeyDown(", "private void OnPreviewKeyUp("), "var options = NextUpOptions;");
-        InOrder(Section(code, "private void OnGettingFocus(", "private void OnAccountClick("), "NextUpPicker", "NextUpFocusOption");
-        InOrder(Section(code, "private async void OnNextUpOptionClick(", "private Button[] IntroSkipOptions"),
-            "CloseNextUpPicker();", "client.Settings.UseProfileNextUpPromptSecondsAsync()", "client.Settings.SetNextUpPromptSecondsAsync(seconds)");
-        Assert.Contains("NextUpPicker.Visibility = Visibility.Collapsed;", Section(code, "protected override void OnNavigatedFrom(", "private void OnLoaded("));
+        Assert.Contains("NextUpPromptChoices.Picker(_client?.Settings.NextUpPromptSeconds ?? new IntegerSetting(NextUpPromptChoices.Default))",
+            Section(code, "private void OnNextUpClick(", "private Task ChangeNextUpAsync("));
+        InOrder(Section(code, "private async void OnPickerChosen(", "public bool OnBack()"), "ClosePicker();",
+            "case SettingsSheet.NextUp when client is not null: await ChangeNextUpAsync(client, id);");
+        InOrder(Section(code, "private Task ChangeNextUpAsync(", "private void OnIntroSkipClick("),
+            "id == NextUpPromptChoices.UseProfileId", "client.Settings.UseProfileNextUpPromptSecondsAsync()", "client.Settings.SetNextUpPromptSecondsAsync(seconds)");
     }
 }

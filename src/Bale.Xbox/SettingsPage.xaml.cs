@@ -1,4 +1,3 @@
-using System.Globalization;
 using Bale.Core;
 using Bale.Core.Settings;
 using Bale.Xbox.Services;
@@ -33,12 +32,13 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
     private CancellationTokenSource? _autoPlayRead;
     // Show Next Up / Skip Intros / Skip Credits (TvSettingsScreen.kt:1395, :1403, :1408): one write at a time, as for Auto-Play.
     private bool _episodeBusy;
-    // Settings › Subtitles (TvSettingsScreen.kt TvSubtitleSettingsPane): one write at a time; the open sheet's picker and row.
+    // Settings › Subtitles (TvSettingsScreen.kt TvSubtitleSettingsPane): one write at a time.
     private bool _subtitleBusy;
     private CancellationTokenSource? _subtitleRead;
+    // The open picker (OptionSheet): what a choice writes, a Subtitles sheet's picker, and the row Back or a choice returns to.
+    private SettingsSheet? _sheet;
     private SubtitlePicker? _subtitlePicker;
-    private Control? _subtitlePickerRow;
-    private bool _hardwareDecodingPicker;
+    private Control? _sheetRow;
     // Settings → Playback → Streaming / Connection (TvSettingsScreen.kt, TvConnectionSettings.kt).
     private readonly DispatcherTimer _connectionClock = new() { Interval = TimeSpan.FromSeconds(1) };
     private bool _testing;
@@ -50,41 +50,17 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
     public SettingsPage()
     {
         InitializeComponent();
-        HardwareDecodingLabel.Text = HardwareDecoding.Title;
+        // A picker row's label is its sheet's title, from the same Bale.Core type that builds the sheet.
+        HardwareDecodingButton.Label = HardwareDecoding.Title;
         HardwareDecodingDescription.Text = HardwareDecoding.Description;
-        BufferingQualityLabel.Text = BufferingPickerTitle.Text = BufferingQualityModes.Title;
+        BufferingQualityButton.Label = BufferingQualityModes.Title;
         BufferingQualityDescription.Text = BufferingQualityModes.Description;
-        LearnedLimitValue.Text = ConnectionSettings.Reset;
+        LearnedLimitButton.Value = ConnectionSettings.Reset;
         LearnedLimitError.Text = ConnectionSettings.ResetFailed;
-        ConnectionSpeedLabel.Text = ConnectionSpeedInfoLabel.Text = ConnectionSettings.SpeedLabel;
+        ConnectionSpeedButton.Label = ConnectionSpeedInfoLabel.Text = ConnectionSettings.SpeedLabel;
         ConnectionSkipped.Text = ConnectionSettings.SkippedMetered;
-        BufferingProfileOptionText.Text = ConnectionSettings.UseProfileSetting;
-        BufferingNeverOptionText.Text = BufferingQualityModes.Label(BufferingQualityMode.Never);
-        BufferingAskOptionText.Text = BufferingQualityModes.Label(BufferingQualityMode.Ask);
-        BufferingAlwaysOptionText.Text = BufferingQualityModes.Label(BufferingQualityMode.Always);
-        NextUpLabel.Text = NextUpPickerTitle.Text = NextUpPromptChoices.Title;
-        NextUpProfileOptionText.Text = ConnectionSettings.UseProfileSetting;
-        // One label for the row's value and each option (NextUpPromptChoices.Label); an option's Tag is its id.
-        foreach (var (option, label) in new (Button, TextBlock)[]
-        {
-            (NextUpAtEndOption, NextUpAtEndOptionText), (NextUp10Option, NextUp10OptionText), (NextUp30Option, NextUp30OptionText),
-            (NextUp60Option, NextUp60OptionText), (NextUp120Option, NextUp120OptionText),
-        })
-            label.Text = NextUpPromptChoices.FromId(option.Tag as string) is { } seconds ? NextUpPromptChoices.Label(seconds) : string.Empty;
-        IntroSkipLabel.Text = IntroSkipPickerTitle.Text = IntroSkipModes.Title;
-        IntroSkipProfileOptionText.Text = ConnectionSettings.UseProfileSetting;
-        IntroSkipNeverOptionText.Text = IntroSkipModes.Label(IntroSkipMode.Never);
-        IntroSkipAskOptionText.Text = IntroSkipModes.Label(IntroSkipMode.Ask);
-        IntroSkipAlwaysOptionText.Text = IntroSkipModes.Label(IntroSkipMode.Always);
-        // One label for the row's value and each option (SdrBrightness.Label); an option's Tag is its nits.
-        foreach (var (option, label) in new (Button, TextBlock)[]
-        {
-            (SdrBrightnessDefaultOption, SdrBrightnessDefaultOptionText), (SdrBrightness80Option, SdrBrightness80OptionText),
-            (SdrBrightness120Option, SdrBrightness120OptionText), (SdrBrightness150Option, SdrBrightness150OptionText),
-            (SdrBrightness200Option, SdrBrightness200OptionText), (SdrBrightness250Option, SdrBrightness250OptionText),
-            (SdrBrightness300Option, SdrBrightness300OptionText),
-        })
-            label.Text = SdrBrightness.Label(SdrBrightnessNits(option));
+        NextUpButton.Label = NextUpPromptChoices.Title;
+        IntroSkipButton.Label = IntroSkipModes.Title;
         // A minute clock for the speed line's age and a second clock for a 429 countdown, in one.
         _connectionClock.Tick += (_, _) =>
         {
@@ -94,7 +70,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
         Unloaded += (_, _) => DetachFocusBoundary();
         SignOutPrompt.SignOutRequested += OnSignOutRequested;
         SignOutPrompt.Dismissed += () => RestoreFocus();
-        OptionSheet.Chosen += OnSubtitleOptionChosen;
+        OptionSheet.Chosen += OnPickerChosen;
         ResetPrompt.Confirmed += OnResetAppearanceConfirmed;
         ResetPrompt.Dismissed += () => FocusTarget(ResetAppearanceButton);
         LinkPrompt.Dismissed += () => FocusTarget(_linkReturn ?? PrivacyPolicyButton);
@@ -160,15 +136,10 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
         _connectionClock.Stop();
         DetachFocusBoundary();
         OptionSheet.Hide();
+        _sheet = null;
         _subtitlePicker = null;
-        _hardwareDecodingPicker = false;
         ResetPrompt.Hide();
         LinkPrompt.Hide();
-        ProfilePicker.Visibility = Visibility.Collapsed;
-        BufferingPicker.Visibility = Visibility.Collapsed;
-        NextUpPicker.Visibility = Visibility.Collapsed;
-        IntroSkipPicker.Visibility = Visibility.Collapsed;
-        SdrBrightnessPicker.Visibility = Visibility.Collapsed;
         SignOutPrompt.Hide();
         base.OnNavigatedFrom(e);
     }
@@ -334,37 +305,67 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
         if (OwnsSettings) FocusTarget(_returnTarget ?? SelectedCategory);
     }
 
+    /// <summary>What the open sheet changes; a Subtitles sheet also names its <see cref="SubtitlePicker"/>.</summary>
+    private enum SettingsSheet { ProfileLaunch, BufferingQuality, NextUp, IntroSkip, HardwareDecoding, SdrBrightness, Subtitles }
+
+    /// <summary>
+    /// Every picker row opens the one sheet (TvSettingsPickerSheet / TVSettingsPickerSheet, TVSettingsView.swift:370-378
+    /// presentPicker) with its Bale.Core model: the checked row takes focus, else the first; Up/Down stop at its ends; Back
+    /// or a choice closes it and focus returns to this row (<see cref="ClosePicker"/>).
+    /// </summary>
+    private void ShowPicker(SettingsSheet sheet, Control row, SettingsPickerModel model, SubtitlePicker? subtitle = null)
+    {
+        _returnTarget = _sheetRow = row;
+        _sheet = sheet;
+        _subtitlePicker = subtitle;
+        OptionSheet.Show(model);
+    }
+
+    /// <summary>TVSettingsView.swift:380-416 dismissPicker / restorePickerFocus: the sheet closes, the row that opened it is focused.</summary>
+    private void ClosePicker()
+    {
+        OptionSheet.Hide();
+        _sheet = null;
+        _subtitlePicker = null;
+        if (_sheetRow is { } row) FocusTarget(row);
+    }
+
+    /// <summary>
+    /// A row of the open sheet was chosen: the sheet closes (focus back on its row), then the choice is written where its
+    /// setting lives, this Xbox (Profile Selection, Hardware Decoding, SDR Brightness) or the server.
+    /// </summary>
+    private async void OnPickerChosen(string id)
+    {
+        if (!OwnsSettings || _sheet is not { } sheet) return;
+        var subtitle = _subtitlePicker;
+        var client = _client;
+        ClosePicker();
+        try
+        {
+            switch (sheet)
+            {
+                case SettingsSheet.ProfileLaunch: SaveProfileLaunch(id); break;
+                case SettingsSheet.HardwareDecoding: SaveHardwareDecoding(id); break;
+                case SettingsSheet.SdrBrightness: SaveSdrBrightness(id); break;
+                case SettingsSheet.BufferingQuality when client is not null: await ChangeBufferingQualityAsync(client, id); break;
+                case SettingsSheet.NextUp when client is not null: await ChangeNextUpAsync(client, id); break;
+                case SettingsSheet.IntroSkip when client is not null: await ChangeIntroSkipAsync(client, id); break;
+                case SettingsSheet.Subtitles when client is not null && subtitle is { } picker: await ChangeSubtitlePickerAsync(client, picker, id); break;
+            }
+        }
+        catch (Exception error)
+        {
+            Log.Error("Settings picker choice", error);
+        }
+    }
+
     public bool OnBack()
     {
         if (SignOutPrompt.Dismiss()) return true;
         if (ResetPrompt.Dismiss()) return true;
         if (LinkPrompt.Dismiss()) return true;
+        // TVSettingsPickerSheet's onExitCommand: Back closes the open sheet, and only the sheet.
         if (OptionSheet.IsOpen)
-        {
-            CloseSubtitlePicker();
-            return true;
-        }
-        if (BufferingPicker.Visibility == Visibility.Visible)
-        {
-            CloseBufferingPicker();
-            return true;
-        }
-        if (NextUpPicker.Visibility == Visibility.Visible)
-        {
-            CloseNextUpPicker();
-            return true;
-        }
-        if (IntroSkipPicker.Visibility == Visibility.Visible)
-        {
-            CloseIntroSkipPicker();
-            return true;
-        }
-        if (SdrBrightnessPicker.Visibility == Visibility.Visible)
-        {
-            CloseSdrBrightnessPicker();
-            return true;
-        }
-        if (ProfilePicker.Visibility == Visibility.Visible)
         {
             ClosePicker();
             return true;
@@ -387,69 +388,12 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
         var vertical = SettingsInput.VerticalStep(e.Key);
         var horizontal = SettingsInput.HorizontalStep(e.Key);
         var focused = FocusManager.GetFocusedElement() as DependencyObject;
+        // The open sheet owns every key: Up/Down walk its rows and stop at its ends, Left/Right/Tab go nowhere.
         if (OptionSheet.IsOpen)
         {
             if (vertical != 0)
             {
                 OptionSheet.Move(vertical);
-                e.Handled = true;
-            }
-            if (horizontal != 0 || e.Key == VirtualKey.Tab) e.Handled = true;
-            return;
-        }
-        if (BufferingPicker.Visibility == Visibility.Visible)
-        {
-            if (vertical != 0)
-            {
-                var options = BufferingOptions;
-                var index = Array.FindIndex(options, option => SettingsInput.IsWithin(focused, option));
-                options[Math.Clamp(index + vertical, 0, options.Length - 1)].Focus(FocusState.Keyboard);
-                e.Handled = true;
-            }
-            if (horizontal != 0 || e.Key == VirtualKey.Tab) e.Handled = true;
-            return;
-        }
-        if (NextUpPicker.Visibility == Visibility.Visible)
-        {
-            if (vertical != 0)
-            {
-                var options = NextUpOptions;
-                var index = Array.FindIndex(options, option => SettingsInput.IsWithin(focused, option));
-                options[Math.Clamp(index + vertical, 0, options.Length - 1)].Focus(FocusState.Keyboard);
-                e.Handled = true;
-            }
-            if (horizontal != 0 || e.Key == VirtualKey.Tab) e.Handled = true;
-            return;
-        }
-        if (IntroSkipPicker.Visibility == Visibility.Visible)
-        {
-            if (vertical != 0)
-            {
-                var options = IntroSkipOptions;
-                var index = Array.FindIndex(options, option => SettingsInput.IsWithin(focused, option));
-                options[Math.Clamp(index + vertical, 0, options.Length - 1)].Focus(FocusState.Keyboard);
-                e.Handled = true;
-            }
-            if (horizontal != 0 || e.Key == VirtualKey.Tab) e.Handled = true;
-            return;
-        }
-        if (SdrBrightnessPicker.Visibility == Visibility.Visible)
-        {
-            if (vertical != 0)
-            {
-                var options = SdrBrightnessOptions;
-                var index = Array.FindIndex(options, option => SettingsInput.IsWithin(focused, option));
-                options[Math.Clamp(index + vertical, 0, options.Length - 1)].Focus(FocusState.Keyboard);
-                e.Handled = true;
-            }
-            if (horizontal != 0 || e.Key == VirtualKey.Tab) e.Handled = true;
-            return;
-        }
-        if (ProfilePicker.Visibility == Visibility.Visible)
-        {
-            if (vertical != 0)
-            {
-                (vertical < 0 ? AutomaticButton : EveryTimeButton).Focus(FocusState.Keyboard);
                 e.Handled = true;
             }
             if (horizontal != 0 || e.Key == VirtualKey.Tab) e.Handled = true;
@@ -499,30 +443,10 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
     {
         try
         {
+            // No focus leaves the open sheet: it goes back to the sheet's current option (TVSettingsPickerSheet's claimFocus).
             if (OwnsSettings && OptionSheet.IsOpen && !SettingsInput.IsWithin(e.NewFocusedElement, OptionSheet))
             {
                 if (OptionSheet.FocusTarget is not { } option || !e.TrySetNewFocusedElement(option)) e.Cancel = true;
-            }
-            else if (OwnsSettings && BufferingPicker.Visibility == Visibility.Visible && !SettingsInput.IsWithin(e.NewFocusedElement, BufferingPicker))
-            {
-                if (!e.TrySetNewFocusedElement(SelectedBufferingOption)) e.Cancel = true;
-            }
-            else if (OwnsSettings && NextUpPicker.Visibility == Visibility.Visible && !SettingsInput.IsWithin(e.NewFocusedElement, NextUpPicker))
-            {
-                if (!e.TrySetNewFocusedElement(NextUpFocusOption)) e.Cancel = true;
-            }
-            else if (OwnsSettings && IntroSkipPicker.Visibility == Visibility.Visible && !SettingsInput.IsWithin(e.NewFocusedElement, IntroSkipPicker))
-            {
-                if (!e.TrySetNewFocusedElement(SelectedIntroSkipOption)) e.Cancel = true;
-            }
-            else if (OwnsSettings && SdrBrightnessPicker.Visibility == Visibility.Visible && !SettingsInput.IsWithin(e.NewFocusedElement, SdrBrightnessPicker))
-            {
-                if (!e.TrySetNewFocusedElement(SelectedSdrBrightnessOption)) e.Cancel = true;
-            }
-            else if (OwnsSettings && ProfilePicker.Visibility == Visibility.Visible && !SettingsInput.IsWithin(e.NewFocusedElement, ProfilePicker))
-            {
-                var selected = AppSettings.OpenProfileAutomatically ? AutomaticButton : EveryTimeButton;
-                if (!e.TrySetNewFocusedElement(selected)) e.Cancel = true;
             }
         }
         catch (Exception error) { Log.Error("Settings picker focus", error); }
@@ -540,7 +464,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
         Frame.Navigate(typeof(HomeSectionsPage));
     }
 
-    private void UpdateShowAudiobooks() => ShowAudiobooksValue.Text = TopMenuSettings.ShowAudiobooks(_client) ? "On" : "Off";
+    private void UpdateShowAudiobooks() => ShowAudiobooksButton.Value = TopMenuSettings.ShowAudiobooks(_client) ? "On" : "Off";
 
     /// <summary>
     /// TvSettingsScreen.kt:1130 Show Audiobooks (TvSettingsViewModel.kt onShowAudiobooksTabChanged): stored on this Xbox for
@@ -564,41 +488,25 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
 
     private void UpdatePolicy()
     {
-        ProfileSelectionValue.Text = AppSettings.OpenProfileAutomatically ? "Automatic" : "Every Time";
-        ProfileSelectionDescription.Text = AppSettings.OpenProfileAutomatically
-            ? "Use the last selected profile when Bale launches. A protected profile can reopen without its PIN."
-            : "Show Who's Watching each time Bale launches.";
-        AutomaticButton.ApplyTemplate();
-        EveryTimeButton.ApplyTemplate();
-        VisualStateManager.GoToState(AutomaticButton, AppSettings.OpenProfileAutomatically ? "Selected" : "Unselected", false);
-        VisualStateManager.GoToState(EveryTimeButton, AppSettings.OpenProfileAutomatically ? "Unselected" : "Selected", false);
+        var automatic = AppSettings.OpenProfileAutomatically;
+        ProfileSelectionButton.Value = ProfileLaunch.Label(automatic);
+        ProfileSelectionDescription.Text = ProfileLaunch.Description(automatic);
     }
 
     private void OnProfileSelectionClick(object sender, RoutedEventArgs e)
     {
-        UpdatePolicy();
-        _returnTarget = ProfileSelectionButton;
-        ProfilePicker.Visibility = Visibility.Visible;
-        var selected = AppSettings.OpenProfileAutomatically ? AutomaticButton : EveryTimeButton;
-        FocusRetry.Until(this, () => !OwnsSettings || ProfilePicker.Visibility != Visibility.Visible || selected.Focus(FocusState.Programmatic));
+        if (OwnsSettings) ShowPicker(SettingsSheet.ProfileLaunch, ProfileSelectionButton, ProfileLaunch.Picker(AppSettings.OpenProfileAutomatically));
     }
 
-    private void ClosePicker()
+    /// <summary>ProfileLaunchPreferences.kt: only automatic/askEveryLaunch have an honored Bale policy, stored on this Xbox.</summary>
+    private void SaveProfileLaunch(string id)
     {
-        ProfilePicker.Visibility = Visibility.Collapsed;
-        FocusTarget(ProfileSelectionButton);
-    }
-
-    private void OnPolicyClick(object sender, RoutedEventArgs e)
-    {
-        if (!OwnsSettings) return;
+        if (ProfileLaunch.FromId(id) is not { } automatic) return;
         try
         {
-            // ProfileLaunchPreferences.kt: only automatic/askEveryLaunch have an honored Bale policy.
-            AppSettings.OpenProfileAutomatically = ReferenceEquals(sender, AutomaticButton);
+            AppSettings.OpenProfileAutomatically = automatic;
             AppSettings.ProfileRememberOfferAnswered = true;
             SettingsError.Visibility = Visibility.Collapsed;
-            UpdatePolicy();
         }
         catch (Exception error)
         {
@@ -606,7 +514,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
             SettingsError.Text = "Bale couldn’t save the profile preference on this Xbox. Try again.";
             SettingsError.Visibility = Visibility.Visible;
         }
-        ClosePicker();
+        UpdatePolicy();
     }
 
     private async Task ReadAutoPlayAsync(SiloClient client, string? profileId)
@@ -632,7 +540,7 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
     private void UpdateAutoPlay()
     {
         var setting = _client?.Settings.AutoPlayNext ?? new BooleanSetting(true);
-        AutoPlayValue.Text = setting.Value ? "On" : "Off";
+        AutoPlayButton.Value = setting.Value ? "On" : "Off";
         AutoPlayDescription.Text = (setting.Value
             ? "When an episode ends, the next one plays after a short countdown."
             : "When an episode ends, Up Next waits for you to choose the next episode.")
@@ -643,15 +551,11 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
         AutoPlayProfileButton.Visibility = profileShown ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void UpdateHardwareDecoding() => HardwareDecodingValue.Text = HardwareDecoding.Label(AppSettings.HardwareDecodingMode);
+    private void UpdateHardwareDecoding() => HardwareDecodingButton.Value = HardwareDecoding.Label(AppSettings.HardwareDecodingMode);
 
     private void OnHardwareDecodingClick(object sender, RoutedEventArgs e)
     {
-        if (!OwnsSettings) return;
-        _returnTarget = _subtitlePickerRow = HardwareDecodingButton;
-        _subtitlePicker = null;
-        _hardwareDecodingPicker = true;
-        OptionSheet.Show(HardwareDecoding.Picker(AppSettings.HardwareDecodingMode));
+        if (OwnsSettings) ShowPicker(SettingsSheet.HardwareDecoding, HardwareDecodingButton, HardwareDecoding.Picker(AppSettings.HardwareDecodingMode));
     }
 
     private void SaveHardwareDecoding(string id)
@@ -669,60 +573,22 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
             PlaybackError.Visibility = Visibility.Visible;
         }
         UpdateHardwareDecoding();
-        CloseSubtitlePicker();
     }
 
-    private void UpdateSdrBrightness() => SdrBrightnessValue.Text = SdrBrightness.Label(AppSettings.SdrWhiteNits);
+    private void UpdateSdrBrightness() => SdrBrightnessButton.Value = SdrBrightness.Label(AppSettings.SdrWhiteNits);
 
-    private Button[] SdrBrightnessOptions =>
-    [
-        SdrBrightnessDefaultOption, SdrBrightness80Option, SdrBrightness120Option, SdrBrightness150Option, SdrBrightness200Option,
-        SdrBrightness250Option, SdrBrightness300Option,
-    ];
-
-    /// <summary>An option's SDR white: its Tag in nits; anything that isn't a choice reads as Default.</summary>
-    private static int SdrBrightnessNits(object? option) =>
-        int.TryParse((option as FrameworkElement)?.Tag as string, NumberStyles.None, CultureInfo.InvariantCulture, out var nits)
-            ? SdrBrightness.FromStored(nits) : SdrBrightness.DefaultNits;
-
-    /// <summary>The checked option: this Xbox's stored white, Default while none (or an unknown value) is stored.</summary>
-    private Button SelectedSdrBrightnessOption
-    {
-        get
-        {
-            var nits = AppSettings.SdrWhiteNits;
-            return SdrBrightnessOptions.FirstOrDefault(option => SdrBrightnessNits(option) == nits) ?? SdrBrightnessDefaultOption;
-        }
-    }
-
-    /// <summary>The Buffering Quality picker's pattern: the checked option takes focus, Back or a choice returns to the row.</summary>
+    /// <summary>The sheet checks this Xbox's stored white, Default while none (or an unknown value) is stored.</summary>
     private void OnSdrBrightnessClick(object sender, RoutedEventArgs e)
     {
-        if (!OwnsSettings) return;
-        _returnTarget = SdrBrightnessButton;
-        var selected = SelectedSdrBrightnessOption;
-        foreach (var option in SdrBrightnessOptions)
-        {
-            option.ApplyTemplate();
-            VisualStateManager.GoToState(option, ReferenceEquals(option, selected) ? "Selected" : "Unselected", false);
-        }
-        SdrBrightnessPicker.Visibility = Visibility.Visible;
-        FocusRetry.Until(this, () => !OwnsSettings || SdrBrightnessPicker.Visibility != Visibility.Visible || selected.Focus(FocusState.Programmatic));
-    }
-
-    private void CloseSdrBrightnessPicker()
-    {
-        SdrBrightnessPicker.Visibility = Visibility.Collapsed;
-        FocusTarget(SdrBrightnessButton);
+        if (OwnsSettings) ShowPicker(SettingsSheet.SdrBrightness, SdrBrightnessButton, SdrBrightness.Picker(AppSettings.SdrWhiteNits));
     }
 
     /// <summary>A choice is stored on this Xbox only (no server value); the next playback attempt reads it.</summary>
-    private void OnSdrBrightnessOptionClick(object sender, RoutedEventArgs e)
+    private void SaveSdrBrightness(string id)
     {
-        if (!OwnsSettings) return;
         try
         {
-            AppSettings.SdrWhiteNits = SdrBrightnessNits(sender);
+            AppSettings.SdrWhiteNits = SdrBrightness.FromId(id);
             PlaybackError.Visibility = Visibility.Collapsed;
         }
         catch (Exception error)
@@ -732,7 +598,6 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
             PlaybackError.Visibility = Visibility.Visible;
         }
         UpdateSdrBrightness();
-        CloseSdrBrightnessPicker();
     }
 
     /// <summary>TvSettingsScreen.kt: the switch stores a value for this device (scope profile_device).</summary>
@@ -789,112 +654,39 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
     /// </summary>
     private void UpdateEpisodeSettings()
     {
-        NextUpValue.Text = NextUpPromptChoices.Label(_client?.Settings.NextUpPromptSeconds.Value ?? NextUpPromptChoices.Default);
-        IntroSkipValue.Text = IntroSkipModes.Label(_client?.Settings.IntroSkip.Value ?? IntroSkipModes.Default);
+        NextUpButton.Value = NextUpPromptChoices.Label(_client?.Settings.NextUpPromptSeconds.Value ?? NextUpPromptChoices.Default);
+        IntroSkipButton.Value = IntroSkipModes.Label(_client?.Settings.IntroSkip.Value ?? IntroSkipModes.Default);
         var credits = _client?.Settings.AutoSkipCredits ?? new BooleanSetting(false);
-        SkipCreditsValue.Text = credits.Value ? "On" : "Off";
+        SkipCreditsButton.Value = credits.Value ? "On" : "Off";
         if (!credits.DeviceOverride && SettingsInput.IsWithin(FocusManager.GetFocusedElement() as DependencyObject, SkipCreditsProfileButton))
             FocusTarget(SkipCreditsButton);
         SkipCreditsProfileButton.Visibility = credits.DeviceOverride ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private Button[] NextUpOptions => [NextUpProfileOption, NextUpAtEndOption, NextUp10Option, NextUp30Option, NextUp60Option, NextUp120Option];
-
-    /// <summary>The checked option (NextUpPromptChoices.SelectedId); none for a device value that is not a choice.</summary>
-    private Button? SelectedNextUpOption
-    {
-        get
-        {
-            var selected = NextUpPromptChoices.SelectedId(_client?.Settings.NextUpPromptSeconds ?? new IntegerSetting(NextUpPromptChoices.Default));
-            return NextUpOptions.FirstOrDefault(option => option.Tag as string == selected);
-        }
-    }
-
-    /// <summary>TvSettingsPickerSheet: the checked option takes focus, else the first row.</summary>
-    private Button NextUpFocusOption => SelectedNextUpOption ?? NextUpProfileOption;
-
-    /// <summary>The Skip Intros picker's pattern: the checked option takes focus, Back or a choice returns to the row.</summary>
+    /// <summary>The sheet checks "Use profile setting" while this Xbox has no lead of its own (NextUpPromptChoices.SelectedId).</summary>
     private void OnNextUpClick(object sender, RoutedEventArgs e)
     {
-        if (!OwnsSettings) return;
-        _returnTarget = NextUpButton;
-        var selected = SelectedNextUpOption;
-        foreach (var option in NextUpOptions)
-        {
-            option.ApplyTemplate();
-            VisualStateManager.GoToState(option, ReferenceEquals(option, selected) ? "Selected" : "Unselected", false);
-        }
-        var focus = NextUpFocusOption;
-        NextUpPicker.Visibility = Visibility.Visible;
-        FocusRetry.Until(this, () => !OwnsSettings || NextUpPicker.Visibility != Visibility.Visible || focus.Focus(FocusState.Programmatic));
-    }
-
-    private void CloseNextUpPicker()
-    {
-        NextUpPicker.Visibility = Visibility.Collapsed;
-        FocusTarget(NextUpButton);
+        if (OwnsSettings) ShowPicker(SettingsSheet.NextUp, NextUpButton,
+            NextUpPromptChoices.Picker(_client?.Settings.NextUpPromptSeconds ?? new IntegerSetting(NextUpPromptChoices.Default)));
     }
 
     /// <summary>A lead stores this Xbox's own value (profile_device); "Use profile setting" deletes it and rereads.</summary>
-    private async void OnNextUpOptionClick(object sender, RoutedEventArgs e)
-    {
-        if (!OwnsSettings || _client is not { } client) return;
-        var choice = (sender as FrameworkElement)?.Tag as string;
-        CloseNextUpPicker();
-        await ChangeEpisodeSettingAsync(client, "Show Next Up", () => choice == NextUpPromptChoices.UseProfileId
+    private Task ChangeNextUpAsync(SiloClient client, string id) =>
+        ChangeEpisodeSettingAsync(client, "Show Next Up", () => id == NextUpPromptChoices.UseProfileId
             ? client.Settings.UseProfileNextUpPromptSecondsAsync()
-            : NextUpPromptChoices.FromId(choice) is { } seconds ? client.Settings.SetNextUpPromptSecondsAsync(seconds) : Task.CompletedTask);
-    }
+            : NextUpPromptChoices.FromId(id) is { } seconds ? client.Settings.SetNextUpPromptSecondsAsync(seconds) : Task.CompletedTask);
 
-    private Button[] IntroSkipOptions => [IntroSkipProfileOption, IntroSkipNeverOption, IntroSkipAskOption, IntroSkipAlwaysOption];
-
-    /// <summary>"Use profile setting" is the checked choice while this Xbox has no value of its own (profileLayered).</summary>
-    private Button SelectedIntroSkipOption
-    {
-        get
-        {
-            var setting = _client?.Settings.IntroSkip ?? new IntroSkipSetting();
-            if (!setting.DeviceOverride) return IntroSkipProfileOption;
-            return setting.Value switch
-            {
-                IntroSkipMode.Never => IntroSkipNeverOption,
-                IntroSkipMode.Always => IntroSkipAlwaysOption,
-                _ => IntroSkipAskOption,
-            };
-        }
-    }
-
-    /// <summary>The Buffering Quality picker's pattern: the checked option takes focus, Back or a choice returns to the row.</summary>
+    /// <summary>The sheet checks "Use profile setting" while this Xbox has no value of its own (profileLayered).</summary>
     private void OnIntroSkipClick(object sender, RoutedEventArgs e)
     {
-        if (!OwnsSettings) return;
-        _returnTarget = IntroSkipButton;
-        var selected = SelectedIntroSkipOption;
-        foreach (var option in IntroSkipOptions)
-        {
-            option.ApplyTemplate();
-            VisualStateManager.GoToState(option, ReferenceEquals(option, selected) ? "Selected" : "Unselected", false);
-        }
-        IntroSkipPicker.Visibility = Visibility.Visible;
-        FocusRetry.Until(this, () => !OwnsSettings || IntroSkipPicker.Visibility != Visibility.Visible || selected.Focus(FocusState.Programmatic));
-    }
-
-    private void CloseIntroSkipPicker()
-    {
-        IntroSkipPicker.Visibility = Visibility.Collapsed;
-        FocusTarget(IntroSkipButton);
+        if (OwnsSettings) ShowPicker(SettingsSheet.IntroSkip, IntroSkipButton, IntroSkipModes.Picker(_client?.Settings.IntroSkip ?? new IntroSkipSetting()));
     }
 
     /// <summary>A mode stores this Xbox's own value (profile_device); "Use profile setting" deletes it and rereads.</summary>
-    private async void OnIntroSkipOptionClick(object sender, RoutedEventArgs e)
-    {
-        if (!OwnsSettings || _client is not { } client) return;
-        var choice = (sender as FrameworkElement)?.Tag as string;
-        CloseIntroSkipPicker();
-        await ChangeEpisodeSettingAsync(client, "Skip Intros", () => choice == "profile"
+    private Task ChangeIntroSkipAsync(SiloClient client, string id) =>
+        ChangeEpisodeSettingAsync(client, "Skip Intros", () => id == SettingsChoice.UseProfileId
             ? client.Settings.UseProfileIntroSkipModeAsync()
-            : IntroSkipModes.FromWire(choice) is { } mode ? client.Settings.SetIntroSkipModeAsync(mode) : Task.CompletedTask);
-    }
+            : IntroSkipModes.FromWire(id) is { } mode ? client.Settings.SetIntroSkipModeAsync(mode) : Task.CompletedTask);
 
     /// <summary>TvSettingsScreen.kt SettingsToggleRow: the switch stores a value for this device (scope profile_device).</summary>
     private async void OnSkipCreditsClick(object sender, RoutedEventArgs e)
@@ -969,24 +761,24 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
         var preferences = settings?.Preferences ?? new SubtitlePreferences();
         var setting = settings?.Appearance ?? new SubtitleAppearanceSetting(SubtitleAppearance.Default);
         var appearance = setting.Value;
-        SubtitleLanguageValue.Text = SettingsLanguages.SubtitleLabel(preferences.Language);
-        SubtitleModeValue.Text = SubtitleModes.Label(preferences.Mode);
-        ForcedSubtitlesValue.Text = OnOff(preferences.ShowForced);
-        MatchDeviceValue.Text = OnOff(settings?.MatchDevice == true);
-        DeviceOnlyValue.Text = OnOff(setting.DeviceOverride);
-        FontSizeValue.Text = SubtitleAppearanceOptions.FontSizeLabel(appearance.FontSize);
-        FontFamilyValue.Text = SubtitleAppearanceOptions.FontFamilyLabel(appearance.FontFamily);
-        FontColorValue.Text = SubtitleAppearanceOptions.FontColorLabel(appearance.FontColor);
-        TextOpacityValue.Text = SubtitleAppearanceOptions.Percent(appearance.TextOpacity);
+        SubtitleLanguageButton.Value = SettingsLanguages.SubtitleLabel(preferences.Language);
+        SubtitleModeButton.Value = SubtitleModes.Label(preferences.Mode);
+        ForcedSubtitlesButton.Value = OnOff(preferences.ShowForced);
+        MatchDeviceButton.Value = OnOff(settings?.MatchDevice == true);
+        DeviceOnlyButton.Value = OnOff(setting.DeviceOverride);
+        FontSizeButton.Value = SubtitleAppearanceOptions.FontSizeLabel(appearance.FontSize);
+        FontFamilyButton.Value = SubtitleAppearanceOptions.FontFamilyLabel(appearance.FontFamily);
+        FontColorButton.Value = SubtitleAppearanceOptions.FontColorLabel(appearance.FontColor);
+        TextOpacityButton.Value = SubtitleAppearanceOptions.Percent(appearance.TextOpacity);
         if (!setting.TextOpacitySupported && SettingsInput.IsWithin(FocusManager.GetFocusedElement() as DependencyObject, TextOpacityButton))
             FocusTarget(FontColorButton);
         TextOpacityButton.Visibility = Shown(setting.TextOpacitySupported);
-        TextOutlineValue.Text = OnOff(appearance.TextOutline);
-        OutlineColorValue.Text = SubtitleAppearanceOptions.OutlineColorLabel(appearance.TextOutlineColor);
-        BackgroundStyleValue.Text = SubtitleAppearanceOptions.BackgroundStyleLabel(appearance.BackgroundStyle);
-        BackgroundOpacityValue.Text = SubtitleAppearanceOptions.Percent(appearance.BackgroundOpacity);
-        BackgroundColorValue.Text = SubtitleAppearanceOptions.BackgroundColorLabel(appearance.BackgroundColor);
-        PositionValue.Text = SubtitleAppearanceOptions.PositionLabel(appearance.Position);
+        TextOutlineButton.Value = OnOff(appearance.TextOutline);
+        OutlineColorButton.Value = SubtitleAppearanceOptions.OutlineColorLabel(appearance.TextOutlineColor);
+        BackgroundStyleButton.Value = SubtitleAppearanceOptions.BackgroundStyleLabel(appearance.BackgroundStyle);
+        BackgroundOpacityButton.Value = SubtitleAppearanceOptions.Percent(appearance.BackgroundOpacity);
+        BackgroundColorButton.Value = SubtitleAppearanceOptions.BackgroundColorLabel(appearance.BackgroundColor);
+        PositionButton.Value = SubtitleAppearanceOptions.PositionLabel(appearance.Position);
         // settings_subtitles_scopeDevice / settings_subtitles_scopeProfile.
         SubtitleScopeFooter.Text = setting.DeviceOverride ? "Only on this device." : "Saved for this profile on all devices.";
         UpdateSubtitlePreview(settings?.EffectiveAppearance(settings.MatchDevice ? SystemCaptions.Read() : null) ?? appearance);
@@ -1035,35 +827,17 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
     {
         if (!OwnsSettings || _client is not { } client || sender is not Control row
             || !Enum.TryParse<SubtitlePicker>(row.Tag as string, out var picker)) return;
-        _returnTarget = row;
-        _hardwareDecodingPicker = false;
-        _subtitlePicker = picker;
-        _subtitlePickerRow = row;
         var settings = client.SubtitleSettings;
-        OptionSheet.Show(SubtitleSettingsPickers.Build(picker, settings.Preferences, settings.LanguageSuggestions, settings.Appearance.Value));
-    }
-
-    private void CloseSubtitlePicker()
-    {
-        OptionSheet.Hide();
-        _subtitlePicker = null;
-        _hardwareDecodingPicker = false;
-        if (_subtitlePickerRow is { } row) FocusTarget(row);
+        ShowPicker(SettingsSheet.Subtitles, row,
+            SubtitleSettingsPickers.Build(picker, settings.Preferences, settings.LanguageSuggestions, settings.Appearance.Value), picker);
     }
 
     /// <summary>
     /// A chosen row: Language and Behavior write the profile's value (onSubtitleLanguageChanged / onSubtitleModeChanged);
     /// an appearance row saves the whole appearance, the profile's or this Xbox's own (editAppearance).
     /// </summary>
-    private async void OnSubtitleOptionChosen(string id)
+    private async Task ChangeSubtitlePickerAsync(SiloClient client, SubtitlePicker picker, string id)
     {
-        if (OwnsSettings && _hardwareDecodingPicker)
-        {
-            SaveHardwareDecoding(id);
-            return;
-        }
-        if (!OwnsSettings || _client is not { } client || _subtitlePicker is not { } picker) return;
-        CloseSubtitlePicker();
         var settings = client.SubtitleSettings;
         if (picker == SubtitlePicker.Language)
             await ChangeSubtitleSettingAsync(client, "the subtitle language", () => settings.SetLanguageAsync(id));
@@ -1189,14 +963,14 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
             speed?.Schedule is not null, speed?.Metered == true, _testing, _notice, DateTimeOffset.UtcNow, TimeZoneInfo.Local);
         StreamingGroup.Visibility = Shown(view.StreamingShown);
         BufferingQualityButton.Visibility = BufferingQualityDescription.Visibility = Shown(view.ModeShown);
-        BufferingQualityValue.Text = view.ModeValue;
+        BufferingQualityButton.Value = view.ModeValue;
         LearnedLimitButton.Visibility = Shown(view.LearnedLimit is not null);
-        LearnedLimitLabel.Text = view.LearnedLimit ?? string.Empty;
+        LearnedLimitButton.Label = view.LearnedLimit ?? string.Empty;
         LearnedLimitError.Visibility = Shown(_resetFailed && view.LearnedLimit is not null);
         ConnectionGroup.Visibility = Shown(view.ConnectionShown);
         ConnectionSpeedButton.Visibility = Shown(view.ConnectionShown && !view.Skipped);
         ConnectionSpeedInfoRow.Visibility = ConnectionSkipped.Visibility = Shown(view.Skipped);
-        ConnectionSpeedValue.Text = view.TestValue;
+        ConnectionSpeedButton.Value = view.TestValue;
         SetLine(ConnectionSpeedLine, view.SpeedLine);
         SetLine(ConnectionNotice, view.Notice);
         SetLine(ConnectionBudget, view.Budget);
@@ -1262,57 +1036,23 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
         _resetBusy = false;
     }
 
-    private Button[] BufferingOptions => [BufferingProfileOption, BufferingNeverOption, BufferingAskOption, BufferingAlwaysOption];
-
-    /// <summary>"Use profile setting" is the checked choice while this Xbox has no value of its own.</summary>
-    private Button SelectedBufferingOption
-    {
-        get
-        {
-            var setting = _client?.Settings.BufferingQuality ?? new BufferingQualitySetting();
-            if (!setting.DeviceOverride) return BufferingProfileOption;
-            return setting.Value switch
-            {
-                BufferingQualityMode.Never => BufferingNeverOption,
-                BufferingQualityMode.Ask => BufferingAskOption,
-                _ => BufferingAlwaysOption,
-            };
-        }
-    }
-
+    /// <summary>The sheet checks "Use profile setting" while this Xbox has no value of its own.</summary>
     private void OnBufferingQualityClick(object sender, RoutedEventArgs e)
     {
-        if (!OwnsSettings) return;
-        _returnTarget = BufferingQualityButton;
-        var selected = SelectedBufferingOption;
-        foreach (var option in BufferingOptions)
-        {
-            option.ApplyTemplate();
-            VisualStateManager.GoToState(option, ReferenceEquals(option, selected) ? "Selected" : "Unselected", false);
-        }
-        BufferingPicker.Visibility = Visibility.Visible;
-        FocusRetry.Until(this, () => !OwnsSettings || BufferingPicker.Visibility != Visibility.Visible || selected.Focus(FocusState.Programmatic));
-    }
-
-    private void CloseBufferingPicker()
-    {
-        BufferingPicker.Visibility = Visibility.Collapsed;
-        FocusTarget(BufferingQualityButton);
+        if (OwnsSettings) ShowPicker(SettingsSheet.BufferingQuality, BufferingQualityButton,
+            BufferingQualityModes.Picker(_client?.Settings.BufferingQuality ?? new BufferingQualitySetting()));
     }
 
     /// <summary>A mode stores this Xbox's own value (profile_device); "Use profile setting" deletes it.</summary>
-    private async void OnBufferingOptionClick(object sender, RoutedEventArgs e)
+    private async Task ChangeBufferingQualityAsync(SiloClient client, string id)
     {
-        if (!OwnsSettings || _client is not { } client) return;
-        var choice = (sender as FrameworkElement)?.Tag as string;
-        CloseBufferingPicker();
         if (_modeBusy) return;
         _modeBusy = true;
         var profileId = _profileId;
         try
         {
-            if (choice == "profile") await client.Settings.UseProfileBufferingQualityModeAsync();
-            else if (BufferingQualityModes.FromWire(choice) is { } mode) await client.Settings.SetBufferingQualityModeAsync(mode);
+            if (id == SettingsChoice.UseProfileId) await client.Settings.UseProfileBufferingQualityModeAsync();
+            else if (BufferingQualityModes.FromWire(id) is { } mode) await client.Settings.SetBufferingQualityModeAsync(mode);
             if (OwnsSettings && client.ProfileId == profileId) PlaybackError.Visibility = Visibility.Collapsed;
         }
         catch (Exception error)

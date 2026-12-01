@@ -30,7 +30,7 @@ public static class NextUpPromptChoices
     };
 
     /// <summary>The picker id of "Use profile setting" (TvSettingsScreen.kt UseProfileSettingId; never on the wire).</summary>
-    public const string UseProfileId = "profile";
+    public const string UseProfileId = SettingsChoice.UseProfileId;
 
     /// <summary>A choice's picker id: its seconds, invariant.</summary>
     public static string Id(int seconds) => seconds.ToString(CultureInfo.InvariantCulture);
@@ -46,6 +46,13 @@ public static class NextUpPromptChoices
     /// </summary>
     public static string? SelectedId(IntegerSetting setting) =>
         !setting.DeviceOverride ? UseProfileId : Seconds.Contains(setting.Value) ? Id(setting.Value) : null;
+
+    /// <summary>
+    /// The picker (TvSettingsScreen.kt PlaybackPicker.NextUpPrompt; TVSettingsComponents.swift:79-85 nextUpPrompt after
+    /// useProfileSetting): "Use profile setting", then each lead; <see cref="SelectedId"/> is checked.
+    /// </summary>
+    public static SettingsPickerModel Picker(IntegerSetting setting) => new(Title,
+        [SettingsChoice.UseProfile, .. Seconds.Select(seconds => new SettingsChoice(Id(seconds), Label(seconds)))], SelectedId(setting));
 
     private static string Count(int count, string unit) =>
         count.ToString(CultureInfo.InvariantCulture) + " " + unit + (count == 1 ? string.Empty : "s");

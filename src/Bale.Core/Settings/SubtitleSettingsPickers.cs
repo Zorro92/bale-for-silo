@@ -9,13 +9,6 @@ public enum SubtitlePicker
     Position,
 }
 
-/// <summary>A picker sheet: its title, its rows in order and the checked row's id (null when none is).</summary>
-public sealed record SettingsPickerModel(string Title, IReadOnlyList<SettingsChoice> Options, string? SelectedId)
-{
-    /// <summary>TvSettingsPickerSheet: focus starts on the checked row, else the first.</summary>
-    public int FocusIndex => Math.Max(0, Options.ToList().FindIndex(option => option.Id == SelectedId));
-}
-
 /// <summary>
 /// TvSubtitleSettingsPane's pickers (TvSettingsScreen.kt:2022–2172): each sheet's choices and checked row from the
 /// current values, and what a chosen row changes. Ids are the stored spellings (a language tag, "" for None, wire

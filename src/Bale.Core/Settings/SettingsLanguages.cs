@@ -4,9 +4,6 @@ using Bale.Core.Detail;
 
 namespace Bale.Core.Settings;
 
-/// <summary>One row of a settings picker: its id (what is stored) and its label.</summary>
-public sealed record SettingsChoice(string Id, string Label);
-
 /// <summary>
 /// The language pickers' choices and labels (silo-android shared LanguageOptions.kt): the manifest's suggested language
 /// floor, then the server's suggested values, then the current value, each language once; "no preference" leads with

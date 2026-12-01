@@ -351,9 +351,9 @@ Abbreviations: **L/R/T/B** = left/right/top/bottom. "Bale now" cites `Themes/Sky
 | Radius / padding | 22 / `32,30,32,28` (`Sx:2017-2027`) | 22 | **15** (30 pt) / **24 H, 21 V** (`TVSettingsComponents.swift:557-560`) | Differs |
 | Title / message | 20.64 Bold / 12.9 at 60% (`Sx:2030-2043`) | — | **19 SemiBold / 11**, secondary, centred (`TVSettingsComponents.swift:506-517`). Title → buttons 14. | Differs (11: D10) |
 | Buttons | 44 high capsule, 26 padding (`Sx:2050-2056`) | 44 capsule | fixed 130 width, Settings pane-row style (pad 12 / 8.5, radius 7), label 12 SemiBold (`TVSettingsComponents.swift:521-552,249-262`) | Differs |
-| Picker sheet card | 380 wide, max 460, radius 15 (`Sx:4108-4110`) | 380 | 380 (760 pt), **max 380 high**, min 195, radius 15, padding 15 (`TVSettingsComponents.swift:685-690,709,801`) | Width and radius match. Height → max 380. Padding → 15. |
+| Picker sheet card | 380 wide, max 460, radius 15 (`Sx:4108-4110`) | 380 | 380 (760 pt), **max 380 high**, min 195, radius 15, padding 15 (`TVSettingsComponents.swift:685-690,709,801`) | Width and radius match. Height → max 380. Padding → 15. **Done in Stage 2.** |
 | Picker scrim | #E0 black, 88% (`Sx:3855`) | — | `siloBackground` 88% (`TVSettingsComponents.swift:683`) | Matches |
-| Picker title / rows | header `18,16,14,12`; options `12,10` gap 4; option `12,8` (`Sx:4112-4125`) | — | title 21 Bold; header → list 9; rows gap 5; row pad 12 / 8.5; label 13.5; detail 10 at 72% (`TVSettingsComponents.swift:711-768,894-903`) | Differs (small): adopt with the SettingsPickerSheet migration |
+| Picker title / rows | header `18,16,14,12`; options `12,10` gap 4; option `12,8` (`Sx:4112-4125`) | — | title 21 Bold; header → list 9; rows gap 5; row pad 12 / 8.5; label 13.5; detail 10 at 72% (`TVSettingsComponents.swift:711-768,894-903`) | **Done in Stage 2**, except text below 12 epx (detail 10, "Choose an option" 9.5, hint 8.5), which waits for D10. The 12 / 8.5 row padding counts from the row's edge, so it is a 1 epx border plus 11 / 7.5 in UWP. |
 | Text reader modals (Synopsis ×2, Bio) | 3 inline modals | Android dialogs | **none**: synopsis 3 lines, not focusable (`tvOS/Screens/Detail/TVHeroSynopsis.swift:4-22`); bio 7 static lines (`PersonDetailView.swift:459-466`) | No tvOS equivalent. Owner D8. |
 | More actions | 380 centred modal over #C7 (`DetailPage.xaml:451-525`) | modal | 280 epx side-anchored popover with submenus (`tvOS/Screens/Detail/TVActionPopoverMenu.swift:54`) | Differs (structure). Out of scope here; listed for D8. |
 
@@ -362,9 +362,9 @@ Abbreviations: **L/R/T/B** = left/right/top/bottom. "Bale now" cites `Themes/Sky
 | Value | Bale now | Android TV | tvOS target | Verdict |
 |---|---|---|---|---|
 | Rail / gap | 245 / 26 (`Sx:3856,3860`) | 245 / 26 | 245 / 26 (`TVSettingsView.swift:145-148`) | Matches |
-| Value row | height 38, pad 12, radius 7, label 12.9, value 12.9 at 68% (`Sx:3880-3887,3969-3975`) | Android | pad 12 / 8.5 (≈33 high), radius 7, label 13, value 12 (`TVSettingsComponents.swift:249-262,306-324`) | Padding / radius / sizes ≈ match. Height 38 vs ≈33: owner D10 (Microsoft's 32 epx interactive minimum is met either way). |
-| Rows gap / groups gap | 4 / 10 (`Sx:4038-4039`) | — | section header padding T 13 B 3 (`TVSettingsComponents.swift:439-441`); pane row stack gap not measured | Check in Stage 2 |
-| Rail rows | (rail styles) | — | pad 10 / 7.5, radius 7 (`TVSettingsComponents.swift:200-205`); title 24 Bold (`TVSettingsView.swift:185-188`) | Check in Stage 2 |
+| Value row | height 38, pad 12, radius 7, label 12.9, value 12.9 at 68% (`Sx:3880-3887,3969-3975`) | Android | pad 12 / 8.5 (≈33 high), radius 7, label 13, value 12 (`TVSettingsComponents.swift:249-262,306-324`) | Padding / radius / sizes ≈ match. Height 38 vs ≈33: owner D10 (Microsoft's 32 epx interactive minimum is met either way). Stage 2 made every value and action row one control, `Controls/SettingsValueRow`, with these values unchanged. |
+| Rows gap / groups gap | 4 / 10 (`Sx:4038-4039`) | — | one `VStack(spacing: 8)` per pane (`TVGeneralSettingsView.swift:28`, `TVPlaybackSettingsView.swift:18`, `TVSubtitleSettingsView.swift:18`, `TVSettingsView.swift:504`): 4 between rows, footers and groups; section header padding T 13 B 3 (`TVSettingsComponents.swift:439-441`); pane header → rows 13 (`TVSettingsView.swift:428-432`), 9 on Accounts (`TVAccountsSettingsView.swift:37-39`) | **Done in Stage 2:** groups 4, header margin `12,13,0,3`, pane header 13 (Accounts 9) |
+| Rail rows | (rail styles) | — | pad 10 / 7.5, radius 7 (`TVSettingsComponents.swift:200-205`); title 24 Bold (`TVSettingsView.swift:185-188`) | Checked in Stage 2, not changed: Bale's rows are Android's 50 high with 12 padding and a 20.64 title. The tvOS row (≈40 high) carries an 8 epx description (D10). |
 
 ---
 
@@ -427,7 +427,7 @@ UWP. Each stage is still verified on the console with before/after screenshots. 
 | Stage | Scope (tvOS-adjusted) | tvOS values it brings |
 |---|---|---|
 | **1. Tokens + clear tvOS drifts** | Add the §4 token block with **today's values**, so the block itself changes nothing. Then apply the drifts that need no owner decision. **Drop** the audit's Episodes `0→50` and Trailers-gap changes (both already match tvOS). **Keep** the Cast’s trailing inset and Person’s 20→30 vertical gap. Their sides follow D1. Catalog / Collections / **Explore-All** lift → 1.05; **Episode 1.04→1.05; Trailer 1.05→1.0; Calendar 1.06→1.05.** Personal row gap 32→30. Side margins for Requests and Profiles follow D1. **Profile editor top 60→30.** Fold `RequestDetailPage` onto the shared `DetailFocusScroll` helper (value per D7). | §3A Person, Requests, Profile editor, Profiles; §3E lifts; §3C Cast R |
-| **2. Settings picker + rows + shells** | As in the audit (migrate the 5 inline pickers, add `SettingsValueRow`), **built with tvOS shell values**: picker max height 380 and padding 15, option row metrics, group header spacing. | §3K picker, §3L |
+| **2. Settings picker + rows + shells** | As in the audit (migrate the 5 inline pickers, add `SettingsValueRow`), **built with tvOS shell values**: picker max height 380 and padding 15, option row metrics, group header spacing. **Implemented 2026-12-01; console check pending.** Every Settings picker is `Controls/SettingsPickerSheet` with a Bale.Core `SettingsPickerModel`. Every value and action row of Settings and Accounts is `Controls/SettingsValueRow`. | §3K picker, §3L |
 | **3. MediaCard** | As in the audit, plus: **radius 8→6; three caption gaps (11 / 7 / 8); one caption focus treatment everywhere (dim 45/32 → 100/92 + glow + drop); centred captions for the grid / Detail-poster family (D3)**; caption type per D10. Badges unified. Check the Home re-entry memory as the audit says. | §3E, §3F |
 | **4. MediaGrid** | As in the audit (Person, then Search, then CatalogGrid), plus: **grid row gap 30 everywhere; Person header rhythm 24 / 10 / 14; Watchlist / Favorites column model (D6); pushed-page sides (D4); Library Collections top 130, group header eyebrow + gaps 10 / 22 (D9).** Search keeps six columns sized to the 48 epx side insets. Its gap decision is D5. | §3H, §3A Collections / Personal |
 | **5. MediaRail** | As in the audit, plus header variants **Section 18 / Request 15 + eyebrow** (drop Detail 18.1 and Calendar 18.92 as separate sizes). **Detail Similar / Collections 110×165, gap 22, header 7, padding 6; Cast gap 30, header 7, padding 6; Search People = the Cast rail values; Calendar 130×195, gap 20, padding 12, header gap 10, shelf bottom-align; Request Detail recs 110, gap 16, header 15 / 10; Home header gap 10, row gap 5, header 18.** The Episodes rail top 6 needs `DetailSeriesLayoutTests` updated in the same change. | §3B, §3C, §3D, §3G, §3J |
@@ -522,8 +522,8 @@ New tvOS-internal inconsistencies found while checking, which upstream may want:
   already lists screenshots to ask for).
 - **Library Browse right edge** against the A–Z rail: the rail's collapsed width was not resolved. It is covered by
   the separate A–Z item.
-- **Not measured on the Bale side:** profile tile lift, trailer caption, Settings row stack gaps, Library toolbar and
-  Favorites tab gaps, Person header rhythm. They are marked "check in Stage n" above.
+- **Not measured on the Bale side:** profile tile lift, trailer caption, Library toolbar and Favorites tab gaps, Person
+  header rhythm. They are marked "check in Stage n" above. (Settings row stack gaps were measured in Stage 2, §3L.)
 - **Android values** were taken from the original audit and not re-read.
 - **Request Detail recommendations top offset.** tvOS places them directly under a fixed 345 / 405 epx hero, and
   Bale's hero is content-sized, so the 28 epx top in Bale has no 1:1 tvOS counterpart without a render.

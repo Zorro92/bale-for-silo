@@ -1,4 +1,5 @@
 using Bale.Core.Connection;
+using Bale.Xbox.Controls;
 using Bale.Xbox.Services;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation;
@@ -90,18 +91,20 @@ public sealed partial class ServerListPage : Page, IBackHandler, IRestoresFocus
                     : string.Join(" · ", new[] { account.Id == openId ? "Current" : null, profiles }.Where(part => part is not null));
                 Add(Row(account.DisplayName, value), $"account/{account.Id}", () => OpenAccount(account));
             }
-            Add(Row($"Add an account on {server.DisplayName}", null), $"add-account/{server.Id}", () => AddAccount(server));
+            Add(Row($"Add an account on {server.DisplayName}"), $"add-account/{server.Id}", () => AddAccount(server));
             // TvAccountsScreen.kt AccountsRow.Rename: the address without its scheme as the value.
             Add(Row("Rename Server", server.HostLabel), $"rename/{server.Id}", () => ConfirmRename(server));
-            Add(Row("Remove Server", null, destructive: true), $"remove/{server.Id}", () => ConfirmRemove(server));
+            Add(RemoveRow("Remove Server"), $"remove/{server.Id}", () => ConfirmRemove(server));
         }
-        var addServer = Row("Add a server", null);
-        addServer.Margin = new Thickness(0, 10, 0, 0);
+        // TVAccountsSettingsView.swift:45-55: Add a server 18 pt further down, then the footer 14 pt below it, at the rows'
+        // text (24 pt in, as every Settings footer).
+        var addServer = Row("Add a server");
+        addServer.Margin = new Thickness(0, 9, 0, 0);
         Add(addServer, "add-server", OnAddServer);
         Rows.Children.Add(new TextBlock
         {
             Text = "Signing out of an account removes it and its settings from this TV. Its server stays saved.",
-            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0),
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 7, 12, 0),
             Style = (Style)Application.Current.Resources["SkylineSettingsFooterStyle"],
         });
         // Focus starts on the first account, else the first "Add an account", else Add a server.
@@ -126,22 +129,21 @@ public sealed partial class ServerListPage : Page, IBackHandler, IRestoresFocus
         Rows.Children.Add(button);
     }
 
-    private static Button Row(string label, string? value, bool destructive = false)
+    /// <summary>Settings' shared value row: Narrator reads "label, value"; without a value it is the plain action row.</summary>
+    private static Button Row(string label, string? value = null) => new SettingsValueRow { Label = label, Value = value ?? string.Empty };
+
+    /// <summary>
+    /// Remove Server: the destructive action row, red and without a chevron (TvAccountsScreen.kt SettingsActionRow(destructive =
+    /// true); TVAccountsSettingsView.swift:139,165-172), as Settings' Reset Appearance.
+    /// </summary>
+    private static Button RemoveRow(string label)
     {
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var text = new TextBlock { Text = label, Style = (Style)Application.Current.Resources["SkylineSettingsRowTextStyle"] };
-        if (destructive) text.Foreground = (Windows.UI.Xaml.Media.Brush)Application.Current.Resources["SkylineSettingsDestructive"];
-        grid.Children.Add(text);
-        if (!string.IsNullOrEmpty(value))
+        var row = new Button
         {
-            var detail = new TextBlock { Text = value, Style = (Style)Application.Current.Resources["SkylineSettingsValueTextStyle"] };
-            Grid.SetColumn(detail, 1);
-            grid.Children.Add(detail);
-        }
-        var row = new Button { Style = (Style)Application.Current.Resources["SkylineSettingsValueRowStyle"], Content = grid };
-        AutomationProperties.SetName(row, string.IsNullOrEmpty(value) ? label : $"{label}, {value}");
+            Style = (Style)Application.Current.Resources["SkylineSettingsDestructiveRowStyle"],
+            Content = new TextBlock { Text = label, Style = (Style)Application.Current.Resources["SkylineSettingsRowTextStyle"] },
+        };
+        AutomationProperties.SetName(row, label);
         return row;
     }
 

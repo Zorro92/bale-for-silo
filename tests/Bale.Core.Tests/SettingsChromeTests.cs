@@ -90,15 +90,66 @@ public class SettingsChromeTests
     [Fact]
     public void PolicyPickerShowsSelectionWithoutChangingDescriptionWeight()
     {
-        // TvSettingsPickerSheet: 380dp/460dp card, semibold selected title and check, regular details.
-        Assert.Equal("380", Value(Style("SkylineSettingsPickerCardStyle"), "Width"));
-        Assert.Equal("460", Value(Style("SkylineSettingsPickerCardStyle"), "MaxHeight"));
+        // TVSettingsPickerSheet (TVSettingsComponents.swift:686-691, :709, :801): a 760 pt card 390-760 pt high, 30 pt
+        // corners and padding, halved. Medium option labels, SemiBold and a check once selected (:897, :917-919), regular details.
+        var card = Style("SkylineSettingsPickerCardStyle");
+        Assert.Equal("380", Value(card, "Width"));
+        Assert.Equal("195", Value(card, "MinHeight"));
+        Assert.Equal("380", Value(card, "MaxHeight"));
+        Assert.Equal("15", Value(card, "CornerRadius"));
+        Assert.Equal("15", Value(card, "Padding"));
         var option = Style("SkylineSettingsPickerOptionStyle");
-        Assert.Equal("Normal", Attribute(Named(option, "Content"), "FontWeight"));
+        Assert.Equal("Medium", Attribute(Named(option, "Content"), "FontWeight"));
         Assert.Equal("SemiBold", StateValue(Named(option, "Selected"), "Content.FontWeight"));
         Assert.Equal("Visible", StateValue(Named(option, "Selected"), "Check.Visibility"));
         Assert.Equal("Normal", Value(Style("SkylineSettingsPickerDetailStyle"), "FontWeight"));
         Assert.Equal("Black", StateValue(Named(option, "Focused"), "Content.Foreground"));
+    }
+
+    [Fact]
+    public void PickerSheetTakesTheTvosHeaderListAndRowMetrics()
+    {
+        // TVSettingsPickerSheet: 42 pt Bold title over "Choose an option" 6 pt apart (:713-722), the hint 24 pt to its right
+        // (:712), header / divider / list 18 pt apart (:711), rows 10 pt apart inside 8 pt sides and 4 + 8 pt ends (:754-770).
+        var title = Style("SkylineSettingsPickerTitleTextStyle");
+        Assert.Equal("{StaticResource SkylineSettingsPaneTitleStyle}", Attribute(title, "BasedOn"));
+        Assert.Equal("21", Value(title, "FontSize"));
+        Assert.Equal("3", Value(Style("SkylineSettingsPickerTitleStyle"), "Spacing"));
+        Assert.Equal("12,0,0,0", Value(Style("SkylineSettingsPickerHintStyle"), "Margin"));
+        Assert.Equal("0,0,0,9", Value(Style("SkylineSettingsPickerHeaderStyle"), "Margin"));
+        Assert.Equal("0,0,0,9", Value(Style("SkylineSettingsPickerDividerStyle"), "Margin"));
+        Assert.Equal("4,6", Value(Style("SkylineSettingsPickerOptionsStyle"), "Padding"));
+        Assert.Equal("5", Value(Style("SkylineSettingsPickerOptionsStyle"), "Spacing"));
+        // TVSettingsPickerOptionRow on TVSettingsPaneRowStyle (:249-262, :894-919): its text 24 / 17 pt in from the row's edge,
+        // here inside the row's 1 epx border; a 27 pt label, the check 16 pt from it, the detail 3 pt under the label.
+        var option = Style("SkylineSettingsPickerOptionStyle");
+        Assert.Equal("11,7.5", Value(option, "Padding"));
+        Assert.Equal("1", Attribute(Named(option, "Row"), "BorderThickness"));
+        Assert.Equal("7", Attribute(Named(option, "Row"), "CornerRadius"));
+        Assert.Equal("8,0,0,0", Attribute(Named(option, "Check"), "Margin"));
+        Assert.Equal("13.5", Value(Style("SkylineSettingsPickerOptionTextStyle"), "FontSize"));
+        Assert.Equal("{StaticResource SkylineSettingsRowTextStyle}", Attribute(Style("SkylineSettingsPickerOptionTextStyle"), "BasedOn"));
+        Assert.Equal("0,1.5,0,0", Value(Style("SkylineSettingsPickerDetailStyle"), "Margin"));
+        Assert.Equal("0.72", Value(Style("SkylineSettingsPickerDetailStyle"), "Opacity"));
+        // Text below Microsoft's 12 epx floor keeps today's size until owner decision D10: the detail and the hint.
+        Assert.Equal("{StaticResource SkylineSettingsSmallTextStyle}", Attribute(Style("SkylineSettingsPickerDetailStyle"), "BasedOn"));
+        Assert.Equal("{StaticResource SkylineSettingsSmallTextStyle}", Attribute(Style("SkylineSettingsPickerHintTextStyle"), "BasedOn"));
+    }
+
+    [Fact]
+    public void PanesStackGroupsAsTheTvosPaneVStack()
+    {
+        // A tvOS pane is one VStack(spacing: 8) (TVGeneralSettingsView.swift:28 and the other panes) whose section headers add
+        // 26 / 6 pt (TVSettingsComponents.swift:439-441): groups and rows 4 apart, a header 13 above and 3 below its text.
+        Assert.Equal("4", Value(Style("SkylineSettingsGroupsStyle"), "Spacing"));
+        Assert.Equal("4", Value(Style("SkylineSettingsGroupStyle"), "Spacing"));
+        Assert.Equal("12,13,0,3", Value(Style("SkylineSettingsGroupHeaderStyle"), "Margin"));
+        // The pane header sits 8 + 18 pt above the rows in Settings (TVSettingsView.swift:428-432), 10 + 8 pt in Settings ›
+        // Accounts (TVAccountsSettingsView.swift:37-39).
+        Assert.Equal("0,0,0,13", Value(Style("SkylineSettingsPaneHeaderStyle"), "Margin"));
+        var accounts = Style("SkylineAccountsPaneHeaderStyle");
+        Assert.Equal("{StaticResource SkylineSettingsPaneHeaderStyle}", Attribute(accounts, "BasedOn"));
+        Assert.Equal("0,0,0,9", Value(accounts, "Margin"));
     }
 
     [Fact]

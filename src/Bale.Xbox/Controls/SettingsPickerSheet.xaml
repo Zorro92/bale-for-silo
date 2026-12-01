@@ -4,10 +4,11 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:views="using:Bale.Xbox.Views"
     FontFamily="{StaticResource SkylineFont}" IsTabStop="False">
-  <!-- TvSettingsPickerSheet (TvSettingsScreen.kt:2384): the card, header and rows of the page's fixed pickers, with its rows
-       built from a Bale.Core SettingsPickerModel; a long list (the subtitle languages) scrolls inside the card's 460dp
-       maximum while the header stays, opening on the checked row and following focus to Compose's TV pivot
-       (OnOptionFocus, SettingsFocusScroll). The page owns the keys: Up/Down call Move, Back closes it. -->
+  <!-- TvSettingsPickerSheet (TvSettingsScreen.kt:2384) / TVSettingsPickerSheet (TVSettingsComponents.swift:663-884), the one
+       sheet of every Settings picker: the card, header and rows, with the rows built from a Bale.Core SettingsPickerModel.
+       A long list (the subtitle languages) scrolls inside the card's 380 epx maximum while the header stays, opening on the
+       checked row and following focus to Compose's TV pivot (OnOptionFocus, SettingsFocusScroll). A choice with a detail
+       shows it under its label (Profile at Launch). The page owns the keys: Up/Down call Move, Back closes it. -->
   <Grid x:Name="ModalLayer" Visibility="Collapsed" Background="{StaticResource SkylineSettingsPickerScrim}">
     <Border Style="{StaticResource SkylineSettingsPickerCardStyle}">
       <Grid>
@@ -15,7 +16,7 @@
         <Grid Style="{StaticResource SkylineSettingsPickerHeaderStyle}">
           <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
           <StackPanel Style="{StaticResource SkylineSettingsPickerTitleStyle}">
-            <TextBlock x:Name="TitleText" Style="{StaticResource SkylineSettingsPaneTitleStyle}" />
+            <TextBlock x:Name="TitleText" Style="{StaticResource SkylineSettingsPickerTitleTextStyle}" />
             <TextBlock Text="Choose an option" Style="{StaticResource SkylineSettingsPickerHintTextStyle}" />
           </StackPanel>
           <Border Grid.Column="1" Style="{StaticResource SkylineSettingsPickerHintStyle}">
@@ -34,8 +35,11 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="views:SettingsPickerOptionView">
                 <Button Style="{StaticResource SkylineSettingsPickerOptionStyle}" Loaded="OnOptionLoaded" GotFocus="OnOptionFocus" Click="OnOptionClick"
-                        AutomationProperties.Name="{x:Bind Label}">
-                  <TextBlock Text="{x:Bind Label}" Style="{StaticResource SkylineSettingsRowTextStyle}" />
+                        AutomationProperties.Name="{x:Bind Label}" AutomationProperties.HelpText="{x:Bind Detail}">
+                  <StackPanel>
+                    <TextBlock Text="{x:Bind Label}" Style="{StaticResource SkylineSettingsPickerOptionTextStyle}" />
+                    <TextBlock Text="{x:Bind Detail}" Visibility="{x:Bind DetailVisibility}" Style="{StaticResource SkylineSettingsPickerDetailStyle}" />
+                  </StackPanel>
                 </Button>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

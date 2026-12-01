@@ -13,11 +13,16 @@ public class SubtitleSettingsWiringTests
 {
     private static readonly XNamespace Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
     private static readonly XNamespace Ui = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+    private static readonly XNamespace Controls = "using:Bale.Xbox.Controls";
 
     private static string Read(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, name)).ReplaceLineEndings("\n");
 
     private static XElement Named(XContainer document, string name) =>
         document.Descendants().Single(element => element.Attribute(Xaml + "Name")?.Value == name);
+
+    /// <summary>The focusable rows: the shared value rows and Reset Appearance's destructive button.</summary>
+    private static IEnumerable<XElement> RowsOf(XElement parent) =>
+        parent.Descendants().Where(element => element.Name == Controls + "SettingsValueRow" || element.Name == Ui + "Button");
 
     private static string Section(string text, string from, string to)
     {
@@ -98,21 +103,25 @@ public class SubtitleSettingsWiringTests
         var page = XDocument.Parse(Read("SettingsPage.xaml"));
         var pane = Named(page, "SubtitlesPane");
         Assert.Equal("Collapsed", pane.Attribute("Visibility")?.Value);
-        var buttons = pane.Descendants(Ui + "Button").Select(element => (string?)element.Attribute(Xaml + "Name")).ToList();
+        var buttons = RowsOf(pane).Select(element => (string?)element.Attribute(Xaml + "Name")).ToList();
         Assert.Equal(Rows, buttons);
         Assert.Equal(["PROFILE", "APPEARANCE"], pane.Elements().SelectMany(group => group.Elements(Ui + "TextBlock").Take(1))
             .Select(header => header.Attribute("Text")?.Value));
 
         // Each picker row's Tag names a Bale.Core SubtitlePicker once, and its label is that sheet's title.
         var pickers = new List<SubtitlePicker>();
-        foreach (var button in pane.Descendants(Ui + "Button").Where(element => element.Attribute("Tag") is not null))
+        foreach (var button in RowsOf(pane).Where(element => element.Attribute("Tag") is not null))
         {
             Assert.True(Enum.TryParse<SubtitlePicker>(button.Attribute("Tag")!.Value, out var picker), button.Attribute("Tag")!.Value);
             Assert.Equal("OnSubtitlePickerClick", button.Attribute("Click")?.Value);
-            Assert.Equal(SubtitleSettingsPickers.Title(picker), button.Descendants(Ui + "TextBlock").First().Attribute("Text")?.Value);
+            Assert.Equal(SubtitleSettingsPickers.Title(picker), button.Attribute("Label")?.Value);
             pickers.Add(picker);
         }
         Assert.Equal(Enum.GetValues<SubtitlePicker>(), pickers.Order());
+        // Every other row is a value row too, except Reset Appearance; the code writes each value.
+        Assert.Equal(Rows[..^1], pane.Descendants(Controls + "SettingsValueRow").Select(element => (string?)element.Attribute(Xaml + "Name")));
+        var code = Read("SettingsPage.cs.txt");
+        foreach (var row in Rows[..^1]) Assert.Contains(row + ".Value = ", Section(code, "private void UpdateSubtitles()", "private static string OnOff("));
 
         // Text Opacity shows once the server's contract knows it; Reset Appearance is the destructive row; the appearance
         // rows sit in Android's nested group, after the preview and the two switches.
@@ -120,13 +129,12 @@ public class SubtitleSettingsWiringTests
         Assert.Equal("{StaticResource SkylineSettingsDestructiveRowStyle}", Named(pane, "ResetAppearanceButton").Attribute("Style")?.Value);
         var nested = Named(pane, "FontSizeButton").Parent!.Parent!;
         Assert.Equal("{StaticResource SkylineSettingsNestedGroupStyle}", nested.Attribute("Style")?.Value);
-        Assert.Equal(Rows[5..], nested.Descendants(Ui + "Button").Select(element => (string?)element.Attribute(Xaml + "Name")));
+        Assert.Equal(Rows[5..], RowsOf(nested).Select(element => (string?)element.Attribute(Xaml + "Name")));
         var appearance = Named(pane, "SubtitlePreview").Parent!.Elements().Select(element => (string?)element.Attribute(Xaml + "Name") ?? element.Name.LocalName).ToList();
         InOrder(string.Join(",", appearance), "SubtitlePreview", "MatchDeviceButton", "DeviceOnlyButton", "Border");
         var preview = Named(pane, "SubtitlePreview");
         Assert.Equal(5, preview.Descendants(Ui + "TextBlock").Count(element => element.Attribute("Text")?.Value == "Subtitles will look like this"));
 
-        var code = Read("SettingsPage.cs.txt");
         InOrder(Section(code, "SettingsCategory.Subtitles => new Control[]", "SettingsCategory.Server =>"), Rows);
         // TvSubtitleSettingsPane's footer under the groups: settings_subtitles_scopeDevice / _scopeProfile.
         Assert.Contains("SubtitleScopeFooter.Text = setting.DeviceOverride ? \"Only on this device.\" : \"Saved for this profile on all devices.\";", code);
@@ -136,8 +144,13 @@ public class SubtitleSettingsWiringTests
     public void ThePaneWritesWhatAndroidWrites()
     {
         var code = Read("SettingsPage.cs.txt");
-        InOrder(Section(code, "private async void OnSubtitleOptionChosen(", "private async void OnForcedSubtitlesClick("),
-            "CloseSubtitlePicker();", "settings.SetLanguageAsync(id)", "settings.SetModeAsync(mode)",
+        // A row opens the shared sheet with its picker's Bale.Core model; a choice closes it, then writes.
+        Assert.Contains("SubtitleSettingsPickers.Build(picker, settings.Preferences, settings.LanguageSuggestions, settings.Appearance.Value), picker);",
+            Section(code, "private void OnSubtitlePickerClick(", "private async Task ChangeSubtitlePickerAsync("));
+        InOrder(Section(code, "private async void OnPickerChosen(", "public bool OnBack()"), "var subtitle = _subtitlePicker;", "ClosePicker();",
+            "case SettingsSheet.Subtitles when client is not null && subtitle is { } picker: await ChangeSubtitlePickerAsync(client, picker, id);");
+        InOrder(Section(code, "private async Task ChangeSubtitlePickerAsync(", "private async void OnForcedSubtitlesClick("),
+            "settings.SetLanguageAsync(id)", "settings.SetModeAsync(mode)",
             "SubtitleSettingsPickers.Apply(picker, id, settings.Appearance.Value)", "settings.SetAppearanceAsync(next)");
         Assert.Contains("settings.SetShowForcedAsync(!settings.Preferences.ShowForced)", code);
         Assert.Contains("settings.SetMatchDevice(!settings.MatchDevice)", code);
@@ -149,7 +162,7 @@ public class SubtitleSettingsWiringTests
         Assert.Contains("ResetPrompt.Show(\"Reset subtitle appearance?\", \"This restores every subtitle appearance option to its default.\", \"Reset\");", code);
         // Back closes a sheet or the dialog before it moves focus; keys and focus stay inside them.
         InOrder(Section(code, "public bool OnBack()", "private void OnPreviewKeyDown("), "SignOutPrompt.Dismiss()", "ResetPrompt.Dismiss()",
-            "OptionSheet.IsOpen", "CloseSubtitlePicker();", "BufferingPicker");
+            "OptionSheet.IsOpen", "ClosePicker();", "FocusTarget(SelectedCategory);");
         InOrder(Section(code, "private void OnPreviewKeyDown(", "private void OnPreviewKeyUp("), "ResetPrompt.IsOpen || LinkPrompt.IsOpen) return;",
             "if (OptionSheet.IsOpen)", "OptionSheet.Move(vertical);");
         InOrder(Section(code, "private void OnGettingFocus(", "private void OnAccountClick("), "OptionSheet.IsOpen", "OptionSheet.FocusTarget");

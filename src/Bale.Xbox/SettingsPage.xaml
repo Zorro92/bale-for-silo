@@ -63,22 +63,18 @@
           <!-- TvSettingsScreen.kt's panes are LazyColumns that glide a focused row to Compose's TV pivot; OnDetailFocus does
                that for every pane (SettingsScroll), since the page moves focus itself and XAML doesn't scroll for it. -->
           <Grid x:Name="DetailContent" GotFocus="OnDetailFocus">
+            <!-- Every row with a label, a value and a chevron, or a label and a chevron, is the shared Controls/SettingsValueRow
+                 (TVSettingsPickerRow); a footer is the SkylineSettingsFooterStyle text after it. Every picker is the one
+                 OptionSheet below, its rows from Bale.Core. -->
             <StackPanel x:Name="GeneralPane" Style="{StaticResource SkylineSettingsGroupsStyle}">
               <StackPanel Style="{StaticResource SkylineSettingsGroupStyle}">
                 <TextBlock Text="PROFILE AT LAUNCH" Style="{StaticResource SkylineSettingsGroupHeaderStyle}" />
-                <Button x:Name="ProfileSelectionButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnProfileSelectionClick">
-                  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="Profile Selection" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                    <TextBlock x:Name="ProfileSelectionValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                  </Grid>
-                </Button>
+                <controls:SettingsValueRow x:Name="ProfileSelectionButton" Label="Profile Selection" Click="OnProfileSelectionClick" />
                 <TextBlock x:Name="ProfileSelectionDescription" Style="{StaticResource SkylineSettingsFooterStyle}" />
               </StackPanel>
               <StackPanel Style="{StaticResource SkylineSettingsGroupStyle}">
                 <TextBlock Text="HOME SECTIONS" Style="{StaticResource SkylineSettingsGroupHeaderStyle}" />
-                <Button x:Name="HomeSectionsButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnHomeSectionsClick">
-                  <TextBlock Text="Home Sections" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                </Button>
+                <controls:SettingsValueRow x:Name="HomeSectionsButton" Label="Home Sections" Click="OnHomeSectionsClick" />
                 <TextBlock Text="Choose which Home rows are visible and edit the order in which they appear on this Xbox." Style="{StaticResource SkylineSettingsFooterStyle}" />
               </StackPanel>
               <!-- TvSettingsScreen.kt:1124-1137 TOP MENU, General's last group Bale has (Cards & Posters, Title Art and Theme
@@ -86,12 +82,7 @@
                    an audiobook library. A switch, shown On/Off like the other switches, stored on this Xbox (TopMenuSettings). -->
               <StackPanel Style="{StaticResource SkylineSettingsGroupStyle}">
                 <TextBlock Text="TOP MENU" Style="{StaticResource SkylineSettingsGroupHeaderStyle}" />
-                <Button x:Name="ShowAudiobooksButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnShowAudiobooksClick">
-                  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="Show Audiobooks" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                    <TextBlock x:Name="ShowAudiobooksValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                  </Grid>
-                </Button>
+                <controls:SettingsValueRow x:Name="ShowAudiobooksButton" Label="Show Audiobooks" Click="OnShowAudiobooksClick" />
                 <TextBlock Text="Adds an Audiobooks tab to the top menu when your server has an audiobook library. Hidden by default." Style="{StaticResource SkylineSettingsFooterStyle}" />
               </StackPanel>
               <TextBlock x:Name="SettingsError" Style="{StaticResource SkylineSettingsErrorStyle}" Visibility="Collapsed" />
@@ -100,30 +91,15 @@
               <!-- TvSettingsScreen.kt "Streaming": only the rows Bale honors (buffering quality and the learned limit). -->
               <StackPanel x:Name="StreamingGroup" Style="{StaticResource SkylineSettingsGroupStyle}" Visibility="Collapsed">
                 <TextBlock Text="STREAMING" Style="{StaticResource SkylineSettingsGroupHeaderStyle}" />
-                <Button x:Name="BufferingQualityButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnBufferingQualityClick" Visibility="Collapsed">
-                  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock x:Name="BufferingQualityLabel" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                    <TextBlock x:Name="BufferingQualityValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                  </Grid>
-                </Button>
+                <controls:SettingsValueRow x:Name="BufferingQualityButton" Click="OnBufferingQualityClick" Visibility="Collapsed" />
                 <TextBlock x:Name="BufferingQualityDescription" Style="{StaticResource SkylineSettingsFooterStyle}" Visibility="Collapsed" />
-                <Button x:Name="LearnedLimitButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnLearnedLimitResetClick" Visibility="Collapsed">
-                  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock x:Name="LearnedLimitLabel" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                    <TextBlock x:Name="LearnedLimitValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                  </Grid>
-                </Button>
+                <controls:SettingsValueRow x:Name="LearnedLimitButton" Click="OnLearnedLimitResetClick" Visibility="Collapsed" />
                 <TextBlock x:Name="LearnedLimitError" Style="{StaticResource SkylineSettingsFooterStyle}" Visibility="Collapsed" />
               </StackPanel>
               <!-- TvConnectionSettings.kt: shown only while the server measures speed; a metered link gets the note instead. -->
               <StackPanel x:Name="ConnectionGroup" Style="{StaticResource SkylineSettingsGroupStyle}" Visibility="Collapsed">
                 <TextBlock Text="CONNECTION" Style="{StaticResource SkylineSettingsGroupHeaderStyle}" />
-                <Button x:Name="ConnectionSpeedButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnTestSpeedClick">
-                  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock x:Name="ConnectionSpeedLabel" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                    <TextBlock x:Name="ConnectionSpeedValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                  </Grid>
-                </Button>
+                <controls:SettingsValueRow x:Name="ConnectionSpeedButton" Click="OnTestSpeedClick" />
                 <Border x:Name="ConnectionSpeedInfoRow" Style="{StaticResource SkylineSettingsInfoRowStyle}" Visibility="Collapsed">
                   <TextBlock x:Name="ConnectionSpeedInfoLabel" Style="{StaticResource SkylineSettingsInfoLabelStyle}" />
                 </Border>
@@ -134,67 +110,33 @@
               </StackPanel>
               <StackPanel Style="{StaticResource SkylineSettingsGroupStyle}">
                 <TextBlock Text="EPISODES" Style="{StaticResource SkylineSettingsGroupHeaderStyle}" />
-                <Button x:Name="AutoPlayButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnAutoPlayClick">
-                  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="Auto-Play Next Episode" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                    <TextBlock x:Name="AutoPlayValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                  </Grid>
-                </Button>
-                <Button x:Name="AutoPlayProfileButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnAutoPlayProfileClick" Visibility="Collapsed"
-                        AutomationProperties.Name="Use profile setting for Auto-Play Next Episode">
-                  <TextBlock Text="Use Profile Setting" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                </Button>
+                <controls:SettingsValueRow x:Name="AutoPlayButton" Label="Auto-Play Next Episode" Click="OnAutoPlayClick" />
+                <controls:SettingsValueRow x:Name="AutoPlayProfileButton" Label="Use Profile Setting" Click="OnAutoPlayProfileClick" Visibility="Collapsed"
+                                           AutomationProperties.Name="Use profile setting for Auto-Play Next Episode" />
                 <TextBlock x:Name="AutoPlayDescription" Style="{StaticResource SkylineSettingsFooterStyle}" />
-                <!-- TvSettingsScreen.kt:1395: Show Next Up, a value row and picker sheet (NextUpPromptOptions) whose "Use profile
-                     setting" leads, between Auto-Play and Skip Intros. -->
-                <Button x:Name="NextUpButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnNextUpClick">
-                  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock x:Name="NextUpLabel" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                    <TextBlock x:Name="NextUpValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                  </Grid>
-                </Button>
+                <!-- TvSettingsScreen.kt:1395: Show Next Up, a value row and picker sheet (NextUpPromptChoices.Picker) whose "Use
+                     profile setting" leads, between Auto-Play and Skip Intros. -->
+                <controls:SettingsValueRow x:Name="NextUpButton" Click="OnNextUpClick" />
                 <!-- TvSettingsScreen.kt:1403: Skip Intros is three-way, so a value row and picker sheet (the schema's select),
                      not a switch; its "Use profile setting" leads the picker. :1408: Skip Credits is a switch whose "Use
                      Profile Setting" row shows while this Xbox has its own value. -->
-                <Button x:Name="IntroSkipButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnIntroSkipClick">
-                  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock x:Name="IntroSkipLabel" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                    <TextBlock x:Name="IntroSkipValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                  </Grid>
-                </Button>
-                <Button x:Name="SkipCreditsButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnSkipCreditsClick">
-                  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="Skip Credits" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                    <TextBlock x:Name="SkipCreditsValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                  </Grid>
-                </Button>
-                <Button x:Name="SkipCreditsProfileButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnSkipCreditsProfileClick"
-                        Visibility="Collapsed" AutomationProperties.Name="Use profile setting for Skip Credits">
-                  <TextBlock Text="Use Profile Setting" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                </Button>
+                <controls:SettingsValueRow x:Name="IntroSkipButton" Click="OnIntroSkipClick" />
+                <controls:SettingsValueRow x:Name="SkipCreditsButton" Label="Skip Credits" Click="OnSkipCreditsClick" />
+                <controls:SettingsValueRow x:Name="SkipCreditsProfileButton" Label="Use Profile Setting" Click="OnSkipCreditsProfileClick" Visibility="Collapsed"
+                                           AutomationProperties.Name="Use profile setting for Skip Credits" />
               </StackPanel>
               <!-- Owner-approved Bale deviation (2026-11-30): no decoder preference in TvSettingsScreen.kt or
                    TVPlaybackSettingsView.swift. Reuse their Settings value-row, footer and picker chrome. -->
               <StackPanel Style="{StaticResource SkylineSettingsGroupStyle}">
                 <TextBlock Text="VIDEO" Style="{StaticResource SkylineSettingsGroupHeaderStyle}" />
-                <Button x:Name="HardwareDecodingButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnHardwareDecodingClick">
-                  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock x:Name="HardwareDecodingLabel" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                    <TextBlock x:Name="HardwareDecodingValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                  </Grid>
-                </Button>
+                <controls:SettingsValueRow x:Name="HardwareDecodingButton" Click="OnHardwareDecodingClick" />
                 <TextBlock x:Name="HardwareDecodingDescription" Style="{StaticResource SkylineSettingsFooterStyle}" />
               </StackPanel>
               <!-- Owner-requested deviation from the official Silo apps (they never tone-map on the device): the SDR white of
                    the console tone map (Bale's stage and rav1g's display pass), a value row and picker like Buffering Quality's. -->
               <StackPanel Style="{StaticResource SkylineSettingsGroupStyle}">
                 <TextBlock Text="HDR ON SDR TVS" Style="{StaticResource SkylineSettingsGroupHeaderStyle}" />
-                <Button x:Name="SdrBrightnessButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnSdrBrightnessClick">
-                  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="SDR Brightness" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                    <TextBlock x:Name="SdrBrightnessValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                  </Grid>
-                </Button>
+                <controls:SettingsValueRow x:Name="SdrBrightnessButton" Label="SDR Brightness" Click="OnSdrBrightnessClick" />
                 <TextBlock Text="How bright HDR video looks when this Xbox tone-maps it for an SDR TV. Higher is brighter; Default matches the reference white of 100 nits." Style="{StaticResource SkylineSettingsFooterStyle}" />
               </StackPanel>
               <TextBlock x:Name="PlaybackError" Style="{StaticResource SkylineSettingsErrorStyle}" Visibility="Collapsed" />
@@ -206,24 +148,9 @@
             <StackPanel x:Name="SubtitlesPane" Style="{StaticResource SkylineSettingsGroupsStyle}" Visibility="Collapsed">
               <StackPanel Style="{StaticResource SkylineSettingsGroupStyle}">
                 <TextBlock Text="PROFILE" Style="{StaticResource SkylineSettingsGroupHeaderStyle}" />
-                <Button x:Name="SubtitleLanguageButton" Tag="Language" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnSubtitlePickerClick">
-                  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="Language" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                    <TextBlock x:Name="SubtitleLanguageValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                  </Grid>
-                </Button>
-                <Button x:Name="SubtitleModeButton" Tag="Behavior" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnSubtitlePickerClick">
-                  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="Behavior" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                    <TextBlock x:Name="SubtitleModeValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                  </Grid>
-                </Button>
-                <Button x:Name="ForcedSubtitlesButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnForcedSubtitlesClick">
-                  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="Show Forced Subtitles" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                    <TextBlock x:Name="ForcedSubtitlesValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                  </Grid>
-                </Button>
+                <controls:SettingsValueRow x:Name="SubtitleLanguageButton" Tag="Language" Label="Language" Click="OnSubtitlePickerClick" />
+                <controls:SettingsValueRow x:Name="SubtitleModeButton" Tag="Behavior" Label="Behavior" Click="OnSubtitlePickerClick" />
+                <controls:SettingsValueRow x:Name="ForcedSubtitlesButton" Label="Show Forced Subtitles" Click="OnForcedSubtitlesClick" />
                 <TextBlock Text="Used to pick a matching track when one is available. Forced subtitles cover foreign-language dialogue even when subtitles are off or set to auto." Style="{StaticResource SkylineSettingsFooterStyle}" />
               </StackPanel>
               <StackPanel Style="{StaticResource SkylineSettingsGroupStyle}">
@@ -248,80 +175,20 @@
                     </Grid>
                   </Border>
                 </Border>
-                <Button x:Name="MatchDeviceButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnMatchDeviceClick">
-                  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="Use Device Settings" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                    <TextBlock x:Name="MatchDeviceValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                  </Grid>
-                </Button>
-                <Button x:Name="DeviceOnlyButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnDeviceOnlyClick">
-                  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="Only on This Device" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                    <TextBlock x:Name="DeviceOnlyValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                  </Grid>
-                </Button>
+                <controls:SettingsValueRow x:Name="MatchDeviceButton" Label="Use Device Settings" Click="OnMatchDeviceClick" />
+                <controls:SettingsValueRow x:Name="DeviceOnlyButton" Label="Only on This Device" Click="OnDeviceOnlyClick" />
                 <Border Style="{StaticResource SkylineSettingsNestedGroupStyle}">
                   <StackPanel Style="{StaticResource SkylineSettingsNestedRowsStyle}">
-                    <Button x:Name="FontSizeButton" Tag="FontSize" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnSubtitlePickerClick">
-                      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="Font Size" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                        <TextBlock x:Name="FontSizeValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                      </Grid>
-                    </Button>
-                    <Button x:Name="FontFamilyButton" Tag="FontFamily" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnSubtitlePickerClick">
-                      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="Font Family" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                        <TextBlock x:Name="FontFamilyValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                      </Grid>
-                    </Button>
-                    <Button x:Name="FontColorButton" Tag="FontColor" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnSubtitlePickerClick">
-                      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="Font Color" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                        <TextBlock x:Name="FontColorValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                      </Grid>
-                    </Button>
-                    <Button x:Name="TextOpacityButton" Tag="TextOpacity" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnSubtitlePickerClick" Visibility="Collapsed">
-                      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="Text Opacity" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                        <TextBlock x:Name="TextOpacityValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                      </Grid>
-                    </Button>
-                    <Button x:Name="TextOutlineButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnTextOutlineClick">
-                      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="Text Outline" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                        <TextBlock x:Name="TextOutlineValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                      </Grid>
-                    </Button>
-                    <Button x:Name="OutlineColorButton" Tag="OutlineColor" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnSubtitlePickerClick">
-                      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="Outline Color" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                        <TextBlock x:Name="OutlineColorValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                      </Grid>
-                    </Button>
-                    <Button x:Name="BackgroundStyleButton" Tag="BackgroundStyle" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnSubtitlePickerClick">
-                      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="Background Style" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                        <TextBlock x:Name="BackgroundStyleValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                      </Grid>
-                    </Button>
-                    <Button x:Name="BackgroundOpacityButton" Tag="BackgroundOpacity" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnSubtitlePickerClick">
-                      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="Background Opacity" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                        <TextBlock x:Name="BackgroundOpacityValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                      </Grid>
-                    </Button>
-                    <Button x:Name="BackgroundColorButton" Tag="BackgroundColor" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnSubtitlePickerClick">
-                      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="Background Color" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                        <TextBlock x:Name="BackgroundColorValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                      </Grid>
-                    </Button>
-                    <Button x:Name="PositionButton" Tag="Position" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnSubtitlePickerClick">
-                      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="Position" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                        <TextBlock x:Name="PositionValue" Grid.Column="1" Style="{StaticResource SkylineSettingsValueTextStyle}" />
-                      </Grid>
-                    </Button>
+                    <controls:SettingsValueRow x:Name="FontSizeButton" Tag="FontSize" Label="Font Size" Click="OnSubtitlePickerClick" />
+                    <controls:SettingsValueRow x:Name="FontFamilyButton" Tag="FontFamily" Label="Font Family" Click="OnSubtitlePickerClick" />
+                    <controls:SettingsValueRow x:Name="FontColorButton" Tag="FontColor" Label="Font Color" Click="OnSubtitlePickerClick" />
+                    <controls:SettingsValueRow x:Name="TextOpacityButton" Tag="TextOpacity" Label="Text Opacity" Click="OnSubtitlePickerClick" Visibility="Collapsed" />
+                    <controls:SettingsValueRow x:Name="TextOutlineButton" Label="Text Outline" Click="OnTextOutlineClick" />
+                    <controls:SettingsValueRow x:Name="OutlineColorButton" Tag="OutlineColor" Label="Outline Color" Click="OnSubtitlePickerClick" />
+                    <controls:SettingsValueRow x:Name="BackgroundStyleButton" Tag="BackgroundStyle" Label="Background Style" Click="OnSubtitlePickerClick" />
+                    <controls:SettingsValueRow x:Name="BackgroundOpacityButton" Tag="BackgroundOpacity" Label="Background Opacity" Click="OnSubtitlePickerClick" />
+                    <controls:SettingsValueRow x:Name="BackgroundColorButton" Tag="BackgroundColor" Label="Background Color" Click="OnSubtitlePickerClick" />
+                    <controls:SettingsValueRow x:Name="PositionButton" Tag="Position" Label="Position" Click="OnSubtitlePickerClick" />
                     <Button x:Name="ResetAppearanceButton" Style="{StaticResource SkylineSettingsDestructiveRowStyle}" Click="OnResetAppearanceClick">
                       <TextBlock Text="Reset Appearance" Style="{StaticResource SkylineSettingsRowTextStyle}" />
                     </Button>
@@ -347,9 +214,7 @@
                   </Grid>
                 </Border>
                 <!-- TvSettingsScreen.kt: Settings › Accounts, every saved server and its accounts, where the server list was. -->
-                <Button x:Name="AccountsButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnAccountsClick">
-                  <TextBlock Text="Accounts" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                </Button>
+                <controls:SettingsValueRow x:Name="AccountsButton" Label="Accounts" Click="OnAccountsClick" />
               </StackPanel>
               <StackPanel Style="{StaticResource SkylineSettingsGroupStyle}">
                 <TextBlock Text="ABOUT" Style="{StaticResource SkylineSettingsGroupHeaderStyle}" />
@@ -360,206 +225,18 @@
                   </Grid>
                 </Border>
                 <!-- TvSettingsScreen.kt TvServerSettingsPane: the policy as a QR code, for a device with a browser. -->
-                <Button x:Name="PrivacyPolicyButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnPrivacyPolicyClick">
-                  <TextBlock Text="Privacy Policy" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                </Button>
+                <controls:SettingsValueRow x:Name="PrivacyPolicyButton" Label="Privacy Policy" Click="OnPrivacyPolicyClick" />
                 <!-- Bale only: the AGPL and the bundled components' licenses, as a link to the source (AboutLinks). -->
-                <Button x:Name="LicensesButton" Style="{StaticResource SkylineSettingsValueRowStyle}" Click="OnLicensesClick">
-                  <TextBlock Text="Licenses" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-                </Button>
+                <controls:SettingsValueRow x:Name="LicensesButton" Label="Licenses" Click="OnLicensesClick" />
               </StackPanel>
             </StackPanel>
           </Grid>
         </ScrollViewer>
       </Grid>
     </Grid>
-    <!-- TvSettingsPickerSheet: only policies Bale actually honors at launch are offered. -->
-    <Grid x:Name="ProfilePicker" Visibility="Collapsed" Background="{StaticResource SkylineSettingsPickerScrim}">
-      <Border Style="{StaticResource SkylineSettingsPickerCardStyle}">
-        <StackPanel>
-          <Grid Style="{StaticResource SkylineSettingsPickerHeaderStyle}">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-            <StackPanel Style="{StaticResource SkylineSettingsPickerTitleStyle}">
-              <TextBlock Text="Profile Selection" Style="{StaticResource SkylineSettingsPaneTitleStyle}" />
-              <TextBlock Text="Choose an option" Style="{StaticResource SkylineSettingsPickerHintTextStyle}" />
-            </StackPanel>
-            <Border Grid.Column="1" Style="{StaticResource SkylineSettingsPickerHintStyle}">
-              <StackPanel Style="{StaticResource SkylineSettingsPickerHintContentStyle}">
-                <Viewbox Style="{StaticResource SkylineSettingsPickerHintIconStyle}"><Path Style="{StaticResource SkylineSettingsGlyphStyle}" Opacity="{StaticResource SkylineSettingsHintOpacity}" Data="M12.5,8 C9.85,8 7.45,8.99 5.6,10.6 L2,7 V16 H11 L7.38,12.38 C8.77,11.22 10.54,10.5 12.5,10.5 C16.04,10.5 19.05,12.81 20.1,16 L22.47,15.22 C21.08,11.03 17.15,8 12.5,8 Z" /></Viewbox>
-                <TextBlock Text="Back to close" Style="{StaticResource SkylineSettingsPickerHintTextStyle}" />
-              </StackPanel>
-            </Border>
-          </Grid>
-          <Border Style="{StaticResource SkylineSettingsPickerDividerStyle}" />
-          <StackPanel Style="{StaticResource SkylineSettingsPickerOptionsStyle}">
-            <Button x:Name="AutomaticButton" Tag="automatic" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnPolicyClick">
-              <StackPanel><TextBlock Text="Automatic" Style="{StaticResource SkylineSettingsRowTextStyle}" /><TextBlock Text="Use the last selected profile when Bale launches. A protected profile can reopen without its PIN." Style="{StaticResource SkylineSettingsPickerDetailStyle}" /></StackPanel>
-            </Button>
-            <Button x:Name="EveryTimeButton" Tag="askEveryLaunch" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnPolicyClick">
-              <StackPanel><TextBlock Text="Every Time" Style="{StaticResource SkylineSettingsRowTextStyle}" /><TextBlock Text="Show Who's Watching each time Bale launches." Style="{StaticResource SkylineSettingsPickerDetailStyle}" /></StackPanel>
-            </Button>
-          </StackPanel>
-        </StackPanel>
-      </Border>
-    </Grid>
-    <!-- TvSettingsScreen.kt PlaybackPicker.BufferingQualityMode: "Use profile setting" leads, then the modes. -->
-    <Grid x:Name="BufferingPicker" Visibility="Collapsed" Background="{StaticResource SkylineSettingsPickerScrim}">
-      <Border Style="{StaticResource SkylineSettingsPickerCardStyle}">
-        <StackPanel>
-          <Grid Style="{StaticResource SkylineSettingsPickerHeaderStyle}">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-            <StackPanel Style="{StaticResource SkylineSettingsPickerTitleStyle}">
-              <TextBlock x:Name="BufferingPickerTitle" Style="{StaticResource SkylineSettingsPaneTitleStyle}" />
-              <TextBlock Text="Choose an option" Style="{StaticResource SkylineSettingsPickerHintTextStyle}" />
-            </StackPanel>
-            <Border Grid.Column="1" Style="{StaticResource SkylineSettingsPickerHintStyle}">
-              <StackPanel Style="{StaticResource SkylineSettingsPickerHintContentStyle}">
-                <Viewbox Style="{StaticResource SkylineSettingsPickerHintIconStyle}"><Path Style="{StaticResource SkylineSettingsGlyphStyle}" Opacity="{StaticResource SkylineSettingsHintOpacity}" Data="M12.5,8 C9.85,8 7.45,8.99 5.6,10.6 L2,7 V16 H11 L7.38,12.38 C8.77,11.22 10.54,10.5 12.5,10.5 C16.04,10.5 19.05,12.81 20.1,16 L22.47,15.22 C21.08,11.03 17.15,8 12.5,8 Z" /></Viewbox>
-                <TextBlock Text="Back to close" Style="{StaticResource SkylineSettingsPickerHintTextStyle}" />
-              </StackPanel>
-            </Border>
-          </Grid>
-          <Border Style="{StaticResource SkylineSettingsPickerDividerStyle}" />
-          <StackPanel Style="{StaticResource SkylineSettingsPickerOptionsStyle}">
-            <Button x:Name="BufferingProfileOption" Tag="profile" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnBufferingOptionClick">
-              <TextBlock x:Name="BufferingProfileOptionText" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-            </Button>
-            <Button x:Name="BufferingNeverOption" Tag="never" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnBufferingOptionClick">
-              <TextBlock x:Name="BufferingNeverOptionText" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-            </Button>
-            <Button x:Name="BufferingAskOption" Tag="ask" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnBufferingOptionClick">
-              <TextBlock x:Name="BufferingAskOptionText" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-            </Button>
-            <Button x:Name="BufferingAlwaysOption" Tag="always" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnBufferingOptionClick">
-              <TextBlock x:Name="BufferingAlwaysOptionText" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-            </Button>
-          </StackPanel>
-        </StackPanel>
-      </Border>
-    </Grid>
-    <!-- TvSettingsScreen.kt PlaybackPicker.NextUpPrompt: "Use profile setting" leads, then NextUpPromptOptions. Each Tag is
-         the choice's id (NextUpPromptChoices.Id: its seconds before the end). -->
-    <Grid x:Name="NextUpPicker" Visibility="Collapsed" Background="{StaticResource SkylineSettingsPickerScrim}">
-      <Border Style="{StaticResource SkylineSettingsPickerCardStyle}">
-        <StackPanel>
-          <Grid Style="{StaticResource SkylineSettingsPickerHeaderStyle}">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-            <StackPanel Style="{StaticResource SkylineSettingsPickerTitleStyle}">
-              <TextBlock x:Name="NextUpPickerTitle" Style="{StaticResource SkylineSettingsPaneTitleStyle}" />
-              <TextBlock Text="Choose an option" Style="{StaticResource SkylineSettingsPickerHintTextStyle}" />
-            </StackPanel>
-            <Border Grid.Column="1" Style="{StaticResource SkylineSettingsPickerHintStyle}">
-              <StackPanel Style="{StaticResource SkylineSettingsPickerHintContentStyle}">
-                <Viewbox Style="{StaticResource SkylineSettingsPickerHintIconStyle}"><Path Style="{StaticResource SkylineSettingsGlyphStyle}" Opacity="{StaticResource SkylineSettingsHintOpacity}" Data="M12.5,8 C9.85,8 7.45,8.99 5.6,10.6 L2,7 V16 H11 L7.38,12.38 C8.77,11.22 10.54,10.5 12.5,10.5 C16.04,10.5 19.05,12.81 20.1,16 L22.47,15.22 C21.08,11.03 17.15,8 12.5,8 Z" /></Viewbox>
-                <TextBlock Text="Back to close" Style="{StaticResource SkylineSettingsPickerHintTextStyle}" />
-              </StackPanel>
-            </Border>
-          </Grid>
-          <Border Style="{StaticResource SkylineSettingsPickerDividerStyle}" />
-          <StackPanel Style="{StaticResource SkylineSettingsPickerOptionsStyle}">
-            <Button x:Name="NextUpProfileOption" Tag="profile" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnNextUpOptionClick">
-              <TextBlock x:Name="NextUpProfileOptionText" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-            </Button>
-            <Button x:Name="NextUpAtEndOption" Tag="0" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnNextUpOptionClick">
-              <TextBlock x:Name="NextUpAtEndOptionText" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-            </Button>
-            <Button x:Name="NextUp10Option" Tag="10" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnNextUpOptionClick">
-              <TextBlock x:Name="NextUp10OptionText" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-            </Button>
-            <Button x:Name="NextUp30Option" Tag="30" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnNextUpOptionClick">
-              <TextBlock x:Name="NextUp30OptionText" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-            </Button>
-            <Button x:Name="NextUp60Option" Tag="60" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnNextUpOptionClick">
-              <TextBlock x:Name="NextUp60OptionText" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-            </Button>
-            <Button x:Name="NextUp120Option" Tag="120" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnNextUpOptionClick">
-              <TextBlock x:Name="NextUp120OptionText" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-            </Button>
-          </StackPanel>
-        </StackPanel>
-      </Border>
-    </Grid>
-    <!-- TvSettingsScreen.kt PlaybackPicker.IntroSkipMode: "Use profile setting" leads, then the three modes. -->
-    <Grid x:Name="IntroSkipPicker" Visibility="Collapsed" Background="{StaticResource SkylineSettingsPickerScrim}">
-      <Border Style="{StaticResource SkylineSettingsPickerCardStyle}">
-        <StackPanel>
-          <Grid Style="{StaticResource SkylineSettingsPickerHeaderStyle}">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-            <StackPanel Style="{StaticResource SkylineSettingsPickerTitleStyle}">
-              <TextBlock x:Name="IntroSkipPickerTitle" Style="{StaticResource SkylineSettingsPaneTitleStyle}" />
-              <TextBlock Text="Choose an option" Style="{StaticResource SkylineSettingsPickerHintTextStyle}" />
-            </StackPanel>
-            <Border Grid.Column="1" Style="{StaticResource SkylineSettingsPickerHintStyle}">
-              <StackPanel Style="{StaticResource SkylineSettingsPickerHintContentStyle}">
-                <Viewbox Style="{StaticResource SkylineSettingsPickerHintIconStyle}"><Path Style="{StaticResource SkylineSettingsGlyphStyle}" Opacity="{StaticResource SkylineSettingsHintOpacity}" Data="M12.5,8 C9.85,8 7.45,8.99 5.6,10.6 L2,7 V16 H11 L7.38,12.38 C8.77,11.22 10.54,10.5 12.5,10.5 C16.04,10.5 19.05,12.81 20.1,16 L22.47,15.22 C21.08,11.03 17.15,8 12.5,8 Z" /></Viewbox>
-                <TextBlock Text="Back to close" Style="{StaticResource SkylineSettingsPickerHintTextStyle}" />
-              </StackPanel>
-            </Border>
-          </Grid>
-          <Border Style="{StaticResource SkylineSettingsPickerDividerStyle}" />
-          <StackPanel Style="{StaticResource SkylineSettingsPickerOptionsStyle}">
-            <Button x:Name="IntroSkipProfileOption" Tag="profile" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnIntroSkipOptionClick">
-              <TextBlock x:Name="IntroSkipProfileOptionText" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-            </Button>
-            <Button x:Name="IntroSkipNeverOption" Tag="never" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnIntroSkipOptionClick">
-              <TextBlock x:Name="IntroSkipNeverOptionText" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-            </Button>
-            <Button x:Name="IntroSkipAskOption" Tag="ask" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnIntroSkipOptionClick">
-              <TextBlock x:Name="IntroSkipAskOptionText" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-            </Button>
-            <Button x:Name="IntroSkipAlwaysOption" Tag="always" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnIntroSkipOptionClick">
-              <TextBlock x:Name="IntroSkipAlwaysOptionText" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-            </Button>
-          </StackPanel>
-        </StackPanel>
-      </Border>
-    </Grid>
-    <!-- SDR Brightness (owner's deviation): the same TvSettingsPickerSheet; Default leads, then dimmer to brighter
-         (SdrBrightness.Choices). Each Tag is the option's SDR white in nits. -->
-    <Grid x:Name="SdrBrightnessPicker" Visibility="Collapsed" Background="{StaticResource SkylineSettingsPickerScrim}">
-      <Border Style="{StaticResource SkylineSettingsPickerCardStyle}">
-        <StackPanel>
-          <Grid Style="{StaticResource SkylineSettingsPickerHeaderStyle}">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-            <StackPanel Style="{StaticResource SkylineSettingsPickerTitleStyle}">
-              <TextBlock Text="SDR Brightness" Style="{StaticResource SkylineSettingsPaneTitleStyle}" />
-              <TextBlock Text="Choose an option" Style="{StaticResource SkylineSettingsPickerHintTextStyle}" />
-            </StackPanel>
-            <Border Grid.Column="1" Style="{StaticResource SkylineSettingsPickerHintStyle}">
-              <StackPanel Style="{StaticResource SkylineSettingsPickerHintContentStyle}">
-                <Viewbox Style="{StaticResource SkylineSettingsPickerHintIconStyle}"><Path Style="{StaticResource SkylineSettingsGlyphStyle}" Opacity="{StaticResource SkylineSettingsHintOpacity}" Data="M12.5,8 C9.85,8 7.45,8.99 5.6,10.6 L2,7 V16 H11 L7.38,12.38 C8.77,11.22 10.54,10.5 12.5,10.5 C16.04,10.5 19.05,12.81 20.1,16 L22.47,15.22 C21.08,11.03 17.15,8 12.5,8 Z" /></Viewbox>
-                <TextBlock Text="Back to close" Style="{StaticResource SkylineSettingsPickerHintTextStyle}" />
-              </StackPanel>
-            </Border>
-          </Grid>
-          <Border Style="{StaticResource SkylineSettingsPickerDividerStyle}" />
-          <StackPanel Style="{StaticResource SkylineSettingsPickerOptionsStyle}">
-            <Button x:Name="SdrBrightnessDefaultOption" Tag="100" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnSdrBrightnessOptionClick">
-              <TextBlock x:Name="SdrBrightnessDefaultOptionText" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-            </Button>
-            <Button x:Name="SdrBrightness80Option" Tag="80" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnSdrBrightnessOptionClick">
-              <TextBlock x:Name="SdrBrightness80OptionText" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-            </Button>
-            <Button x:Name="SdrBrightness120Option" Tag="120" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnSdrBrightnessOptionClick">
-              <TextBlock x:Name="SdrBrightness120OptionText" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-            </Button>
-            <Button x:Name="SdrBrightness150Option" Tag="150" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnSdrBrightnessOptionClick">
-              <TextBlock x:Name="SdrBrightness150OptionText" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-            </Button>
-            <Button x:Name="SdrBrightness200Option" Tag="200" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnSdrBrightnessOptionClick">
-              <TextBlock x:Name="SdrBrightness200OptionText" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-            </Button>
-            <Button x:Name="SdrBrightness250Option" Tag="250" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnSdrBrightnessOptionClick">
-              <TextBlock x:Name="SdrBrightness250OptionText" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-            </Button>
-            <Button x:Name="SdrBrightness300Option" Tag="300" Style="{StaticResource SkylineSettingsPickerOptionStyle}" Click="OnSdrBrightnessOptionClick">
-              <TextBlock x:Name="SdrBrightness300OptionText" Style="{StaticResource SkylineSettingsRowTextStyle}" />
-            </Button>
-          </StackPanel>
-        </StackPanel>
-      </Border>
-    </Grid>
-    <!-- Settings › Subtitles' picker sheets (TvSettingsPickerSheet) and Reset Appearance's confirmation. -->
+    <!-- TvSettingsPickerSheet / TVSettingsPickerSheet: every picker of every pane (Profile Selection, Lower quality when
+         buffering, Show Next Up, Skip Intros, Hardware Decoding, SDR Brightness and the Subtitles sheets), its rows from a
+         Bale.Core SettingsPickerModel; then Reset Appearance's confirmation and the dialogs. -->
     <controls:SettingsPickerSheet x:Name="OptionSheet" />
     <controls:SettingsConfirmDialog x:Name="ResetPrompt" />
     <controls:SignOutDialog x:Name="SignOutPrompt" />

@@ -52,4 +52,13 @@ public static class IntroSkipModes
         IntroSkipMode.Always => "Skip automatically",
         _ => "Ask to skip",
     };
+
+    /// <summary>
+    /// The picker (TvSettingsScreen.kt PlaybackPicker.IntroSkipMode; TVSettingsComponents.swift:87-89 after
+    /// useProfileSetting): "Use profile setting" leads, then the three modes. It is checked while this device has no value
+    /// of its own (profileLayered), else this device's mode.
+    /// </summary>
+    public static SettingsPickerModel Picker(IntroSkipSetting setting) => new(Title,
+        [SettingsChoice.UseProfile, .. All.Select(mode => new SettingsChoice(Wire(mode), Label(mode)))],
+        setting.DeviceOverride ? Wire(setting.Value) : SettingsChoice.UseProfileId);
 }

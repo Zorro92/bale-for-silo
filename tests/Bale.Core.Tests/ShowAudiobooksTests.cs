@@ -18,6 +18,7 @@ public class ShowAudiobooksTests
 {
     private static readonly XNamespace Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
     private static readonly XNamespace Ui = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+    private static readonly XNamespace Controls = "using:Bale.Xbox.Controls";
 
     private static UserLibrary L(string id, string type, int order) => new() { Id = id, Name = id, Type = type, SortOrder = order };
 
@@ -99,13 +100,12 @@ public class ShowAudiobooksTests
         Assert.Equal(["PROFILE AT LAUNCH", "HOME SECTIONS", "TOP MENU"],
             groups.Select(group => (string?)group.Elements(Ui + "TextBlock").First().Attribute("Text")));
         var topMenu = groups[2];
-        var row = Assert.Single(topMenu.Elements(Ui + "Button"));
+        // Settings' shared value row: the label, then the On/Off value (TheSwitchIsAGeneralRowThatWritesThisXboxsSetting).
+        Assert.Empty(topMenu.Elements(Ui + "Button"));
+        var row = Assert.Single(topMenu.Elements(Controls + "SettingsValueRow"));
         Assert.Equal("ShowAudiobooksButton", row.Attribute(Xaml + "Name")?.Value);
         Assert.Equal("OnShowAudiobooksClick", row.Attribute("Click")?.Value);
-        Assert.Equal("{StaticResource SkylineSettingsValueRowStyle}", row.Attribute("Style")?.Value);
-        var texts = row.Descendants(Ui + "TextBlock").ToList();
-        Assert.Equal("Show Audiobooks", texts[0].Attribute("Text")?.Value);
-        Assert.Equal("ShowAudiobooksValue", texts[1].Attribute(Xaml + "Name")?.Value);
+        Assert.Equal("Show Audiobooks", row.Attribute("Label")?.Value);
         Assert.Equal("Adds an Audiobooks tab to the top menu when your server has an audiobook library. Hidden by default.",
             topMenu.Elements(Ui + "TextBlock").Last().Attribute("Text")?.Value);
     }
@@ -119,6 +119,7 @@ public class ShowAudiobooksTests
         var click = Section(code, "private void OnShowAudiobooksClick(", "private void UpdatePolicy()");
         Assert.Contains("_returnTarget = ShowAudiobooksButton;", click);
         Assert.Contains("TopMenuSettings.SetShowAudiobooks(client, profileId, !TopMenuSettings.ShowAudiobooks(client))", click);
+        Assert.Contains("private void UpdateShowAudiobooks() => ShowAudiobooksButton.Value = TopMenuSettings.ShowAudiobooks(_client) ? \"On\" : \"Off\";", code);
         Assert.Contains("UpdateShowAudiobooks();", Section(code, "protected override void OnNavigatedTo(", "protected override void OnNavigatedFrom("));
     }
 
