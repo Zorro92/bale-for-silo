@@ -41,6 +41,8 @@ lines above y = 513 epx (1026 px) with the hero still below y = 27 epx (54 px), 
 season tabs and the episodes, also after Back from the player; supporting rail captions on entry and return; and the
 Settings version above y = 513 epx.
 
+Console check (0.2.853, 2026-12-01, screenshots with the 5 % overlay): Search shows six columns with the sixth poster ending 40 epx from the right edge, matching the left; series Detail with an episode focused has its title and air date at about 1002 px, above the 1026 px line, hero top inside; Settings' version text at about 960 px. Items 3–5 done; the 40/44 vs 48 epx side margin (items 1–2) stays open.
+
 ## tvOS comparison
 
 The maintainer recommends the tvOS app as the UI reference (2026-11-30). A first, unverified comparison is in [tvos-ui-comparison.md](tvos-ui-comparison.md); the repo's App Store screenshots (silo-apple `project-images/app-store/apple-tv/`, 2026-11-25) show Home, both Detail pages and Who's Watching and look close to Bale. Screenshots of the top-bar menus, the player, its playback menu, Next Up and the A–Z rail are to be asked of the maintainer.
