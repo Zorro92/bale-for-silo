@@ -67,6 +67,8 @@ Each Detail now has a `UiResourceOwner` containing **weak** artwork registration
 fade unloads it, the owner closes permanently, cancels pending bitmap decodes and clears every owned
 bitmap source. Existing decode versions and the closed-owner gate reject late completion/restore,
 including registrations made after closure. A replaced season/rail is not retained by the owner.
+Bitmap waits detach promptly from shared downloads on release, so a network timeout cannot keep
+an abandoned bitmap wrapper and its WinRT listeners alive; the shared disk download still completes.
 The retired page then disposes its host recipes (backdrop, tint and shadows), detaches logo handlers,
 and clears ItemsSources, remembered rail items and page-held art models. Cached Browse and the
 Frame journal are untouched. `NavigateWithReturn` still snapshots before departure; Back from

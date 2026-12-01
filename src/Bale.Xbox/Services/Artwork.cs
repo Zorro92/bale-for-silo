@@ -91,6 +91,7 @@ internal static class Artwork
         private int _version;
         private Task _pending = Task.CompletedTask;
         private IAsyncAction? _decode;
+        private CancellationTokenSource? _loading;
         public UiResourceCounts Registration => new(Images: 1);
         public UiResourceCounts Resident => new(Images: _resident ? 1 : 0);
 
@@ -99,8 +100,14 @@ internal static class Artwork
             if (!_resident) return default;
             _resident = false;
             _version++;
-            try { _decode?.Cancel(); }
+            try
+            {
+                _loading?.Cancel();
+                _decode?.Cancel();
+            }
             catch (Exception ex) { Log.Info($"Artwork cancel hr=0x{unchecked((uint)ex.HResult):X8}"); }
+            _loading?.Dispose();
+            _loading = null;
             // UriSource=null resets XAML's encoded cache AND software/hardware surfaces, even
             // for a SetSourceAsync bitmap whose UriSource was already null. Keep the empty
             // BitmapImage bound: models, one-time x:Bind and recycled containers still agree.
@@ -113,13 +120,14 @@ internal static class Artwork
             if (_resident || UiResidency.IsSuppressed || owner?.IsClosed == true) return default;
             _resident = true;
             var version = ++_version;
-            _pending = FillAfterAsync(_pending, version);
+            _loading = new();
+            _pending = FillAfterAsync(_pending, version, _loading.Token);
             return new(Images: 1);
         }
 
         private bool IsCurrent(int version) => _resident && version == _version && !UiResidency.IsSuppressed && owner?.IsClosed != true;
 
-        private async Task FillAfterAsync(Task previous, int version)
+        private async Task FillAfterAsync(Task previous, int version, CancellationToken cancellation)
         {
             // A cancelled WinRT decode can finish late. Serialize per bitmap so an old decode
             // cannot repopulate a suspended source or erase a newer foreground restore.
@@ -127,18 +135,20 @@ internal static class Artwork
             if (!IsCurrent(version)) return;
             try
             {
-                if (!_direct && IsRemote(uri) && await FileAsync(uri, priority) is { } path)
+                // An abandoned image must not keep its wrapper/WinRT listeners alive while a
+                // shared download waits for a network timeout. Only cancel this bitmap's wait.
+                if (!_direct && IsRemote(uri) && await FileAsync(uri, priority).WaitAsync(cancellation) is { } path)
                 {
                     if (!IsCurrent(version)) return;
-                    var file = await StorageFile.GetFileFromPathAsync(path);
+                    var file = await StorageFile.GetFileFromPathAsync(path).AsTask(cancellation);
                     if (!IsCurrent(version)) return;
-                    using var stream = await file.OpenReadAsync();
+                    using var stream = await file.OpenReadAsync().AsTask(cancellation);
                     if (!IsCurrent(version)) return;
                     if (fitHeight is { } height)
                     {
                         // Detail logos can be extremely wide or tall. Height alone over-decodes
                         // wide logos beyond their 325x80 slot; fitting both dimensions must not stretch them.
-                        var header = await BitmapDecoder.CreateAsync(stream);
+                        var header = await BitmapDecoder.CreateAsync(stream).AsTask(cancellation);
                         if (!IsCurrent(version)) return;
                         var size = ArtworkDecodeSize.Fit(header.OrientedPixelWidth, header.OrientedPixelHeight, _width, height);
                         image.DecodePixelWidth = size.Width;
