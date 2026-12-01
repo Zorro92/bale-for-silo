@@ -47,6 +47,10 @@ Console check (0.2.853, 2026-12-01, screenshots with the 5 % overlay): Search sh
 
 The maintainer recommends the tvOS app as the UI reference (2026-11-30). A first, unverified comparison is in [tvos-ui-comparison.md](tvos-ui-comparison.md); the repo's App Store screenshots (silo-apple `project-images/app-store/apple-tv/`, 2026-11-25) show Home, both Detail pages and Who's Watching and look close to Bale. Screenshots of the top-bar menus, the player, its playback menu, Next Up and the A–Z rail are to be asked of the maintainer.
 
+## UI structure (modular layout)
+
+[ui-structure-audit.md](ui-structure-audit.md) (2026-12-01, judged against tvOS) inventories every rail, grid, header, page frame and dialog, proposes shared components and tvOS layout tokens in 7 stages, and lists owner decisions 1–12. The row-by-row check of the Gemini comparison is [tvos-ui-comparison-verified.md](tvos-ui-comparison-verified.md).
+
 ## Related open decisions
 
 - Text below Microsoft's minimum sizes (`docs/store-readiness.md`, "Decisions for the owner").
