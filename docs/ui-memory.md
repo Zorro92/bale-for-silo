@@ -746,3 +746,21 @@ Linux tests execute the production playback lifetime policy (weak ownership, tak
 suspend/Retry behavior, independent A/B lifetime) and row/card focus restoration into new models, plus data-only return
 receipts/offsets and source checks for the Windows page wiring. Windows CI compiles/packages XAML and Native AOT;
 console memory, focus/scroll and timing acceptance remain the parent's verification.
+
+### Playback teardown result (0.2.847, 2026-12-01)
+
+Same 1080p HEVC title from 10 min, hardware decode, `mem` 25 s into playback, fresh launch each run:
+
+| Run | During playback |
+|---|---:|
+| Fresh launch, old behaviour (0.2.844) | 508 MiB |
+| Fresh launch, teardown on | 468 MiB |
+| One Home return first, teardown off (old behaviour) | 628 MiB |
+| One Home return first, teardown on | 596 MiB |
+| Three Home returns with `home-tree=off`, teardown on | 487 MiB |
+
+- Teardown works (`playback-browse-detached=1`, `playback-detail-detached=1`, art 0) and saves 30–40 MiB, but
+  the Home return cost, once paid in the menus, stays through playback even with Home's tree gone. Only not
+  paying it (rebuilding Home's rails on return, `home-tree=off`) keeps playback near the fresh figure.
+- Back from the player: Detail rebuilt in 515 ms with Play focused; Home rebuilt in 1875 ms. From a normal Home
+  card → Detail → Play → Back → Back, focus returned to the same card (row index 3/12).
