@@ -10,6 +10,12 @@ Silo's Android TV and Apple TV apps share one TV design, **Skyline**. Bale must 
 error states. When in doubt, find out what the official app does and copy it. Suggestions from the
 project owner are welcome, but the default answer is always "what do the official clients do?"
 
+**The Apple TV (tvOS) app is the UI reference (owner, 2026-12-01).** Silo's maintainer recommends it
+as the most up-to-date client, where UI work lands first. Where the two official apps differ, follow
+tvOS; use Android TV for D-pad/remote input details tvOS doesn't have (the Siri Remote differs) and as
+the second source. Bale's existing values were copied from Android TV, so check them against tvOS
+when touching a screen; docs/design-review.md tracks the differences.
+
 Where to look:
 
 | Question | Source |
@@ -98,7 +104,7 @@ unchanged. Gap analysis and phases: docs/apple-playback-parity.md.
 **Unit mapping.** Xbox lays out at 960×540 effective pixels, the same canvas as Android TV's dp, so
 Android geometry maps 1:1 (`88.dp` → `88`). Android text is `sp × 0.86` (the TV app's
 `TvUiFontScale`), so `15.5.sp` → `13.3`. The tvOS/mockup values in the Skyline guide are 1920×1080
-px: halve them. Prefer the Android code's values when the two disagree; they're what ships.
+px: halve them. Prefer the tvOS values when the two disagree (owner, 2026-12-01).
 
 ## Layout of the repo
 
