@@ -21,6 +21,17 @@ public sealed partial class BrowsePage
         DetachTree(playback: true);
     }
 
+    /// <summary>Keep Home's cached skeleton/data, but rebuild its heavy tree on return in every build.</summary>
+    private void DetachHomeTree()
+    {
+        // A delayed Unloaded must not detach a page that is already visible again.
+        if (!IsHome || IsLoaded) return;
+#if DEBUG_SERVER
+        if (DebugReentry.Switches.Enabled("home-tree")) return;
+#endif
+        DetachTree(playback: false);
+    }
+
     private void DetachTree(bool playback)
     {
         if (_detachedTree is { } existing)
@@ -76,7 +87,7 @@ public sealed partial class BrowsePage
                     : _rows.SelectMany(row => row.Cards).OfType<CardView>().FirstOrDefault(card => card.Key == saved.View.MarqueeKey)
                         ?? _rows[0].Cards.OfType<CardView>().FirstOrDefault();
                 if (saved.Playback) ShowMarquee(marquee, refresh: true);
-                else _shownMarquee = marquee; // The debug menu experiment kept its logo/text/tint.
+                else _shownMarquee = marquee; // Ordinary Home returns keep their logo/text/tint.
             }
             else ShowEmpty(focus: false);
             _detachedTree = null;

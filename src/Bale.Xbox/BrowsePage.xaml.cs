@@ -150,10 +150,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         ReleaseBrowsePresentation();
-#if DEBUG_SERVER
-        // Re-entry experiment "home-tree" (docs/ui-memory.md): with it off, Home's rails go until the shell comes back.
-        DebugDetachHomeTree();
-#endif
+        // Deliberate Bale memory measure (owner trial 2026-12-01); retain data and exact return state.
+        DetachHomeTree();
     }
 
     private void ReleaseBrowsePresentation()

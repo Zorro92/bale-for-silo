@@ -193,7 +193,7 @@ public sealed class PlaybackMenuTests
         Assert.Contains("_pendingDetailOffsets = rebuilt ? saved.TreeView : null;", Source("DetailPage.Sections.cs"));
         var switches = new DebugReentrySwitches();
         Assert.True(switches.Enabled("playback-teardown"));
-        Assert.True(switches.Enabled("home-tree"));
+        Assert.False(switches.Enabled("home-tree"));
         Assert.Contains("const bool teardown = true;", Source("Services/PlaybackMenus.cs"));
     }
 }

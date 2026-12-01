@@ -5,17 +5,18 @@ namespace Bale.Core.Tests;
 public class DebugReentrySwitchTests
 {
     [Fact]
-    public void EverySwitchDefaultsOnAndCanBeChangedIndependently()
+    public void SwitchesStartAtProductionDefaultsAndCanBeChangedIndependently()
     {
         var switches = new DebugReentrySwitches();
         var names = DebugReentrySwitches.Names.Split('|');
         foreach (var name in names)
         {
-            Assert.True(switches.Enabled(name));
-            Assert.True(switches.TryApply(new Dictionary<string, string> { [name] = "off" }));
-            Assert.False(switches.Enabled(name));
-            Assert.All(names.Where(other => other != name), other => Assert.True(switches.Enabled(other)));
-            Assert.True(switches.TryApply(new Dictionary<string, string> { [name] = "on" }));
+            var expected = name != "home-tree";
+            Assert.Equal(expected, switches.Enabled(name));
+            Assert.True(switches.TryApply(new Dictionary<string, string> { [name] = expected ? "off" : "on" }));
+            Assert.Equal(!expected, switches.Enabled(name));
+            Assert.All(names.Where(other => other != name), other => Assert.Equal(other != "home-tree", switches.Enabled(other)));
+            Assert.True(switches.TryApply(new Dictionary<string, string> { [name] = expected ? "on" : "off" }));
         }
         Assert.False(switches.Enabled("unknown"));
     }

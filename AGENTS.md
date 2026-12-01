@@ -38,6 +38,13 @@ unchanged. Gap analysis and phases: docs/apple-playback-parity.md.
   unsupported streams keep the existing hardware/fallback route. AV1 and software-only codecs are unchanged. The
   official Android TV and tvOS Settings have no decoder preference (checked 2026-11-30); this avoids the shared Xbox
   hardware-decoder corruption described in docs/hardware-decoder-corruption.md. Details: docs/software-decode.md.
+- **Home tree rebuilding (owner trial, 2026-12-01):** in every build, Home drops its rails/cards after its
+  shell unloads and rebuilds them from held row data on return, retaining the exact card, per-row focus and
+  rail/page offsets. This deliberate Bale memory measure avoids XAML's retained Home-return cost in the
+  shared Xbox memory pool, including later playback; the official apps do not need it. Debug
+  `reentry home-tree=on` restores the old cached tree for A/B; `off` is the launch/reset/production default.
+  Playback teardown is unchanged. Full rows rebuild before focus so scroll extents stay exact; allow the
+  measured ~0.7 s return cost pending console trial. See docs/ui-memory.md.
 - **GPU film grain (owner, 2026-11-27):** AV1 on the dav1d path always applies grain on the GPU (D3D11, bale_gpu), with no
   setting: the Settings › Playback › EXPERIMENTAL toggle (2026-11-19) is gone. It needs no zero-copy or D3D12; CPU grain is only
   the fork's fallback when its open-time probe fails.
@@ -234,8 +241,8 @@ Most focus bugs so far were the same few, re-solved page by page. Don't hand-rol
 - **Compare artwork by `ArtworkIdentity`, never by its signed URL:** Silo re-signs unchanged art (on every read for some
   keys), so a refresh must keep a card's bitmap, the backdrop and the tint when only the query changed. Debug
   `bale-debug.sh reentry name=off` switches off single pieces of a Home return for memory bisects (docs/ui-memory.md,
-  "Home re-entry bisect"); `shell-cache=off` / `home-tree=off` build a fresh shell or fresh Home rails on return instead of
-  the cached ones (same doc, "Fresh shell and Home tree").
+  "Home re-entry bisect"); `shell-cache=off` builds a fresh shell, while `home-tree=on` restores cached Home
+  rails for comparison with the production rebuild (same doc, "Home rebuild default").
 
 ## Platform docs (check before guessing)
 

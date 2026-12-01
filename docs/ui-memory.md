@@ -7,8 +7,9 @@ periodic foreground GC, or foreground driver Trim.
 
 An **uncached Detail page also retires its artwork when navigation leaves it**, after PageFrame's
 outgoing fade unloads it. Returning uses the existing data-only journal snapshot and local disk art,
-not the departed visual tree. Browse's cached page, focus and scroll state stay cached during ordinary menu
-navigation. Playback also drops Browse's rails/cards, holding only row data and return positions.
+not the departed visual tree. Browse's page, focus and scroll state stay cached during ordinary menu navigation,
+but Home now rebuilds its rails/cards from held data on return (owner trial 2026-12-01, "Home rebuild default" below).
+Playback also drops every hidden Browse feed's rails/cards, holding only row data and return positions.
 
 The implementation is locally tested; push CI verifies the Windows build. The memory and foreground-app GPU
 acceptance targets below still require the parent's console measurements. Object counts are not
@@ -309,9 +310,10 @@ counts the cards a read re-signed; `art-reuse=off` brings the old comparison bac
 
 ### Switches (`scripts/bale-debug.sh reentry`)
 
-DEBUG_SERVER builds only (`Services/DebugReentrySwitches.cs`), memory only: every switch is `on` (release behaviour)
-after a restart. `reentry` prints them, `reentry name=off [name=on …]` changes any of them (the `mem` output's
-`Reentry:` line repeats the state), `reentry reset` turns them all on. "Returning" means the cached shell came back on
+DEBUG_SERVER switches only (`Services/DebugReentrySwitches.cs`), memory only: `home-tree=off`, all others `on`
+after a restart (production behavior, owner trial 2026-12-01). `reentry` prints them,
+`reentry name=off [name=on …]` changes any of them (the `mem` output's `Reentry:` line repeats the state),
+`reentry reset` restores those defaults. "Returning" means the cached shell came back on
 Back (from Detail, Settings, a person or catalog page, the player); a Browse page counts as returning from its second
 Loaded and stays so for the rest of its life (a tab switch creates a new page). Switches are read when the work
 happens, so set them right after launch, before the Back being measured.
@@ -333,7 +335,7 @@ happens, so set them right after launch, before the Back being measured.
 | `rail` | Return focus restore without re-pinning the card's rail or the page (offsets stay) | None |
 | `residency` | No visible-art restore scans under the returning shell (they run only after a background/playback release) | Art may stay empty |
 | `shell-cache` | No cached shell: a shell leaving the root Frame drops out of its page cache, and Back builds a fresh ShellPage and Home from the rows it handed over (no read). See "Fresh shell and Home tree" | Search's query, sub-pages and other tabs' rows are not kept |
-| `home-tree` | The cached shell stays, but Home drops its rails and cards (and their art) while the shell is covered and rebuilds them from its rows on return. Same section | Art decodes again |
+| `home-tree` | **Production default (`off`)**: the cached shell stays, but Home drops its rails/cards and art while covered and rebuilds from held rows on return. `on` keeps the old cached tree for A/B. See "Home rebuild default" | Art decodes again; return costs ~0.7 s more |
 
 Library and For You Browse pages are never ablated; `shadows`, `fade`, `overlap` and `residency` act on the returning
 shell whatever its tab, `art-reuse` on every page at once. `shell-cache` and `home-tree` are read when the shell is left,
@@ -348,7 +350,7 @@ UI activity: shell-return=… home-read=… home-apply=… row-update=… card-u
   surface-created=… surface-disposed=… art-graph-created=… art-graph-disposed=… wash-created=… wash-disposed=…
   tint-sample=… shadow-created=… shadow-disposed=… residency-scan=… rail-attach=… shell-uncached=… shell-restored=…
   shell-retired=… home-seeded=… home-tree-detached=… home-tree-rebuilt=…
-Reentry: read=on apply=on … residency=on shell-cache=on home-tree=on
+Reentry: read=on apply=on … residency=on shell-cache=on home-tree=off playback-teardown=on
 ```
 
 (`UI activity` is one line.) `cards`, `rows` and `bitmaps` are weak counts, alive now / created since launch, of
@@ -539,6 +541,10 @@ Next: the non-cached shell experiment.
 
 ## Fresh shell and Home tree (debug build, 2026-11-30)
 
+Historical experiment/procedure below describes 0.2.846 defaults. Since the owner's 2026-12-01 trial,
+`home-tree=off` is production behavior in every build; only the A/B switch remains debug-only.
+See "Home rebuild default" for current defaults and comparisons.
+
 Everything Bale owns is freed after a Home return (bisect above), playback's UI release doesn't give the cost back, and
 neither does memory pressure. What is left is the hypothesis that XAML putting the cached shell's large tree back into the
 root Frame is what keeps the ~160 MiB. Two `reentry` switches test it (DEBUG_SERVER builds only, memory only, both `on`
@@ -665,8 +671,9 @@ Fresh launch each run, one Detail round trip from Home's second row:
 Owner's rule: memory during playback belongs to playback. Home's reattached rails leave about 150 MiB that bitmap
 release and memory pressure do not reclaim; 117 MiB remained during video (508 MiB fresh-launch playback versus
 625 MiB after one earlier Home return, 0.2.844). The 0.2.846 experiment above isolated the rails/cards as the cause.
-Production now uses that tree-drop machinery **only while playback covers menus**. Ordinary Home ↔ Detail ↔ Settings
-navigation keeps its existing cached behavior and speed. `home-tree=off` remains the separate debug menu experiment.
+0.2.847 introduced that tree-drop machinery **while playback covers menus**, initially leaving ordinary Home
+navigation cached. The owner's 2026-12-01 trial below also rebuilds Home for ordinary navigation; the playback
+teardown policy and its switch are unchanged.
 
 ### Takeover and return
 
@@ -702,8 +709,9 @@ navigation keeps its existing cached behavior and speed. `home-tree=off` remains
 
 `reentry playback-teardown=off` restores the previous playback behavior (art release and existing Detail retirement,
 retained cached Browse trees). `on` is the production/default behavior, reset on every launch. Set it **before** play;
-changing it mid-playback takes effect at the next playback lifetime, not between episodes. Keep `home-tree=on` and
-`shell-cache=on` for the production comparison. The separate menu experiments remain available.
+changing it mid-playback takes effect at the next playback lifetime, not between episodes. At 0.2.847 the production
+comparison used `home-tree=on shell-cache=on`. The current production/default comparison
+uses `home-tree=off shell-cache=on`; use `home-tree=on` to isolate playback teardown with the old cached Home behavior.
 
 `mem` → `UI activity` adds running totals:
 
@@ -740,7 +748,8 @@ play starts; read `mem` **25 s into playback** (well after the console's 10–15
    resident underlying art zero. Back from Retry restores Detail, then Home, with focus/scroll intact.
 6. **A/B control:** repeat A and B with `reentry playback-teardown=off` before play; the earlier memory gap should return
    and playback tree counters stay zero. Fresh launch/reset returns production defaults. Do one ordinary Home → Detail
-   → Back and Home → Settings → Back without playback: no playback tree-counter changes, existing cached timing.
+   → Back and Home → Settings → Back without playback: no playback tree-counter changes; Home tree counters now increase
+   under the trial default.
 
 Linux tests execute the production playback lifetime policy (weak ownership, takeover/exit, replacement-player and
 suspend/Retry behavior, independent A/B lifetime) and row/card focus restoration into new models, plus data-only return
@@ -764,3 +773,33 @@ Same 1080p HEVC title from 10 min, hardware decode, `mem` 25 s into playback, fr
   paying it (rebuilding Home's rails on return, `home-tree=off`) keeps playback near the fresh figure.
 - Back from the player: Detail rebuilt in 515 ms with Play focused; Home rebuilt in 1875 ms. From a normal Home
   card → Detail → Play → Back → Back, focus returned to the same card (row index 3/12).
+
+
+## Home rebuild default (owner trial, 2026-12-01)
+
+In every build, including production, Home now drops its heavy rails/cards after Unloaded and rebuilds from held
+Core row data on Loaded. This is a deliberate Bale memory measure the official apps do not need. The 0.2.847 result
+above showed that playback teardown alone cannot undo XAML's earlier Home-return cost: three returns with rebuilding
+kept playback at 487 MiB, near fresh playback at 468 MiB, versus 596 MiB after one cached Home return.
+
+The shell remains cached. The existing rebuild preserves row/card identity, every row's remembered card, all rail
+horizontal offsets, the vertical page offset and marquee identity, then uses the usual return-focus path. A late
+Unloaded while Home is visible again does nothing. Late reads retain data without building hidden cards. Playback
+teardown (`playback-teardown=on` by default), library/For You behavior and the art disk cache are unchanged.
+
+- `reentry home-tree=off`: production, launch and reset default; rebuild Home on every return.
+- `reentry home-tree=on`: debug-only old cached Home for A/B; set before leaving Home. Playback teardown can still
+  drop that tree at player takeover, as before. Restart or `reentry reset` returns to `off` (all other switches `on`).
+- `shell-cache=on` stays the default; `shell-cache=off` remains the separate debug fresh-shell experiment.
+
+No staged/idle row construction in this trial: the Rows ItemsControl lays out the full stack, and changing its extent
+while restoring the page or other rails could alter exact offsets/focus. All rows still rebuild before focus restores.
+Expected timing remains the measured 1.65–1.9 s return preparation (~0.7 s over cached Home), plus the existing 500 ms
+fade. The parent measures actual timing, memory and focus on the console before the owner decides whether to keep it.
+
+Console comparison: fresh launch for each run, same Home/card/version/decoder, scroll another rail before leaving,
+repeat Home → Detail → Back three times, then play and read `mem` after 25 s without input. Compare the default with
+`home-tree=on`. Verify the same focused card/marquee, every rail and page offset on each return, and Home → Settings →
+Back too. Default increments `home-tree-detached` / `home-tree-rebuilt`; playback counters still describe takeover.
+Linux tests verify switch defaults/reset, release-path wiring and existing data-only focus/offset restoration;
+Windows CI compiles/packages it. This commit has no new console measurement.

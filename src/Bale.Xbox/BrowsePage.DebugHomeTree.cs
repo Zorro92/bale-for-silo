@@ -7,17 +7,9 @@ using Windows.UI.Xaml;
 namespace Bale.Xbox;
 
 /// <summary>
-/// Home's side of the re-entry experiments "shell-cache" and "home-tree" (docs/ui-memory.md, "Fresh shell and Home tree").
-/// Both build Home's rails again from rows already read, never from a new read, and put the remembered card, each row's
-/// remembered card and the rails' offsets back; the return refresh then runs as on a cached return.
-/// <list type="bullet">
-/// <item>"shell-cache=off": the shell holding this page is dropped from the Frame's cache. <see cref="DebugHomeHandoff"/>
-/// gives the next shell's Home what it needs (<see cref="DebugSeedHome"/>), and <see cref="DebugRetireRails"/> releases
-/// this page's rails once the dropped shell has unloaded.</item>
-/// <item>"home-tree=off": the cached shell stays, but when it leaves the tree Home drops its rails, cards and their
-/// decoded art (<see cref="DebugDetachHomeTree"/>) and builds them again on its next Loaded
-/// (<see cref="ReattachTree"/>).</item>
-/// </list>
+/// Home's side of the debug "shell-cache=off" experiment (docs/ui-memory.md, "Fresh shell and Home tree").
+/// A fresh shell builds Home from rows already read and restores remembered focus and offsets.
+/// Ordinary Home tree rebuilding is production behavior in BrowsePage.Tree.cs; "home-tree=on" keeps the old tree.
 /// </summary>
 public sealed partial class BrowsePage
 {
@@ -65,13 +57,6 @@ public sealed partial class BrowsePage
             ShowEmpty(focus: false);
         DebugUiMemory.State.Count(DebugUiCounter.HomeSeeded);
         Log.Info($"Home: seeded {_rows.Count} rows from the dropped shell (no read)");
-    }
-
-    /// <summary>The optional menu-navigation experiment shares production's playback tree machinery.</summary>
-    private void DebugDetachHomeTree()
-    {
-        if (!IsHome || IsLoaded || DebugReentry.Switches.Enabled("home-tree")) return;
-        DetachTree(playback: false);
     }
 
     /// <summary>"shell-cache": this page's shell was dropped and has unloaded; release its rails for good.</summary>
