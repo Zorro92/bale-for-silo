@@ -4,15 +4,15 @@
     "net10.0-windows10.0.26100": {
       "FFmpegInteropX.UWP.FFmpeg": {
         "type": "Direct",
-        "requested": "[9.1.0-bale.dav1d.1.5.5, 9.1.0-bale.dav1d.1.5.5]",
-        "resolved": "9.1.0-bale.dav1d.1.5.5",
-        "contentHash": "q7UpJ1VxSi+lDSRfzL3vJMU7uBmSDrKprt5CUF0+Xz2zf5PFmzD5GV0bpAQzXYx4n01CQZN5P6IgErXnzGA0Sw=="
+        "requested": "[9.1.0-bale.dav1d.1.5.5.p2, 9.1.0-bale.dav1d.1.5.5.p2]",
+        "resolved": "9.1.0-bale.dav1d.1.5.5.p2",
+        "contentHash": "rPU4ZYMs0uC3jmh55yUkPk1yZ1UAnyXFRAsjvUgmgYLKt1c1U+3c+y+QoTCOXwKNjzLd0JazzYQo5OEvHozxvg=="
       },
       "FFmpegInteropX.UWP.Lib": {
         "type": "Direct",
-        "requested": "[2.1.0-bale.90, 2.1.0-bale.90]",
-        "resolved": "2.1.0-bale.90",
-        "contentHash": "AMCp2A3HrNLcMDk378RuOHAvbboFneksbhKfii/3S9L16oc9ZsT7jvUs3kE5pZHY8meuu/WYlgzOqlZDSia8rQ==",
+        "requested": "[2.1.0-bale.91, 2.1.0-bale.91]",
+        "resolved": "2.1.0-bale.91",
+        "contentHash": "BFPREebSIFnMWHs8xAAO7FOTcIba4ccczPc3y2ZMuK5DTJVSt9NGvI0++oJ1MlMV1x7884OPQk+aZDGaPSLjQQ==",
         "dependencies": {
           "Microsoft.Windows.CsWinRT": "2.2.0"
         }
@@ -147,15 +147,15 @@
     "net10.0-windows10.0.26100/win-x64": {
       "FFmpegInteropX.UWP.FFmpeg": {
         "type": "Direct",
-        "requested": "[9.1.0-bale.dav1d.1.5.5, 9.1.0-bale.dav1d.1.5.5]",
-        "resolved": "9.1.0-bale.dav1d.1.5.5",
-        "contentHash": "q7UpJ1VxSi+lDSRfzL3vJMU7uBmSDrKprt5CUF0+Xz2zf5PFmzD5GV0bpAQzXYx4n01CQZN5P6IgErXnzGA0Sw=="
+        "requested": "[9.1.0-bale.dav1d.1.5.5.p2, 9.1.0-bale.dav1d.1.5.5.p2]",
+        "resolved": "9.1.0-bale.dav1d.1.5.5.p2",
+        "contentHash": "rPU4ZYMs0uC3jmh55yUkPk1yZ1UAnyXFRAsjvUgmgYLKt1c1U+3c+y+QoTCOXwKNjzLd0JazzYQo5OEvHozxvg=="
       },
       "FFmpegInteropX.UWP.Lib": {
         "type": "Direct",
-        "requested": "[2.1.0-bale.90, 2.1.0-bale.90]",
-        "resolved": "2.1.0-bale.90",
-        "contentHash": "AMCp2A3HrNLcMDk378RuOHAvbboFneksbhKfii/3S9L16oc9ZsT7jvUs3kE5pZHY8meuu/WYlgzOqlZDSia8rQ==",
+        "requested": "[2.1.0-bale.91, 2.1.0-bale.91]",
+        "resolved": "2.1.0-bale.91",
+        "contentHash": "BFPREebSIFnMWHs8xAAO7FOTcIba4ccczPc3y2ZMuK5DTJVSt9NGvI0++oJ1MlMV1x7884OPQk+aZDGaPSLjQQ==",
         "dependencies": {
           "Microsoft.Windows.CsWinRT": "2.2.0"
         }
