@@ -18,6 +18,16 @@ internal static class CardRailMetrics
     public const double GlowOutset = 6;
     public const double SafetyMargin = 1;
     public const double GridTopInset = 12;
+    // TVCardFocusStyle.swift:107 (8 pt = 4 epx): visible space kept between focused artwork and its caption.
+    public const double FocusedCaptionClearance = 4;
+
+    /// <summary>TVCardFocusStyle.swift:76-78,213: downward shift that keeps a focused caption clear of scaled art.</summary>
+    public static double CaptionFocusDrop(double artHeight, float artScale, double captionSpacing)
+    {
+        if (artHeight <= 0 || artScale <= 1f) return 0;
+        var overhang = (artScale - 1d) / 2d * artHeight;
+        return Math.Max(0, overhang + FocusedCaptionClearance - captionSpacing);
+    }
 
     public static double Headroom(double size, RailFocusVisual visual = RailFocusVisual.Card)
     {

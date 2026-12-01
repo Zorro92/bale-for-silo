@@ -736,15 +736,6 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
         return false;
     }
 
-    private void OnPosterSizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        if (sender is Image { Source: BitmapImage image } && e.NewSize.Width > 0)
-        {
-            // Take the decode width from the themed layout, never a second copy of its poster size.
-            image.DecodePixelWidth = (int)Math.Ceiling(e.NewSize.Width);
-        }
-    }
-
     private Task UpdateTintAsync(Uri? poster)
     {
         var version = ++_tintVersion;

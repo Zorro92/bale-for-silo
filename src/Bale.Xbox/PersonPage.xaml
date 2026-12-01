@@ -14,50 +14,12 @@
     <DataTemplate x:Key="PersonFilterTemplate" x:DataType="views:PersonFilterView">
       <ToggleButton Content="{x:Bind Label}" IsChecked="{x:Bind Selected}" Style="{StaticResource SkylinePersonFilterStyle}" Click="OnFilterClick" />
     </DataTemplate>
-    <DataTemplate x:Key="PosterBadgeTemplate" x:DataType="views:BadgeView">
-      <Border Style="{StaticResource SkylineDetailPosterBadgeStyle}" BorderThickness="{x:Bind Border}" CornerRadius="{x:Bind Radius}" Padding="{x:Bind Padding}">
-        <TextBlock Text="{x:Bind Text}" Style="{StaticResource SkylineDetailPosterBadgeTextStyle}" FontSize="{x:Bind FontSize}" />
-      </Border>
-    </DataTemplate>
-    <DataTemplate x:Key="WorkTemplate" x:DataType="views:CardView">
-      <StackPanel Width="{x:Bind Width, Mode=OneWay}" Spacing="{StaticResource SkylinePersonCardCaptionGap}" Margin="{x:Bind GridHeadroom, Mode=OneWay}">
-        <Grid x:Name="Art" Width="{x:Bind Width, Mode=OneWay}" Height="{x:Bind Height, Mode=OneWay}">
-          <Grid CornerRadius="{StaticResource SkylineCardRadius}" Background="{StaticResource SkylineCardPlaceholder}">
-            <TextBlock Text="{x:Bind Title}" Visibility="{x:Bind FallbackVisibility}" Style="{StaticResource SkylineDetailTrailerSecondaryStyle}" TextWrapping="Wrap" VerticalAlignment="Center" />
-            <Image Source="{x:Bind Image, Mode=OneWay}" Stretch="UniformToFill" />
-            <ItemsControl ItemsSource="{x:Bind CornerTop}" ItemTemplate="{StaticResource PosterBadgeTemplate}" Margin="{x:Bind CornerInset}"
-                          HorizontalAlignment="Left" VerticalAlignment="Top" IsTabStop="False" IsHitTestVisible="False" />
-            <ItemsControl ItemsSource="{x:Bind CornerBottom}" ItemTemplate="{StaticResource PosterBadgeTemplate}" Margin="{x:Bind CornerInset}"
-                          HorizontalAlignment="Left" VerticalAlignment="Bottom" IsTabStop="False" IsHitTestVisible="False" />
-            <Border Visibility="{x:Bind WatchedVisibility, Mode=OneWay}" Width="{x:Bind WatchedSize, Mode=OneWay}" Height="{x:Bind WatchedSize, Mode=OneWay}"
-                    CornerRadius="{x:Bind WatchedRadius, Mode=OneWay}" Margin="{x:Bind WatchedInset, Mode=OneWay}" Background="#FF00BC7D" BorderBrush="#59FFFFFF" BorderThickness="1"
-                    HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False" AutomationProperties.Name="Watched">
-              <Viewbox Width="{x:Bind WatchedIconSize, Mode=OneWay}" Height="{x:Bind WatchedIconSize, Mode=OneWay}">
-                <Path Width="24" Height="24" Fill="#FFFFFFFF" Data="M9,16.17 L4.83,12 L3.41,13.41 L9,19 L21,7 L19.59,5.59 Z" />
-              </Viewbox>
-            </Border>
-            <Border Visibility="{x:Bind EpisodesLeftVisibility, Mode=OneWay}" Height="{x:Bind WatchedSize, Mode=OneWay}" MinWidth="{x:Bind WatchedSize, Mode=OneWay}"
-                    CornerRadius="{x:Bind WatchedRadius, Mode=OneWay}" Margin="{x:Bind WatchedInset, Mode=OneWay}" Padding="5,0" Background="#A6000000"
-                    BorderBrush="#33FFFFFF" BorderThickness="1" HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False">
-              <TextBlock Text="{x:Bind EpisodesLeftText, Mode=OneWay}" FontSize="{x:Bind EpisodesLeftFontSize, Mode=OneWay}" FontWeight="Bold"
-                         Foreground="#FFFFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-          </Grid>
-          <Border x:Name="FocusGlow" Style="{StaticResource SkylineDetailPosterGlowStyle}" />
-          <Border x:Name="FocusRing" Style="{StaticResource SkylineDetailPosterRingStyle}" />
-        </Grid>
-        <StackPanel>
-          <TextBlock Text="{x:Bind Title}" Style="{StaticResource SkylineDetailPosterTitleStyle}" />
-          <TextBlock Text="{x:Bind Subtitle}" Visibility="{x:Bind SubtitleVisibility}" Style="{StaticResource SkylineDetailPosterSubtitleStyle}" />
-        </StackPanel>
-      </StackPanel>
-    </DataTemplate>
   </Page.Resources>
 
   <!-- TvPersonDetailScreen.kt: one scrolling six-column grid; identity and filters form its full-span header. -->
   <Grid x:Name="Root" SizeChanged="OnRootSizeChanged">
     <GridView x:Name="Works" Padding="{StaticResource SkylinePersonPagePadding}" IsTabStop="False" SelectionMode="None" IsItemClickEnabled="True"
-              ItemTemplate="{StaticResource WorkTemplate}" ItemClick="OnWorkClick" GotFocus="OnWorkFocus" LostFocus="OnWorkBlur"
+              ItemTemplate="{StaticResource SkylineMediaCardTemplate}" ItemClick="OnWorkClick" GotFocus="OnWorkFocus" LostFocus="OnWorkBlur"
               ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Hidden" Visibility="Collapsed">
       <GridView.ItemsPanel>
         <ItemsPanelTemplate><ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="6" /></ItemsPanelTemplate>

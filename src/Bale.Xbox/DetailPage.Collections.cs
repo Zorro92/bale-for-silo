@@ -103,15 +103,15 @@ public sealed partial class DetailPage
             // TvItemCollectionsRow.kt passes the preview's TvMediaRow no card actions.
             foreach (var card in row.Cards)
             {
-                _collectionTiles.Add(new CardView(card, row.Title, CollectionCardWidth, CollectionCardHeight, landscape: false, owner: _artworkOwner) { HasCardMenu = false });
+                _collectionTiles.Add(new CardView(card, row.Title, CollectionCardWidth, CollectionCardHeight, MediaCardKind.DetailPoster, owner: _artworkOwner) { HasCardMenu = false });
             }
 
-            _collectionTiles.Add(new CollectionExploreAllView());
+            _collectionTiles.Add(new CollectionExploreAllView(CollectionCardWidth, CollectionCardHeight));
             CollectionCards.ItemsSource = null;
         }
         else
         {
-            _collectionCardViews = row.Cards.Select(card => new CardView(card, row.Title, CollectionCardWidth, CollectionCardHeight, landscape: false, owner: _artworkOwner)).ToList();
+            _collectionCardViews = row.Cards.Select(card => new CardView(card, row.Title, CollectionCardWidth, CollectionCardHeight, MediaCardKind.DetailPoster, owner: _artworkOwner)).ToList();
             CollectionCards.ItemsSource = _collectionCardViews;
         }
 

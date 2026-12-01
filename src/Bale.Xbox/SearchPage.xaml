@@ -6,13 +6,6 @@
     Background="{StaticResource SkylineBackground}">
 
   <Page.Resources>
-    <!-- Same card overlay badges as Home (CardOverlays, Classic preset). -->
-    <DataTemplate x:Key="BadgeTemplate" x:DataType="views:BadgeView">
-      <Border Background="#99000000" BorderBrush="#26FFFFFF" BorderThickness="{x:Bind Border}" CornerRadius="{x:Bind Radius}"
-              Padding="{x:Bind Padding}" HorizontalAlignment="Left" Margin="0,0,0,1">
-        <TextBlock Text="{x:Bind Text}" FontSize="{x:Bind FontSize}" FontWeight="SemiBold" CharacterSpacing="55" Foreground="#FFFFFFFF" />
-      </Border>
-    </DataTemplate>
     <DataTemplate x:Key="FilterTemplate" x:DataType="views:SearchFilterView">
       <ToggleButton Content="{x:Bind Label}" IsChecked="{x:Bind Selected, Mode=OneWay}" Margin="0,0,12,0"
                     Style="{StaticResource SkylineFilterChipStyle}" Click="OnFilterClick" />
@@ -45,7 +38,7 @@
     <!-- Keep six posters within the Xbox side insets. The right padding excludes the last item’s 14 epx gap.
          The shared grid measurement rounds down so the sixth poster fits (SearchLayoutTests). -->
     <GridView x:Name="Results" Padding="{StaticResource SkylineSearchResultsPadding}" SelectionMode="None" IsItemClickEnabled="True" ScrollViewer.VerticalScrollBarVisibility="Hidden"
-              ItemClick="OnResultClick" GotFocus="OnResultFocus" LostFocus="OnResultBlur">
+              ItemTemplate="{StaticResource SkylineMediaCardTemplate}" ItemClick="OnResultClick" GotFocus="OnResultFocus" LostFocus="OnResultBlur">
       <GridView.Header>
         <StackPanel Margin="0,90,0,0">
           <!-- Focus alone never raises the on-screen keyboard; A/Select on the field does (TvSearchScreen: the field is read-only until Select). The page focuses this box from code on open and on Up from the chips. -->
@@ -109,46 +102,6 @@
           <Setter Property="Margin" Value="0,0,14,8" />
         </Style>
       </GridView.ItemContainerStyle>
-      <GridView.ItemTemplate>
-        <DataTemplate x:DataType="views:CardView">
-          <StackPanel Width="{x:Bind Width}" Spacing="9" Margin="{x:Bind GridHeadroom}">
-            <Grid x:Name="Art" Width="{x:Bind Width}" Height="{x:Bind Height}">
-              <Grid CornerRadius="{StaticResource SkylineCardRadius}" Background="{StaticResource SkylineCardPlaceholder}">
-                <TextBlock Text="{x:Bind Title}" Visibility="{x:Bind FallbackVisibility}" TextWrapping="Wrap" TextAlignment="Center"
-                           FontSize="{StaticResource SkylineCardSubtitleSize}" VerticalAlignment="Center" Margin="8" Foreground="{StaticResource SkylineSecondary}" />
-                <Image Source="{x:Bind Image}" Stretch="UniformToFill" />
-                <ItemsControl ItemsSource="{x:Bind CornerTop}" ItemTemplate="{StaticResource BadgeTemplate}" Margin="{x:Bind CornerInset}"
-                              HorizontalAlignment="Left" VerticalAlignment="Top" IsTabStop="False" IsHitTestVisible="False" />
-                <ItemsControl ItemsSource="{x:Bind CornerBottom}" ItemTemplate="{StaticResource BadgeTemplate}" Margin="{x:Bind CornerInset}"
-                              HorizontalAlignment="Left" VerticalAlignment="Bottom" IsTabStop="False" IsHitTestVisible="False" />
-                <Border Visibility="{x:Bind WatchedVisibility, Mode=OneWay}" Width="{x:Bind WatchedSize, Mode=OneWay}" Height="{x:Bind WatchedSize, Mode=OneWay}"
-                        CornerRadius="{x:Bind WatchedRadius, Mode=OneWay}" Margin="{x:Bind WatchedInset, Mode=OneWay}" Background="#FF00BC7D" BorderBrush="#59FFFFFF" BorderThickness="1"
-                        HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False" AutomationProperties.Name="Watched">
-                  <Viewbox Width="{x:Bind WatchedIconSize, Mode=OneWay}" Height="{x:Bind WatchedIconSize, Mode=OneWay}">
-                    <Path Width="24" Height="24" Fill="#FFFFFFFF" Data="M9,16.17 L4.83,12 L3.41,13.41 L9,19 L21,7 L19.59,5.59 Z" />
-                  </Viewbox>
-                </Border>
-                <Border Visibility="{x:Bind EpisodesLeftVisibility, Mode=OneWay}" Height="{x:Bind WatchedSize, Mode=OneWay}" MinWidth="{x:Bind WatchedSize, Mode=OneWay}"
-                        CornerRadius="{x:Bind WatchedRadius, Mode=OneWay}" Margin="{x:Bind WatchedInset, Mode=OneWay}" Padding="5,0" Background="#A6000000"
-                        BorderBrush="#33FFFFFF" BorderThickness="1" HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False">
-                  <TextBlock Text="{x:Bind EpisodesLeftText, Mode=OneWay}" FontSize="{x:Bind EpisodesLeftFontSize, Mode=OneWay}" FontWeight="Bold"
-                             Foreground="#FFFFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-              </Grid>
-              <Border x:Name="FocusGlow" Margin="-6,-5,-6,-8" CornerRadius="{StaticResource SkylineFocusGlowRadius}" BorderThickness="3"
-                      BorderBrush="{StaticResource SkylineFocusGlow}" Opacity="0" IsHitTestVisible="False" />
-              <Border x:Name="FocusRing" Margin="-3" CornerRadius="{StaticResource SkylineFocusRingRadius}" BorderThickness="2"
-                      BorderBrush="{StaticResource SkylineCardFocusOutline}" Opacity="0" IsHitTestVisible="False" />
-            </Grid>
-            <StackPanel Spacing="1">
-              <TextBlock Text="{x:Bind Title}" FontSize="{StaticResource SkylineCardTitleSize}" FontWeight="SemiBold"
-                         Foreground="{StaticResource SkylineCaptionTitle}" TextTrimming="CharacterEllipsis" />
-              <TextBlock Text="{x:Bind Subtitle}" Visibility="{x:Bind SubtitleVisibility}" FontSize="{StaticResource SkylineCardSubtitleSize}"
-                         Foreground="{StaticResource SkylineCaptionSubtitle}" TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-          </StackPanel>
-        </DataTemplate>
-      </GridView.ItemTemplate>
       <GridView.Footer>
         <!-- TvCatalogGrid.kt reserves the grid spinner for pagination, not reset searches. -->
         <ProgressRing x:Name="LoadingMoreRing" Width="32" Height="32" Margin="24" HorizontalAlignment="Center"

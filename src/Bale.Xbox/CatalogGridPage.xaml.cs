@@ -199,19 +199,22 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
         return layout.CardWidth;
     }
 
+    private MediaCardKind CardKind => _entry.Source is HistoryCatalogSource or SectionBrowseSource or LibraryCatalogSource { IsCollection: true }
+        ? MediaCardKind.PushedGridPoster
+        : MediaCardKind.GridPoster;
+
     private void SyncCards()
     {
         var width = UpdateGridLayout();
+        var kind = CardKind;
         foreach (var card in _entry.Results.Items.Skip(_cards.Count))
         {
-            _cards.Add(new CardView(card, _entry.Source.Title, width, CardHeight(card, width), landscape: false)
-            {
-            });
+            _cards.Add(new CardView(card, _entry.Source.Title, width, CardHeight(card, width), kind));
         }
 
         foreach (var view in _cards)
         {
-            if (view.Width != width) view.Update(view.Card, _entry.Source.Title, width, CardHeight(view.Card, width), landscape: false);
+            if (view.Width != width) view.Update(view.Card, _entry.Source.Title, width, CardHeight(view.Card, width), kind);
         }
 
         HookScroller();
