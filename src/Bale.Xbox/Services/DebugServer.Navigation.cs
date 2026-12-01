@@ -37,8 +37,17 @@ internal sealed partial class DebugServer
     internal static void RecordShellReturn(bool fresh, long elapsedMs)
     {
         var shell = fresh ? "fresh" : "cached";
+        var timing = DebugHomeReturnTiming.Shared.Complete(elapsedMs);
         DebugNavigationHistory.Shared.Add("page", $"ShellPage return prepared ms={elapsedMs} shell={shell}");
-        Log.Info($"Shell: return prepared in {elapsedMs} ms ({shell} shell)");
+        if (timing is not null)
+        {
+            DebugNavigationHistory.Shared.Add("page", $"HomeReturn timing {timing}");
+            Log.Info($"Shell: return prepared in {elapsedMs} ms ({shell} shell) | {timing}");
+        }
+        else
+        {
+            Log.Info($"Shell: return prepared in {elapsedMs} ms ({shell} shell)");
+        }
     }
 
     internal static void RecordDetailReturn(long elapsedMs)

@@ -20,15 +20,70 @@ public sealed partial class RowView : INotifyPropertyChanged
     public const double ThumbWidth = 180;
     public const double ThumbHeight = ThumbWidth * 9 / 16;
 
-    public RowView(MediaRow row)
+    private double _placeholderHeight;
+    private double _measuredHeight;
+
+    /// <summary>
+    /// A row Home's return does not show yet (<paramref name="realize"/> false) has no cards: its rail is collapsed and
+    /// it holds <paramref name="placeholderHeight"/> until <see cref="Realize"/> (docs/ui-memory.md, "Virtualized Home return").
+    /// </summary>
+    public RowView(MediaRow row, bool realize = true, double placeholderHeight = 0)
     {
 #if DEBUG_SERVER
         Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.Row);
 #endif
-        Update(row);
+        _placeholderHeight = placeholderHeight > 0 ? placeholderHeight : Services.HomeRowVirtualization.EstimateInnerRowHeight(row);
+        IsRealized = realize;
+        if (realize)
+        {
+            Update(row);
+        }
+        else
+        {
+            Row = row;
+        }
     }
 
     public MediaRow Row { get; private set; } = null!;
+
+    /// <summary>The row has its cards (every row outside a rebuilt Home's waiting ones).</summary>
+    public bool IsRealized { get; private set; }
+
+    public Visibility RailVisibility => IsRealized ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>The row StackPanel's MinHeight: its built height while it waits, so the page keeps its extent; 0 once built.</summary>
+    public double PlaceholderHeight => IsRealized ? 0 : _placeholderHeight;
+
+    /// <summary>The height last measured while built, else the one it holds while waiting.</summary>
+    public double KnownHeight => _measuredHeight > 0 ? _measuredHeight : _placeholderHeight;
+
+    /// <summary>A waiting row's remembered card (BrowseFocus.CardKey), taken up as <see cref="LastFocused"/> by <see cref="Realize"/>.</summary>
+    public string? PendingFocusKey { get; set; }
+
+    internal void NoteMeasuredHeight(double height)
+    {
+        if (height > 0)
+        {
+            _measuredHeight = height;
+            _placeholderHeight = height;
+        }
+    }
+
+    /// <summary>Builds the cards and shows the rail; false when the row was built already.</summary>
+    public bool Realize()
+    {
+        if (IsRealized) return false;
+        IsRealized = true;
+        PopulateCards(Row);
+        if (PendingFocusKey is { } key)
+        {
+            LastFocused = Cards.FirstOrDefault(card => card.Key == key);
+            PendingFocusKey = null;
+        }
+        // Always told, even under the "notify" ablation: without it the rail would stay collapsed.
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+        return true;
+    }
 
     public string Title => Row.Title;
 
@@ -55,8 +110,31 @@ public sealed partial class RowView : INotifyPropertyChanged
 #if DEBUG_SERVER
         Services.DebugUiMemory.State.Count(Services.DebugUiCounter.RowUpdate);
 #endif
-        var rememberedIndex = LastFocused is { } last ? Cards.IndexOf(last) : -1;
         Row = row;
+        if (!IsRealized)
+        {
+            // A waiting row takes the new data only; a height measured while built stays the better guess.
+            if (_measuredHeight <= 0)
+            {
+                _placeholderHeight = Services.HomeRowVirtualization.EstimateInnerRowHeight(row);
+            }
+#if DEBUG_SERVER
+            if (Services.DebugReentry.SilentBindings) return;
+#endif
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+            return;
+        }
+
+        PopulateCards(row);
+#if DEBUG_SERVER
+        if (Services.DebugReentry.SilentBindings) return;
+#endif
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+    }
+
+    private void PopulateCards(MediaRow row)
+    {
+        var rememberedIndex = LastFocused is { } last ? Cards.IndexOf(last) : -1;
         var landscape = row.Shape == CardShape.Landscape;
         var width = CardWidth;
         var height = CardHeight;
@@ -113,11 +191,6 @@ public sealed partial class RowView : INotifyPropertyChanged
         {
             LastFocused = Cards.Count > 0 ? Cards[Math.Clamp(rememberedIndex, 0, Cards.Count - 1)] : null;
         }
-
-#if DEBUG_SERVER
-        if (Services.DebugReentry.SilentBindings) return;
-#endif
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
     }
 }
 

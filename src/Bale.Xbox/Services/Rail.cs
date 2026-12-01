@@ -91,6 +91,12 @@ internal sealed class Rail
     public ItemsControl List => _list;
 
     /// <summary>
+    /// Wires scroll ownership and the scroll content's BringIntoView suppression (b57821c) now, as the list's next Loaded
+    /// or first focus would. Home attaches a waiting row's rail after its ListView loaded, once the row is built.
+    /// </summary>
+    internal void EnsureScroller() => Scroller();
+
+    /// <summary>
     /// Focus the entry item. Vertical moves can keep the row's offset instead of re-pinning its
     /// remembered card; ordinary entry and Left/Right retain the shared positioning behavior.
     /// </summary>

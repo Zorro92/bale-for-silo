@@ -49,8 +49,9 @@ unchanged. Gap analysis and phases: docs/apple-playback-parity.md.
   rail/page offsets. This deliberate Bale memory measure avoids XAML's retained Home-return cost in the
   shared Xbox memory pool, including later playback; the official apps do not need it. Debug
   `reentry home-tree=on` restores the old cached tree for A/B; `off` is the launch/reset/production default.
-  Playback teardown is unchanged. Full rows rebuild before focus so scroll extents stay exact; allow the
-  measured ~0.7 s return cost pending console trial. See docs/ui-memory.md.
+  Playback teardown is unchanged. The return builds only the rows it shows (the others keep their measured height, so
+  scroll extents stay exact), the next rows at low priority after it and the rest as scrolling reaches them. See
+  docs/ui-memory.md, "Virtualized Home return".
 - **GPU film grain (owner, 2026-11-27):** AV1 on the dav1d path always applies grain on the GPU (D3D11, bale_gpu), with no
   setting: the Settings › Playback › EXPERIMENTAL toggle (2026-11-19) is gone. It needs no zero-copy or D3D12; CPU grain is only
   the fork's fallback when its open-time probe fails.

@@ -9,7 +9,7 @@
   <Page.Resources>
     <DataTemplate x:Key="RowTemplate" x:DataType="views:RowView">
       <!-- TvMediaRow.kt / TvSkylineSectionFeed.kt: shared resting geometry plus RailLayout's focus envelope. -->
-      <StackPanel Style="{StaticResource SkylineBrowseRowStyle}">
+      <StackPanel Style="{StaticResource SkylineBrowseRowStyle}" MinHeight="{x:Bind PlaceholderHeight, Mode=OneWay}">
         <Grid Style="{StaticResource SkylineBrowseHeaderStyle}">
           <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
           <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
@@ -25,6 +25,7 @@
                   Click="OnSeeAllClick" GotFocus="OnSeeAllFocus" AutomationProperties.Name="See all" />
         </Grid>
         <ListView ItemsSource="{x:Bind Cards}" ItemTemplateSelector="{StaticResource SkylineBrowseTileTemplates}" Style="{StaticResource SkylineBrowseRailStyle}"
+                  Visibility="{x:Bind RailVisibility, Mode=OneWay}"
                   services:RailLayout.CardWidth="{x:Bind CardWidth, Mode=OneWay}" services:RailLayout.CardHeight="{x:Bind CardHeight, Mode=OneWay}"
                   ItemClick="OnCardClick" GotFocus="OnCardFocus" LostFocus="OnCardBlur" Loaded="OnRailLoaded" />
       </StackPanel>

@@ -336,7 +336,7 @@ happens, so set them right after launch, before the Back being measured.
 | `rail` | Return focus restore without re-pinning the card's rail or the page (offsets stay) | None |
 | `residency` | No visible-art restore scans under the returning shell (they run only after a background/playback release) | Art may stay empty |
 | `shell-cache` | No cached shell: a shell leaving the root Frame drops out of its page cache, and Back builds a fresh ShellPage and Home from the rows it handed over (no read). See "Fresh shell and Home tree" | Search's query, sub-pages and other tabs' rows are not kept |
-| `home-tree` | **Production default (`off`)**: the cached shell stays, but Home drops its rails/cards and art while covered and rebuilds from held rows on return. `on` keeps the old cached tree for A/B. See "Home rebuild default" | Art decodes again; return costs ~0.7 s more |
+| `home-tree` | **Production default (`off`)**: the cached shell stays, but Home drops its rails/cards and art while covered and rebuilds from held rows on return. `on` keeps the old cached tree for A/B. See "Home rebuild default" | Art decodes again; rows build as they come on screen ("Virtualized Home return") |
 
 Library and For You Browse pages are never ablated; `shadows`, `fade`, `overlap` and `residency` act on the returning
 shell whatever its tab, `art-reuse` on every page at once. `shell-cache` and `home-tree` are read when the shell is left,
@@ -606,7 +606,7 @@ release view of the touched pages).
   `bitmap-fill` per card.
 - Log lines: `Shell: dropped from the page cache (shell-cache=off) handoff=kept|none`, `Shell: dropped shell retired
   rail-images=N images=… surfaces=… shadows=… samples=…`, `Shell: fresh shell restored tab=N home-rows=kept|none`,
-  `Home: seeded N rows from the dropped shell (no read)`, `Home: rebuilt rails offsets restored=N/M`, `Home: tree detached
+  `Home: seeded N rows from the dropped shell (no read)`, `Browse: rebuilt rails offsets restored=N/M waiting=W`, `Home: tree detached
   (home-tree=off) rows=N images=M`, `Home: tree rebuilt rows=N (home-tree=off)`.
 - `navlog`: every Back to the shell (switches on too) adds `page ShellPage return prepared ms=N shell=fresh|cached`: from
   the start of the Back until return focus has settled; the shell then fades in over 500 ms. The log has the same line
@@ -721,7 +721,7 @@ uses `home-tree=off shell-cache=on`; use `home-tree=on` to isolate playback tear
   corresponding journal receipt. A return counts only if its old tree was actually torn down.
 
 Logs include `Browse: tree detached (playback)`, `Browse: tree rebuilt (playback)`,
-`Browse: rebuilt rails offsets restored=N/M`, `Detail: tree detached (playback)` and
+`Browse: rebuilt rails offsets restored=N/M waiting=W`, `Detail: tree detached (playback)` and
 `Detail: tree rebuilt (playback return)`. The existing `UI residency`, lifetime and native memory lines remain.
 `navlog` still gives `page ShellPage return prepared ms=N shell=cached|fresh` (before its 500 ms fade); record it for
 Back to Home; `page DetailPage return prepared ms=N` gives the same interval for Back to Detail. The older menu experiment measured an
@@ -793,10 +793,10 @@ teardown (`playback-teardown=on` by default), library/For You behavior and the a
   drop that tree at player takeover, as before. Restart or `reentry reset` returns to `off` (all other switches `on`).
 - `shell-cache=on` stays the default; `shell-cache=off` remains the separate debug fresh-shell experiment.
 
-No staged/idle row construction in this trial: the Rows ItemsControl lays out the full stack, and changing its extent
-while restoring the page or other rails could alter exact offsets/focus. All rows still rebuild before focus restores.
-Expected timing remains the measured 1.65–1.9 s return preparation (~0.7 s over cached Home), plus the existing 500 ms
-fade. The parent measures actual timing, memory and focus on the console before the owner decides whether to keep it.
+At first every row rebuilt before focus restored, which made the return 1.65–1.9 s (~0.7 s over cached Home) before
+the 500 ms fade. Since 2026-12-01 the rebuild builds only the rows the return shows and keeps the others as placeholders
+of their measured height, so offsets and focus stay exact: see "Virtualized Home return" below. The parent measures
+timing, memory and focus on the console before the owner decides whether to keep it.
 
 Console comparison: fresh launch for each run, same Home/card/version/decoder, scroll another rail before leaving,
 repeat Home → Detail → Back three times, then play and read `mem` after 25 s without input. Compare the default with
@@ -804,6 +804,108 @@ repeat Home → Detail → Back three times, then play and read `mem` after 25 s
 Back too. Default increments `home-tree-detached` / `home-tree-rebuilt`; playback counters still describe takeover.
 Linux tests verify switch defaults/reset, release-path wiring and existing data-only focus/offset restoration;
 Windows CI compiles/packages it. This commit has no new console measurement.
+
+### Virtualized Home return (2026-12-01)
+
+Owner, 2026-12-01: Back to Home from a title page or Settings felt sluggish on the console. Rebuilding every row
+(~12 rows, ~230 cards) prepared the return in 1.65–1.9 s against ~1.0 s for the cached tree (0.2.846/0.2.849 above).
+Memory during playback belongs to playback and menu memory matters less, but the return should feel quick. On the
+960×540 canvas `RowsScroller`'s viewport below the 270 epx marquee band is 270 epx tall, and a pinned row fills it
+(poster rows 225 epx plus the 14 epx gap, Continue Watching 194): a return shows one rail (two under a landscape row)
+of the twelve it built.
+
+Home's rebuild (`BrowsePage.Tree.cs`, `Services/HomeRowVirtualization.cs`, `RowView`) now builds rows lazily:
+
+- **Every row still comes back as a `RowView`**, so row order, identity, `Rows.ContainerFromIndex` and the page extent
+  are as before. A waiting row has no `CardView`s (no bitmaps, decodes or card containers), its `ListView` is collapsed
+  and its row `StackPanel` keeps `MinHeight` = the height measured when Home was left (`BrowseTreeView.RowHeights`,
+  captured with the offsets; `HomeRowVirtualization.EstimateInnerRowHeight` from the Skyline geometry only for a row
+  never measured, such as one a refresh added). Its header (title, progress icon, See all) shows while it waits.
+- **The return builds** the rows whose rail intersects the viewport at the offset Home reopens at, plus the focused row
+  (`HomeRowVirtualization.RowsToBuild`, buffer 0); a row whose header alone peeks in at the bottom waits. That offset is
+  the focused row's top in the rebuilt stack (`ReturnVerticalOffset`): the rows above are placeholders of their measured
+  heights, so it equals the saved offset when nothing changed and follows the row when a refresh moved it.
+  `RestoreTreeOffsets` re-reads that top from layout (`RowTop`, where `PinRow` scrolls), so a section layout changed in
+  Settings still reopens exactly on the row, with no pin animation.
+- **After the return**, once `RestoreHomeFocusAsync` has settled focus (the shell is starting its fade), the rows one
+  beyond the visible rails and the focused row are built, one per `CoreDispatcherPriority.Low` callback
+  (`QueueRowsAhead`, held while a return is prepared so it never adds to it). Every later focus move or finished scroll
+  queues the same, so Up/Down normally find the next row built. The rest wait until a scroll's destination shows their
+  rail (`RowsScroller.ViewChanging` builds at `FinalView`) or focus needs them (`FocusRow`, `FocusSeeAll` and
+  `RestoreCardFocus` build their row first; a rail built a moment ago is entered once it has card containers, through
+  `FocusRetry`). Built rows stay built until Home is left again.
+- **Focus and scroll stay exact:** the focused row's rail and the page are put back before `FocusContent`, as before. A
+  row built later gets its remembered card from `PendingFocusKey` and its rail offset once its `ScrollViewer` has
+  measured enough extent (`FinishRailSetup`: at most 20 layout passes, forced in the last two), after
+  `Rail.EnsureScroller` has wired the b57821c start-offset guard (Loaded already happened while it was collapsed). Focus
+  entering a rail drops an offset still waiting there (`OnCardFocus`): the rail pins its card itself, as it was pinned
+  when Home was left. Shared MediaCards (78ee2ab), dithered washes (09d4909/cf4a2e7) and `RailScrollState` are untouched.
+- **Memory:** a return creates one or two rows' cards and containers instead of twelve, and the rest only as scrolling
+  reaches them, so Home holds less than the 0.2.849 rebuild until scrolled through, never more. The tree is still
+  dropped and recreated, never re-attached, so the ~150 MiB re-attach cost stays avoided. Playback teardown,
+  `playback-teardown` and `home-tree=on` (the old cached tree, never virtualized) are unchanged.
+- A first Home load, library and For You pages, and refreshes of a Home whose rows are all built still build every row.
+
+#### Return breakdown (DEBUG_SERVER)
+
+Every Back to the shell in the root frame adds a line after `ShellPage return prepared ms=…` in `navlog`, and the same
+text after `Shell: return prepared in … ms` in the log (`Services/DebugHomeReturnTiming.cs`; numbers illustrative):
+
+```text
+page HomeReturn timing total=1100ms loaded=420ms wait=230ms prepare=300ms settle=150ms | rowData=60ms(rows=1/12,cards=20) decode=25ms(20) layout=240ms(calls=3,passes=6) firstLayout=120ms containers=9 rails=1ms(1) scroll=40ms focus=20ms
+```
+
+The first four follow one another and add up to `total` (the `return prepared` interval):
+
+- `loaded`: Back → the shell's Loaded (the frame navigation; Home's rebuild in its own Loaded usually falls inside).
+- `wait`: Loaded → PageFrame's low-priority prepare callback (XAML's own layout passes and other queued work).
+- `prepare`: that callback: `UpdateLayout`, `RestoreFocus` (offsets, section layout, prefetched rows, first focus
+  attempt), `UpdateLayout`.
+- `settle`: → the focus retries are done and the fade starts.
+
+The others overlap them:
+
+- `rowData`: row and card models built during the return (`RebuildTreeRows` and rows built later in it): rows built of
+  rows shown, cards made. `decode`: `Artwork.Load` decode kick-offs (time, count).
+- `layout`: explicit `UpdateLayout` calls (time, count); `passes`: layout passes during the return.
+- `firstLayout`: the rebuild → the end of the next layout pass, which creates the row and card containers (container
+  creation; per row, divide by the rows built). `containers`: card containers in Home's rails when the remembered card
+  took focus.
+- `rails`: `Rail.Attach` (time, count). `scroll`: `RestoreTreeOffsets`. `focus`: `FocusContent` → the card focused.
+
+A cached return (`home-tree=on`) reads `rowData=0ms(rows=0/0,cards=0)` with every container it kept. Rows built after
+the return log `Home: row N/M built (ahead|view|focus) cards=C in T ms`; `Browse: rebuilt rails offsets restored=R/T
+waiting=W` counts the rails put back during the return and those waiting for their row.
+
+#### Console check (parent)
+
+Debug build, Bale Test profile, the same Home and title each run, `mem` 20 s after the last input. No console
+measurement yet.
+
+1. Fresh launch → Home, 20 s, `mem` (H0): `Reentry: … home-tree=off`.
+2. With real input, scroll a rail right on the third row and leave focus on the fourth row's fifth card (the fourth
+   row pinned, its rail scrolled). Record `focus` and a screenshot.
+3. `open <id>`, then real Back (`press b`). `navlog 10`: `ShellPage return prepared ms=…` against 1656–1735 ms
+   (0.2.849, every row rebuilt) and ~1000 ms (cached tree), and `HomeReturn timing … rows=1/12` (2/12 under a landscape
+   row) with ~20–40 cards. `focus` and a screenshot: the same card and marquee, the rail at the same offset, the page on
+   the same row.
+4. `navlog` a few seconds later: `Home: row … built (ahead)` for the rows above and below. Real `press up`: the third
+   row at its remembered card and offset. Then `press down` to the last row and back up: each row arrives built
+   (`built (ahead)`, now and then `(view)`), rails at their saved offsets with the first card on the 48 epx margin when
+   at index 0 (b57821c), no stall on a press.
+5. Three more Home → Detail → Back trips, `mem` 20 s after each and after `mem gc`: at or below the 0.2.849 rebuild
+   (346–355 MiB), no +150 MiB step.
+6. Home → Settings → Back, and once after hiding or showing a Home section above the focused row in Settings: the same
+   card, the page on its row without a scroll animation.
+7. A/B: fresh launch, `reentry home-tree=on`, steps 2–3: `return prepared` near 1.0 s and `rowData=0ms(rows=0/0,…)`.
+8. Playback: Home → Detail → Play, `mem` 25 s in (near 468–477 MiB), Back → Back: Home rebuilt (`Browse: tree rebuilt
+   (playback) rows=1/12`), focus on the same card.
+
+Linux tests (`HomeRowVirtualizationTests`) cover the height estimates against the Skyline values, the rows each plan
+builds, the reopening offset, a waiting `RowView` (no cards, placeholder height, remembered card taken up when built),
+the breakdown's arithmetic and line, and the source wiring (scroll handlers guarded, offsets dropped on focus, rows ahead
+held until focus settles, `EnsureScroller` before the offset, the breakdown absent from release builds and started only by
+the root frame). Windows CI compiles and packages it; console timing, memory and focus remain the parent's check.
 
 
 ## Memory split (DEBUG_SERVER, 2026-12-01)

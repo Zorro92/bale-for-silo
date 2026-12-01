@@ -48,6 +48,10 @@ internal static class Artwork
     /// <summary>A bitmap that fills in from the cache, or once downloaded.</summary>
     public static BitmapImage Load(Uri uri, int? width = null, int? height = null, bool priority = false, UiResourceOwner? owner = null)
     {
+#if DEBUG_SERVER
+        // Home return breakdown's decode kick-offs (docs/ui-memory.md); a no-op unless a return is timed.
+        var started = DebugHomeReturnTiming.Shared.Now();
+#endif
         var image = new BitmapImage { DecodePixelType = DecodePixelType.Logical };
 #if DEBUG_SERVER
         DebugUiMemory.State.Track(image, DebugUiObjectKind.Bitmap);
@@ -69,6 +73,9 @@ internal static class Artwork
         UiResidency.Register(resource);
         owner?.Register(resource);
         if (!UiResidency.IsSuppressed) resource.Restore();
+#if DEBUG_SERVER
+        DebugHomeReturnTiming.Shared.RecordDecode(started);
+#endif
         return image;
     }
 

@@ -54,6 +54,13 @@ public sealed partial class PageFrame : Frame
         NavigationFailed += (_, _) => FinishTransition();
         Unloaded += (_, _) => FinishTransition();
         GettingFocus += OnGettingFocus;
+#if DEBUG_SERVER
+        // Layout passes for the Home return breakdown. Every LayoutUpdated subscriber hears every pass: the root frame counts.
+        LayoutUpdated += (_, _) =>
+        {
+            if (DebugHomeReturnTiming.Shared.IsActive && ReferenceEquals(Window.Current?.Content, this)) DebugHomeReturnTiming.Shared.RecordLayoutPass();
+        };
+#endif
     }
 
     protected override void OnApplyTemplate()
@@ -91,6 +98,13 @@ public sealed partial class PageFrame : Frame
         FinishTransition();
 #if DEBUG_SERVER
         _debugNavigatingAt = Environment.TickCount64;
+        // Home return breakdown (docs/ui-memory.md, "Virtualized Home return"): the root frame's Back to the shell only;
+        // the shell's own content frame navigates during some returns and must not cancel it.
+        if (ReferenceEquals(Window.Current?.Content, this))
+        {
+            if (e.NavigationMode == NavigationMode.Back && e.SourcePageType == typeof(ShellPage)) DebugHomeReturnTiming.Shared.Begin();
+            else DebugHomeReturnTiming.Shared.Cancel();
+        }
 #endif
         if (!e.Cancel && _current?.Child is not null)
         {
@@ -153,14 +167,33 @@ public sealed partial class PageFrame : Frame
         try
         {
             await WhenLoadedAsync(page, cancellation);
+#if DEBUG_SERVER
+            // The Home return breakdown's phases (docs/ui-memory.md); no-ops unless a root Back to the shell is timed.
+            var timing = restoreFocus && page is ShellPage ? DebugHomeReturnTiming.Shared : null;
+            timing?.MarkLoaded();
+#endif
             // Let Windows make its initial focus pick before restoring the remembered card. Nothing
             // in the incoming page is visible yet, including focus rings and focus-driven scrolling.
             await Dispatcher.RunAsync(CoreDispatcherPriority.Low, () =>
             {
                 if (cancellation.IsCancellationRequested) return;
+#if DEBUG_SERVER
+                timing?.MarkPrepareStart();
+                var layout = DebugHomeReturnTiming.Shared.Now();
+#endif
                 UpdateLayout();
+#if DEBUG_SERVER
+                timing?.RecordLayoutCall(layout);
+#endif
                 if (restoreFocus && page is IRestoresFocus restores) restores.RestoreFocus();
+#if DEBUG_SERVER
+                layout = DebugHomeReturnTiming.Shared.Now();
+#endif
                 UpdateLayout();
+#if DEBUG_SERVER
+                timing?.RecordLayoutCall(layout);
+                timing?.MarkPrepareEnd();
+#endif
             });
             await FocusRetry.WhenSettledAsync(page, cancellation);
             cancellation.ThrowIfCancellationRequested();

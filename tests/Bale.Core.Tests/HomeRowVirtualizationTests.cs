@@ -1,0 +1,255 @@
+using Bale.Core.Browse;
+using Bale.Xbox.Services;
+using Bale.Xbox.Views;
+using Windows.UI.Xaml;
+using static System.StringComparison;
+
+namespace Bale.Core.Tests;
+
+/// <summary>Home's lazily built rows on return (docs/ui-memory.md, "Virtualized Home return") and its debug breakdown.</summary>
+public sealed class HomeRowVirtualizationTests
+{
+    private static MediaCard Card(string id, string? subtitle = "2024", string type = "movie") =>
+        new(id, type, id, subtitle, null, null, null, null, null, null, null, null, null, [], null, null, null);
+
+    private static MediaRow Row(string id, CardShape shape = CardShape.Poster, bool seeAll = false, params MediaCard[] cards) =>
+        new(id, seeAll ? "For You" : id, seeAll ? "for_you" : "recently_added", false, shape,
+            cards.Length > 0 ? cards : [Card($"{id}-1"), Card($"{id}-2")])
+        {
+            ExploreSource = seeAll ? new SectionBrowseSource(id, "For You") : null,
+        };
+
+    // Continue Watching (landscape) on top, then poster rows: 193.75 / 225.42 epx tall, 207.75 / 239.42 apart.
+    private static readonly double[] Heights = Enumerable.Range(0, 12).Select(i => i == 0 ? 193.75 : 225.42).ToArray();
+    private static readonly double[] RailTops = Enumerable.Range(0, 12).Select(i => i == 0 ? 38 : 34.92).ToArray();
+
+    [Fact]
+    public void RowHeightsFollowSkylineGeometryAndMeasuredHeightsWin()
+    {
+        var poster = Row("recent", CardShape.Poster, false, Card("p1"));
+        var noSubtitle = Row("nosub", CardShape.Poster, false, Card("n1", null));
+        var landscape = Row("continue", CardShape.Landscape, false, Card("c1", "Pilot", "episode"));
+        var seeAll = Row("foryou", CardShape.Poster, true, Card("f1"));
+        var square = Row("books", CardShape.Poster, false, Card("b1", type: "audiobook"));
+
+        // Header 18.92 + 4, gap 12, rail insets 7 + 7, 132 art, 11 caption gap, caption 16 + 2 + 15.5.
+        Assert.Equal(34.92, HomeRowVirtualization.EstimateRailTop(poster), 3);
+        Assert.Equal(225.42, HomeRowVirtualization.EstimateInnerRowHeight(poster), 3);
+        // StackPanel.Spacing keeps the 2 epx line gap for a collapsed subtitle (AGENTS.md).
+        Assert.Equal(209.92, HomeRowVirtualization.EstimateInnerRowHeight(noSubtitle), 3);
+        // The 22 epx progress icon sets a landscape header; 101.25 art and a 7 epx caption gap.
+        Assert.Equal(38, HomeRowVirtualization.EstimateRailTop(landscape), 3);
+        Assert.Equal(193.75, HomeRowVirtualization.EstimateInnerRowHeight(landscape), 3);
+        // See all (25.2) sets the For You header; square audiobook covers are 88 epx.
+        Assert.Equal(231.7, HomeRowVirtualization.EstimateInnerRowHeight(seeAll), 3);
+        Assert.Equal(181.42, HomeRowVirtualization.EstimateInnerRowHeight(square), 3);
+
+        var resolved = HomeRowVirtualization.ResolveInnerRowHeights([landscape, poster, noSubtitle],
+            new Dictionary<string, double> { ["continue"] = 199.5, ["recent"] = 0 });
+        Assert.Equal([199.5, 225.42, 209.92], resolved.Select(height => Math.Round(height, 2)));
+    }
+
+    [Fact]
+    public void OnlyRailsTheViewportShowsAreBuiltNowAndTheRowsBeyondThemNext()
+    {
+        // Top of Home: Continue Watching and the next row's rail (its posters' tops) show.
+        Assert.Equal(new RowRealizationWindow(0, 1), HomeRowVirtualization.VisibleRails(Heights, RailTops, 0, 270));
+        Assert.Equal([0, 1], HomeRowVirtualization.RowsToBuild(Heights, RailTops, 0, 270, 0, buffer: 0));
+        Assert.Equal([0, 1, 2], HomeRowVirtualization.RowsToBuild(Heights, RailTops, 0, 270, 0, buffer: 1));
+
+        // Row 3 pinned under the marquee: only the next row's header peeks in, and the placeholder draws it.
+        var row3 = HomeRowVirtualization.EstimateRowTop(Heights, 3);
+        Assert.Equal(207.75 + 2 * 239.42, row3, 3);
+        Assert.Equal(new RowRealizationWindow(3, 3), HomeRowVirtualization.VisibleRails(Heights, RailTops, row3, 270));
+        Assert.Equal([3], HomeRowVirtualization.RowsToBuild(Heights, RailTops, row3, 270, 3, buffer: 0));
+        // Then one beyond on either side, the row below first.
+        Assert.Equal([3, 4, 2], HomeRowVirtualization.RowsToBuild(Heights, RailTops, row3, 270, 3, buffer: 1));
+
+        // The last row clamps; a focused row away from the viewport is built as well, nearest to it first.
+        var last = HomeRowVirtualization.EstimateRowTop(Heights, 11);
+        Assert.Equal([11, 10], HomeRowVirtualization.RowsToBuild(Heights, RailTops, last, 270, 11, buffer: 1));
+        Assert.Equal([8, 1, 0], HomeRowVirtualization.RowsToBuild(Heights, RailTops, 0, 270, 8, buffer: 0));
+        // An unknown viewport is the 270 epx band; nothing to build without rows.
+        Assert.Equal(new RowRealizationWindow(0, 1), HomeRowVirtualization.VisibleRails(Heights, RailTops, 0, 0));
+        Assert.Empty(HomeRowVirtualization.RowsToBuild([], [], 0, 270, null, buffer: 1));
+        Assert.True(HomeRowVirtualization.VisibleRails([], [], 0, 270).IsEmpty);
+    }
+
+    [Fact]
+    public void AReturnOpensAtItsFocusedRowsTopInTheRebuiltStack()
+    {
+        var row3 = HomeRowVirtualization.EstimateRowTop(Heights, 3);
+        Assert.Equal(row3, HomeRowVirtualization.ReturnVerticalOffset(Heights, 3, savedOffset: row3));
+        // A row added above the focused one moved it: the page follows it rather than the saved offset.
+        Assert.Equal(row3, HomeRowVirtualization.ReturnVerticalOffset(Heights, 3, savedOffset: 478));
+        Assert.Equal(0, HomeRowVirtualization.ReturnVerticalOffset(Heights, 0, savedOffset: 500));
+        Assert.Equal(0, HomeRowVirtualization.ReturnVerticalOffset(Heights, null, savedOffset: 500));
+        Assert.Equal(HomeRowVirtualization.EstimateRowTop(Heights, 11), HomeRowVirtualization.ReturnVerticalOffset(Heights, 40, 0));
+        // The re-entry "rail" ablation keeps the saved offset as it was.
+        Assert.Equal(412, HomeRowVirtualization.ReturnVerticalOffset(Heights, 3, savedOffset: 412, keepSavedOffset: true));
+    }
+
+    [Fact]
+    public void AWaitingRowHoldsItsHeightAndRemembersItsCardUntilBuilt()
+    {
+        var media = Row("recent", CardShape.Poster, false, Card("m1"), Card("m2"), Card("m3"));
+        var row = new RowView(media, realize: false, placeholderHeight: 220);
+        Assert.False(row.IsRealized);
+        Assert.Empty(row.Cards);
+        Assert.Equal(Visibility.Collapsed, row.RailVisibility);
+        Assert.Equal(220, row.PlaceholderHeight);
+        Assert.Equal(220, row.KnownHeight);
+
+        // A quiet refresh updates a waiting row's data, never its cards; a measured height outlives it.
+        row.NoteMeasuredHeight(225.42);
+        row.Update(media with { Title = "Recently Added Movies" });
+        Assert.False(row.IsRealized);
+        Assert.Empty(row.Cards);
+        Assert.Equal("Recently Added Movies", row.Title);
+        Assert.Equal(225.42, row.PlaceholderHeight);
+
+        // Restoring the dropped tree builds the focused row and leaves the others their remembered card.
+        var focused = new RowView(Row("continue", CardShape.Landscape, false, Card("c1"), Card("c2")), realize: false, placeholderHeight: 194);
+        var saved = new BrowseTreeView(
+            new BrowseReturnTarget("continue", "c2", 0, 1),
+            new Dictionary<string, string> { ["continue"] = "c2", ["recent"] = "m2" },
+            new Dictionary<string, double> { ["continue"] = 180, ["recent"] = 240 },
+            VerticalOffset: 0,
+            MarqueeKey: "c2");
+        var restored = BrowseTreeRestore.Restore([focused, row], saved);
+        Assert.NotNull(restored);
+        Assert.True(focused.IsRealized);
+        Assert.Equal("c2", restored.Value.Card.Key);
+        Assert.False(row.IsRealized);
+        Assert.Equal("m2", row.PendingFocusKey);
+        Assert.Null(row.LastFocused);
+
+        // Building it takes the remembered card up and drops the placeholder height; a second call does nothing.
+        var notified = 0;
+        row.PropertyChanged += (_, _) => notified++;
+        Assert.True(row.Realize());
+        Assert.False(row.Realize());
+        Assert.Equal(1, notified);
+        Assert.Equal(Visibility.Visible, row.RailVisibility);
+        Assert.Equal(0, row.PlaceholderHeight);
+        Assert.Equal(["m1", "m2", "m3"], row.Cards.Select(card => card.Key));
+        Assert.Equal("m2", row.LastFocused?.Key);
+        Assert.Null(row.PendingFocusKey);
+    }
+
+    [Fact]
+    public void ReturnBreakdownPhasesAddUpToTheTotal()
+    {
+        long now = 1_000;
+        var timing = new DebugHomeReturnTiming(() => now, frequency: 1_000); // one tick per millisecond
+        Assert.Null(timing.Complete(5));
+
+        timing.Begin();
+        now = 1_180;
+        timing.RecordRowsRebuilt(started: 1_100, realized: 2, total: 12, cards: 40);
+        timing.RecordDecode(started: 1_150);
+        now = 1_250;
+        timing.RecordLayoutPass();
+        now = 1_300;
+        timing.MarkLoaded();
+        now = 1_400;
+        timing.MarkPrepareStart();
+        now = 1_450;
+        timing.RecordLayoutCall(started: 1_400);
+        now = 1_470;
+        timing.RecordScroll(started: 1_450);
+        now = 1_480;
+        timing.MarkFocusStart();
+        now = 1_500;
+        timing.RecordRowBuilt(started: 1_480, cards: 20);
+        now = 1_502;
+        timing.RecordRailAttach(started: 1_500);
+        now = 1_510;
+        timing.MarkFocused(containers: 34);
+        now = 1_520;
+        timing.MarkFocused(containers: 99);
+        now = 1_540;
+        timing.RecordLayoutCall(started: 1_520);
+        timing.MarkPrepareEnd();
+        now = 1_600;
+        timing.RecordLayoutPass();
+        now = 1_700;
+
+        Assert.Equal(
+            "total=700ms loaded=300ms wait=100ms prepare=140ms settle=160ms | rowData=100ms(rows=3/12,cards=60) decode=30ms(1) "
+            + "layout=70ms(calls=2,passes=2) firstLayout=70ms containers=34 rails=2ms(1) scroll=20ms focus=30ms",
+            timing.Complete(700));
+        Assert.False(timing.IsActive);
+        Assert.Null(timing.Complete(700));
+
+        // A cached return (home-tree=on) builds nothing; a missing mark reads 0 and the next phase starts earlier.
+        timing.Begin();
+        now = 1_900;
+        Assert.Equal(
+            "total=200ms loaded=0ms wait=0ms prepare=0ms settle=200ms | rowData=0ms(rows=0/0,cards=0) decode=0ms(0) "
+            + "layout=0ms(calls=0,passes=0) firstLayout=0ms containers=n/a rails=0ms(0) scroll=0ms focus=0ms",
+            timing.Complete(200));
+
+        timing.Begin();
+        timing.Cancel();
+        timing.MarkLoaded();
+        Assert.Null(timing.Complete(100));
+    }
+
+    [Fact]
+    public void HomeBuildsRowsLazilyAndTheBreakdownStaysInDebugBuilds()
+    {
+        var xaml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-xaml", "BrowsePage.xaml"));
+        Assert.Contains("MinHeight=\"{x:Bind PlaceholderHeight, Mode=OneWay}\"", xaml);
+        Assert.Contains("Visibility=\"{x:Bind RailVisibility, Mode=OneWay}\"", xaml);
+
+        var browse = Source("BrowsePage.xaml.cs");
+        var tree = Source("BrowsePage.Tree.cs");
+        var home = Source("BrowsePage.Home.cs");
+        // Scrolling builds what its destination shows; a rail attaches once, when its row has cards.
+        Assert.Contains("RowsScroller.ViewChanging += OnRowsViewChanging;", browse);
+        Assert.Contains("RowsScroller.ViewChanged += OnRowsViewChanged;", browse);
+        Assert.Contains("sender is ListView { Tag: null, DataContext: RowView { IsRealized: true } row } list", browse);
+        foreach (var handler in new[] { "private void OnRowsViewChanging(", "private void OnRowsViewChanged(", "private void BuildNextRowAhead(" })
+            Assert.Contains("catch (Exception ex)", Section(tree, handler, "\n    }\n"));
+        // Focus positions a rail itself: a waiting offset goes before the return/refresh guard.
+        var cardFocus = Section(browse, "private void OnCardFocus(", "private void OnRowsKeyDown(");
+        Assert.True(cardFocus.IndexOf("_pendingRowOffsets?.Remove(", Ordinal) < cardFocus.IndexOf("if (_updatingRows || _returning)", Ordinal));
+        // A return builds what it shows and holds the rows beyond until its focus has settled.
+        var rebuild = Section(tree, "private bool RebuildHomeRows(", "private void RestoreTreeOffsets()");
+        Assert.Contains("_pendingVerticalOffset, RowsViewportHeight, focused, buffer: 0);", rebuild);
+        Assert.Contains("_rowsAheadHeld = true;", rebuild);
+        var focus = Section(home, "private async Task RestoreHomeFocusAsync()", "catch (Exception error)");
+        Assert.True(focus.IndexOf("await FocusRetry.WhenSettledAsync(this, CancellationToken.None);", Ordinal)
+            < focus.IndexOf("ReleaseRowsAhead();", Ordinal));
+        Assert.True(focus.IndexOf("RestoreTreeOffsets();", Ordinal) < focus.IndexOf("FocusContent();", Ordinal));
+        // Rails attached after Loaded get b57821c's scroll ownership before their offset comes back.
+        var restore = Section(tree, "private bool TryRestoreRailOffset(", "private void FinishRailSetup(");
+        Assert.True(restore.IndexOf("EnsureScroller();", Ordinal) < restore.IndexOf(".ChangeView(", Ordinal));
+
+        // The breakdown is debug-server only, and only the root frame's Back to the shell starts one.
+        foreach (var file in new[] { "BrowsePage.xaml.cs", "BrowsePage.Tree.cs", "Services/PageFrame.xaml.cs", "Services/Artwork.cs" })
+        {
+            var source = Source(file);
+            Assert.Contains("DebugHomeReturnTiming", source);
+            Assert.DoesNotContain("DebugHomeReturnTiming", DebugShellCacheTests.ReleaseView(source));
+        }
+        var frame = Source("Services/PageFrame.xaml.cs");
+        var navigating = Section(frame, "private void OnNavigating(", "private void OnNavigated(");
+        Assert.True(navigating.IndexOf("ReferenceEquals(Window.Current?.Content, this)", Ordinal)
+            < navigating.IndexOf("DebugHomeReturnTiming.Shared.Begin();", Ordinal));
+        Assert.Contains("DebugHomeReturnTiming.Shared.Complete(elapsedMs)", Source("Services/DebugServer.Navigation.cs"));
+    }
+
+    private static string Source(string path) =>
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", path)).ReplaceLineEndings("\n");
+
+    private static string Section(string text, string from, string to)
+    {
+        var start = text.IndexOf(from, Ordinal);
+        Assert.True(start >= 0, from);
+        var end = text.IndexOf(to, start + from.Length, Ordinal);
+        Assert.True(end > start, to);
+        return text[start..end];
+    }
+}

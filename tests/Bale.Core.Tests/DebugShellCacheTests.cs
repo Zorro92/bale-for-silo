@@ -240,7 +240,7 @@ public sealed class DebugShellCacheTests
     }
 
     /// <summary>The source as a build without DEBUG_SERVER sees it: debug-server branches out, their #else branches in.</summary>
-    private static string ReleaseView(string source)
+    internal static string ReleaseView(string source)
     {
         var kept = new List<string>();
         // Per open #if: whether its current branch compiles without DEBUG_SERVER (other conditions count as compiled).

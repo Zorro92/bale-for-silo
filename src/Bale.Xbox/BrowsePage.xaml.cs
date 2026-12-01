@@ -73,6 +73,9 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 
         PlaybackMenus.Register(this);
         Rows.ItemsSource = _rows;
+        // Home builds rows waiting off screen as scrolling reaches them (docs/ui-memory.md, "Virtualized Home return").
+        RowsScroller.ViewChanging += OnRowsViewChanging;
+        RowsScroller.ViewChanged += OnRowsViewChanged;
         // The tunnelling pass runs before the ListView can make its own geometric (sideways) move.
         RowsScroller.PreviewKeyDown += OnRowsKeyDown;
         RowsScroller.GettingFocus += OnRowsGettingFocus;
@@ -305,6 +308,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         var restoreFocus = preserveFocus && IsInPage(focused);
         var last = _lastCard;
         var remembered = RememberedTarget();
+        // While Home has rows waiting to be built, a new row waits too; what the viewport shows is built below.
+        var deferNew = IsHome && !AllRowsBuilt();
         _updatingRows = true;
         try
         {
@@ -314,7 +319,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
                 var existing = _rows.Skip(index).FirstOrDefault(view => view.Row.Id == row.Id);
                 if (existing is null)
                 {
-                    _rows.Insert(index, new RowView(row));
+                    _rows.Insert(index, new RowView(row, realize: !deferNew));
                 }
                 else
                 {
@@ -350,6 +355,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
                 && BrowseFocus.Resolve(_rows.Select(row => row.Row).ToList(), remembered) is { } position)
             {
                 var row = _rows[position.SectionIndex];
+                RealizeRow(position.SectionIndex, "focus");
                 var target = row.Cards[position.ItemIndex];
                 row.LastFocused = target;
                 _lastCard = (position.SectionIndex, target);
@@ -372,6 +378,11 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
             _updatingRows = false;
         }
 
+        if (deferNew)
+        {
+            RealizeVisibleRows();
+            QueueRowsAhead();
+        }
         return restoreFocus;
     }
 
@@ -431,12 +442,15 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         if (e.OriginalSource is ContentControl { Content: BrowseTileView view } item)
         {
             ApplyTileFocus(item, view, focused: true);
+            // Focus positions this rail itself: an offset still waiting for the row's first layout must not pull it away.
+            if (sender is ListView { DataContext: RowView focusedRow }) _pendingRowOffsets?.Remove(focusedRow.Row.Id);
             if (_updatingRows || _returning)
             {
                 return;
             }
 
             _focusVersion++;
+            if (_rowsAheadHeld) ReleaseRowsAhead();
             if (sender is ListView row)
             {
                 PinRow(row);
@@ -533,15 +547,32 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 
     private void FocusRow(int index)
     {
-        if (index < 0 || index >= _rows.Count || Rows.ContainerFromIndex(index) is not DependencyObject container
-            || FindChild<ListView>(container) is not { } target) return;
-        if (target.Tag is Rail rail) rail.Focus(FocusState.Keyboard);
-        else target.Focus(FocusState.Keyboard);
+        if (index < 0 || index >= _rows.Count) return;
+        // A Home row still waiting (docs/ui-memory.md, "Virtualized Home return") is built now and entered once laid out.
+        RealizeRow(index, "focus");
+        QueueRowsAhead();
+        if (TryFocusRow(index)) return;
+        var version = _focusVersion;
+        FocusRetry.Until(Rows, () => version != _focusVersion || index >= _rows.Count || TryFocusRow(index));
     }
 
-    private bool FocusSeeAll(int index) => index >= 0 && index < _rows.Count && _rows[index].Row.OffersSeeAll
-        && Rows.ContainerFromIndex(index) is DependencyObject container
-        && FindChild<Button>(container)?.Focus(FocusState.Keyboard) == true;
+    private bool TryFocusRow(int index)
+    {
+        if (Rows.ContainerFromIndex(index) is not DependencyObject container || FindChild<ListView>(container) is not { } target
+            // A rail built a moment ago has no card containers before its first layout: focus would stop on the bare list.
+            || target.ItemsPanelRoot is not { Children.Count: > 0 }) return false;
+        return target.Tag is Rail rail ? rail.Focus(FocusState.Keyboard) : target.Focus(FocusState.Keyboard);
+    }
+
+    private bool FocusSeeAll(int index)
+    {
+        if (index < 0 || index >= _rows.Count || !_rows[index].Row.OffersSeeAll) return false;
+        // The header shows while its row waits; Down from it enters the rail, so build the row with it.
+        RealizeRow(index, "focus");
+        QueueRowsAhead();
+        return Rows.ContainerFromIndex(index) is DependencyObject container
+            && FindChild<Button>(container)?.Focus(FocusState.Keyboard) == true;
+    }
 
     private static Button? SeeAllButtonOf(DependencyObject? element)
     {
@@ -638,13 +669,18 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     /// </summary>
     private void OnRailLoaded(object sender, RoutedEventArgs e)
     {
-        if (sender is not ListView { Tag: null, DataContext: RowView row } list)
+        // A Home row still waiting to be built gets its rail when RealizeRow builds it.
+        if (sender is ListView { Tag: null, DataContext: RowView { IsRealized: true } row } list)
         {
-            return;
+            AttachRail(list, row);
         }
+    }
 
+    private void AttachRail(ListView list, RowView row)
+    {
 #if DEBUG_SERVER
-        // A Browse row's rail is attached once per ListView: more on a return means the rows were rebuilt.
+        var started = DebugHomeReturnTiming.Shared.Now();
+        // A Browse row's rail is attached once per built ListView: more on a return means the rows were rebuilt.
         DebugUiMemory.State.Count(DebugUiCounter.RailAttach);
 #endif
         var rail = Rail.Attach(list);
@@ -657,6 +693,10 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
             }
         };
         list.Tag = rail;
+        FinishRailSetup(list, row);
+#if DEBUG_SERVER
+        DebugHomeReturnTiming.Shared.RecordRailAttach(started);
+#endif
     }
 
     /// <summary>The focused row moves up to sit right under the marquee.</summary>
@@ -779,7 +819,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
             return;
         }
 
-        ShowMarquee((_lastCard?.Card as CardView) ?? _shownMarquee ?? _rows[0].Cards.OfType<CardView>().First(), refresh: true);
+        ShowMarquee((_lastCard?.Card as CardView) ?? _shownMarquee ?? FirstCard(), refresh: true);
         if (restore) RestoreCardFocus();
     }
 
@@ -805,6 +845,10 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     /// <summary>TvTopMenuBar.kt hands Down to the remembered content, never a geometric neighbour.</summary>
     internal void FocusContent()
     {
+#if DEBUG_SERVER
+        // The Home return breakdown's "focus" starts here (the return's first FocusContent; a no-op unless one is timed).
+        DebugHomeReturnTiming.Shared.MarkFocusStart();
+#endif
         _returning = false;
         if (_savedListFallbackPending)
         {
@@ -822,9 +866,21 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         }
         else if (_rows.Count > 0)
         {
-            _lastCard ??= (0, _rows[0].Cards[0]);
+            if (_lastCard is null)
+            {
+                RealizeRow(0, "focus");
+                _lastCard = (0, _rows[0].Cards[0]);
+            }
             RestoreCardFocus();
         }
+    }
+
+    /// <summary>The first row's first card, building that row if it is still waiting.</summary>
+    private CardView? FirstCard()
+    {
+        if (_rows.Count == 0) return null;
+        RealizeRow(0, "focus");
+        return _rows[0].Cards.OfType<CardView>().FirstOrDefault();
     }
 
     private void RestoreCardFocus(bool preserveScroll = false)
@@ -834,6 +890,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         // Re-entry ablation "rail" (docs/ui-memory.md): restore the card without re-pinning its rail or the page.
         preserveScroll |= DebugReentryOff("rail");
 #endif
+        if (_lastCard is { } target) RealizeRow(target.Row, "focus");
         var version = _focusVersion;
         FocusRetry.Until(Rows, () =>
         {
@@ -872,6 +929,9 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
                 }
 
                 if (!focused) return false;
+#if DEBUG_SERVER
+                if (DebugHomeReturnTiming.Shared.IsActive) DebugHomeReturnTiming.Shared.MarkFocused(DebugCardContainers());
+#endif
                 if (!preserveScroll) PinRow(row);
                 if (last.Card is CardView media) ShowMarquee(media);
                 return true;

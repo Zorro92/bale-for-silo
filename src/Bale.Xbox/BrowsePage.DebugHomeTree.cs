@@ -52,7 +52,7 @@ public sealed partial class BrowsePage
         _homeState.OnHidden();
         _homeReturnPending = true;
         if (RebuildTreeRows(_homeState.Rows, home.View))
-            ShowMarquee((_lastCard?.Card as CardView) ?? _rows[0].Cards.OfType<CardView>().First(), refresh: true);
+            ShowMarquee((_lastCard?.Card as CardView) ?? FirstCard(), refresh: true);
         else
             ShowEmpty(focus: false);
         DebugUiMemory.State.Count(DebugUiCounter.HomeSeeded);

@@ -1,8 +1,10 @@
 using Bale.Core.Browse;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
+using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Media;
 
 namespace Bale.Xbox;
 
@@ -11,6 +13,20 @@ public sealed partial class BrowsePage
     private sealed record DetachedTree(IReadOnlyList<MediaRow> Rows, BrowseTreeView View, bool Playback);
     private DetachedTree? _detachedTree;
     private BrowseTreeView? _pendingTreeOffsets;
+
+    /// <summary>Rails not put back yet (row id → horizontal offset): rows Home builds after its return restore their own.</summary>
+    private Dictionary<string, double>? _pendingRowOffsets;
+    private double _pendingVerticalOffset;
+
+    /// <summary>A rebuilt Home opens with its focused row pinned under the marquee (off for the re-entry "rail" ablation).</summary>
+    private bool _returnPinsRow;
+
+    /// <summary>A rebuilt Home's return is being prepared: build only what it shows until its focus has settled.</summary>
+    private bool _rowsAheadHeld;
+    private bool _rowsAheadQueued;
+
+    /// <summary>The destination the last ViewChanging planned for: an animation repeats it every frame.</summary>
+    private double _plannedScrollOffset = double.NaN;
 
     void IPlaybackMenuTree.TearDownForPlayback()
     {
@@ -46,9 +62,13 @@ public sealed partial class BrowsePage
         if (_rows.Count == 0 && !_loading && !_homeState.IsLoading) return;
         try
         {
+            // Before the waiting offsets go: rows not built since the last return keep their focus, offset and height.
+            var view = CaptureTreeView();
             _pendingTreeOffsets = null;
+            _pendingRowOffsets = null;
+            _rowsAheadHeld = false;
             // Keep Core data only, never a RowView/CardView/BitmapImage or XAML container in this snapshot.
-            _detachedTree = new(_rows.Select(row => row.Row).ToList(), CaptureTreeView(), playback);
+            _detachedTree = new(_rows.Select(row => row.Row).ToList(), view, playback);
             _focusVersion++;
             _focusFirstRow = false;
             Rows.LayoutUpdated -= OnRowsLayoutUpdated;
@@ -85,7 +105,7 @@ public sealed partial class BrowsePage
             {
                 var marquee = (_lastCard?.Card as CardView) is { } focused && focused.Key == saved.View.MarqueeKey ? focused
                     : _rows.SelectMany(row => row.Cards).OfType<CardView>().FirstOrDefault(card => card.Key == saved.View.MarqueeKey)
-                        ?? _rows[0].Cards.OfType<CardView>().FirstOrDefault();
+                        ?? FirstCard();
                 if (saved.Playback) ShowMarquee(marquee, refresh: true);
                 else _shownMarquee = marquee; // Ordinary Home returns keep their logo/text/tint.
             }
@@ -94,7 +114,7 @@ public sealed partial class BrowsePage
 #if DEBUG_SERVER
             DebugUiMemory.State.Count(saved.Playback ? DebugUiCounter.PlaybackBrowseRebuilt : DebugUiCounter.HomeTreeRebuilt);
 #endif
-            Log.Info($"Browse: tree rebuilt ({(saved.Playback ? "playback" : "home-tree=off")}) rows={_rows.Count}");
+            Log.Info($"Browse: tree rebuilt ({(saved.Playback ? "playback" : "home-tree=off")}) rows={_rows.Count(row => row.IsRealized)}/{_rows.Count}");
         }
         catch (Exception ex)
         {
@@ -103,50 +123,295 @@ public sealed partial class BrowsePage
         }
     }
 
-    /// <summary>TvSkylineSectionFeed.kt's identity-first focus resolution, also used by quiet refreshes.</summary>
+    /// <summary>
+    /// TvSkylineSectionFeed.kt's identity-first focus resolution, also used by quiet refreshes. Home builds only the rows
+    /// its return shows; the rest wait as placeholders of their measured height (docs/ui-memory.md, "Virtualized Home return").
+    /// </summary>
     private bool RebuildTreeRows(IReadOnlyList<MediaRow> rows, BrowseTreeView view)
     {
+#if DEBUG_SERVER
+        var started = DebugHomeReturnTiming.Shared.Now();
+#endif
         _rows.Clear();
         _lastCard = null;
         _pendingMarquee = null;
-        UpdateRows(rows, preserveFocus: false);
-        if (_rows.Count == 0) return false;
+        _returnPinsRow = false;
+        if (IsHome)
+        {
+            if (!RebuildHomeRows(rows, view)) return false;
+        }
+        else
+        {
+            UpdateRows(rows, preserveFocus: false);
+            if (_rows.Count == 0) return false;
+            _pendingVerticalOffset = view.VerticalOffset;
+        }
         VisualStateManager.GoToState(this, "ContentState", false);
         _lastCard = BrowseTreeRestore.Restore(_rows, view);
         _returning = _lastCard is not null;
         _pendingTreeOffsets = view;
+        _pendingRowOffsets = new Dictionary<string, double>(view.RowOffsets, StringComparer.Ordinal);
+#if DEBUG_SERVER
+        DebugHomeReturnTiming.Shared.RecordRowsRebuilt(started, _rows.Count(row => row.IsRealized), _rows.Count,
+            _rows.Sum(row => row.Cards.Count));
+#endif
         return true;
     }
 
-    /// <summary>Before return focus, put every rail and the page back without animating.</summary>
+    /// <summary>
+    /// Every row comes back as a RowView, so the page keeps its full height and each row's identity, but only the rows
+    /// whose rails the return shows (and the focused one) get cards now. The others hold their measured height
+    /// (BrowseTreeView.RowHeights) until scrolling reaches them; the rows one beyond follow once focus has settled.
+    /// </summary>
+    private bool RebuildHomeRows(IReadOnlyList<MediaRow> rows, BrowseTreeView view)
+    {
+        var shown = rows.Where(row => row.Cards.Count > 0).ToList();
+        if (shown.Count == 0) return false;
+        var focused = BrowseFocus.Resolve(shown, view.Focus)?.SectionIndex;
+        var heights = HomeRowVirtualization.ResolveInnerRowHeights(shown, view.RowHeights);
+        _returnPinsRow = true;
+#if DEBUG_SERVER
+        // Re-entry ablation "rail" (docs/ui-memory.md): nothing re-pins, so the page stays at the offset it was left at.
+        _returnPinsRow = !DebugReentryOff("rail");
+#endif
+        _pendingVerticalOffset = HomeRowVirtualization.ReturnVerticalOffset(heights, focused, view.VerticalOffset, !_returnPinsRow);
+        var build = HomeRowVirtualization.RowsToBuild(heights, shown.Select(HomeRowVirtualization.EstimateRailTop).ToList(),
+            _pendingVerticalOffset, RowsViewportHeight, focused, buffer: 0);
+        _updatingRows = true;
+        try
+        {
+            for (var i = 0; i < shown.Count; i++) _rows.Add(new RowView(shown[i], realize: build.Contains(i), placeholderHeight: heights[i]));
+        }
+        finally
+        {
+            _updatingRows = false;
+        }
+        _rowsAheadHeld = true;
+        return true;
+    }
+
+    /// <summary>Before return focus, put the built rails and the page back without animating; rows built later restore their own.</summary>
     private void RestoreTreeOffsets()
     {
         if (_pendingTreeOffsets is not { } view) return;
         _pendingTreeOffsets = null;
+#if DEBUG_SERVER
+        var started = DebugHomeReturnTiming.Shared.Now();
+#endif
         try
         {
-            var restored = 0;
-            for (var i = 0; i < _rows.Count; i++)
-                if (view.RowOffsets.TryGetValue(_rows[i].Row.Id, out var offset) && TreeRailScroller(i) is { } scroller
-                    && scroller.ChangeView(offset, null, null, true)) restored++;
-            RowsScroller.ChangeView(null, view.VerticalOffset, null, true);
+            // PinRow's target: where layout put the focused row, even if Home's section layout changed rows above it since.
+            if (_returnPinsRow && _lastCard is { } last && RowTop(last.Row) is { } top) _pendingVerticalOffset = top;
+            RealizeVisibleRows(_pendingVerticalOffset);
+            RestoreRailOffsets(force: false);
+            RowsScroller.ChangeView(null, _pendingVerticalOffset, null, true);
+#if DEBUG_SERVER
+            var layout = DebugHomeReturnTiming.Shared.Now();
+#endif
             UpdateLayout();
-            Log.Info($"Browse: rebuilt rails offsets restored={restored}/{view.RowOffsets.Count}");
+#if DEBUG_SERVER
+            DebugHomeReturnTiming.Shared.RecordLayoutCall(layout);
+#endif
+            RestoreRailOffsets(force: true);
+            var waiting = _pendingRowOffsets?.Count ?? 0;
+            Log.Info($"Browse: rebuilt rails offsets restored={view.RowOffsets.Count - waiting}/{view.RowOffsets.Count} waiting={waiting}");
         }
         catch (Exception ex) { Log.Error("Browse rails offsets", ex); }
+#if DEBUG_SERVER
+        DebugHomeReturnTiming.Shared.RecordScroll(started);
+#endif
     }
+
+    /// <summary>Puts every built rail back; <paramref name="force"/> also where the extent measured so far looks too short.</summary>
+    private void RestoreRailOffsets(bool force)
+    {
+        for (var i = 0; i < _rows.Count; i++)
+            if (_rows[i].IsRealized && TreeRailList(i) is { } list) TryRestoreRailOffset(_rows[i], list, force);
+    }
+
+    /// <summary>
+    /// Puts <paramref name="row"/>'s rail where it stood once its ScrollViewer exists, after wiring Rail's scroll ownership
+    /// (b57821c's start-offset guard), which a rail attached after its Loaded would otherwise only get on first focus.
+    /// False while it has to wait for a layout.
+    /// </summary>
+    private bool TryRestoreRailOffset(RowView row, ListView list, bool force)
+    {
+        if (FindChild<ScrollViewer>(list) is not { } scroller) return false;
+        (list.Tag as Rail)?.EnsureScroller();
+        if (_pendingRowOffsets is null || !_pendingRowOffsets.TryGetValue(row.Row.Id, out var offset)) return true;
+        // ItemsStackPanel knows the rail's extent only after measuring its cards: an earlier ChangeView would clamp short.
+        if (!force && offset > 0 && scroller.ScrollableWidth < offset - 1) return false;
+        if (Math.Abs(scroller.HorizontalOffset - offset) >= 0.5 && !scroller.ChangeView(offset, null, null, true)) return false;
+        _pendingRowOffsets.Remove(row.Row.Id);
+        return true;
+    }
+
+    /// <summary>A rail attached before its first layout restores its offset on the layout passes that follow (at most 20).</summary>
+    private void FinishRailSetup(ListView list, RowView row)
+    {
+        if (TryRestoreRailOffset(row, list, force: false)) return;
+        var attempts = 20;
+        void OnLayout(object? sender, object e)
+        {
+            try
+            {
+                // The last passes put the offset back even if the measured extent still looks short (cards removed).
+                if (TryRestoreRailOffset(row, list, force: attempts <= 2) || --attempts <= 0) Stop();
+            }
+            catch (Exception ex)
+            {
+                Stop();
+                Log.Error("Browse rail offset", ex);
+            }
+        }
+        void OnUnloaded(object sender, RoutedEventArgs e) => Stop();
+        void Stop()
+        {
+            list.LayoutUpdated -= OnLayout;
+            list.Unloaded -= OnUnloaded;
+        }
+        list.LayoutUpdated += OnLayout;
+        list.Unloaded += OnUnloaded;
+    }
+
+    /// <summary>Builds the rows whose rails show at <paramref name="verticalOffset"/> (a scroll's destination) and the focused row.</summary>
+    private void RealizeVisibleRows(double? verticalOffset = null)
+    {
+        if (!IsHome || AllRowsBuilt()) return;
+        foreach (var index in PlanRows(verticalOffset, buffer: 0)) RealizeRow(index, "view");
+    }
+
+    /// <summary>
+    /// The rows one beyond the visible rails and the focused row, one per low-priority callback: Up/Down then find them
+    /// built instead of building on the key press. Held while a return is prepared, so it never adds to the return.
+    /// </summary>
+    private void QueueRowsAhead()
+    {
+        if (!IsHome || _rowsAheadHeld || _rowsAheadQueued || !_isLoaded || AllRowsBuilt()) return;
+        _rowsAheadQueued = true;
+        _ = Dispatcher.RunAsync(CoreDispatcherPriority.Low, BuildNextRowAhead);
+    }
+
+    private void BuildNextRowAhead()
+    {
+        _rowsAheadQueued = false;
+        try
+        {
+            if (!IsHome || _rowsAheadHeld || !_isLoaded) return;
+            foreach (var index in PlanRows(null, buffer: 1))
+            {
+                if (_rows[index].IsRealized) continue;
+                RealizeRow(index, "ahead");
+                QueueRowsAhead();
+                return;
+            }
+        }
+        catch (Exception ex) { Log.Error("Home rows ahead", ex); }
+    }
+
+    /// <summary>The return is prepared, or the viewer has moved on: build the rows beyond what is shown from now on.</summary>
+    private void ReleaseRowsAhead()
+    {
+        _rowsAheadHeld = false;
+        QueueRowsAhead();
+    }
+
+    private void OnRowsViewChanging(object? sender, ScrollViewerViewChangingEventArgs e)
+    {
+        // Ahead of the scroll: the rails its destination shows are built before it gets there (once per destination).
+        var destination = e.FinalView.VerticalOffset;
+        if (Math.Abs(destination - _plannedScrollOffset) < 1) return;
+        _plannedScrollOffset = destination;
+        try { RealizeVisibleRows(destination); }
+        catch (Exception ex) { Log.Error("Home rows on scroll", ex); }
+    }
+
+    private void OnRowsViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
+    {
+        if (e.IsIntermediate) return;
+        _plannedScrollOffset = double.NaN;
+        try
+        {
+            RealizeVisibleRows();
+            QueueRowsAhead();
+        }
+        catch (Exception ex) { Log.Error("Home rows on scroll", ex); }
+    }
+
+    /// <summary>Builds row <paramref name="index"/>'s cards and attaches its rail if its container exists (else its Loaded does).</summary>
+    private void RealizeRow(int index, string reason)
+    {
+        if (index < 0 || index >= _rows.Count || _rows[index].IsRealized) return;
+#if DEBUG_SERVER
+        var started = DebugHomeReturnTiming.Shared.Now();
+#endif
+        var row = _rows[index];
+        row.Realize();
+        if (Rows.ContainerFromIndex(index) is DependencyObject container && FindChild<ListView>(container) is { Tag: null } list)
+            AttachRail(list, row);
+#if DEBUG_SERVER
+        if (DebugHomeReturnTiming.Shared.IsActive) DebugHomeReturnTiming.Shared.RecordRowBuilt(started, row.Cards.Count);
+        else Log.Info($"Home: row {index + 1}/{_rows.Count} built ({reason}) cards={row.Cards.Count} in {DebugHomeReturnTiming.Shared.ElapsedMs(started)} ms");
+#endif
+    }
+
+    private bool AllRowsBuilt()
+    {
+        for (var i = 0; i < _rows.Count; i++)
+            if (!_rows[i].IsRealized) return false;
+        return true;
+    }
+
+    private IReadOnlyList<int> PlanRows(double? verticalOffset, int buffer)
+    {
+        var heights = new double[_rows.Count];
+        var railTops = new double[_rows.Count];
+        for (var i = 0; i < _rows.Count; i++)
+        {
+            heights[i] = MeasureRowInnerHeight(i, _rows[i]);
+            railTops[i] = HomeRowVirtualization.EstimateRailTop(_rows[i].Row);
+        }
+        // Until RestoreTreeOffsets runs, the page is still where the dropped tree left it: plan for where it is going.
+        var offset = verticalOffset ?? (_pendingTreeOffsets is not null ? _pendingVerticalOffset : RowsScroller.VerticalOffset);
+        return HomeRowVirtualization.RowsToBuild(heights, railTops, offset, RowsViewportHeight, _lastCard?.Row, buffer);
+    }
+
+    private double RowsViewportHeight => RowsScroller.ViewportHeight > 0 ? RowsScroller.ViewportHeight : HomeRowVirtualization.DefaultViewportHeight;
+
+    /// <summary>A row's top in the Rows stack once laid out (what PinRow scrolls to).</summary>
+    private double? RowTop(int index) =>
+        index >= 0 && index < _rows.Count && Rows.ContainerFromIndex(index) is UIElement container
+            ? Math.Max(0, container.TransformToVisual(Rows).TransformPoint(new Windows.Foundation.Point(0, 0)).Y)
+            : null;
 
     private BrowseTreeView CaptureTreeView()
     {
         var rowFocus = new Dictionary<string, string>(StringComparer.Ordinal);
         var offsets = new Dictionary<string, double>(StringComparer.Ordinal);
+        var heights = new Dictionary<string, double>(StringComparer.Ordinal);
         for (var i = 0; i < _rows.Count; i++)
         {
             var row = _rows[i];
-            if (row.LastFocused is { } remembered) rowFocus[row.Row.Id] = remembered.Key;
-            if (TreeRailScroller(i) is { } scroller) offsets[row.Row.Id] = scroller.HorizontalOffset;
+            var id = row.Row.Id;
+            if ((row.LastFocused?.Key ?? row.PendingFocusKey) is { } remembered) rowFocus[id] = remembered;
+            // An offset still waiting (a row not built, or not laid out yet) is where the rail stands for the viewer.
+            if (_pendingRowOffsets is not null && _pendingRowOffsets.TryGetValue(id, out var waiting)) offsets[id] = waiting;
+            else if (TreeRailScroller(i) is { } scroller) offsets[id] = scroller.HorizontalOffset;
+            if (MeasureRowInnerHeight(i, row) is > 0 and var height) heights[id] = height;
         }
-        return new(RememberedTarget(), rowFocus, offsets, RowsScroller.VerticalOffset, _shownMarquee?.Key);
+        return new(RememberedTarget(), rowFocus, offsets, RowsScroller.VerticalOffset, _shownMarquee?.Key, heights);
+    }
+
+    /// <summary>A built row's laid-out height without its bottom margin, else the height it holds while it waits.</summary>
+    private double MeasureRowInnerHeight(int index, RowView row)
+    {
+        if (row.IsRealized && Rows.ContainerFromIndex(index) is DependencyObject container
+            && VisualTreeHelper.GetChildrenCount(container) > 0
+            && VisualTreeHelper.GetChild(container, 0) is FrameworkElement { ActualHeight: > 0 } root)
+        {
+            row.NoteMeasuredHeight(root.ActualHeight);
+        }
+        return row.KnownHeight;
     }
 
     private int ReleaseTreeRows()
@@ -162,6 +427,7 @@ public sealed partial class BrowsePage
             foreach (var card in _rows[i].Cards.OfType<CardView>())
                 if (card.Image is { } image && Artwork.Track(image) is { } resource) released += resource.Release().Images;
             _rows[i].LastFocused = null;
+            _rows[i].PendingFocusKey = null;
             _rows[i].Cards.Clear();
         }
         Rows.ItemsSource = null;
@@ -171,7 +437,19 @@ public sealed partial class BrowsePage
         return released;
     }
 
-    private ScrollViewer? TreeRailScroller(int index) =>
-        Rows.ContainerFromIndex(index) is DependencyObject container && FindChild<ListView>(container) is { } list
-            ? FindChild<ScrollViewer>(list) : null;
+    private ListView? TreeRailList(int index) =>
+        Rows.ContainerFromIndex(index) is DependencyObject container ? FindChild<ListView>(container) : null;
+
+    private ScrollViewer? TreeRailScroller(int index) => TreeRailList(index) is { } list ? FindChild<ScrollViewer>(list) : null;
+
+#if DEBUG_SERVER
+    /// <summary>Card containers XAML has created across Home's rails (the Home return breakdown's "containers").</summary>
+    private int DebugCardContainers()
+    {
+        var count = 0;
+        for (var i = 0; i < _rows.Count; i++)
+            if (TreeRailList(i)?.ItemsPanelRoot is { } panel) count += panel.Children.Count;
+        return count;
+    }
+#endif
 }

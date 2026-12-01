@@ -132,7 +132,7 @@ public sealed partial class BrowsePage
         else
         {
             VisualStateManager.GoToState(this, "Content", false);
-            ShowMarquee((_lastCard?.Card as CardView) ?? _shownMarquee ?? _rows[0].Cards.OfType<CardView>().First(), refresh: true);
+            ShowMarquee((_lastCard?.Card as CardView) ?? _shownMarquee ?? FirstCard(), refresh: true);
 #if DEBUG_SERVER
             // Re-entry ablation "focus": a returning Home's refresh doesn't re-focus its remembered card either.
             if (DebugReentryOff("focus")) restore = false;
@@ -342,7 +342,7 @@ public sealed partial class BrowsePage
         else
         {
             VisualStateManager.GoToState(this, "Content", false);
-            ShowMarquee((_lastCard?.Card as CardView) ?? _rows[0].Cards.OfType<CardView>().First(), refresh: true);
+            ShowMarquee((_lastCard?.Card as CardView) ?? FirstCard(), refresh: true);
         }
     }
 
@@ -361,7 +361,7 @@ public sealed partial class BrowsePage
         else
         {
             VisualStateManager.GoToState(this, "Content", false);
-            ShowMarquee((_lastCard?.Card as CardView) ?? _rows[0].Cards.OfType<CardView>().First(), refresh: true);
+            ShowMarquee((_lastCard?.Card as CardView) ?? FirstCard(), refresh: true);
         }
     }
 
@@ -385,6 +385,8 @@ public sealed partial class BrowsePage
             _debugSkipCardFocus = false;
 #endif
             await FocusRetry.WhenSettledAsync(this, CancellationToken.None);
+            // The return is prepared: the rows one beyond it build at low priority while the shell fades in.
+            if (version == _homeReturnVersion) ReleaseRowsAhead();
             if (version != _homeReturnVersion || !_homeActive || !_isLoaded) return;
             _homeReturnPending = false;
             FocusPendingHomeEntry();
@@ -395,6 +397,7 @@ public sealed partial class BrowsePage
 #if DEBUG_SERVER
             _debugSkipCardFocus = false;
 #endif
+            if (version == _homeReturnVersion) ReleaseRowsAhead();
             Log.Error("Home return focus", error);
         }
     }
