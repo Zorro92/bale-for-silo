@@ -38,8 +38,8 @@ unchanged. Gap analysis and phases: docs/apple-playback-parity.md.
 **Deliberate deviations.** These differ from the official apps on purpose. Keep them; don't
 "fix" them back.
 
-- **Hardware Decoding (owner, 2026-11-30):** Settings › Playback › Video has a device-local On / Above 1080p picker.
-  On keeps the existing decoder policy. Above 1080p prefers FFmpeg software for supported H.264/HEVC/VP9 streams at
+- **Hardware Decoding (owner, 2026-11-30; renamed 2026-12-01):** Settings › Playback › Video has a device-local On / 4K Only picker (stored value remains `above_1080p`).
+  On keeps the existing decoder policy. 4K Only prefers FFmpeg software for supported H.264/HEVC/VP9 streams at
   1080p and below, including HDR and Dolby Vision base layers, inside the software envelopes; larger, unknown or
   unsupported streams keep the existing hardware/fallback route. AV1 and software-only codecs are unchanged. The
   official Android TV and tvOS Settings have no decoder preference (checked 2026-11-30); this avoids the shared Xbox

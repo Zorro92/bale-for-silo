@@ -42,7 +42,7 @@ internal static class FfmpegSource
             : route.VideoCodec is not null && !SoftwareDecodePolicy.SystemVideoCodecs.Contains(route.VideoCodec)))
             throw new InvalidDataException("The video codec cannot use the local fallback.");
         if (route.SoftwarePreferred)
-            Log.Info($"player: software decode codec={route.VideoCodec} {route.VideoWidth}x{route.VideoHeight} (Hardware Decoding Above 1080p{stageWords})");
+            Log.Info($"player: software decode codec={route.VideoCodec} {route.VideoWidth}x{route.VideoHeight} (Hardware Decoding 4K Only{stageWords})");
         else if (route.SoftwareFallback)
             Log.Info($"player: software fallback codec={route.VideoCodec} {route.VideoWidth}x{route.VideoHeight} (past the hardware decoder{stageWords})");
         if (route.DolbyVision7BaseLayer && route.VideoCodec != "hevc")

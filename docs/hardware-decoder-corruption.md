@@ -68,8 +68,8 @@ Checked on 2026-11-29 (research by two models; each source opened or its title c
   default route (test 5). That also rules out the file's codec setup data (the Plex "extradata" guess): the same file and
   route that were corrupt before the restart were clean after it.
 - **Testing rule:** restart the console after long rav1g (D3D12 compute) sessions before judging hardware-decoded playback.
-- **Device-local preference (2026-11-30):** Settings › Playback › Video › Hardware Decoding offers **On** (the existing
-  default) and **Above 1080p** (FFmpeg software inside the supported envelopes at 1080p and below; larger or unsupported
+- **Device-local preference (2026-11-30; renamed 2026-12-01):** Settings › Playback › Video › Hardware Decoding offers **On** (the existing
+  default) and **4K Only** (FFmpeg software inside the supported envelopes at 1080p and below; larger or unsupported
   video keeps the existing route, AV1 unchanged). HDR and Dolby Vision base layers reuse the existing stages. An
   owner-approved deviation from the official Silo clients; console checks pending. See [software-decode.md](software-decode.md).
 - **Later option (not built):** an experimental start-of-playback check that

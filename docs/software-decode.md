@@ -33,17 +33,17 @@ Answer first:
   release envelope (4K60, 4:2:2 at 60 fps); `threads=N` sets the software decoder's thread count; `decoder=software`
   forces FFmpeg software on files the hardware could take, to measure the software cost of 4K HEVC/VP9.
 
-## Hardware Decoding preference (owner, 2026-11-30)
+## Hardware Decoding preference (owner, 2026-11-30; renamed 2026-12-01)
 
 Settings › Playback › Video › **Hardware Decoding** is device-local (LocalSettings), with **On** (default, the existing
-policy) and **Above 1080p**. Neither official TV client offers this switch; it is an approved Bale deviation to avoid
+policy) and **4K Only** (formerly **Above 1080p**; stored value remains `above_1080p`). Neither official TV client offers this switch; it is an approved Bale deviation to avoid
 [the shared Xbox hardware decoder's corrupted pictures](hardware-decoder-corruption.md).
 
-Footer: “Above 1080p uses software for supported video at 1080p and below, and hardware for larger video or when software
+Footer: “4K Only uses software for supported video at 1080p and below, and hardware for larger video or when software
 cannot play it. HDR and Dolby Vision still work. Only on this Xbox.” The attempt captures the value once; seeks,
 remounts and replans keep it. Switching accounts/profiles does not change it; On removes the stored override.
 
-Above 1080p prefers the existing software route for H.264, HEVC and VP9 only with known positive dimensions within
+4K Only prefers the existing software route for H.264, HEVC and VP9 only with known positive dimensions within
 1920×1080 and a known frame rate inside the attempt's current software claims. It adds three software claims only while
 enabled: H.264 constrained baseline/baseline/main/high 8-bit, HEVC main/main 10 8/10-bit, and VP9 profile 0/2 8/10-bit,
 each capped at 1920×1080 and 60 fps, no new bitrate allowance. The existing High 10/RExt/non-4:2:0 envelopes and the

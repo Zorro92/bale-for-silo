@@ -37,7 +37,10 @@ public sealed class HardwareDecodingTests
             Assert.Equal(expected, AppSettings.HardwareDecodingMode);
             var picker = HardwareDecoding.Picker(AppSettings.HardwareDecodingMode);
             Assert.Equal("Hardware Decoding", picker.Title);
-            Assert.Equal(new[] { "On", "Above 1080p" }, picker.Options.Select(option => option.Label));
+            Assert.Equal(new[] { "On", "4K Only" }, picker.Options.Select(option => option.Label));
+            Assert.Equal(new[] { "on", "above_1080p" }, picker.Options.Select(option => option.Id));
+            Assert.Equal(expected == "above_1080p" ? "4K Only" : "On", HardwareDecoding.Label(AppSettings.HardwareDecodingMode));
+            Assert.StartsWith("4K Only uses software for supported video at 1080p and below", HardwareDecoding.Description);
             Assert.Equal(expected, picker.SelectedId);
             AppSettings.HardwareDecodingMode = HardwareDecoding.Above1080p;
             Assert.Equal(HardwareDecoding.Above1080p, values[nameof(AppSettings.HardwareDecodingMode)]);
