@@ -73,6 +73,41 @@ The player’s controls and Options panel also align to the 27 epx vertical titl
 For before/after captures, the debug `layout margin=tvos` setting restores the previous Bale side values on
 next launch. Use `layout margin=48` for the new default or `layout reset` to reset both comparisons.
 
+### Library and For You dropdowns
+
+- The menus float over the page with their own shadow. Both directions use a 120 ms ease-out fade and
+  scale between 0.96 and 1 around the tab anchor. The Xbox animations setting can suppress the motion.
+  See `TVMainTabView.swift:744-748,805-824,870-882` and `SiloTheme.swift:242-247`.
+- The headers use an uppercase mono face, 0.26 em tracking and 38% white (D9). The 14 pt and 13 pt tvOS
+  variants would be 7 and 6.5 epx. Both stay at 12 epx pending D10. The panels clamp to Xbox's 48 epx
+  side inset and omit the controller hint footers. See `TVTopMenuBar.swift:978-994,1220-1241`,
+  `TVCascadeSelector.swift:217-230,369-384` and `SiloTheme.swift:227-234,270`.
+- Level 1 shows an Xbox equivalent of the tvOS film, television, music note, book or mixed library stack
+  symbol. With multiple libraries, level 2 is visible from preview on the current library. It aligns its
+  first section to the anchored row and follows focus after 150 ms. Right enters the focused library's
+  sections immediately and Left returns to its library row. Up from the first row closes to the tab.
+  Down past the last row closes to the page's normal focus target. Bale still filters Collections by
+  availability. See `TVTopMenuBar.swift:109-118`, `TVCascadeSelector.swift:141-181,203-212,255-265,431-447,467-526`
+  and `SiloTheme.swift:272-274`.
+- For You shows Watchlist, Favorites, Recommendations with a filled bookmark, filled heart and sparkles.
+  Down enters on Watchlist. See `TVTopMenuBar.swift:1190-1201,1220-1257`.
+
+#### Xbox console checks
+
+- [ ] Launch to Home. Dwell on For You and on a library tab. Capture the menu and confirm the page stays
+  at the same brightness, the header and icons read at rest and on focus, and the menu fits the 48 epx sides.
+- [ ] Sweep across tabs before the dwell, then switch tabs with a preview open. Open, close, and reopen
+  quickly with Down and Back. Both menus should fade and scale without a flash or a stale focus target.
+- [ ] In For You, verify the three rows and select each with A. Verify Up on Watchlist and Back return to
+  For You, and Down from Recommendations closes to the visible page's content.
+- [ ] In a multi-library tab, confirm both columns appear before Right. Move Up/Down quickly in level 1
+  and verify the flyout follows on rest. Press Right before the follow finishes, select a section with A,
+  and confirm it belongs to the newly focused library. Check Left, Up at the first row and Down at the last
+  row in both columns. Try a scrolled library list with a saved scope below the first visible rows.
+- [ ] In a single-library tab, confirm only the section column appears and its vertical exits work.
+  Return from Detail to a scrolled Home rail and check that the remembered card and offsets restore.
+  Play and leave an item to check the normal return path.
+
 ## UI structure (modular layout)
 
 [ui-structure-audit.md](ui-structure-audit.md) (2026-12-01, judged against tvOS) inventories every rail, grid, header, page frame and dialog, proposes shared components and tvOS layout tokens in 7 stages, and lists owner decisions 1–12. The row-by-row check of the Gemini comparison is [tvos-ui-comparison-verified.md](tvos-ui-comparison-verified.md).

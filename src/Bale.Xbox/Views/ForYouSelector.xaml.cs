@@ -9,11 +9,11 @@ public sealed partial class ForYouSelector : UserControl
 
     internal event Action<string>? Selected;
 
-    internal Control EntryTarget => RecommendationsRow;
+    internal Control EntryTarget => WatchlistRow;
 
-    internal IReadOnlyList<Control> Rows => [RecommendationsRow, FavoritesRow, WatchlistRow];
+    internal Control[] Rows => [WatchlistRow, FavoritesRow, RecommendationsRow];
 
-    internal bool FocusEntry() => RecommendationsRow.Focus(FocusState.Programmatic);
+    internal bool FocusEntry() => EntryTarget.Focus(FocusState.Programmatic);
 
     private void OnSelected(object sender, RoutedEventArgs e)
     {

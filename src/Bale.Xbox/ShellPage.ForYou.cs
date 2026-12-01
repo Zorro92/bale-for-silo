@@ -7,7 +7,7 @@ using Windows.UI.Xaml.Input;
 
 namespace Bale.Xbox;
 
-/// <summary>TvCascadeSelector.kt's For You selector, sharing the library cascade's dwell and Back path.</summary>
+/// <summary>TVTopMenuBar.swift's For You dropdown, sharing the library cascade's dwell and Back path.</summary>
 public sealed partial class ShellPage
 {
     private void InitializeForYouCascade()
@@ -57,25 +57,24 @@ public sealed partial class ShellPage
     {
         ClosePanels();
         _panelTab = tabButton;
-        var tabLeft = tabButton.TransformToVisual(Root).TransformPoint(new Windows.Foundation.Point(0, 0)).X;
-        // TvMainShell.kt gives For You only the 230dp column, not the library flyout's 389dp cap.
-        var left = Math.Clamp(tabLeft + tabButton.ActualWidth / 2 - 115, 44, Math.Max(44, Root.ActualWidth - 44 - 230));
+        var (left, centerX) = CascadePlacement(tabButton, ForYouPanel.Width);
         ForYouPanel.Margin = new Thickness(left, 66, 0, 0);
-        ForYouPanel.Visibility = PanelScrim.Visibility = Visibility.Visible;
+        _forYouMenu.Open(centerX);
         tabButton.XYFocusDown = ForYouPanel.EntryTarget;
     }
 
-    private void FocusForYouCascadeEntry() => FocusRetry.Until(ForYouPanel,
-        () => ForYouPanel.Visibility != Visibility.Visible || ForYouPanel.FocusEntry());
+    private void FocusForYouCascadeEntry()
+    {
+        var tab = _panelTab;
+        FocusRetry.Until(ForYouPanel, () => !CascadeEntryPending(tab) || ForYouPanel.FocusEntry());
+    }
 
     private void OnForYouCascadeKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.Key is VirtualKey.GamepadMenu or VirtualKey.Application)
         {
             e.Handled = true;
-            var anchor = _panelTab;
-            FocusAfterCascadeDismiss(anchor);
-            ClosePanels();
+            DismissCascade();
             return;
         }
 
@@ -94,11 +93,13 @@ public sealed partial class ShellPage
         };
         if (step == 0) return;
         e.Handled = true;
-        var buttons = ForYouPanel.Rows.ToList();
-        var index = buttons.FindIndex(button => ReferenceEquals(button, FocusManager.GetFocusedElement()));
+        var buttons = ForYouPanel.Rows;
+        var focused = FocusManager.GetFocusedElement();
+        var index = Array.FindIndex(buttons, button => ReferenceEquals(button, focused));
         if (index < 0) return;
         var target = index + step;
-        if (target < 0) _panelTab?.Focus(FocusState.Programmatic);
-        else if (target < buttons.Count) buttons[target].Focus(FocusState.Programmatic);
+        if (target < 0) DismissCascade();
+        else if (target >= buttons.Length) DismissCascade(toContent: true);
+        else buttons[target].Focus(FocusState.Programmatic);
     }
 }

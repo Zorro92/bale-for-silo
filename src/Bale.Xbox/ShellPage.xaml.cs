@@ -2,6 +2,7 @@ using Bale.Core.Api.Models;
 using Bale.Core.Browse;
 using Bale.Core.Detail;
 using Bale.Core.Profiles;
+using Bale.Xbox.Controls;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
 using Windows.UI.Xaml;
@@ -33,10 +34,14 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
     private bool _settingsReturnHome;
     private Control? _dwellTab;
     private Control? _panelTab;
+    private readonly TopMenuPanelMotion _libraryMenu;
+    private readonly TopMenuPanelMotion _forYouMenu;
 
     public ShellPage()
     {
         InitializeComponent();
+        _libraryMenu = new TopMenuPanelMotion(LibraryMenu, LibraryPanel, LibrarySectionPanel);
+        _forYouMenu = new TopMenuPanelMotion(ForYouPanel, ForYouPanel);
         _dwell.Tick += (_, _) =>
         {
             _dwell.Stop();
@@ -63,7 +68,8 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
     {
         try
         {
-            if (!_restoringProfileFocus && !IsInTopBar(args.OldFocusedElement) && IsInTopBar(args.NewFocusedElement)
+            if (!_restoringProfileFocus && !ReferenceEquals(args.NewFocusedElement, _cascadeDismissTarget)
+                && !IsInTopBar(args.OldFocusedElement) && IsInTopBar(args.NewFocusedElement)
                 && (ContentFrame.Content is RequestsPage ? AvatarButton : _searchSelected ? (Control?)SearchButton : ButtonFor(_selected)) is { } target
                 && !ReferenceEquals(target, args.NewFocusedElement))
             {
@@ -94,30 +100,10 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
             {
                 _dwell.Stop();
                 OpenLibraryPanel(tab);
-                if (ForYouPanel.Visibility == Visibility.Visible) FocusForYouCascadeEntry();
+                if (_forYouMenu.IsOpen) FocusForYouCascadeEntry();
                 else FocusLibraryCascadeEntry();
             }
-            else if (ContentFrame.Content is BrowsePage browse)
-            {
-                browse.FocusContent();
-            }
-            else if (ContentFrame.Content is CatalogGridPage grid)
-            {
-                grid.FocusLibraryContent();
-            }
-            else if (ContentFrame.Content is RequestsPage requests)
-            {
-                requests.FocusContent();
-            }
-            else if (ContentFrame.Content is CalendarPage calendar)
-            {
-                calendar.FocusContent();
-            }
-            else if (ContentFrame.Content is LibraryCollectionsPage collections)
-            {
-                collections.FocusContent();
-            }
-            else
+            else if (!FocusShellContent())
             {
                 return;
             }
@@ -130,6 +116,20 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
         {
             e.Handled = true;
         }
+    }
+
+    private bool FocusShellContent()
+    {
+        switch (ContentFrame.Content)
+        {
+            case BrowsePage browse: browse.FocusContent(); break;
+            case CatalogGridPage grid: grid.FocusLibraryContent(); break;
+            case RequestsPage requests: requests.FocusContent(); break;
+            case CalendarPage calendar: calendar.FocusContent(); break;
+            case LibraryCollectionsPage collections: collections.FocusContent(); break;
+            default: return false;
+        }
+        return true;
     }
 
     /// <summary>TvMainShell.kt cancels every focus exit from the open profile dropdown, without a scrim.</summary>
@@ -372,11 +372,9 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
             return true;
         }
         // TvShellFocusState.kt: an open panel closes onto its anchor tab before content sees Back.
-        if (LibraryPanel.Visibility == Visibility.Visible || ForYouPanel.Visibility == Visibility.Visible)
+        if (_libraryMenu.IsOpen || _forYouMenu.IsOpen)
         {
-            var anchor = _panelTab;
-            FocusAfterCascadeDismiss(anchor);
-            ClosePanels();
+            DismissCascade();
             return true;
         }
 
@@ -427,7 +425,7 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
         {
             // TvTopMenuBar.kt samples openPanel on focus; retain the old preview until this delay ends.
             var delay = TopMenuPreviewTiming.Delay(
-                hasOpenPanel: LibraryPanel.Visibility == Visibility.Visible || ForYouPanel.Visibility == Visibility.Visible);
+                hasOpenPanel: _libraryMenu.IsOpen || _forYouMenu.IsOpen);
             _dwellTab = button;
             if (delay <= TimeSpan.Zero)
             {
@@ -503,12 +501,9 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
 
     private void OpenLibraryPanel(Control tabButton)
     {
+        if (ReferenceEquals(_panelTab, tabButton)) return;
         if (tabButton.DataContext is TabView { Page: "foryou" }) OpenForYouCascade(tabButton);
-        else
-        {
-            ForYouPanel.Visibility = Visibility.Collapsed;
-            OpenLibraryCascade(tabButton);
-        }
+        else OpenLibraryCascade(tabButton);
     }
 
     private void OnLibraryRowClick(object sender, RoutedEventArgs e)
@@ -535,10 +530,9 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
         _avatarDwell.Stop();
         _profileMenuEntered = false;
         AvatarButton.XYFocusDown = null;
-        LibraryPanel.Visibility = Visibility.Collapsed;
-        ForYouPanel.Visibility = Visibility.Collapsed;
+        _libraryMenu.Close();
+        _forYouMenu.Close();
         ProfilePanel.Visibility = Visibility.Collapsed;
-        PanelScrim.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>Panels close when focus leaves the bar; the bar dims to 70% while focus is in content (guide §5.1).</summary>

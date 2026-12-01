@@ -30,7 +30,6 @@
   <SolidColorBrush x:Key="SkylineChromeSelectedBorder" Color="#1AFFFFFF" />
   <SolidColorBrush x:Key="SkylineChromeResting" Color="#14FFFFFF" />
   <SolidColorBrush x:Key="SkylineTabResting" Color="#9EEDEDED" />
-  <SolidColorBrush x:Key="SkylineScrimDropdown" Color="#8C000000" />
   <SolidColorBrush x:Key="SkylineCardPlaceholder" Color="#FF15171C" />
   <SolidColorBrush x:Key="SkylineProgressTrack" Color="#33FFFFFF" />
   <!-- WatchProgressBar.kt (f65fe6917): a 4 dp capsule inset 10 dp from the sides and 8 dp from the bottom, a dark
@@ -4015,17 +4014,21 @@
   <Style x:Key="SkylineLibraryFlyoutRowStyle" TargetType="Button" BasedOn="{StaticResource SkylineLibrarySectionRowStyle}">
     <Setter Property="Padding" Value="8,6.5" /><Setter Property="CornerRadius" Value="6" />
   </Style>
+  <Style x:Key="SkylineLibraryTypeIconStyle" TargetType="FontIcon">
+    <Setter Property="FontSize" Value="11" /><Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- TVSkylinePanelHeader (TVTopMenuBar.swift:978-994): 0.26em, 38% white.
+       The 7 / 6.5 epx tvOS sizes stay at the 12 epx floor pending D10. -->
   <Style x:Key="SkylineLibraryCascadeHeaderStyle" TargetType="TextBlock">
-    <Setter Property="FontSize" Value="12.04" /><Setter Property="FontWeight" Value="Medium" />
-    <Setter Property="CharacterSpacing" Value="107" /><Setter Property="Foreground" Value="#61EDEDED" />
+    <Setter Property="FontSize" Value="12" /><Setter Property="FontFamily" Value="{StaticResource SkylineMono}" />
+    <Setter Property="CharacterSpacing" Value="260" /><Setter Property="Foreground" Value="#61FFFFFF" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" /><Setter Property="Margin" Value="8,4,8,5" />
   </Style>
-  <Style x:Key="SkylineLibraryCascadeFooterStyle" TargetType="TextBlock">
-    <Setter Property="FontSize" Value="12.04" /><Setter Property="LineHeight" Value="15.48" /><Setter Property="FontWeight" Value="Medium" />
-    <Setter Property="CharacterSpacing" Value="32" /><Setter Property="Foreground" Value="#85EDEDED" /><Setter Property="Margin" Value="8,6,8,3" />
-    <Setter Property="TextWrapping" Value="Wrap" /><Setter Property="MaxLines" Value="3" /><Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  <!-- TVTopMenuBar.swift:1251-1257: 20 pt symbol in a 30 pt column, with a 14 pt gap. -->
+  <Style x:Key="SkylineForYouIconStyle" TargetType="Viewbox">
+    <Setter Property="Width" Value="10" /><Setter Property="Height" Value="10" />
+    <Setter Property="Margin" Value="2.5,0" /><Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <!-- TvCascadeSelector.kt / TvForYouSelector: 230dp column, 15dp Material icons, standard cascade rows. -->
   <Style x:Key="SkylineForYouPanelStyle" TargetType="controls:SkylinePanel" BasedOn="{StaticResource SkylinePanelChromeStyle}">
     <Setter Property="Width" Value="230" /><Setter Property="Padding" Value="7" />
   </Style>

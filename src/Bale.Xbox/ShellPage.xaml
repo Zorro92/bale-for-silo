@@ -44,9 +44,6 @@
   <Grid x:Name="Root">
     <services:PageFrame x:Name="ContentFrame" />
 
-    <!-- Library previews retain their scrim; TvMainShell.kt's profile dropdown has none. -->
-    <Rectangle x:Name="PanelScrim" Fill="{StaticResource SkylineScrimDropdown}" Visibility="Collapsed" IsHitTestVisible="False" />
-
     <Grid x:Name="TopBar" Margin="{StaticResource SkylineTopBarInset}" Height="{StaticResource SkylineBarHeight}" VerticalAlignment="Top">
       <Grid.OpacityTransition>
         <ScalarTransition Duration="0:0:0.2" />
@@ -90,46 +87,45 @@
       <TextBlock Text="Offline mode - select to retry" Style="{StaticResource SkylineOfflinePillTextStyle}" />
     </Button>
 
-    <!-- Cascading library selector, level 1 (guide §5.3): anchored under the focused tab. -->
-    <controls:SkylinePanel x:Name="LibraryPanel" Width="230" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,66,0,0" Padding="7"
-                           Visibility="Collapsed">
-      <StackPanel Spacing="2">
-        <TextBlock x:Name="LibraryPanelHeader" Style="{StaticResource SkylineLibraryCascadeHeaderStyle}" />
-        <ScrollViewer x:Name="LibraryListScroller" MaxHeight="180" VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled" IsTabStop="False">
-        <ItemsControl x:Name="LibraryRows" IsTabStop="False">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="views:LibraryChoiceView">
-              <Button Style="{StaticResource SkylineLibrarySectionRowStyle}" Click="OnLibraryRowClick" GotFocus="OnLibraryChoiceFocus" Margin="0,1">
-                <Grid ColumnSpacing="10">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
-                  <FontIcon Grid.Column="1" Glyph="{x:Bind Trailing}" FontSize="10" />
-                </Grid>
-              </Button>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        </ScrollViewer>
-        <ItemsControl x:Name="SingleLibrarySections" IsTabStop="False" ItemTemplate="{StaticResource LibrarySectionTemplate}" Visibility="Collapsed" />
-        <Rectangle Height="0.5" Fill="#1FFFFFFF" Margin="6,3,6,0" />
-        <TextBlock x:Name="LibraryFooterHint" Style="{StaticResource SkylineLibraryCascadeFooterStyle}" />
-      </StackPanel>
-    </controls:SkylinePanel>
+    <!-- Both columns share the scale and fade under the tab (TVMainTabView.swift:805-822). -->
+    <Grid x:Name="LibraryMenu" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed">
+      <controls:SkylinePanel x:Name="LibraryPanel" Width="230" HorizontalAlignment="Left" VerticalAlignment="Top" Padding="7">
+        <StackPanel Spacing="2">
+          <TextBlock x:Name="LibraryPanelHeader" Style="{StaticResource SkylineLibraryCascadeHeaderStyle}" />
+          <ScrollViewer x:Name="LibraryListScroller" MaxHeight="180" VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled" IsTabStop="False">
+            <ItemsControl x:Name="LibraryRows" IsTabStop="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="views:LibraryChoiceView">
+                  <Button Style="{StaticResource SkylineLibrarySectionRowStyle}" Click="OnLibraryRowClick" GotFocus="OnLibraryChoiceFocus" Margin="0,1">
+                    <Grid ColumnSpacing="7">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="15" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <FontIcon Glyph="{x:Bind Icon}" Style="{StaticResource SkylineLibraryTypeIconStyle}" />
+                      <TextBlock Grid.Column="1" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                      <FontIcon Grid.Column="2" Glyph="{x:Bind Trailing}" FontSize="10" />
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <ItemsControl x:Name="SingleLibrarySections" IsTabStop="False" ItemTemplate="{StaticResource LibrarySectionTemplate}" Visibility="Collapsed" />
+        </StackPanel>
+      </controls:SkylinePanel>
 
-    <!-- TvCascadeSelector.kt: a separate 150dp flyout, 9dp right of its anchored library row. -->
-    <controls:SkylinePanel x:Name="LibrarySectionPanel" Width="150" Padding="5" CornerRadius="9"
-                           HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed">
-      <StackPanel Spacing="2">
-        <TextBlock x:Name="LibrarySectionHeader" Style="{StaticResource SkylineLibraryCascadeHeaderStyle}" Margin="7,3,7,4" />
-        <ItemsControl x:Name="LibrarySectionRows" IsTabStop="False" ItemTemplate="{StaticResource LibraryFlyoutTemplate}" />
-      </StackPanel>
-    </controls:SkylinePanel>
+      <controls:SkylinePanel x:Name="LibrarySectionPanel" Width="150" Padding="5" CornerRadius="9"
+                             HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed">
+        <StackPanel Spacing="2">
+          <TextBlock x:Name="LibrarySectionHeader" Style="{StaticResource SkylineLibraryCascadeHeaderStyle}" Margin="7,3,7,4" />
+          <ItemsControl x:Name="LibrarySectionRows" IsTabStop="False" ItemTemplate="{StaticResource LibraryFlyoutTemplate}" />
+        </StackPanel>
+      </controls:SkylinePanel>
+    </Grid>
 
-    <!-- TvCascadeSelector.kt / TvForYouSelector: Recommendations, Favorites, Watchlist. -->
-    <views:ForYouSelector x:Name="ForYouPanel" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,66,0,0" Visibility="Collapsed" />
+    <views:ForYouSelector x:Name="ForYouPanel" Width="230" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed" />
 
     <!-- TvMainShell.kt: no page scrim, and directional focus stays inside this dropdown. -->
     <controls:SkylinePanel x:Name="ProfilePanel" Style="{StaticResource SkylineProfilePanelStyle}" Visibility="Collapsed">
