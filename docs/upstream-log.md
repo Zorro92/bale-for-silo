@@ -16,9 +16,9 @@ part Bale hasn't built yet; check when building it), **deviation** (Bale differs
 
 | Repo | Commit | Reviewed |
 |---|---|---|
-| silo-android | `cb588a39f6e9` | 2026-11-30 |
+| silo-android | `be26d2e2e5f0` | 2026-12-01 |
 | silo-apple | `b4da090b80b9` | 2026-11-29 |
-| silo-server | `bc17dc056d58` | 2026-11-30 |
+| silo-server | `a292b73f7e1c` | 2026-12-01 |
 | silo-roku | `1b1e31f8e848` | 2026-11-27 |
 
 The first review (2026-11-10) started from the commit each local clone was made at.
@@ -257,8 +257,9 @@ Deferred for now: playback comes first (2026-11-10). Grouped by area, newest rev
   (no fill, no focus, root A and Back leave it alone, hidden in a scrub). An automatic skip or Skip Credits
   opening Up Next resolves the range (Apple `69925d9f`, Roku `9b1bccc`). Bale's `IntroSkipPrompt` is 5 s with
   no returned pill, and `PlaybackSkipMarkers` / `PlayerPage.SkipMarkers.cs` keep the recap/credits pill
-  untimed and unfocused. Android TV's port and the server's amended intro-skip spec are on branches only:
-  build from Apple's state machine and test table, then check against the server spec when it merges.
+  untimed and unfocused. Android TV's port merged 2026-11-30 (`bf1c795d7`, `IntroAutoSkipController`; Up from
+  the scrubber reaches the returned pill, a timed-out pill drops when playback moves to another range): build from it
+  and Apple's test table; the server's amended intro-skip spec is still on a branch.
 - **Buffering prompt 10 s (2026-11-27):** `PROMPT_SECONDS` goes from 15 to 10 for the "Playback keeps
   buffering" prompt and the "Restore quality" undo pill (Apple `058a8eb7`). Change
   `BufferingQualityController.PromptSeconds`, Rust `buffering.rs` `PROMPT_SECONDS` and the vendored vectors
@@ -269,8 +270,81 @@ Deferred for now: playback comes first (2026-11-10). Grouped by area, newest rev
   (Apple `8b41df2e`); the centred tvOS error card and smaller buffering card (Apple `3839762f`, `058a8eb7`;
   hold until Android TV follows); demo sign-in (server `dfe6da931`, `5196d0af4`; Roku "Try the demo",
   neither TV app Bale copies has it; add both paths to `scripts/generate-api.sh` when building it).
+- **Session renewal on 404 (2026-12-01):** a progress post, replan or media request for a session the server lost or
+  ended other than by an administrator or the paused timeout (idle expiry, a server restart, eviction) now answers
+  404 `playback_session_not_found` / `not_found` (server `60ee5122`; an empty-code proxy 404 doesn't count, and a
+  media 404/410 from a proxy or `st`-only request is confirmed with a progress post or replan first). Android TV checks
+  this before counting failed ticks and renews the session from the current position, staying paused when the viewer
+  was paused (Android `64b73d366`, `PlaybackSessionLifecycle.kt`, `tvPausedWhenReady`). Bale's
+  `PlaybackProgressReporter.RunAsync` only stores the 404, the Rust reader retries a media 404 against its outage
+  budget (`range_stream.rs` `retryable_status`), and the failure replan's 404 ends in "Playback failed".
 
 ## Reviews
+### 2026-12-01
+
+One act item, from both sides: a session the server lost or ended other than by an administrator now answers 404
+everywhere (progress, replan, and since today every media request), and Android TV renews it from the current
+position, keeping a pause; Bale shows "Playback failed" or keeps ticking. Android TV also merged its port of the
+timed Skip Recap / Skip Credits pills (existing open item). No contract changes.
+
+#### silo-android (`cb588a39f6e9..be26d2e2e5f0`, 9 commits, 7 none)
+
+- `64b73d366` act: sequenced progress now checks for a missing session before counting failed ticks: a 404
+  `playback_session_not_found` (or a v2 `not_found` with a code; an empty-code proxy 404 is ignored) after a server
+  restart or eviction renews the session from the current position, and a renewal keeps the player paused when the
+  viewer was paused (#1106). The same change journals the exit position straight into the sequenced stop during an
+  outage and makes replan retries interruptible. Bale's `PlaybackProgressReporter.RunAsync` stores a 404 as
+  `LastProgressError` and keeps ticking, so a server restart mid-film leaves progress unsaved until the next start;
+  its stop already journals the final position before sending.
+- `bf1c795d7` act (existing item): Android TV's port of the timed Skip Recap / Skip Credits pills has merged (10 s
+  for every skip pill, the returned untimed pill reachable by Up from the scrubber, a timed-out pill dropped when
+  playback moves to another range). Updates the 2026-11-27 open item: build from Android's `IntroAutoSkipController`
+  now, not only Apple's table.
+
+None for Bale: 7 commits. Checked and none: `be26d2e2e` (episode poster cards lead with the series name and
+caption "S01E02 • Title" on one line; Bale's `BrowseFeed.ToCard` already does), `27ac60e8d` (subtitle sync
+without a video reload, in-place subtitle adoption when a legacy `original_http` token rotates; Bale has no
+subtitle sync control and draws subtitles apart from the video), `1c287a679` (Media3 4K/DV buffer sizing), `010e67f78` (Media3 DV7 transformer and per-mount
+decoder state), `536a14f36` (Media3 retry of mid-body TLS/HTTP2 drops, which Bale's Rust readers already retry within
+their outage budget), `5cf6a9ba7` (Android audio-route debounce for `output_route_changed`, which Bale never sends) and
+`b14d66be1` (the Android libass bridge).
+
+#### silo-apple
+
+No new commits.
+
+#### silo-server (`bc17dc056d58..a292b73f7e1c`, 56 commits, 51 none)
+
+- `60ee5122` act: media requests (stream, HLS manifest and segments, subtitle sidecars, fonts) for an ended session
+  now answer as progress and replan do: 410 `playback_session_ended` only after an administrator's or the paused
+  timeout's end, 404 for any other end (idle expiry, the client's own stop, an abort), a retryable 503 when the server
+  can't read how it ended. A proxy node and an `st`-only request still answer 410 for every end, so clients confirm a
+  media 404 or 410 with a replan or progress post before leaving; a 404 means "start a new attempt at the saved
+  position". Bale's Rust reader retries a media 404 as transient (`range_stream.rs` `retryable_status`), the single
+  failure replan then gets a 404 and shows "Playback failed", and the heartbeat ignores a progress 404. The 410 leave
+  path is in place (`PlaybackServerEnd.cs`). Same item as Android `64b73d366`.
+- `9a969017` later: a `track_change` that only switches a client-drawn subtitle over `original_http` keeps the
+  playing `stream.url` and `expires_at`, a proxy URL with its token in the path included. Bale already swaps only the
+  overlay when the URL path is unchanged (`PlaybackReplan.KeepsTransport`), so proxy-node direct play now takes that
+  path too; console check on a proxy node when one is available.
+- `4a58598c` later: a movie leaves the watchlist when a heartbeat or `POST /sync/progress` marks it watched, not only
+  on stop. Server-side; a Home watchlist row may be stale until Bale's next refresh.
+- `8fcf75f8` later: `GET /catalog/filters` lists resolutions highest first (4320p … 480p) instead of text order. Bale
+  shows the server's order (`LibraryFacet.Resolution`); console check of the filter.
+- `a4c93f3d` later: favorites and watchlist cards title an untitled episode "Episode N" instead of an empty string.
+  Server-side; Bale's Detail has the same fallback.
+
+None for Bale: 51 commits: web admin UI, accessibility and translations, Jellyfin compatibility, webhook sync,
+backup, task manager, logging and telemetry, chapter thumbnails, intro markers, node pool health, plugins, the
+downloads preparation queue, metadata matching, auth refusal logging, the events-socket recheck timing (`2ec1c4d9`;
+Bale has no events socket) and a movie subtitle search 500 (`bb7dff8a`; Bale has no subtitle search).
+capabilities_v3, transcode/remux decisions, HLS, audio, auth, profiles and session contracts are unchanged. No commit
+touches `contracts/`, so the pinned OpenAPI needs no bump.
+
+#### silo-roku
+
+No new commits.
+
 ### 2026-11-30
 
 No act items. Android TV's Detail hero row now remembers the last focused action, as Apple TV and Bale already
