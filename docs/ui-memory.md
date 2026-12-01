@@ -405,3 +405,22 @@ Reading the result:
 - `marquee`, `backdrop`, `tint` or `shadows` matter: that Composition work on return.
 
 No console result yet; record runs here.
+
+### Bisect results (0.2.844, 2026-11-30)
+
+Fresh launch each run, Bale Test profile, one Detail round trip from Home's second row, no playback:
+
+| Switches | Home | Back +2 s | Back +20 s | After `mem gc` |
+|---|---:|---:|---:|---:|
+| none (fix on) | 294 MiB | 484 | 468 | 464 |
+| every app-level switch off (read, watch, notify, marquee, backdrop, tint, shadows, focus, rail, residency) | 290 | 462 | 461 | 460 |
+| `fade=off overlap=off` | 291 | 457 | 458 | 455 |
+
+- `card-art-resigned=0`: this server's artwork is revisioned, so the stable-identity fix (on by default) changes
+  nothing here; keep it for servers whose art is re-signed on every read.
+- No app-level switch and neither transition switch moves the cost. What is left is XAML putting the cached
+  shell back into the tree (or the platform's own caches on that first return), which no switch covers. It is
+  paid once per process; later round trips add about 10 MiB each.
+- Next experiments, not built: a non-cached shell (rebuild on return) to see whether the cached tree is the
+  owner; and measuring memory during playback after a return against playback from a fresh launch, to see
+  whether playback's UI release gives it back.
