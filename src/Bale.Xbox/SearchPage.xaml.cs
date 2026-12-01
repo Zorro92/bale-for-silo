@@ -19,18 +19,16 @@ public sealed partial class SearchPage : Page, IRestoresFocus
     // TvSearchViewModel.kt searches any non-blank query after a 300ms pause.
     private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(300);
 
+    // Search lays out under the shell's top bar at the console's 960 epx width (SearchLayoutTests).
     private const double LayoutWidth = 960;
-    private const int Columns = 6;
-    private const double ItemRightMargin = 14;
-    private const double PosterAspect = 1.5;
     // Keep TvArtworkDimens.GridPosterWidth (138 dp at Android’s insets) as the artwork request width.
     private static readonly ArtworkWidths SearchArtwork = ArtworkWidths.Tv1080 with { Poster = 276 };
 
     private readonly DispatcherTimer _typing = new() { Interval = TypingPause };
     private readonly SearchResults _state = new();
     private readonly ObservableCollection<CardView> _cards = [];
+    private readonly MediaGrid _results;
     private readonly CardMenuHost _cardMenu;
-    private readonly double _posterWidth;
     private readonly Rail _filterRail;
     private readonly Rail _peopleRail;
     private IReadOnlyList<SearchMediaFilter> _filters = [SearchMediaFilter.All, SearchMediaFilter.Movies, SearchMediaFilter.Series];
@@ -43,7 +41,6 @@ public sealed partial class SearchPage : Page, IRestoresFocus
     private bool _loadingFilters;
     private bool _resultBringIntoViewHooked;
     private bool _pagingCheckQueued;
-    private ScrollViewer? _resultScroller;
     private CardView? _lastResult;
     private SearchPersonView? _returnPerson;
     private CancellationTokenSource? _search;
@@ -53,18 +50,28 @@ public sealed partial class SearchPage : Page, IRestoresFocus
     public SearchPage()
     {
         InitializeComponent();
-        _posterWidth = CatalogGridLayout.Measure(LayoutWidth - Results.Padding.Left - Results.Padding.Right,
-            Columns, ItemRightMargin).CardWidth;
+        // D5, SearchView.swift:281-291: tvOS's 110 epx posters, as many columns as fit (MediaGridSpec.Search).
+        _results = MediaGrid.Attach(Results, _cards, MediaGridSpec.Search);
+        _results.Measure(LayoutWidth);
         _cardMenu = new CardMenuHost(this, Results, OpenResult);
         _cardMenu.Changed += item => { if (item is CardView view) _state.UpdateCard(view.Card); };
+        _results.Paused = () => _cardMenu.IsOpen;
+        _results.CardFocused += (_, card) =>
+        {
+            HookResults();
+            _lastResult = card;
+            QueuePagingCheck();
+        };
+        _results.ViewChanged += QueuePagingCheck;
         _filterRail = Rail.Attach(Filters);
         _filterRail.Pin = false;
         _filterRail.EntryItem = () => _filterViews.FirstOrDefault(view => view.Selected);
         _filterRail.Entered += ScrollHeaderIntoView;
         _peopleRail = Rail.Attach(People);
         _peopleRail.Entered += ScrollHeaderIntoView;
+        // TvCatalogGrid.kt / SearchView.swift: Up from the first row reaches people, else the filters; nothing sideways.
+        _results.UpFromTop = _ => _peopleViews.Count > 0 ? _peopleRail.Focus() : FocusSelectedFilter();
         SetFilterViews();
-        Results.ItemsSource = _cards;
         _ready = true;
 
         // Focus alone never opens the keyboard (TvSearchScreen.kt's read-only-until-Select field).
@@ -84,7 +91,6 @@ public sealed partial class SearchPage : Page, IRestoresFocus
             _typing.Stop();
             await SearchAsync(QueryBox.Text.Trim());
         };
-        Results.PreviewKeyDown += OnResultsPreviewKeyDown;
         Filters.PreviewKeyDown += OnFiltersPreviewKeyDown;
         People.PreviewKeyDown += OnPeoplePreviewKeyDown;
         QueryBox.PreviewKeyDown += OnQueryPreviewKeyDown;
@@ -172,19 +178,13 @@ public sealed partial class SearchPage : Page, IRestoresFocus
             panel.BringIntoViewRequested += OnResultBringIntoViewRequested;
             _resultBringIntoViewHooked = true;
         }
-
-        if (_resultScroller is null && Rail.FindChild<ScrollViewer>(Results) is { } scroller)
-        {
-            _resultScroller = scroller;
-            scroller.ViewChanged += (_, _) => QueuePagingCheck();
-        }
     }
 
     private void ScrollHeaderIntoView()
     {
         HookResults();
         // TvSearchScreen.kt brings header item zero back on entry to people/chips, not on Left/Right.
-        _resultScroller?.ChangeView(null, 0, null);
+        _results.Scroller?.ChangeView(null, 0, null);
     }
 
     private void OnResultBringIntoViewRequested(UIElement sender, BringIntoViewRequestedEventArgs args)
@@ -314,10 +314,10 @@ public sealed partial class SearchPage : Page, IRestoresFocus
                 // Choose only the first grid row, never a sideways fallback in the people rail.
                 var focused = FocusManager.GetFocusedElement() as FrameworkElement;
                 var x = focused?.TransformToVisual(Results).TransformPoint(new Point(focused.ActualWidth / 2, 0)).X ?? 0;
-                var firstRow = ResultContainers().Where(container => Results.IndexFromContainer(container) < GridColumns());
+                var firstRow = _results.Containers().Where(container => _cards.IndexOf((CardView)container.Content) < _results.Columns);
                 var target = firstRow.OrderBy(container => Math.Abs(container.TransformToVisual(Results)
                     .TransformPoint(new Point(container.ActualWidth / 2, 0)).X - x)).FirstOrDefault();
-                FocusResultAt(target is null ? 0 : Results.IndexFromContainer(target));
+                FocusResultAt(target is null ? 0 : _cards.IndexOf((CardView)target.Content));
             }
             else if (RetryButton.Visibility == Visibility.Visible)
             {
@@ -331,103 +331,12 @@ public sealed partial class SearchPage : Page, IRestoresFocus
     private static bool IsLeft(VirtualKey key) => key is VirtualKey.Left or VirtualKey.GamepadDPadLeft or VirtualKey.GamepadLeftThumbstickLeft;
     private static bool IsRight(VirtualKey key) => key is VirtualKey.Right or VirtualKey.GamepadDPadRight or VirtualKey.GamepadLeftThumbstickRight;
 
-    private IEnumerable<ContentControl> ResultContainers() =>
-        Results.ItemsPanelRoot?.Children.OfType<ContentControl>().Where(container => container.Content is CardView) ?? [];
-
-    private int GridColumns()
-    {
-        var containers = ResultContainers().ToList();
-        var top = containers.FirstOrDefault()?.ActualOffset.Y;
-        return Math.Max(1, containers.Count(container => container.ActualOffset.Y == top));
-    }
-
-    /// <summary>
-    /// TvCatalogGrid.kt never wraps at row ends. Explicit column steps also keep Down above an
-    /// incomplete last row from taking a neighbouring poster: a vertical key cannot move sideways.
-    /// </summary>
-    private void OnResultsPreviewKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        var step = e.Key switch
-        {
-            VirtualKey.Left or VirtualKey.GamepadDPadLeft or VirtualKey.GamepadLeftThumbstickLeft => -1,
-            VirtualKey.Right or VirtualKey.GamepadDPadRight or VirtualKey.GamepadLeftThumbstickRight => 1,
-            _ => 0,
-        };
-        var up = IsUp(e.Key);
-        var down = IsDown(e.Key);
-        if ((step == 0 && !up && !down) || e.OriginalSource is not ContentControl { Content: CardView } item)
-        {
-            return;
-        }
-
-        var index = Results.IndexFromContainer(item);
-        var columns = GridColumns();
-        if (down)
-        {
-            e.Handled = true;
-            if (index >= 0 && index + columns < _cards.Count)
-            {
-                FocusResultAt(index + columns);
-            }
-            return;
-        }
-
-        if (up)
-        {
-            e.Handled = true;
-            if (index >= columns)
-            {
-                FocusResultAt(index - columns);
-            }
-            else if (_peopleViews.Count > 0)
-            {
-                _peopleRail.Focus();
-            }
-            else
-            {
-                FocusSelectedFilter();
-            }
-            return;
-        }
-
-        if (index < 0 || (step < 0 && index % columns == 0) || (step > 0 && (index % columns == columns - 1 || index == _cards.Count - 1)))
-        {
-            e.Handled = true;
-        }
-    }
-
     private void FocusResultAt(int index)
     {
-        if (index < 0 || index >= _cards.Count)
-        {
-            return;
-        }
-
-        var card = _cards[index];
-        bool TryFocus()
-        {
-            if (ResultContainers().FirstOrDefault(container => ReferenceEquals(container.Content, card)) is not { } container
-                || !container.Focus(FocusState.Programmatic))
-            {
-                return false;
-            }
-
-            // Programmatic focus never scrolls; without this Up/Down left the focused poster off screen.
-            // OnResultBringIntoViewRequested adds the same margins a directional move gets.
-            container.StartBringIntoView();
-            return true;
-        }
-        if (TryFocus())
-        {
-            return;
-        }
-
+        // Do not let deferred realization steal focus after the viewer moves or changes the query.
         var generation = _state.Generation;
         var origin = FocusManager.GetFocusedElement();
-        Results.ScrollIntoView(card);
-        // Do not let deferred realization steal focus after the viewer moves or changes the query.
-        FocusRetry.Until(Results, () => generation != _state.Generation
-            || !ReferenceEquals(origin, FocusManager.GetFocusedElement()) || TryFocus());
+        _results.FocusAt(index, () => generation == _state.Generation && ReferenceEquals(origin, FocusManager.GetFocusedElement()));
     }
 
     private void OnQueryChanged(object sender, TextChangedEventArgs e)
@@ -561,8 +470,7 @@ public sealed partial class SearchPage : Page, IRestoresFocus
 
         foreach (var card in _state.Items.Skip(_cards.Count))
         {
-            var height = card.Type is "audiobook" or "audiobooks" ? _posterWidth : _posterWidth * PosterAspect;
-            _cards.Add(new CardView(card, "Search", _posterWidth, height, MediaCardKind.GridPoster));
+            _cards.Add(_results.Card(card, "Search"));
         }
 
         HookResults();
@@ -594,22 +502,12 @@ public sealed partial class SearchPage : Page, IRestoresFocus
     private async Task LoadMoreIfNeededAsync()
     {
         HookResults();
-        if (_resultScroller is not { } scroller || Session.Client is not { } client || _search is not { } search)
+        if (_results.Scroller is null || Session.Client is not { } client || _search is not { } search)
         {
             return;
         }
 
-        var lastVisible = -1;
-        foreach (var container in ResultContainers())
-        {
-            var top = container.TransformToVisual(scroller).TransformPoint(new Point(0, 0)).Y;
-            if (top < scroller.ViewportHeight && top + container.ActualHeight > 0)
-            {
-                lastVisible = Math.Max(lastVisible, Results.IndexFromContainer(container));
-            }
-        }
-
-        if (!SearchResults.IsNearEnd(lastVisible, _cards.Count) || _state.BeginMore() is not { } request)
+        if (!SearchResults.IsNearEnd(_results.LastVisibleIndex(), _cards.Count) || _state.BeginMore() is not { } request)
         {
             return;
         }
@@ -702,25 +600,6 @@ public sealed partial class SearchPage : Page, IRestoresFocus
         }
     }
 
-    private void OnResultFocus(object sender, RoutedEventArgs e)
-    {
-        if (e.OriginalSource is ContentControl { Content: CardView card } item)
-        {
-            HookResults();
-            _lastResult = card;
-            CardFocus.Apply(item, focused: true);
-            QueuePagingCheck();
-        }
-    }
-
-    private void OnResultBlur(object sender, RoutedEventArgs e)
-    {
-        if (e.OriginalSource is ContentControl { Content: CardView } item)
-        {
-            CardFocus.Apply(item, focused: false);
-        }
-    }
-
     private void OnPersonFocus(object sender, RoutedEventArgs e)
     {
         if (e.OriginalSource is ContentControl { Content: SearchPersonView } item)
@@ -770,8 +649,7 @@ public sealed partial class SearchPage : Page, IRestoresFocus
             return;
         }
 
-        FocusRetry.Until(Results, () =>
-            Results.ItemsPanelRoot?.Children.OfType<ContentControl>().FirstOrDefault(c => ReferenceEquals(c.Content, _lastResult)) is { } result
+        FocusRetry.Until(Results, () => _lastResult is { } last && _results.Container(last) is { } result
             && result.Focus(FocusState.Programmatic));
     }
 

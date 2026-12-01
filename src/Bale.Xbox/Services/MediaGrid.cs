@@ -1,0 +1,226 @@
+using System.Collections.ObjectModel;
+using Bale.Core.Browse;
+using Bale.Xbox.Views;
+using Windows.Foundation;
+using Windows.System;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Input;
+
+namespace Bale.Xbox.Services;
+
+/// <summary>
+/// The shared media grid (Stage 4; TVCatalogGrid.swift, CatalogGrid.swift). A page declares a GridView with
+/// <c>SkylineMediaGridStyle</c> (Themes/MediaCards.xaml: the shared MediaCard template, the 20 epx column gap, a
+/// wrap-grid panel) and attaches this with its <see cref="MediaGridSpec"/>. It owns what each grid page used to rebuild:
+/// <list type="bullet">
+/// <item>slot measurement (<see cref="MediaGridLayout"/> over CatalogGridLayout) and every card's size, headroom and row gap;</item>
+/// <item>the shared card focus (CardFocus: 1.05 lift, ring, caption brightening; TVCardFocusStyle.swift);</item>
+/// <item>exact column steps (CatalogGridNavigation): Left/Right stop at row ends and Up/Down never slide sideways, so a
+/// vertical key at a grid edge stays put unless the page hands it on (AGENTS.md, "Grids");</item>
+/// <item>containers found among ItemsPanelRoot.Children (ContainerFromIndex returns null under Native AOT).</item>
+/// </list>
+/// The page keeps only what differs: Up from the first row, Right from a row end and Down past the last row.
+/// </summary>
+internal sealed class MediaGrid
+{
+    // FocusRetry gives a move 60 layout passes; give up one pass before it stops.
+    private const int FocusAttempts = 60;
+
+    private readonly GridView _view;
+    private readonly ObservableCollection<CardView> _items;
+    private ScrollViewer? _scroller;
+    private bool _loggedPanelFallback;
+    private int _focusGeneration;
+
+    private MediaGrid(GridView view, ObservableCollection<CardView> items, MediaGridSpec spec)
+    {
+        _view = view;
+        _items = items;
+        Spec = spec;
+        Slot = MediaGridLayout.Measure(0, spec);
+        view.ItemsSource = items;
+        view.GotFocus += OnGotFocus;
+        view.LostFocus += OnLostFocus;
+        view.PreviewKeyDown += OnPreviewKeyDown;
+        view.Loaded += (_, _) => { ApplyPanel(); HookScroller(); };
+        view.ContainerContentChanging += (_, _) => { ApplyPanel(); HookScroller(); };
+    }
+
+    /// <summary>Attaches the shared grid behaviour and binds <paramref name="items"/> as the grid's ItemsSource.</summary>
+    public static MediaGrid Attach(GridView view, ObservableCollection<CardView> items, MediaGridSpec spec) => new(view, items, spec);
+
+    /// <summary>The page's preset. Changing it takes effect at the next <see cref="Measure"/>.</summary>
+    public MediaGridSpec Spec { get; set; }
+
+    /// <summary>The last measurement: columns, slot and card width.</summary>
+    public MediaGridSlot Slot { get; private set; }
+
+    public int Columns => Slot.Columns;
+
+    /// <summary>Up from the first row (the page's header, chips or tab bar); true when the page took the move.</summary>
+    public Func<int, bool>? UpFromTop { get; set; }
+
+    /// <summary>Right from a row's last card. Only Library Browse uses it, for its A–Z rail (AGENTS.md, "Grids").</summary>
+    public Func<int, bool>? RightFromEnd { get; set; }
+
+    /// <summary>Down with no card beneath, for a footer Retry.</summary>
+    public Func<int, bool>? DownFromEnd { get; set; }
+
+    /// <summary>While true the grid leaves direction keys alone (a card menu owns input).</summary>
+    public Func<bool>? Paused { get; set; }
+
+    /// <summary>A card took focus (its index in the items).</summary>
+    public event Action<int, CardView>? CardFocused;
+
+    /// <summary>The grid's own ScrollViewer scrolled.</summary>
+    public event Action? ViewChanged;
+
+    /// <summary>The grid's own ScrollViewer, once its template exists.</summary>
+    public ScrollViewer? Scroller
+    {
+        get
+        {
+            HookScroller();
+            return _scroller;
+        }
+    }
+
+    public static GridDirection? Direction(VirtualKey key) => key switch
+    {
+        VirtualKey.Left or VirtualKey.GamepadDPadLeft or VirtualKey.GamepadLeftThumbstickLeft => GridDirection.Left,
+        VirtualKey.Right or VirtualKey.GamepadDPadRight or VirtualKey.GamepadLeftThumbstickRight => GridDirection.Right,
+        VirtualKey.Up or VirtualKey.GamepadDPadUp or VirtualKey.GamepadLeftThumbstickUp => GridDirection.Up,
+        VirtualKey.Down or VirtualKey.GamepadDPadDown or VirtualKey.GamepadLeftThumbstickDown => GridDirection.Down,
+        _ => null,
+    };
+
+    /// <summary>
+    /// Measures the slots for a grid <paramref name="width"/> wide (its own padding is subtracted) and resizes every card.
+    /// Whole-pixel slots and column-wide cards also fit when CsWinRT projects the panel only as its base type and it
+    /// sizes every slot from its first container.
+    /// </summary>
+    public MediaGridSlot Measure(double width)
+    {
+        Slot = MediaGridLayout.Measure(width - _view.Padding.Left - _view.Padding.Right, Spec);
+        ApplyPanel();
+        foreach (var view in _items) Resize(view);
+        return Slot;
+    }
+
+    /// <summary>A card for <paramref name="card"/> at the measured size, centred in its column.</summary>
+    public CardView Card(MediaCard card, string rowTitle) =>
+        new(card, rowTitle, Slot.CardWidth, CardHeight(card), Spec.Kind, Slot.ColumnWidth);
+
+    public IEnumerable<ContentControl> Containers() =>
+        _view.ItemsPanelRoot?.Children.OfType<ContentControl>().Where(item => item.Content is CardView) ?? [];
+
+    public ContentControl? Container(CardView view) => Containers().FirstOrDefault(item => ReferenceEquals(item.Content, view));
+
+    /// <summary>The last card whose container shows in the grid's viewport; -1 when none does (paging checks).</summary>
+    public int LastVisibleIndex()
+    {
+        if (Scroller is not { } scroller) return -1;
+        return Containers().Where(container =>
+        {
+            var top = container.TransformToVisual(scroller).TransformPoint(new Point(0, 0)).Y;
+            return top < scroller.ViewportHeight && top + container.ActualHeight > 0;
+        }).Select(container => _items.IndexOf((CardView)container.Content)).DefaultIfEmpty(-1).Max();
+    }
+
+    /// <summary>
+    /// Focuses the card at <paramref name="index"/> and brings it into view, realizing it first when needed. A later
+    /// FocusAt or <see cref="CancelFocus"/>, a false <paramref name="wanted"/> or the grid unloading drops a pending move;
+    /// <paramref name="giveUp"/> runs if the card never realizes.
+    /// </summary>
+    public void FocusAt(int index, Func<bool>? wanted = null, Func<bool>? giveUp = null)
+    {
+        if (index < 0 || index >= _items.Count) return;
+        var target = _items[index];
+        var generation = ++_focusGeneration;
+        if (wanted?.Invoke() == false || TryFocus(target)) return;
+        _view.ScrollIntoView(target);
+        var attempts = FocusAttempts;
+        FocusRetry.Until(_view, () => generation != _focusGeneration || wanted?.Invoke() == false || TryFocus(target)
+            || (--attempts <= 0 && (giveUp?.Invoke() ?? true)));
+    }
+
+    /// <summary>Drops a pending <see cref="FocusAt"/>: the viewer or another focus request took over.</summary>
+    public void CancelFocus() => _focusGeneration++;
+
+    private bool TryFocus(CardView target)
+    {
+        if (Container(target) is not { } container || !container.Focus(FocusState.Programmatic)) return false;
+        // Programmatic focus never scrolls: reveal the card, its headroom included, as a directional move would.
+        container.StartBringIntoView();
+        return true;
+    }
+
+    private double CardHeight(MediaCard card) => MediaGridLayout.CardHeight(Slot.CardWidth, card.PosterAspectRatio);
+
+    private void Resize(CardView view)
+    {
+        if (view.Width == Slot.CardWidth && view.ColumnWidth == Slot.ColumnWidth && view.Kind == Spec.Kind) return;
+        view.Update(view.Card, view.RowTitle, Slot.CardWidth, CardHeight(view.Card), Spec.Kind, Slot.ColumnWidth);
+    }
+
+    private void ApplyPanel()
+    {
+        if (Slot.ItemWidth <= MediaGridLayout.ColumnGap + 1) return; // Not measured yet.
+        var root = _view.ItemsPanelRoot;
+        if (root is ItemsWrapGrid panel)
+        {
+            if (panel.MaximumRowsOrColumns != Slot.Columns) panel.MaximumRowsOrColumns = Slot.Columns;
+            if (panel.ItemWidth != Slot.ItemWidth) panel.ItemWidth = Slot.ItemWidth;
+        }
+        else if (root is not null && !_loggedPanelFallback)
+        {
+            _loggedPanelFallback = true;
+            Log.Info("Media grid panel not projected as ItemsWrapGrid; using measured card widths");
+        }
+    }
+
+    private void HookScroller()
+    {
+        if (_scroller is not null || Rail.FindChild<ScrollViewer>(_view) is not { } scroller) return;
+        _scroller = scroller;
+        scroller.ViewChanged += (_, _) => ViewChanged?.Invoke();
+    }
+
+    private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        try
+        {
+            if (e.Handled || Paused?.Invoke() == true || e.OriginalSource is not ContentControl { Content: CardView view }
+                || Direction(e.Key) is not { } direction) return;
+            var index = _items.IndexOf(view);
+            if (index < 0) return;
+            e.Handled = true;
+            // A direction belongs to the viewer, not an earlier deferred focus request.
+            CancelFocus();
+            if (direction == GridDirection.Up && index < Slot.Columns && UpFromTop?.Invoke(index) == true) return;
+            var target = CatalogGridNavigation.Move(index, _items.Count, Slot.Columns, direction);
+            if (target != index) FocusAt(target);
+            else if (direction == GridDirection.Right) RightFromEnd?.Invoke(index);
+            else if (direction == GridDirection.Down) DownFromEnd?.Invoke(index);
+        }
+        catch (Exception ex)
+        {
+            e.Handled = true;
+            Log.Error("Media grid navigation", ex);
+        }
+    }
+
+    private void OnGotFocus(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is not ContentControl { Content: CardView view } item) return;
+        CardFocus.Apply(item, true);
+        var index = _items.IndexOf(view);
+        if (index >= 0) CardFocused?.Invoke(index, view);
+    }
+
+    private void OnLostFocus(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is ContentControl { Content: CardView } item) CardFocus.Apply(item, false);
+    }
+}

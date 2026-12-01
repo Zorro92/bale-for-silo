@@ -35,10 +35,10 @@
     The grid spans the page so a focused poster's lift and ring are never clipped.
   -->
   <Grid>
-    <!-- Keep six posters within the Xbox side insets. The right padding excludes the last item’s 14 epx gap.
-         The shared grid measurement rounds down so the sixth poster fits (SearchLayoutTests). -->
-    <GridView x:Name="Results" Padding="{StaticResource SkylineSearchResultsPadding}" SelectionMode="None" IsItemClickEnabled="True" ScrollViewer.VerticalScrollBarVisibility="Hidden"
-              ItemTemplate="{StaticResource SkylineMediaCardTemplate}" ItemClick="OnResultClick" GotFocus="OnResultFocus" LostFocus="OnResultBlur">
+    <!-- The Stage 4 MediaGrid with tvOS's Search cards (D5): 110 epx posters, 20 / 30 epx gaps, as many columns as fit inside
+         the 48 epx sides (six; MediaGridSpec.Search). The right padding excludes the last container's 20 epx gap. -->
+    <GridView x:Name="Results" Style="{StaticResource SkylineMediaGridStyle}" Padding="{StaticResource SkylineSearchResultsPadding}"
+              ItemClick="OnResultClick">
       <GridView.Header>
         <StackPanel Margin="0,90,0,0">
           <!-- Focus alone never raises the on-screen keyboard; A/Select on the field does (TvSearchScreen: the field is read-only until Select). The page focuses this box from code on open and on Up from the chips. -->
@@ -71,7 +71,8 @@
             </ListView>
           </StackPanel>
 
-          <TextBlock x:Name="Status" Margin="0,8,0,8" Style="{StaticResource SkylineSearchStatusStyle}" />
+          <!-- SearchView.swift:274-279: the result count sits 24 epx (48 pt) above the grid, less the cards' 13 epx headroom. -->
+          <TextBlock x:Name="Status" Margin="0,8,0,11" Style="{StaticResource SkylineSearchStatusStyle}" />
 
           <!-- TvSearchScreen.kt SearchFeedbackMessage: the same Material Search icon for blank,
                no-match and error states. The star column wraps messages within the page gutter. -->
@@ -92,16 +93,6 @@
           </Grid>
         </StackPanel>
       </GridView.Header>
-      <!--
-        Use the shared focus envelope inside each grid item too (TvSearchScreen.kt).
-        Preserve the existing minimum inset, expanding it only when the art's zoom/ring needs more.
-        Bring-into-view therefore includes the focused poster's top when scrolling up.
-      -->
-      <GridView.ItemContainerStyle>
-        <Style TargetType="GridViewItem" BasedOn="{StaticResource SkylineGridItemStyle}">
-          <Setter Property="Margin" Value="0,0,14,8" />
-        </Style>
-      </GridView.ItemContainerStyle>
       <GridView.Footer>
         <!-- TvCatalogGrid.kt reserves the grid spinner for pagination, not reset searches. -->
         <ProgressRing x:Name="LoadingMoreRing" Width="32" Height="32" Margin="24" HorizontalAlignment="Center"

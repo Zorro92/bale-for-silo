@@ -234,16 +234,23 @@ Most focus bugs so far were the same few, re-solved page by page. Don't hand-rol
   card dimensions supplied to `Services/RailLayout`. Never set page-local rail padding, panel
   headroom, clipping overrides or compensating margins: the shared layout derives the zoom/ring/glow
   envelope from `CardRailMetrics` and keeps it inside the scroll viewport. Keep resting insets in
-  the theme's derived styles. Search/Person remain vertical grids and use `CardView.GridHeadroom`
-  for the same envelope inside each item. Run `python3 scripts/check-rail-layout.py`; a non-card
+  the theme's derived styles. Vertical media grids are the shared MediaGrid instead (below), whose
+  cards carry the same envelope inside each item. Run `python3 scripts/check-rail-layout.py`; a non-card
   horizontal list (tabs, filter pills, actions, metadata) must have an immediately preceding
   `<!-- rail-layout: non-card — reason -->` comment (a `//` comment for code-built non-card lists).
   Declare card lists in XAML so they can use the style without Native AOT resource lookups.
-- **Grids** stop Left/Right at row ends too (see `SearchPage.OnResultsPreviewKeyDown`).
-  `CatalogGridPage` does the same (`CatalogGridNavigation`). One deliberate exception, matching the
-  official library screen: in Library Browse, Right from a row's last card enters the A–Z rail at
-  All (`OnGridRightEdge` in `CatalogGridPage.Library.cs`) and Left returns to the remembered card.
-  Don't copy it to other grids.
+- **Every vertical media grid is the shared MediaGrid** (Stage 4, docs/ui-structure-audit.md): a GridView
+  with `SkylineMediaGridStyle` (Themes/MediaCards.xaml; Library Collections' group rows use
+  `SkylineMediaGridRowStyle`) and `Services/MediaGrid.Attach(grid, cards, MediaGridSpec.X)`. The page sets
+  only its padding and picks a preset (`MediaGridSpec`: columns, card kind, fixed card width);
+  `MediaGridLayout` sizes the slots (CatalogGridLayout), the 20/30 epx gaps and the 13 epx focus headroom
+  inside each card, so a header above a grid sets its tvOS gap less that headroom. Never give a grid a
+  page-local item template, container style, panel or widths. Left/Right stop at row ends and Up/Down
+  step exact columns (`CatalogGridNavigation`); a page only says what Up from the first row, Right from
+  a row end or Down past the end does. One deliberate exception, matching the official library screen:
+  in Library Browse, Right from a row's last card enters the A–Z rail at All (`OnGridRightEdge` in
+  `CatalogGridPage.Library.cs`) and Left returns to the remembered card. Don't copy it to other grids.
+  Empty grids show `Controls/EmptyStateView` with Core's `MediaGridEmptyState` (tvOS EmptyStateView copy).
 - **Bumpers, triggers and Page Up/Down never page a ScrollViewer**, app-wide
   (`App.OnPreviewKeyDown`). Only the player maps LT/RT to dedicated skip back/forward (see below);
   elsewhere they do nothing, keeping focus on screen.

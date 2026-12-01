@@ -98,6 +98,46 @@
       MediaTemplate="{StaticResource SkylineMediaCardTemplate}"
       ExploreTemplate="{StaticResource SkylineExploreAllCardTemplate}" />
 
+  <!--
+    Stage 4 MediaGrid: the one vertical media grid (TVCatalogGrid.swift, CatalogGrid.swift). Library Browse, Section
+    catalog, Collection detail, Watchlist, Favorites, History, Search and Person use SkylineMediaGridStyle; Library
+    Collections' group rows use SkylineMediaGridRowStyle. Pages attach Services/MediaGrid with a MediaGridSpec (columns,
+    card kind, fixed card width) and set only their padding; Services/MediaGridLayout sizes the slots and cards.
+    Each container adds the 20 epx column gap (TVCatalogGrid.swift:41). The card itself carries its focus headroom and
+    the rest of the 30 epx row gap (TVCatalogGrid.swift:42), and a fixed-width card the spare column space, centring it
+    as tvOS centres fixed cards in flexible columns (TVCatalogGrid.swift:110,140: rows top-aligned).
+  -->
+  <Style x:Key="SkylineMediaGridItemStyle" TargetType="GridViewItem" BasedOn="{StaticResource SkylineGridItemStyle}">
+    <Setter Property="Margin" Value="{StaticResource SkylineMediaGridItemMargin}" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+  </Style>
+  <Style x:Key="SkylineMediaGridStyle" TargetType="GridView">
+    <Setter Property="IsTabStop" Value="False" />
+    <Setter Property="SelectionMode" Value="None" />
+    <Setter Property="IsItemClickEnabled" Value="True" />
+    <Setter Property="ItemTemplate" Value="{StaticResource SkylineMediaCardTemplate}" />
+    <Setter Property="ItemContainerStyle" Value="{StaticResource SkylineMediaGridItemStyle}" />
+    <Setter Property="ItemsPanel">
+      <Setter.Value>
+        <ItemsPanelTemplate><ItemsWrapGrid Orientation="Horizontal" /></ItemsPanelTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Hidden" />
+  </Style>
+  <!-- A grid row inside a page that scrolls itself (Library Collections' groups, TVLibraryCollectionsView.swift:93-130). -->
+  <Style x:Key="SkylineMediaGridRowStyle" TargetType="GridView" BasedOn="{StaticResource SkylineMediaGridStyle}">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="ScrollViewer.VerticalScrollMode" Value="Disabled" />
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+  </Style>
+  <!-- PosterSkeletons.swift:5-12: first-load placeholders in the grid's geometry, a quiet static fill without captions. -->
+  <DataTemplate x:Key="SkylineMediaGridSkeletonTemplate" x:DataType="views:MediaGridSkeletonView">
+    <Border Width="{x:Bind Width}" Height="{x:Bind Height}" Margin="{x:Bind Margin}" Style="{StaticResource SkylineMediaGridSkeletonStyle}" />
+  </DataTemplate>
+
   <!-- TVEpisodeRail.swift:579,750-778: 180x101 still, 9 epx radius, shared caption focus treatment. -->
   <DataTemplate x:Key="SkylineEpisodeCardTemplate" x:DataType="views:EpisodeView">
     <StackPanel Style="{StaticResource SkylineDetailEpisodeCardStyle}">

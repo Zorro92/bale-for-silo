@@ -32,8 +32,8 @@ public class PersonalCatalogTests
     }
 
     [Theory]
-    [InlineData("watchlist", "Watchlist", "Your watchlist is empty")]
-    [InlineData("favorites", "Favorites", "No favorites yet")]
+    [InlineData("watchlist", "Watchlist", "Watchlist is empty")]
+    [InlineData("favorites", "Favorites", "No favorites")]
     public async Task SavedListsUseCrossLibraryCatalogInStoredOrder(string kind, string title, string empty)
     {
         var stub = new StubHandler().Enqueue("""{"items":[{"content_id":"b","title":"Two","type":"series"},{"content_id":"a","title":"One","type":"movie"}],"total":3,"page":{"has_more":true,"next_cursor":"opaque +/=?&"}}""")
@@ -44,7 +44,7 @@ public class PersonalCatalogTests
         var first = await source.LoadPageAsync(client.Browse, widths, null);
         var second = await source.LoadPageAsync(client.Browse, widths, first.Continuation);
         Assert.Equal(title, source.Title);
-        Assert.Equal(empty, source.EmptyMessage);
+        Assert.Equal(empty, source.EmptyState.Title);
         Assert.Equal(["b", "a"], first.Cards.Select(card => card.ContentId));
         Assert.Equal("c", Assert.Single(second.Cards).ContentId);
         Assert.False(second.HasMore);
@@ -94,19 +94,24 @@ public class PersonalCatalogTests
         var fullScreen = LibraryCatalogSource.Personal("favorites", client.LibraryBrowse);
         var inline = fullScreen.ForInlineFavorites();
         Assert.Equal("movie", inline.Query.MediaType);
-        Assert.Equal("No favorite movies yet", inline.EmptyMessage);
+        Assert.Equal(MediaGridEmptyState.FavoriteMovies, inline.EmptyState);
 
         inline.SetFilter(inline.Query.Filter.SelectSort(LibrarySortOption.ForPersonal().Single(sort => sort.Field == "year"))
             .ApplyFacets(new LibraryFacetSelection().Toggle(LibraryFacet.Genre, "Drama")));
         inline.SetFavoriteMediaType("series");
         Assert.Equal(inline.Query.Filter, fullScreen.Query.Filter);
-        Assert.Equal("No favorite TV shows yet", inline.EmptyMessage);
+        // A filter that hides every favorite reads as a no-match, whichever media kind is picked.
+        Assert.Equal(MediaGridEmptyState.NoMatches, inline.EmptyState);
         Assert.Null(fullScreen.Query.MediaType);
-        Assert.Equal("No favorites yet", fullScreen.EmptyMessage);
+        Assert.Equal(MediaGridEmptyState.NoMatches, fullScreen.EmptyState);
 
         fullScreen.SetFilter(fullScreen.Query.Filter.SelectSort(LibrarySortOption.Title));
         Assert.Equal(fullScreen.Query.Filter, inline.Query.Filter);
         Assert.Equal("series", inline.Query.MediaType);
+        // FavoritesView.swift:594-615: only the inline media kind narrows the unfiltered copy.
+        fullScreen.SetFilter(fullScreen.Query.Filter.ApplyFacets(new()));
+        Assert.Equal(MediaGridEmptyState.FavoriteSeries, inline.EmptyState);
+        Assert.Equal(MediaGridEmptyState.Favorites, fullScreen.EmptyState);
         var freshEntry = fullScreen.ForInlineFavorites();
         Assert.Equal("movie", freshEntry.Query.MediaType);
         Assert.Equal(fullScreen.Query.Filter, freshEntry.Query.Filter);
@@ -200,7 +205,7 @@ public class PersonalCatalogTests
         Assert.Equal("m", Assert.Single(second.Cards).ContentId);
         Assert.False(second.HasMore);
         Assert.Equal("Watch History", source.Title);
-        Assert.Equal("No watch history yet", source.EmptyMessage);
+        Assert.Equal(MediaGridEmptyState.History, source.EmptyState);
         Assert.Equal(4, stub.Requests.Count);
         var query = Query(stub.Requests[0]);
         Assert.EndsWith("/history", stub.Requests[0].RequestUri!.AbsolutePath);

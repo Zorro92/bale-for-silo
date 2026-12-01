@@ -9,7 +9,7 @@ public sealed class HistoryCatalogSource : ICatalogGridSource
     private readonly ConditionalWeakTable<SearchContinuation, Request> _continuations = new();
 
     public string Title => "Watch History";
-    public string EmptyMessage => "No watch history yet";
+    public MediaGridEmptyState EmptyState => MediaGridEmptyState.History;
 
     public async Task<SearchResultPage> LoadPageAsync(BrowseFeed feed, ArtworkWidths widths, SearchContinuation? continuation,
         CancellationToken cancellationToken = default)

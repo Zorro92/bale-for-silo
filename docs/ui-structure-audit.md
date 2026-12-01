@@ -130,7 +130,7 @@ All are in §3.
 | `SkylineLibraryContentTop` | 108 | `libraryContentTopInset` 216 (`SiloTheme.swift:225`) |
 | `SkylineLandingOffset` | 28 | `landingContentVerticalOffset` 56 (`SiloTheme.swift:282`). Owner D2. |
 | `SkylineCardGap` | 20 | 40 pt (`MediaRow.swift:782`, `TVCatalogGrid.swift:41`, `Screens/Calendar/CalendarDayShelf.swift:135`) |
-| `SkylineGridRowGap` | 30 | 60 pt (`TVCatalogGrid.swift:42`) |
+| `MediaGridLayout.RowGap` | 30 | 60 pt (`TVCatalogGrid.swift:42`) |
 | `SkylineCardRadius` | 6 | `SiloTheme.cornerRadius` 12 (`SiloTheme.swift:11`) |
 | `SkylineDetailCardRadius` | 9 | 18 pt (`TVEpisodeRail.swift:579`, `TVTrailersRail.swift:77`) |
 | `SkylineCardFocusScale` | 1.05 | `TVCardFocusStyle.swift:5,71` |
@@ -183,7 +183,7 @@ Abbreviations: **L/R/T/B** = left/right/top/bottom. "Bale now" cites `Themes/Sky
 | Rows top (band) | 270 (`BrowsePage.xaml:188`) | — | **298**: 50% band + 28 (`TVSkylineSectionFeed.swift:154-161`) | Follows D2 |
 | Requests hub rows L / R | 44 / 40 (inherits `Sx:418`) | 44 / 40 | **44 / 44**: header and strip `safeAreaX` (`tvOS/Screens/Requests/TVRequestsPage.swift:287,295`) | Differs → R 44 |
 | Library Browse grid | `40,108,20,40` + 20 item gap (`Sx:3320`) | same | L 40 (`tvOS/Screens/Libraries/TVLibraryGridView.swift:190,235`), top 108 (`TVLibraryTypeTabView.swift:117`; `SiloTheme.swift:225`). The grid column ends at the A–Z rail + 16 (`TVLibraryGridView.swift:98-108`). | Matches (L, T). The R side follows the A–Z rail item (verified comparison #9). |
-| Library Browse toolbar → grid | (toolbar inside the header) | — | 16: VStack 32 pt (`TVLibraryGridView.swift:166`) | Check when MediaGrid lands (not measured in Bale) |
+| Library Browse toolbar → grid | (toolbar inside the header) | — | 16: VStack 32 pt (`TVLibraryGridView.swift:166`) | **Stage 4:** 16 (was 30 + 13 headroom) |
 | Library Collections | `40,94,20,40` (`Sx:3354`) | same | L/R 40; **top 108 + 22 = 130**: 216 pt spacer + 44 pt stack gap (`tvOS/Screens/Libraries/TVLibraryCollectionsView.swift:33-35,130`) | Differs → top 130 (or 108 + 22 gap as tokens) |
 | Calendar | sides 40, top 94 (`Sx:2654-2656`) | 40 / 94 | 40 / 94 (`CalendarView.swift:201,218`). Filter → strip → shelves 15 (30 pt) vs Bale 8. | Insets match. The section gap differs → 15. |
 | Search | `40,92(90+2),26,40` (`SearchPage.xaml:48`) | 40 / 24 | Full screen (no bar). Content 104 epx in: a 110 pt safe pad around a centred 1600 pt column, + 48 pt (`SearchView.swift:52,58-64,345-350`). | Owner, decided: design-review #3 keeps 40/40. Top: D5. |
@@ -303,7 +303,7 @@ Abbreviations: **L/R/T/B** = left/right/top/bottom. "Bale now" cites `Themes/Sky
 | Library Collections grid | 6 cols, `0,0,20,30`, 1.10 | 6, 20/30 | 6 flexible, 20/30, 1.05 (`SiloTheme.swift:372-374`; `TVCollectionPosterCard.swift:55`) | Matches except the lift |
 | Search results | 6 × 135×202.5, gaps 14 / ≈20 (`SearchPage.xaml.cs:27`; `SearchPage.xaml:110`) | 6 adaptive, 14/20 | up to 6 × 110 (220 pt) in a 752 epx column → 5 fit; gaps 20/30 (`SearchView.swift:281-291,345-350`; `TVCatalogGrid.swift:41-42,50-61`) | Owner, decided (design-review #3). Gaps could still move to 20/30: D5. |
 | Person filmography | 6 cols, gaps 20/**20** (`Sx:3059`) | 30 V | `TVCatalogGrid` 6 × 130, gaps 20/30, 1.05 (`PersonDetailView.swift:423-437`) | Differs → 30 V |
-| Person header → grid | (header margins) | — | head → filmography 24 (48 pt); title → filters 10; block → grid 14 (`PersonDetailView.swift:402,406,493`) | Measure in Stage 4 |
+| Person header → grid | (header margins) | — | head → filmography 24 (48 pt); title → filters 10; block → grid 14 (`PersonDetailView.swift:402,406,493`) | **Stage 4:** 24 / 10 / 14 (block → grid was 24 + 13 headroom) |
 | Watchlist / Favorites (inline personal) | 6 cols, `0,0,20,32` (`Sx:3464`) | 6, 30 | **8 cols × 88** (dense poster), gaps 20/30, `MediaCard` (`WatchlistView.swift:38-43,201,249-252`; `FavoritesView.swift:331-335,548-550`) | Differs. Owner D6 (8 dense vs 6). Row gap → 30 either way. |
 | History / Section catalog / Collection detail (pushed) | 6 cols, 40 or 12 sides | 6 | 6 flexible (≈135 wide at 24 sides), gaps 20/30, `MediaCard` left captions (`CatalogGrid.swift:34-44`) | Columns and gaps match. Sides: D4. |
 | Profiles picker | ≤6 cols × 128, item `7,16,7,18` → gap 14 H / 34 V (`Sx:2157`; `ProfilesPage.xaml:23-96`) | 128, 14 | ≤6 fixed **120** (240 pt), gap **22** H / **30** V, tile 110 (`ProfileSelectionView.swift:716-725`; `ProfileTile.swift:30`) | Differs → 120 / 22 / 30 |
@@ -322,8 +322,8 @@ Abbreviations: **L/R/T/B** = left/right/top/bottom. "Bale now" cites `Themes/Sky
 | N7 Calendar filter pills | gap 6, capsule padding 6 | 6 / 6 | **3 / 3** (6 pt each, `Screens/Calendar/CalendarFilterBar.swift:157-171`), segment height 27, label 11 SemiBold (`:174-196`) | Differs → 3 / 3 |
 | N8 Calendar day strip | gap 10 | 10 | **5**: 10 pt; strip parts 9; day lift 1.06 (`Screens/Calendar/CalendarWeekStrip.swift:191-192`, `:296-330`) | Differs → 5 |
 | N9 Calendar empty / error actions | 10 | 10 | (ErrorView / EmptyStateView) | No direct equivalent: keep |
-| N10 Personal media kinds | 8 | 8 | Favorites tabs (`FavoritesView.swift:310-342`); gap not measured | Keep, check in Stage 4 |
-| N11 Library toolbar pills | `SkylineLibraryControlsRowStyle` | — | `TVBrowseControlRow` (`TVLibraryGridView.swift:176-190`); gap not measured | Keep, check in Stage 4 |
+| N10 Personal media kinds | 8 | 8 | Favorites sections, HStack 14 pt = 7 (`FavoritesView.swift:568`) | **Stage 4:** 7 |
+| N11 Library toolbar pills | `SkylineLibraryControlsRowStyle` 8 | — | `TVBrowseControlRow` HStack 16 pt = 8 (`TVBrowseFilterUI.swift:32`) | Matches (checked in Stage 4) |
 | N12 Request Detail actions | 9 | 9 | 9: 18 pt (`RequestDetailView.swift:297`) | Matches |
 | N13 Profiles footer / Remember | 10 / 11 | 10 | 10: 20 pt (`ProfileSelectionView.swift:719`) | Matches (unify 11 → 10) |
 | N14-N16 Editor, Home sections, Main | 4 / 8 / 7 / 8 / 11 | Android | Profile create preset row 7 (14 pt, `CreateProfileView.swift:225`). Home sections: no equivalent. | Keep (Android-only screens or not compared) |
@@ -394,7 +394,7 @@ show tvOS targets. A † marks a value subject to an owner decision.
 | `SkylineDetailPosterGap` | 22 | 44 (`TVSimilarRail.swift:34`) | Similar, Collections |
 | `SkylineTrailerGap` | 24 | 48 (`TVTrailersRail.swift:24`) | Trailers |
 | `SkylineRequestRecGap` | 16 | 32 (`RequestCardRail.swift:10`) | Request Detail recommendations |
-| `SkylineGridRowGap` | 30 | 60 (`TVCatalogGrid.swift:42`) | All poster grids (Person, Personal included) |
+| `MediaGridLayout.RowGap` / `SkylineMediaGridItemMargin` | 30 / 20 | 60 / 40 (`TVCatalogGrid.swift:41-42`) | Every MediaGrid (Stage 4): the container adds the column gap; the card carries the 13 epx focus headroom and the rest of the row gap |
 | `SkylineDetailHeaderGap` | 7 | 14 (`TVDetailHero.swift:17`) | Detail headers (Cast, Similar, Collections, Trailers), Search sections |
 | `SkylineRequestHeaderGap` | 10 | 20 (`RequestCardRail.swift:11`) | Request Detail |
 | `SkylineDetailSectionGap` | 32 | 64 (`TVDetailHero.swift:16`) | Detail, Request Detail |
@@ -429,7 +429,7 @@ UWP. Each stage is still verified on the console with before/after screenshots. 
 | **1. Tokens + clear tvOS drifts** | Add the §4 token block with **today's values**, so the block itself changes nothing. Then apply the drifts that need no owner decision. **Drop** the audit's Episodes `0→50` and Trailers-gap changes (both already match tvOS). **Keep** the Cast’s trailing inset and Person’s 20→30 vertical gap. Their sides follow D1. Catalog / Collections / **Explore-All** lift → 1.05; **Episode 1.04→1.05; Trailer 1.05→1.0; Calendar 1.06→1.05.** Personal row gap 32→30. Side margins for Requests and Profiles follow D1. **Profile editor top 60→30.** Fold `RequestDetailPage` onto the shared `DetailFocusScroll` helper (value per D7). | §3A Person, Requests, Profile editor, Profiles; §3E lifts; §3C Cast R |
 | **2. Settings picker + rows + shells** | As in the audit (migrate the 5 inline pickers, add `SettingsValueRow`), **built with tvOS shell values**: picker max height 380 and padding 15, option row metrics, group header spacing. **Implemented 2026-12-01; console check pending.** Every Settings picker is `Controls/SettingsPickerSheet` with a Bale.Core `SettingsPickerModel`. Every value and action row of Settings and Accounts is `Controls/SettingsValueRow`. | §3K picker, §3L |
 | **3. MediaCard** | As in the audit, plus: **radius 8→6; three caption gaps (11 / 7 / 8); one caption focus treatment everywhere (dim 45/32 → 100/92 + glow + drop); centred captions for the grid / Detail-poster family (D3)**; caption type per D10. Badges unified. Check the Home re-entry memory as the audit says. | §3E, §3F |
-| **4. MediaGrid** | As in the audit (Person, then Search, then CatalogGrid), plus: **grid row gap 30 everywhere; Person header rhythm 24 / 10 / 14; Watchlist / Favorites column model (D6); pushed-page sides (D4); Library Collections top 130, group header eyebrow + gaps 10 / 22 (D9).** Search keeps six columns sized to the 48 epx side insets. Its gap decision is D5. | §3H, §3A Collections / Personal |
+| **4. MediaGrid** | As in the audit (Person, then Search, then CatalogGrid), plus: **grid row gap 30 everywhere; Person header rhythm 24 / 10 / 14; Watchlist / Favorites column model (D6); pushed-page sides (D4); Library Collections top 130, group header eyebrow + gaps 10 / 22 (D9).** Search gets tvOS's cards and gaps (D5). **Implemented 2026-12-01; console check pending** (below). | §3H, §3A Collections / Personal |
 | **5. MediaRail** | As in the audit, plus header variants **Section 18 / Request 15 + eyebrow** (drop Detail 18.1 and Calendar 18.92 as separate sizes). **Detail Similar / Collections 110×165, gap 22, header 7, padding 6; Cast gap 30, header 7, padding 6; Search People = the Cast rail values; Calendar 130×195, gap 20, padding 12, header gap 10, shelf bottom-align; Request Detail recs 110, gap 16, header 15 / 10; Home header gap 10, row gap 5, header 18.** The Episodes rail top 6 needs `DetailSeriesLayoutTests` updated in the same change. | §3B, §3C, §3D, §3G, §3J |
 | **6. Dialogs + readers** | `SkylineModalDialog` **with tvOS overlay values** (scrim 62%, radius 15, content width, 130 epx row-style buttons, gap 8). `TextReaderModal` **only if D8 keeps the readers.** If D8 follows tvOS, delete them instead (static 3-line synopsis, 7-line bio). | §3K |
 | **7. Global margins** | **Implemented.** Apply 48 epx side insets, including pushed catalogs and Requests (D1), and keep the landing offset at 0 (D2). | §3A |
@@ -440,6 +440,56 @@ grids, Detail poster rails, Search, Person, Calendar, Collections, Watchlist and
 blur and leaves its Composition visuals open until XAML releases them. Build 0.2.866 failed with `RO_E_CLOSED`
 when XAML's hit-test walk reached a closed visual after navigation. Console verification and the Home re-entry
 memory check are pending.
+
+**Stage 4 implemented** (console check pending, see "Stage 4 console check" below). One MediaGrid replaces the six
+separately built grids:
+
+- **Definition.** `Themes/MediaCards.xaml`: `SkylineMediaGridStyle` (shared MediaCard template, `ItemsWrapGrid`,
+  `SkylineMediaGridItemStyle` with the 20 epx column gap, rows top-aligned) and `SkylineMediaGridRowStyle` for Library
+  Collections' non-scrolling group rows. `Services/MediaGrid.cs` attaches the shared behaviour (slot measurement, card
+  sizing, CardFocus, exact column steps, container lookup, paging visibility); `Services/MediaGridLayout.cs` holds the
+  layout math over `CatalogGridLayout` and the presets (`MediaGridSpec`). Pages set only their padding and a preset.
+- **Pages.** CatalogGridPage (Library Browse, Section catalog, Collection detail, History, Watchlist and Favorites both
+  inline and pushed), PersonPage's filmography, SearchPage's results and LibraryCollectionsPage's rows.
+- **Presets** (tvOS sources in `MediaGridLayout.cs`): grid posters, six columns, centred captions (Library Browse,
+  Collections, Person; `TVCatalogGrid.swift:24,41-42,115`); CatalogGrid's Home cards, six columns, left captions, 11 epx
+  caption gap (History, Section catalog, Collection detail; `CatalogGrid.swift:35-44,255-277`, `MediaCard.swift:566,663`;
+  Stage 3 had given these 8); Watchlist / Favorites eight dense 88 epx Home cards (D6; `WatchlistView.swift:38-43,249-252`,
+  `FavoritesView.swift:331-336`); Search 110 epx posters, as many columns as fit (D5; `SearchView.swift:289-290`,
+  `TVCatalogGrid.swift:50-61`).
+- **Gaps.** 20 epx columns and 30 epx rows everywhere (`TVCatalogGrid.swift:41-42`). The row gap now runs from a caption to
+  the next art: the card carries its 13 epx focus headroom (`CardRailMetrics.GridTopInset`, enough for every grid card
+  on the 960×540 canvas) and the rest of the gap below its caption. Before, 12–13 epx of headroom came on top of the 30
+  (and Search had 14 / 8). Fixed-width cards are centred in their column, as tvOS centres fixed cards in flexible columns.
+- **Header gaps** subtract that headroom: Person 24 / 10 / 14 (`PersonDetailView.swift:403,408,493`); Library Browse
+  controls → grid 16 (`TVLibraryGridView.swift:166`); a pushed page's title or controls → grid 24 (SiloTheme.padding:
+  `SectionCatalogView.swift:75`, `HistoryView.swift:44`, `CollectionsView.swift:839`); saved lists' controls → grid 20
+  (`WatchlistView.swift:193`); Search's result count → grid 24 (`SearchView.swift:275`).
+- **Library Collections (D9).** Group names as the mono eyebrow (Consolas caps, tracked 0.26 em, siloOnSurface 38%,
+  one line; `TVLibraryCollectionsView.swift:81-91`), 10 epx above their grid, groups 22 epx apart, the first at 130 epx
+  (108 + 22; `:33-35,77-79`). The size stays 12.04 until D10 (tvOS 11; `layout text=tvos` previews it).
+- **Loading.** Library Browse's first load and every query change show two rows of poster placeholders (white 9%, card
+  radius, no caption) under the controls instead of a spinner (`TVLibraryGridView.swift:193-208`,
+  `PosterSkeletons.swift:5-12`). tvOS draws nothing while the other grids' first page loads (`HistoryView.swift:15-22`,
+  `WatchlistView.swift:74-84`, `SectionCatalogView.swift:32-39`, `PersonDetailView.swift:411-413`); Bale keeps its spinner
+  there for now (an owner call). Later pages keep the spinner under the grid (`TVCatalogGrid.swift:91-99`).
+- **Empty states.** tvOS's EmptyStateView everywhere (`Controls/EmptyStateView`, Core `MediaGridEmptyState`): a dimmed
+  icon, title and body, centred, with tvOS's English copy; Library Browse's no-match state adds the centred Clear filters
+  pill (`TVLibraryGridView.swift:264-299`): Down from the controls reaches it, Up returns, Right enters the A–Z rail, and
+  pressing it clears the facets and letter, keeps the sort and focuses Sort. A row that is no longer available shows
+  "Row unavailable" under the row's title. Title and body stay at 15.48 / 12.04 until D10 (tvOS 14 / 11).
+- **Search (D5), grid part only.** The results use the MediaGrid with tvOS's 110 epx cards and 20 / 30 epx gaps; inside
+  the 48 epx sides tvOS's own fitting rule gives six columns (tvOS shows five because its full-screen column is 752 epx).
+  The full-screen layout is a separate change: see "Search follow-up" below.
+
+**Search follow-up (D5, not in Stage 4).** Not self-contained: it changes shell navigation, Back and focus restore.
+Remaining: open Search on the outer frame without the top bar, like Detail (`TVMainTabView.swift:1775`
+`usesTVTopMenuInset: false`); the centred 1600 pt column (`SearchView.swift:345-350`), which would also give tvOS's five
+columns but conflicts with D1's 48 epx sides (owner call); the 380 epx segmented filter shown only with a query
+(`SearchView.swift:28-43,307-340`) instead of the always-on chips; the spinner that replaces "Searching…" while a new
+search loads (`SearchView.swift:207-227`); the box-sets section (`:229-252`); the People rail at the
+Cast values (Stage 5); and the centred prompt / no-results EmptyStateView (`:171-188`), which needs the field → filter →
+content focus path redone with it.
 
 §6 tracks the remaining screen-specific decisions.
 
@@ -542,6 +592,34 @@ Subtitle Language: each opens with focus on the checked current value; Up stops 
 returns focus to its row. Choosing "Skip automatically" in Skip Intros closed the sheet, updated the row value and kept
 focus on the row (then restored to "Ask to skip"). Profile Selection shows each option's explanation line; Subtitle
 Language scrolls inside the card. Rows show label, value and chevron. Accounts (Remove Server) not checked yet.
+
+### Stage 4 console check (pending)
+
+On the debug build of the Stage 4 commit, with the 5 % title-safe overlay (`scripts/xbox-screenshot.sh`):
+
+1. **Library Browse** (Movies): six posters per row, first art at x = 48 epx (96 px), last ending at the 48 epx line; 30
+   epx from a caption to the next row's art; controls 16 epx above the first art. Change Sort or Filter: two rows of
+   quiet placeholders under the controls, then the cards; no spinner. Pick a filter that matches nothing: the filter
+   icon, "No titles match your filters" and a centred Clear filters below the controls; Down from Sort reaches Clear,
+   Up returns, Right enters the A–Z rail; press Clear: cards return and Sort has focus. Right from a row's last card
+   still enters the A–Z rail at All; Left returns to the card.
+2. **Grid edges** on every grid: Left/Right stop at row ends; Down above a short last row stays put; Up from the first
+   row goes to the controls / filters / people / tab bar as before, never sideways. Press A on a card (gamepad, for the
+   tilt) and hold for the card menu: no crash, the lift and ring as before.
+3. **Watchlist and Favorites** (For You and the profile menu): eight 88 epx Home cards per row, captions left, 20 epx
+   below the controls; Movies / TV Shows 7 epx apart; empty lists show the bookmark / heart state.
+4. **History, a Section catalog ("Explore all"), a Collection detail**: six columns, captions left with the 11 epx gap;
+   the title 24 epx above the first art; empty and unavailable states centred.
+5. **Library Collections**: group names as spaced monospaced caps at 38 %, 10 epx above their posters, groups 22 epx
+   apart, the first group's name at y = 130 epx; Up from the first row reaches the tab bar; scrolling and return focus as
+   before.
+6. **Person**: portrait block → Filmography 24, title → filters 10, filters → first art 14 epx; six columns; a filter with
+   no titles shows the film icon state; Back from a title restores the card.
+7. **Search**: type a query: six 110 epx posters per row, centred captions, 20 / 30 epx gaps, the count 24 epx above the
+   first art; Up from the first row reaches People (else the chips); paging still loads more; Back from a title restores
+   the result.
+8. **Memory**: Home → Library Browse → Detail → Back and Search → Detail → Back round trips with `bale-debug.sh mem`;
+   no growth beyond the Stage 3 readings (docs/ui-memory.md). Playback from a grid card and Back as before.
 
 ### Stage 3 console check (0.2.868, 2026-12-01)
 

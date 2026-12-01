@@ -50,6 +50,7 @@ public sealed partial class LibraryBrowseToolbar : UserControl
     }
 
     public Control FilterFocusTarget => FilterButton;
+    public Control SortFocusTarget => SortButton;
     public bool FocusControls() => _rail.Focus();
     public bool FocusSort() => FocusPill(SortButton);
     public void FocusFilter() => FocusPill(FilterButton);

@@ -24,6 +24,12 @@ public sealed partial class CatalogGridPage : IBackHandler
         ConfigurePersonalSource();
         if (_entry.Source is not LibraryCatalogSource source) return;
         _librarySource = source;
+        // TVLibraryGridView.swift:209-218: an empty result sits under the controls (tvOS's 400 pt frame), not over them.
+        // An entry from another profile shows "Row unavailable" over the whole page instead.
+        if (_entry.IsCurrent(Session.Client) && ContentArea.Children.Remove(EmptyState)) GridStates.Children.Insert(0, EmptyState);
+        EmptyState.ClearFiltersRequested += () => _ = ClearLibraryFiltersFromEmptyAsync();
+        EmptyState.UpRequested += () => _libraryToolbar?.FocusControls();
+        EmptyState.RightRequested += () => _libraryOverlay?.FocusAlphabet();
         _libraryInitialFocus = !_entry.Results.HasLoaded;
         if (source.IsCollection)
         {
@@ -52,7 +58,11 @@ public sealed partial class CatalogGridPage : IBackHandler
             _ = ChangeLibraryFilterAsync(source.Query.Filter.ApplyFacets(new()));
         };
         _libraryToolbar.TopRequested += FocusAboveLibraryControls;
-        _libraryToolbar.ContentRequested += () => { if (_cards.Count > 0) FocusAt(Math.Clamp(_lastFocusedIndex, 0, _cards.Count - 1)); };
+        _libraryToolbar.ContentRequested += () =>
+        {
+            if (_cards.Count > 0) FocusAt(Math.Clamp(_lastFocusedIndex, 0, _cards.Count - 1));
+            else EmptyState.FocusClearFilters(); // TVLibraryGridView.swift:211-218: Down from the controls reaches Clear filters.
+        };
         _libraryOverlay.FilterChanged += filter => _ = ChangeLibraryFilterAsync(filter);
         _libraryOverlay.PreserveChanged += preserve =>
         {
@@ -98,7 +108,7 @@ public sealed partial class CatalogGridPage : IBackHandler
         finally { _libraryFilterOpening = false; }
     }
 
-    private async Task ChangeLibraryFilterAsync(LibraryBrowseFilter filter, bool restoreFilterFocus = false)
+    private async Task ChangeLibraryFilterAsync(LibraryBrowseFilter filter, bool restoreFilterFocus = false, Control? focusTarget = null)
     {
         if (_librarySource is null || !_active || !_entry.IsCurrent(Session.Client)) return;
         var previous = _librarySource.Query.Filter;
@@ -107,14 +117,14 @@ public sealed partial class CatalogGridPage : IBackHandler
             _libraryOverlay?.Update();
             return;
         }
-        _libraryReloadFocus = restoreFilterFocus ? _libraryToolbar?.FilterFocusTarget : FocusManager.GetFocusedElement() as Control;
+        _libraryReloadFocus = focusTarget ?? (restoreFilterFocus ? _libraryToolbar?.FilterFocusTarget : FocusManager.GetFocusedElement() as Control);
         _libraryAlphabetReturnIndex = null; // A new query no longer contains the card the rail was entered from.
         _librarySource.SetFilter(filter);
         if (!_librarySource.IsPersonal) LibraryBrowseSettings.Save(_entry.Client, _librarySource.Query);
         _libraryToolbar?.Update(filter);
         _libraryOverlay?.Update();
         UpdateLibraryGridWidth();
-        _scroller?.ChangeView(null, 0, null, true);
+        _grid.Scroller?.ChangeView(null, 0, null, true);
         var reload = ReloadAsync();
         // Resetting the GridView's items moves focus out of its header; put it straight back on the
         // pill the change came from (TvLibraryBrowseControls.kt claims Filter before clearing).
@@ -133,6 +143,23 @@ public sealed partial class CatalogGridPage : IBackHandler
         await ChangeLibraryFilterAsync(_librarySource.Query.Filter.ApplyFacets(new()), restoreFilterFocus: true);
     }
 
+    private async Task ClearLibraryFiltersFromEmptyAsync()
+    {
+        if (_librarySource is null || _libraryToolbar is not { } toolbar || !_active || !_entry.IsCurrent(Session.Client)) return;
+        // TVLibraryGridView.swift:293-299 / TVLibraryGridViewModel.swift:160-165: clear the facets and the letter, keep
+        // the sort, and hand focus to the control row's first pill, since the reload removes this button.
+        var cleared = _librarySource.Query.Filter.ApplyFacets(new());
+        if (cleared.NamePrefix == _librarySource.Query.Filter.NamePrefix
+            && LibraryBrowsePreferences.Serialize(cleared) == LibraryBrowsePreferences.Serialize(_librarySource.Query.Filter))
+        {
+            // Nothing to clear (the empty-library probe failed): run the same query again, as tvOS's Clear does.
+            toolbar.FocusSort();
+            await ReloadAsync();
+            return;
+        }
+        await ChangeLibraryFilterAsync(cleared, focusTarget: toolbar.SortFocusTarget);
+    }
+
     private void OnErrorActionsPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.Handled || ErrorClearFiltersButton.Visibility != Visibility.Visible || Direction(e.Key) is not { } direction) return;
@@ -145,14 +172,6 @@ public sealed partial class CatalogGridPage : IBackHandler
             if (ReferenceEquals(FocusManager.GetFocusedElement(), ErrorClearFiltersButton)) RetryButton.Focus(FocusState.Keyboard);
             else ShellPage.Current?.FocusSelectedTab();
         }
-    }
-
-    partial void OnSourceLoaded()
-    {
-        if (_librarySource is null || _librarySource.IsPersonal) return;
-        EmptyMessage.Text = _librarySource.IsCollection
-            ? _librarySource.Query.Filter.Facets.ActiveCount > 0 ? "No titles match the current filters." : "This collection is empty."
-            : _librarySource.LibraryHasItems == false ? "This library is empty." : "No titles match the current filters.";
     }
 
     partial void UpdateSourceState()
@@ -193,7 +212,7 @@ public sealed partial class CatalogGridPage : IBackHandler
     {
         if (_libraryToolbar is null) return;
         _libraryToolbar.FocusControls();
-        _scroller?.ChangeView(null, 0, null, true);
+        _grid.Scroller?.ChangeView(null, 0, null, true);
         handled = true;
     }
 
@@ -210,7 +229,7 @@ public sealed partial class CatalogGridPage : IBackHandler
         // target cannot be overwritten by incidental card focus during layout or rail traversal.
         var previous = _libraryAlphabetReturnIndex;
         _libraryAlphabetReturnIndex = index;
-        _focusGeneration++;
+        _grid.CancelFocus();
         if (_libraryOverlay?.FocusAlphabet() == true) return true;
         _libraryAlphabetReturnIndex = previous;
         return false;
@@ -219,7 +238,7 @@ public sealed partial class CatalogGridPage : IBackHandler
     private void RestoreLibraryGridFocus()
     {
         if (_cards.Count > 0) FocusAt(Math.Clamp(_libraryAlphabetReturnIndex ?? _lastFocusedIndex, 0, _cards.Count - 1));
-        else _libraryToolbar?.FocusControls();
+        else if (!EmptyState.FocusClearFilters()) _libraryToolbar?.FocusControls();
     }
 
     partial void RestoreSourceFocus(ref bool handled)

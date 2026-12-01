@@ -21,6 +21,8 @@ internal sealed class LibraryCollectionsEntry(string libraryId, string? mediaSco
 public sealed partial class LibraryCollectionRowView(string? header, IReadOnlyList<CardView> cards)
 {
     public string Header { get; } = header ?? string.Empty;
+    /// <summary>D9: the group name in tvOS's mono eyebrow casing (TVLibraryCollectionsView.swift:83 uppercased()).</summary>
+    public string Eyebrow => Header.ToUpperInvariant();
     public bool IsHeader { get; } = header is not null;
     // An interface-typed list bound by x:Bind reached the GridView empty under Native AOT; the
     // concrete ObservableCollection is what CalendarViews/BrowseViews bind successfully.

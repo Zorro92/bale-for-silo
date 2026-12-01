@@ -106,7 +106,7 @@ internal static class DebugLayoutPreview
                 Override("SkylineCalendarEmptyMessageInset", new Thickness(content, 32, content, 0));
                 // A grid container already contributes the final 20 epx horizontal gap.
                 Override("SkylineLibraryBrowseGridPadding", new Thickness(content, 108, 20, 40));
-                OverrideInset("SkylineLibraryCollectionsInset", new Thickness(content, 94, content - 20, 40),
+                OverrideInset("SkylineLibraryCollectionsInset", new Thickness(content, 125, content - 20, 40),
                     typeof(ScrollViewer), Control.PaddingProperty, "SkylineCollectionsScrollerStyle");
                 Override("SkylinePersonalInlineGridPadding", new Thickness(content, 12, content - 20, 24));
                 OverrideInset("SkylinePersonalFallbackCaptionInset", new Thickness(content, 94, content, 0),
@@ -116,7 +116,7 @@ internal static class DebugLayoutPreview
                 OverrideInset("SkylineProfileEditorInset", new Thickness(content, 30, content, 0),
                     typeof(Grid), FrameworkElement.MarginProperty, "SkylineProfileEditorLayoutStyle");
                 Override("SkylineCatalogPagePadding", new Thickness(pushed, 30, pushed - 20, 40));
-                Override("SkylinePersonalGridPadding", new Thickness(12, 18, 20, 40));
+                Override("SkylinePersonalGridPadding", new Thickness(12, 11, 20, 40));
                 OverrideInset("SkylinePersonalHeaderInset", new Thickness(12, 94, content, 8),
                     typeof(StackPanel), FrameworkElement.MarginProperty, "SkylinePersonalHeaderStyle");
                 OverrideInset("SkylineLibraryRefillWarningInset", new Thickness(content, 16, content, 16),
@@ -126,8 +126,8 @@ internal static class DebugLayoutPreview
                 Override("SkylineLibraryAlphabetExpandedMargin", new Thickness(0, 110, 16, 80));
                 OverrideInset("SkylineAuthLayoutInset", new Thickness(auth, 30, auth, 30),
                     typeof(Grid), FrameworkElement.MarginProperty, "SkylineAuthLayoutStyle");
-                Override("SkylineSearchResultsPadding", new Thickness(content, 2, content - 14, 40));
-                Override("SkylineSearchPeopleSectionMargin", new Thickness(-content, 12, 14 - content, 0));
+                Override("SkylineSearchResultsPadding", new Thickness(content, 2, content - 20, 40));
+                Override("SkylineSearchPeopleSectionMargin", new Thickness(-content, 12, 20 - content, 0));
                 Override("SkylineSearchPeopleHeaderInset", new Thickness(content, 0, content, 4));
                 OverrideInset("SkylineSearchPeopleRailInset", new Thickness(content, 12, content, 4),
                     typeof(ListView), RailLayout.ContentInsetProperty, "SkylineSearchPeopleRailStyle");
@@ -180,6 +180,9 @@ internal static class DebugLayoutPreview
                 var calendarSubtitleLine = tvos ? 14d : 15.48d;
                 var settingsHeader = tvos ? 9.5d : 12.04d;
                 var monoEyebrow = tvos ? 7d : 12.04d;
+                var collectionsEyebrow = tvos ? 11d : 12.04d;
+                var gridEmptyTitle = tvos ? 14d : 15.48d;
+                var gridEmptyBody = tvos ? 11d : 12.04d;
 
                 OverrideDouble("SkylineCaptionTitleSize", captionTitle, typeof(TextBlock), TextBlock.FontSizeProperty,
                     "SkylineMediaCardTitleStyle", "SkylineDetailPosterTitleStyle", "SkylineCatalogCardTitleStyle",
@@ -220,6 +223,12 @@ internal static class DebugLayoutPreview
                     "SkylineSettingsGroupHeaderStyle");
                 OverrideDouble("SkylineMonoEyebrowSize", monoEyebrow, typeof(TextBlock), TextBlock.FontSizeProperty,
                     "SkylineMonoEyebrowStyle");
+                OverrideDouble("SkylineCollectionsEyebrowSize", collectionsEyebrow, typeof(TextBlock), TextBlock.FontSizeProperty,
+                    "SkylineCollectionsGroupHeaderStyle");
+                OverrideDouble("SkylineGridEmptyTitleSize", gridEmptyTitle, typeof(TextBlock), TextBlock.FontSizeProperty,
+                    "SkylineGridEmptyTitleStyle");
+                OverrideDouble("SkylineGridEmptyBodySize", gridEmptyBody, typeof(TextBlock), TextBlock.FontSizeProperty,
+                    "SkylineGridEmptyBodyStyle");
             }
 
             resources.MergedDictionaries.Add(preview);

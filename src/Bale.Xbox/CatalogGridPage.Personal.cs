@@ -40,7 +40,8 @@ public sealed partial class CatalogGridPage
         VisualStateManager.GoToState(this, "PersonalWithControls", false);
         // TvPersonalScreens.kt keeps controls mounted on loading/error/empty queries. Put states
         // INSIDE the scrolling grid, rather than covering the pills with a whole-surface state.
-        foreach (var state in new FrameworkElement[] { PersonalEmptyPanel, LoadingRing, ErrorPanel })
+        // (ConfigureSource already moved EmptyState under the controls.)
+        foreach (var state in new FrameworkElement[] { LoadingRing, ErrorPanel })
         {
             ContentArea.Children.Remove(state);
             GridStates.Children.Add(state);
@@ -56,16 +57,6 @@ public sealed partial class CatalogGridPage
             PersonalTvShows.IsChecked = _librarySource?.Query.MediaType == "series";
         }
         var state = _entry.Results;
-        EmptyMessage.Visibility = Visibility.Collapsed;
-        PersonalEmptyPanel.Visibility = state.HasLoaded && !state.IsLoading && state.Error is null && _cards.Count == 0
-            ? Visibility.Visible : Visibility.Collapsed;
-        PersonalEmptyMessage.Text = _entry.Source switch
-        {
-            LibraryCatalogSource { Query.Filter.Facets.ActiveCount: > 0 } => "No titles match the current filters.",
-            LibraryCatalogSource saved => saved.EmptyMessage,
-            HistoryCatalogSource history => history.EmptyMessage,
-            _ => string.Empty,
-        };
         ErrorMessage.Text = _entry.Source switch
         {
             LibraryCatalogSource { Query.PersonalList: "watchlist" } => "Couldn't load your watchlist.",
@@ -86,7 +77,7 @@ public sealed partial class CatalogGridPage
         _entry.ReturnItemId = null;
         _entry.ReturnItemIndex = _lastFocusedIndex = 0;
         _libraryReloadFocus = null;
-        _focusGeneration++;
+        _grid.CancelFocus();
         if (!_entry.Results.IsLoading || _cards.Count > 0) RestoreFocus();
         return true;
     }
@@ -98,7 +89,7 @@ public sealed partial class CatalogGridPage
         if (_personalMediaRail is { } rail)
         {
             rail.Remembered = _librarySource?.Query.MediaType == "series" ? PersonalTvShows : PersonalMovies;
-            _scroller?.ChangeView(null, 0, null, true);
+            _grid.Scroller?.ChangeView(null, 0, null, true);
             rail.Focus();
         }
         else ShellPage.Current?.FocusSelectedTab();
@@ -123,7 +114,7 @@ public sealed partial class CatalogGridPage
         if (_librarySource.Query.MediaType == mediaType) return;
         _libraryReloadFocus = button;
         _librarySource.SetFavoriteMediaType(mediaType);
-        _scroller?.ChangeView(null, 0, null, true);
+        _grid.Scroller?.ChangeView(null, 0, null, true);
         await ReloadAsync();
     }
 
@@ -133,7 +124,7 @@ public sealed partial class CatalogGridPage
         // entries after card actions. Resolve the remembered ID only against the REPLACED pages.
         var version = ++_personalRestoreVersion;
         _personalRefreshing = true;
-        _focusGeneration++;
+        _grid.CancelFocus();
         _cards.Clear();
         try
         {

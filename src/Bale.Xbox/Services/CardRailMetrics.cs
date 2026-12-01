@@ -17,7 +17,9 @@ internal static class CardRailMetrics
     public const float TrailerScale = 1f;
     public const double GlowOutset = 6;
     public const double SafetyMargin = 1;
-    public const double GridTopInset = 12;
+    // A grid card's minimum headroom: Headroom() of the tallest grid card on the 960x540 canvas (130x195 epx and
+    // below need 13), so every grid has the same 13 epx above its art and header gaps subtract one known value.
+    public const double GridTopInset = 13;
     // TVCardFocusStyle.swift:107 (8 pt = 4 epx): visible space kept between focused artwork and its caption.
     public const double FocusedCaptionClearance = 4;
 

@@ -34,13 +34,21 @@ public sealed class LibraryCatalogSource(string title, LibraryBrowseQuery query,
         : LibrarySortOption.For(ControlsMediaType, IsCollection, library.RatingSources.Shown, Query.Filter.Sort);
     // screens/library/TvLibraryCollectionDetailScreen.kt has Sort/Filter, but no A–Z rail.
     public bool ShowsAlphabet => !IsPersonal && !IsCollection && Query.Filter.ShowsAlphabet;
-    // TvPersonalScreens.kt: only inline Favorites narrows its empty copy by Movies / TV Shows.
-    public string EmptyMessage => (Query.PersonalList, Query.MediaType) switch
+    /// <summary>
+    /// The empty grid tvOS shows for this source (MediaGridEmptyState). A filter that matches nothing reads as a no-match
+    /// on every source; Library Browse alone adds the centred Clear filters button (TVLibraryGridView.swift:273-289) and
+    /// tells an empty library from one the filters hid (BrowseEmptyReason.swift:15-25). Only inline Favorites narrows
+    /// its copy by Movies / TV Shows (FavoritesView.swift:594-615).
+    /// </summary>
+    public MediaGridEmptyState EmptyState => (Query.PersonalList, Query.MediaType) switch
     {
-        ("watchlist", _) => "Your watchlist is empty",
-        ("favorites", "movie") => "No favorite movies yet",
-        ("favorites", "series") => "No favorite TV shows yet",
-        _ => "No favorites yet",
+        _ when Query.Filter.Facets.ActiveCount > 0 && (IsPersonal || IsCollection) => MediaGridEmptyState.NoMatches,
+        ("watchlist", _) => MediaGridEmptyState.Watchlist,
+        ("favorites", "movie") => MediaGridEmptyState.FavoriteMovies,
+        ("favorites", "series") => MediaGridEmptyState.FavoriteSeries,
+        ("favorites", _) => MediaGridEmptyState.Favorites,
+        _ when IsCollection => MediaGridEmptyState.Collection,
+        _ => LibraryHasItems == false ? MediaGridEmptyState.Library(Query.MediaType) : MediaGridEmptyState.LibraryNoMatches,
     };
 
     /// <summary>

@@ -3,7 +3,6 @@ using Bale.Core.Browse;
 using Bale.Core.People;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
-using Windows.Foundation;
 using Windows.System;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
@@ -14,17 +13,17 @@ using Windows.UI.Xaml.Navigation;
 
 namespace Bale.Xbox;
 
-/// <summary>TvPersonDetailScreen.kt: portrait, identity/bio, and a filtered six-column filmography.</summary>
+/// <summary>TvPersonDetailScreen.kt / PersonDetailView.swift: portrait, identity/bio, and a filtered MediaGrid filmography.</summary>
 public sealed partial class PersonPage : Page, IBackHandler, IRestoresFocus
 {
     private static readonly ArtworkWidths WorksArtwork = ArtworkWidths.Tv1080 with { Poster = 276 };
     private readonly ObservableCollection<CardView> _cards = [];
+    private readonly MediaGrid _works;
     private readonly CardMenuHost _cardMenu;
     private readonly Rail _filterRail;
     private readonly CancellationTokenSource _lifetime = new();
     private PersonPageEntry _entry = null!;
     private List<PersonFilterView> _filters = [];
-    private ScrollViewer? _scroller;
     private bool _active;
     private bool _pagingCheckQueued;
     private int _focusGeneration;
@@ -32,19 +31,23 @@ public sealed partial class PersonPage : Page, IBackHandler, IRestoresFocus
     public PersonPage()
     {
         InitializeComponent();
+        // PersonDetailView.swift:425-437: TVCatalogGrid's six columns of grid posters.
+        _works = MediaGrid.Attach(Works, _cards, MediaGridSpec.Posters);
         _cardMenu = new CardMenuHost(this, Works, OpenWork);
         _cardMenu.Changed += item => { if (item is CardView view) _entry.Works.UpdateCard(view.Card); };
-        Works.ItemsSource = _cards;
+        _works.Paused = () => _cardMenu.IsOpen;
+        // Up from the first row returns to the selected filter; Down past the end reaches the footer Retry.
+        _works.UpFromTop = _ => FocusSelectedFilter();
+        _works.DownFromEnd = _ => WorksRetryButton.Visibility == Visibility.Visible && WorksRetryButton.Focus(FocusState.Keyboard);
+        _works.ViewChanged += QueuePagingCheck;
         _filterRail = Rail.Attach(Filters);
         _filterRail.Pin = false;
         _filterRail.EntryItem = () => _filters.FirstOrDefault(filter => filter.Selected);
-        Works.PreviewKeyDown += OnWorksPreviewKeyDown;
         Filters.PreviewKeyDown += OnFiltersPreviewKeyDown;
         BioButton.PreviewKeyDown += OnBioPreviewKeyDown;
         WorksRetryButton.PreviewKeyDown += OnRetryPreviewKeyDown;
         PreviewKeyDown += OnDialogPreviewKeyDown;
         PreviewKeyUp += OnDialogPreviewKeyUp;
-        Works.Loaded += (_, _) => HookScroller();
         Works.ContainerContentChanging += (_, _) => QueuePagingCheck();
         Works.SizeChanged += (_, _) => QueuePagingCheck();
         // Header focus is anchored explicitly; horizontal chip navigation cannot scroll the page.
@@ -222,20 +225,11 @@ public sealed partial class PersonPage : Page, IBackHandler, IRestoresFocus
     private void SyncCards()
     {
         // PersonDetailView.swift:423–441 uses TVCatalogGrid inside the content insets.
-        var available = (Root.ActualWidth > 0 ? Root.ActualWidth : Window.Current.Bounds.Width) - Works.Padding.Left - Works.Padding.Right;
-        var width = CatalogGridLayout.Measure(available, 6, 20).CardWidth;
+        _works.Measure(Root.ActualWidth > 0 ? Root.ActualWidth : Window.Current.Bounds.Width);
         foreach (var card in _entry.Works.Items.Skip(_cards.Count))
         {
-            _cards.Add(new CardView(card, "Filmography", width, card.Type is "audiobook" or "audiobooks" ? width : width * 1.5, MediaCardKind.GridPoster));
+            _cards.Add(_works.Card(card, "Filmography"));
         }
-
-        foreach (var view in _cards)
-        {
-            var height = view.Card.Type is "audiobook" or "audiobooks" ? width : width * 1.5;
-            if (view.Width != width) view.Update(view.Card, "Filmography", width, height, MediaCardKind.GridPoster);
-        }
-
-        HookScroller();
     }
 
     private void UpdateWorks()
@@ -244,18 +238,9 @@ public sealed partial class PersonPage : Page, IBackHandler, IRestoresFocus
         Count.Text = state.CountLabel ?? string.Empty;
         WorksLoading.IsActive = state.IsLoading;
         WorksLoading.Visibility = state.IsLoading ? Visibility.Visible : Visibility.Collapsed;
-        EmptyWorks.Visibility = state.HasLoaded && !state.IsLoading && state.Error is null && _cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyWorks.Show(state.HasLoaded && !state.IsLoading && state.Error is null && _cards.Count == 0 ? MediaGridEmptyState.Filmography : null);
         WorksError.Text = state.Error ?? string.Empty;
         WorksError.Visibility = WorksRetryButton.Visibility = state.Error is null ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    private void HookScroller()
-    {
-        if (_scroller is null && Rail.FindChild<ScrollViewer>(Works) is { } scroller)
-        {
-            _scroller = scroller;
-            scroller.ViewChanged += (_, _) => QueuePagingCheck();
-        }
     }
 
     private void QueuePagingCheck()
@@ -265,14 +250,8 @@ public sealed partial class PersonPage : Page, IBackHandler, IRestoresFocus
         _ = Dispatcher.RunAsync(CoreDispatcherPriority.Low, async () =>
         {
             _pagingCheckQueued = false;
-            HookScroller();
-            if (!_active || _scroller is not { } scroller) return;
-            var lastVisible = Containers().Where(container =>
-            {
-                var top = container.TransformToVisual(scroller).TransformPoint(new Point(0, 0)).Y;
-                return top < scroller.ViewportHeight && top + container.ActualHeight > 0;
-            }).Select(container => Works.IndexFromContainer(container)).DefaultIfEmpty(-1).Max();
-            if (SearchResults.IsNearEnd(lastVisible, _cards.Count) && _entry.Works.BeginMore() is { } request)
+            if (!_active) return;
+            if (SearchResults.IsNearEnd(_works.LastVisibleIndex(), _cards.Count) && _entry.Works.BeginMore() is { } request)
             {
                 await LoadWorksAsync(request);
             }
@@ -291,7 +270,6 @@ public sealed partial class PersonPage : Page, IBackHandler, IRestoresFocus
 
     private async void OnRetryClick(object sender, RoutedEventArgs e) => await LoadProfileAsync();
 
-    private IEnumerable<ContentControl> Containers() => Works.ItemsPanelRoot?.Children.OfType<ContentControl>().Where(item => item.Content is CardView) ?? [];
     private IEnumerable<ToggleButton> FilterButtons() =>
         Filters.ItemsPanelRoot?.Children.OfType<DependencyObject>()
             .Select(container => FocusManager.FindFirstFocusableElement(container)).OfType<ToggleButton>() ?? [];
@@ -300,64 +278,22 @@ public sealed partial class PersonPage : Page, IBackHandler, IRestoresFocus
 
     private void RestoreFilterFocus()
     {
+        _works.CancelFocus();
         var generation = ++_focusGeneration;
         FocusRetry.Until(Filters, () => !_active || generation != _focusGeneration || FocusSelectedFilter());
     }
 
-    private void OnHeaderFocus(object sender, RoutedEventArgs e) => _scroller?.ChangeView(null, 0, null);
+    private void OnHeaderFocus(object sender, RoutedEventArgs e) => _works.Scroller?.ChangeView(null, 0, null);
 
     private void FocusWorkAt(int index)
     {
-        if (index < 0 || index >= _cards.Count) return;
-        var target = _cards[index];
+        // A card request supersedes a pending filter restore, and falls back to the filter if the card never realizes.
         var generation = ++_focusGeneration;
-        Works.ScrollIntoView(target);
-        var attempts = 60;
-        FocusRetry.Until(Works, () =>
-        {
-            if (!_active || generation != _focusGeneration) return true;
-            var container = Containers().FirstOrDefault(item => ReferenceEquals(item.Content, target));
-            if (container is not null && container.Focus(FocusState.Programmatic))
-            {
-                container.StartBringIntoView();
-                return true;
-            }
-
-            return --attempts <= 0 && FocusSelectedFilter();
-        });
+        _works.FocusAt(index, () => _active && generation == _focusGeneration, FocusSelectedFilter);
     }
 
     private static bool IsUp(VirtualKey key) => key is VirtualKey.Up or VirtualKey.GamepadDPadUp or VirtualKey.GamepadLeftThumbstickUp;
     private static bool IsDown(VirtualKey key) => key is VirtualKey.Down or VirtualKey.GamepadDPadDown or VirtualKey.GamepadLeftThumbstickDown;
-
-    private void OnWorksPreviewKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.OriginalSource is not ContentControl { Content: CardView } item) return;
-        var index = Works.IndexFromContainer(item);
-        var up = IsUp(e.Key);
-        var down = IsDown(e.Key);
-        var step = e.Key switch
-        {
-            VirtualKey.Left or VirtualKey.GamepadDPadLeft or VirtualKey.GamepadLeftThumbstickLeft => -1,
-            VirtualKey.Right or VirtualKey.GamepadDPadRight or VirtualKey.GamepadLeftThumbstickRight => 1,
-            _ => 0,
-        };
-        if (index < 0 || (!up && !down && step == 0)) return;
-        _focusGeneration++;
-        if (up || down)
-        {
-            e.Handled = true;
-            // Exact column steps: Down above an incomplete final row stays put, never slides sideways.
-            var target = index + (up ? -6 : 6);
-            if (up && index < 6) FocusSelectedFilter();
-            else if (target >= 0 && target < _cards.Count) FocusWorkAt(target);
-            else if (down && WorksRetryButton.Visibility == Visibility.Visible) WorksRetryButton.Focus(FocusState.Keyboard);
-        }
-        else if ((step < 0 && index % 6 == 0) || (step > 0 && (index % 6 == 5 || index == _cards.Count - 1)))
-        {
-            e.Handled = true;
-        }
-    }
 
     private void OnFiltersPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
@@ -366,7 +302,7 @@ public sealed partial class PersonPage : Page, IBackHandler, IRestoresFocus
             _focusGeneration++;
             e.Handled = true;
             if (BioButton.Visibility == Visibility.Visible) BioButton.Focus(FocusState.Keyboard);
-            else _scroller?.ChangeView(null, 0, null);
+            else _works.Scroller?.ChangeView(null, 0, null);
         }
         else if (IsDown(e.Key))
         {
@@ -396,16 +332,6 @@ public sealed partial class PersonPage : Page, IBackHandler, IRestoresFocus
                 else FocusSelectedFilter();
             }
         }
-    }
-
-    private void OnWorkFocus(object sender, RoutedEventArgs e)
-    {
-        if (e.OriginalSource is ContentControl { Content: CardView } item) CardFocus.Apply(item, true);
-    }
-
-    private void OnWorkBlur(object sender, RoutedEventArgs e)
-    {
-        if (e.OriginalSource is ContentControl { Content: CardView } item) CardFocus.Apply(item, false);
     }
 
     private void OnWorkClick(object sender, ItemClickEventArgs e) => OpenWork(e.ClickedItem);
@@ -461,6 +387,7 @@ public sealed partial class PersonPage : Page, IBackHandler, IRestoresFocus
             {
                 // A direction belongs to the viewer, not an earlier deferred return-focus request.
                 _focusGeneration++;
+                _works.CancelFocus();
             }
 
             return;

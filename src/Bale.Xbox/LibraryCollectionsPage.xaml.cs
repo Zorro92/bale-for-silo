@@ -3,7 +3,6 @@ using Bale.Core.Browse;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
 using Windows.Foundation;
-using Windows.System;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
@@ -95,9 +94,18 @@ public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
         }
     }
 
-    private double CardWidth() => CatalogGridLayout.Measure(
+    // TVLibraryCollectionsView.swift:93-104: the MediaGrid's six grid-poster columns (LibraryCollectionsGrid.Columns) in the
+    // scroller's padding; every group row is a SkylineMediaGridRowStyle GridView with the same slots.
+    private MediaGridSlot Measure() => MediaGridLayout.Measure(
         (Root.ActualWidth > 0 ? Root.ActualWidth : Window.Current.Bounds.Width) - Scroller.Padding.Left - Scroller.Padding.Right,
-        LibraryCollectionsGrid.Columns, itemMargin: 20).CardWidth;
+        MediaGridSpec.Posters);
+
+    private static void Size(CardView card, MediaGridSlot slot)
+    {
+        if (card.Width == slot.CardWidth && card.ColumnWidth == slot.ColumnWidth) return;
+        card.Update(card.Card, string.Empty, slot.CardWidth, MediaGridLayout.CardHeight(slot.CardWidth, card.Card.PosterAspectRatio),
+            MediaGridSpec.Posters.Kind, slot.ColumnWidth);
+    }
 
     private void BuildRows()
     {
@@ -105,12 +113,14 @@ public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
         _grid = new LibraryCollectionsGrid(_entry.Sections ?? []);
         _cards.Clear();
         _cells.Clear();
-        var width = CardWidth();
+        var slot = Measure();
         foreach (var cell in _grid.Cells)
         {
             var collection = cell.Collection;
-            var card = new CardView(new MediaCard(collection.Id, "collection", collection.Title, null, collection.Poster,
-                null, null, null, null, null, null, null, null, [], null, null, null), string.Empty, width, width * 1.5, MediaCardKind.GridPoster);
+            var item = new MediaCard(collection.Id, "collection", collection.Title, null, collection.Poster,
+                null, null, null, null, null, null, null, null, [], null, null, null);
+            var card = new CardView(item, string.Empty, slot.CardWidth, MediaGridLayout.CardHeight(slot.CardWidth, item.PosterAspectRatio),
+                MediaGridSpec.Posters.Kind, slot.ColumnWidth);
             _cards.Add(card);
             _cells[card] = cell;
         }
@@ -124,7 +134,7 @@ public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
     {
         LoadingRing.IsActive = _loading && _cards.Count == 0;
         LoadingRing.Visibility = LoadingRing.IsActive ? Visibility.Visible : Visibility.Collapsed;
-        EmptyMessage.Visibility = !_loading && _error is null && _entry.Sections is not null && _cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyState.Show(!_loading && _error is null && _entry.Sections is not null && _cards.Count == 0 ? MediaGridEmptyState.LibraryCollections : null);
         ErrorPanel.Visibility = _error is not null && _cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ErrorMessage.Text = _error ?? string.Empty;
     }
@@ -180,7 +190,8 @@ public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
 
     private void OnGridPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Handled || e.OriginalSource is not ContentControl { Content: CardView card } || !_cells.TryGetValue(card, out var cell) || Direction(e.Key) is not { } direction) return;
+        if (e.Handled || e.OriginalSource is not ContentControl { Content: CardView card } || !_cells.TryGetValue(card, out var cell)
+            || MediaGrid.Direction(e.Key) is not { } direction) return;
         e.Handled = true;
         if (direction == GridDirection.Up && cell.Row == _grid.Cells[0].Row)
         {
@@ -227,9 +238,8 @@ public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
     private void OnRootSizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (_entry is null) return;
-        var width = CardWidth();
-        foreach (var card in _cards)
-            if (card.Width != width) card.Update(card.Card, string.Empty, width, width * 1.5, MediaCardKind.GridPoster);
+        var slot = Measure();
+        foreach (var card in _cards) Size(card, slot);
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
@@ -253,13 +263,4 @@ public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
             if (ReferenceEquals(node, ancestor)) return true;
         return false;
     }
-
-    private static GridDirection? Direction(VirtualKey key) => key switch
-    {
-        VirtualKey.Left or VirtualKey.GamepadDPadLeft or VirtualKey.GamepadLeftThumbstickLeft => GridDirection.Left,
-        VirtualKey.Right or VirtualKey.GamepadDPadRight or VirtualKey.GamepadLeftThumbstickRight => GridDirection.Right,
-        VirtualKey.Up or VirtualKey.GamepadDPadUp or VirtualKey.GamepadLeftThumbstickUp => GridDirection.Up,
-        VirtualKey.Down or VirtualKey.GamepadDPadDown or VirtualKey.GamepadLeftThumbstickDown => GridDirection.Down,
-        _ => null,
-    };
 }

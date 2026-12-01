@@ -336,6 +336,39 @@ public sealed class XamlStartupSafetyTests
     }
 
     [Fact]
+    public void MediaGridTemplatesMatchTheViewsTheirGridsHold()
+    {
+        // Stage 4: every media grid gets its compiled template from SkylineMediaGridStyle, so the template's x:DataType
+        // must be what MediaGrid binds (ObservableCollection<CardView>) and what Library Collections' rows bind.
+        var cards = XDocument.Load(Path.Combine(XboxXamlRoot, "Themes", "MediaCards.xaml")).Root!;
+        var resources = cards.Elements().Where(element => element.Attribute(Xaml + "Key") is not null)
+            .ToDictionary(element => (string)element.Attribute(Xaml + "Key")!);
+        string TemplateType(string styleKey)
+        {
+            var setter = resources[styleKey].Elements().Single(element => element.Name.LocalName == "Setter"
+                && (string?)element.Attribute("Property") == "ItemTemplate");
+            var key = ResourceMarkupRegex.Match((string)setter.Attribute("Value")!).Groups[2].Value;
+            Assert.Equal("DataTemplate", resources[key].Name.LocalName);
+            return (string)resources[key].Attribute(Xaml + "DataType")!;
+        }
+
+        Assert.Equal("views:CardView", TemplateType("SkylineMediaGridStyle"));
+        Assert.Equal("{StaticResource SkylineMediaGridStyle}", (string?)resources["SkylineMediaGridRowStyle"].Attribute("BasedOn"));
+        Assert.Equal("views:MediaGridSkeletonView", (string?)resources["SkylineMediaGridSkeletonTemplate"].Attribute(Xaml + "DataType"));
+
+        var grid = File.ReadAllText(Path.Combine(XboxSrcRoot, "Services", "MediaGrid.cs"));
+        Assert.Contains("public static MediaGrid Attach(GridView view, ObservableCollection<CardView> items, MediaGridSpec spec)", grid);
+        Assert.Contains("view.ItemsSource = items;", grid);
+        var rows = File.ReadAllText(Path.Combine(XboxSrcRoot, "Views", "LibraryCollectionViews.cs"));
+        Assert.Contains("public ObservableCollection<CardView> Cards { get; }", rows);
+        var catalog = File.ReadAllText(Path.Combine(XboxSrcRoot, "CatalogGridPage.xaml.cs"));
+        Assert.Contains("Skeleton.ItemsSource = MediaGridSkeletonView.Rows(slot);", catalog);
+        var skeleton = File.ReadAllText(Path.Combine(XboxSrcRoot, "Views", "MediaGridViews.cs"));
+        Assert.Contains("internal static List<MediaGridSkeletonView> Rows(MediaGridSlot slot)", skeleton);
+        Assert.Matches(@"public sealed partial class MediaGridSkeletonView\b", skeleton);
+    }
+
+    [Fact]
     public void ShadowTeardownDetachesTheCompositionTreeWithoutClosingItsVisuals()
     {
         var source = File.ReadAllText(Path.Combine(XboxSrcRoot, "Services", "UiShadow.cs"));

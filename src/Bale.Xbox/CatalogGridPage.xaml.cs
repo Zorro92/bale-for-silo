@@ -3,8 +3,6 @@ using Bale.Core.Browse;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
 using Microsoft.Kiota.Abstractions;
-using Windows.Foundation;
-using Windows.System;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -31,30 +29,32 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
     };
 #endif
 
-    private const int Columns = 6;
-    private const double ItemRightMargin = 20; // SkylineCatalogGridItemStyle; included in the wrap-grid slot.
     private static readonly ArtworkWidths GridArtwork = ArtworkWidths.Tv1080 with { Poster = 276 };
     private readonly ObservableCollection<CardView> _cards = [];
+    private readonly MediaGrid _grid;
     private readonly CardMenuHost _cardMenu;
     private readonly CancellationTokenSource _lifetime = new();
     private CatalogGridEntry _entry = null!;
-    private ScrollViewer? _scroller;
     private bool _active;
     private bool _pagingCheckQueued;
-    private bool _loggedGridPanelFallback;
-    private int _focusGeneration;
     private int _lastFocusedIndex;
+    private MediaGridSlot _skeletonSlot;
 
     public CatalogGridPage()
     {
         InitializeComponent();
+        _grid = MediaGrid.Attach(Cards, _cards, MediaGridSpec.Posters);
         _cardMenu = new CardMenuHost(this, Cards, OpenCard);
         _cardMenu.Changed += item => { if (item is CardView view) _entry.Results.UpdateCard(view.Card); };
-        Cards.ItemsSource = _cards;
-        Cards.PreviewKeyDown += OnGridPreviewKeyDown;
+        _grid.Paused = () => _cardMenu.IsOpen;
+        _grid.UpFromTop = _ => OnGridTopUp();
+        _grid.RightFromEnd = OnGridRightEdge;
+        _grid.DownFromEnd = _ => MoreErrorPanel.Visibility == Visibility.Visible && MoreRetryButton.Focus(FocusState.Keyboard);
+        _grid.CardFocused += (index, _) => _lastFocusedIndex = index;
+        _grid.ViewChanged += QueuePagingCheck;
         MoreRetryButton.PreviewKeyDown += OnRetryPreviewKeyDown;
-        Cards.Loaded += (_, _) => { HookScroller(); if (_entry is not null) SyncCards(); };
-        Cards.ContainerContentChanging += (_, _) => { UpdateGridLayout(); QueuePagingCheck(); };
+        Cards.Loaded += (_, _) => { if (_entry is not null) SyncCards(); };
+        Cards.ContainerContentChanging += (_, _) => QueuePagingCheck();
         Cards.SizeChanged += (sender, e) => { OnRootSizeChanged(sender, e); QueuePagingCheck(); };
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
@@ -70,7 +70,6 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
         {
             SyncCards();
             UpdateState();
-            OnSourceLoaded();
             QueuePagingCheck();
         }
         else if (!_entry.Results.IsLoading && _entry.Results.Error is null && !_entry.Results.Unavailable)
@@ -83,7 +82,7 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
     {
         if (IsLoaded && Parent is not null) return;
         _active = false;
-        _focusGeneration++;
+        _grid.CancelFocus();
         // Do not cancel the page lifetime here: a nested grid must still load pages after Back.
         _entry?.Results.StopLoading();
     }
@@ -91,12 +90,25 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
     // Source-specific chrome lives in a partial, not in the section/grid renderer. ToolbarSlot and
     // SourceOverlay are Borders so Native AOT callers can fill Child without casting a presenter.
     partial void ConfigureSource();
-    partial void OnSourceLoaded();
     partial void UpdateSourceState();
     partial void OnGridTopUp(ref bool handled);
     partial void OnGridRightEdge(int index, ref bool handled);
     partial void RestoreSourceFocus(ref bool handled);
     partial void CleanupSource();
+
+    private bool OnGridTopUp()
+    {
+        var handled = false;
+        OnGridTopUp(ref handled);
+        return handled;
+    }
+
+    private bool OnGridRightEdge(int index)
+    {
+        var handled = false;
+        OnGridRightEdge(index, ref handled);
+        return handled;
+    }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -104,11 +116,13 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
         if (e.Parameter is not CatalogGridEntry entry) return;
         _entry = entry;
         _active = true;
+        _grid.Spec = GridSpec;
         ConfigureSource();
         PageTitle.Text = UnavailableTitle.Text = entry.Source.Title;
         if (!entry.IsCurrent(Session.Client))
         {
             UnavailablePanel.Visibility = Visibility.Visible;
+            EmptyState.Show(MediaGridEmptyState.RowUnavailable);
             return;
         }
 
@@ -124,7 +138,6 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
         {
             SyncCards();
             UpdateState();
-            OnSourceLoaded();
             // PageFrame calls IRestoresFocus after layout, before revealing the incoming page.
             QueuePagingCheck();
         }
@@ -143,7 +156,6 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
             if (!_active || _lifetime.IsCancellationRequested || !_entry.IsCurrent(Session.Client) || !_entry.Results.Apply(request, page)) return;
             SyncCards();
             UpdateState();
-            OnSourceLoaded();
             // TvSectionBrowseScreen: only first entry/retry restores; later pages never take focus.
             if (!request.Append || (_librarySource?.IsCollection == true && _entry.Results.LoadMoreError is not null)) RestoreFocus();
             QueuePagingCheck();
@@ -175,52 +187,53 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
         }
     }
 
-    private double UpdateGridLayout()
+    /// <summary>
+    /// The source's MediaGrid preset: Library Browse's grid posters, CatalogGrid's Home cards on the pushed pages
+    /// (History, Section catalog, Collection detail) and the dense saved lists (D6).
+    /// </summary>
+    private MediaGridSpec GridSpec => _entry.Source switch
     {
-        // TvLibraryDetailScreen.kt / TvSectionBrowseScreen.kt keep six columns. Cards.ActualWidth
-        // already excludes the alphabet rail's margin; never reserve that space a second time.
-        var viewport = (Root.ActualWidth > 0 ? Root.ActualWidth : Window.Current.Bounds.Width) - Cards.Margin.Left - Cards.Margin.Right;
-        var measured = Cards.ActualWidth > 0 ? Math.Min(Cards.ActualWidth, viewport) : viewport;
-        var layout = CatalogGridLayout.Measure(measured - Cards.Padding.Left - Cards.Padding.Right, Columns, ItemRightMargin);
-        var root = Cards.ItemsPanelRoot;
-        // CsWinRT AOT can project the panel only as its base type. Integral card widths also fit
-        // when the panel must fall back to measuring its first container instead of an explicit slot.
-        var panel = root as ItemsWrapGrid;
-        if (panel is not null)
-        {
-            panel.MaximumRowsOrColumns = Columns;
-            if (panel.ItemWidth != layout.ItemWidth) panel.ItemWidth = layout.ItemWidth;
-        }
-        else if (root is not null && !_loggedGridPanelFallback)
-        {
-            _loggedGridPanelFallback = true;
-            Log.Info("Catalog grid panel not projected as ItemsWrapGrid; using measured card widths");
-        }
-        return layout.CardWidth;
-    }
-
-    private MediaCardKind CardKind => _entry.Source is HistoryCatalogSource or SectionBrowseSource or LibraryCatalogSource { IsCollection: true }
-        ? MediaCardKind.PushedGridPoster
-        : MediaCardKind.GridPoster;
+        LibraryCatalogSource { IsPersonal: true } => MediaGridSpec.SavedList,
+        HistoryCatalogSource or SectionBrowseSource or LibraryCatalogSource { IsCollection: true } => MediaGridSpec.Catalog,
+        _ => MediaGridSpec.Posters,
+    };
 
     private void SyncCards()
     {
-        var width = UpdateGridLayout();
-        var kind = CardKind;
+        MeasureGrid();
         foreach (var card in _entry.Results.Items.Skip(_cards.Count))
         {
-            _cards.Add(new CardView(card, _entry.Source.Title, width, CardHeight(card, width), kind));
+            _cards.Add(_grid.Card(card, _entry.Source.Title));
         }
-
-        foreach (var view in _cards)
-        {
-            if (view.Width != width) view.Update(view.Card, _entry.Source.Title, width, CardHeight(view.Card, width), kind);
-        }
-
-        HookScroller();
     }
 
-    private static double CardHeight(MediaCard card, double width) => width / card.PosterAspectRatio;
+    private void MeasureGrid()
+    {
+        // TvLibraryDetailScreen.kt / TvSectionBrowseScreen.kt keep their columns. Cards.ActualWidth
+        // already excludes the alphabet rail's margin; never reserve that space a second time.
+        var viewport = (Root.ActualWidth > 0 ? Root.ActualWidth : Window.Current.Bounds.Width) - Cards.Margin.Left - Cards.Margin.Right;
+        var slot = _grid.Measure(Cards.ActualWidth > 0 ? Math.Min(Cards.ActualWidth, viewport) : viewport);
+        if (Skeleton.Visibility == Visibility.Visible && slot != _skeletonSlot)
+        {
+            _skeletonSlot = slot;
+            Skeleton.ItemsSource = MediaGridSkeletonView.Rows(slot);
+        }
+    }
+
+    private void ShowSkeleton(bool visible)
+    {
+        if (!visible)
+        {
+            if (Skeleton.Visibility == Visibility.Collapsed) return;
+            Skeleton.Visibility = Visibility.Collapsed;
+            Skeleton.ItemsSource = null;
+            _skeletonSlot = default;
+            return;
+        }
+
+        Skeleton.Visibility = Visibility.Visible;
+        MeasureGrid();
+    }
 
     private void UpdateState()
     {
@@ -229,26 +242,28 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
         // TvLibraryDetailScreen.kt keeps the browse controls in the grid while a query loads and shows
         // an inline loading item under them. Hiding the grid would also hide the focused pill.
         var inlineLoading = initialLoading && _libraryToolbar is not null;
+        // TVLibraryGridView.swift:193-208: Library Browse shows poster placeholders there, not a spinner.
+        var skeleton = inlineLoading && _librarySource is { IsPersonal: false, IsCollection: false };
         LoadingRing.IsActive = initialLoading && !inlineLoading;
         LoadingRing.Visibility = LoadingRing.IsActive ? Visibility.Visible : Visibility.Collapsed;
         UnavailablePanel.Visibility = state.Unavailable ? Visibility.Visible : Visibility.Collapsed;
         ErrorPanel.Visibility = state.Error is not null && !state.Unavailable ? Visibility.Visible : Visibility.Collapsed;
         Cards.Visibility = (!initialLoading || inlineLoading) && !state.Unavailable && state.Error is null ? Visibility.Visible : Visibility.Collapsed;
-        EmptyMessage.Visibility = state.HasLoaded && _cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyState.Show(state.Unavailable ? MediaGridEmptyState.RowUnavailable
+            : state.HasLoaded && !state.IsLoading && state.Error is null && _cards.Count == 0 ? EmptyStateFor(_entry.Source) : null);
         MoreErrorPanel.Visibility = state.LoadMoreError is not null ? Visibility.Visible : Visibility.Collapsed;
-        MoreLoading.IsActive = state.IsLoading && (state.HasLoaded || inlineLoading);
+        MoreLoading.IsActive = state.IsLoading && (state.HasLoaded || (inlineLoading && !skeleton));
         MoreLoading.Visibility = MoreLoading.IsActive ? Visibility.Visible : Visibility.Collapsed;
+        ShowSkeleton(skeleton);
         UpdateSourceState();
     }
 
-    private void HookScroller()
+    private static MediaGridEmptyState EmptyStateFor(ICatalogGridSource source) => source switch
     {
-        if (_scroller is null && Rail.FindChild<ScrollViewer>(Cards) is { } scroller)
-        {
-            _scroller = scroller;
-            scroller.ViewChanged += (_, _) => QueuePagingCheck();
-        }
-    }
+        LibraryCatalogSource library => library.EmptyState,
+        HistoryCatalogSource history => history.EmptyState,
+        _ => MediaGridEmptyState.Row,
+    };
 
     private void QueuePagingCheck()
     {
@@ -260,14 +275,8 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
             _pagingCheckQueued = false;
             try
             {
-                HookScroller();
-                if (!_active || _personalRefreshing || !_entry.IsCurrent(Session.Client) || _scroller is not { } scroller) return;
-                var lastVisible = Containers().Where(container =>
-                {
-                    var top = container.TransformToVisual(scroller).TransformPoint(new Point(0, 0)).Y;
-                    return top < scroller.ViewportHeight && top + container.ActualHeight > 0;
-                }).Select(container => _cards.IndexOf((CardView)container.Content)).DefaultIfEmpty(-1).Max();
-                if (SearchResults.IsNearEnd(lastVisible, _cards.Count) && _entry.Results.BeginMore() is { } request)
+                if (!_active || _personalRefreshing || !_entry.IsCurrent(Session.Client)) return;
+                if (SearchResults.IsNearEnd(_grid.LastVisibleIndex(), _cards.Count) && _entry.Results.BeginMore() is { } request)
                 {
                     await LoadAsync(request);
                 }
@@ -279,91 +288,15 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
         });
     }
 
-    private IEnumerable<ContentControl> Containers() => Cards.ItemsPanelRoot?.Children.OfType<ContentControl>().Where(item => item.Content is CardView) ?? [];
+    private void FocusAt(int index) => _grid.FocusAt(index, () => _active);
 
-    private void FocusAt(int index)
-    {
-        if (index < 0 || index >= _cards.Count) return;
-        var target = _cards[index];
-        var generation = ++_focusGeneration;
-        Cards.ScrollIntoView(target);
-        FocusRetry.Until(Cards, () =>
-        {
-            if (!_active || generation != _focusGeneration) return true;
-            var container = Containers().FirstOrDefault(item => ReferenceEquals(item.Content, target));
-            if (container?.Focus(FocusState.Programmatic) != true) return false;
-            container.StartBringIntoView();
-            return true;
-        });
-    }
-
-    private void OnGridPreviewKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        try
-        {
-            if (e.Handled || _cardMenu.IsOpen || e.OriginalSource is not ContentControl { Content: CardView view }) return;
-            var direction = Direction(e.Key);
-            if (direction is null) return;
-            var index = _cards.IndexOf(view);
-            if (index < 0) return;
-            e.Handled = true;
-            _focusGeneration++;
-            if (direction == GridDirection.Up && index < Columns)
-            {
-                var handled = false;
-                OnGridTopUp(ref handled);
-                if (handled) return;
-            }
-
-            var target = CatalogGridNavigation.Move(index, _cards.Count, Columns, direction.Value);
-            if (target == index && direction == GridDirection.Right)
-            {
-                var handled = false;
-                OnGridRightEdge(index, ref handled);
-                if (handled) return;
-            }
-
-            if (target != index) FocusAt(target);
-            else if (direction == GridDirection.Down && MoreErrorPanel.Visibility == Visibility.Visible)
-            {
-                MoreRetryButton.Focus(FocusState.Keyboard);
-            }
-        }
-        catch (Exception ex)
-        {
-            e.Handled = true;
-            Log.Error("Section grid navigation", ex);
-        }
-    }
-
-    private static GridDirection? Direction(VirtualKey key) => key switch
-    {
-        VirtualKey.Left or VirtualKey.GamepadDPadLeft or VirtualKey.GamepadLeftThumbstickLeft => GridDirection.Left,
-        VirtualKey.Right or VirtualKey.GamepadDPadRight or VirtualKey.GamepadLeftThumbstickRight => GridDirection.Right,
-        VirtualKey.Up or VirtualKey.GamepadDPadUp or VirtualKey.GamepadLeftThumbstickUp => GridDirection.Up,
-        VirtualKey.Down or VirtualKey.GamepadDPadDown or VirtualKey.GamepadLeftThumbstickDown => GridDirection.Down,
-        _ => null,
-    };
+    private static GridDirection? Direction(Windows.System.VirtualKey key) => MediaGrid.Direction(key);
 
     private void OnRetryPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (Direction(e.Key) is not { } direction) return;
         e.Handled = true;
         if (direction == GridDirection.Up) FocusAt(_lastFocusedIndex);
-    }
-
-    private void OnCardFocus(object sender, RoutedEventArgs e)
-    {
-        if (e.OriginalSource is ContentControl { Content: CardView view } item)
-        {
-            CardFocus.Apply(item, true);
-            _lastFocusedIndex = _cards.IndexOf(view);
-        }
-    }
-
-    private void OnCardBlur(object sender, RoutedEventArgs e)
-    {
-        if (e.OriginalSource is ContentControl { Content: CardView } item) CardFocus.Apply(item, false);
     }
 
     private void OnCardClick(object sender, ItemClickEventArgs e) => OpenCard(e.ClickedItem);
@@ -401,7 +334,7 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
         // A new sort/filter supersedes any in-flight personal return-target search.
         _personalRestoreVersion++;
         _personalRefreshing = false;
-        _focusGeneration++;
+        _grid.CancelFocus();
         _entry.ReturnItemId = null;
         _entry.ReturnItemIndex = 0;
         _lastFocusedIndex = 0;
@@ -427,7 +360,7 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         _active = false;
-        _focusGeneration++;
+        _grid.CancelFocus();
         _lifetime.Cancel();
         _entry?.Results.StopLoading();
         CleanupSource();
