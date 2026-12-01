@@ -42,7 +42,10 @@
     The grid spans the page so a focused poster's lift and ring are never clipped.
   -->
   <Grid>
-    <GridView x:Name="Results" Padding="40,2,8,40" SelectionMode="None" IsItemClickEnabled="True" ScrollViewer.VerticalScrollBarVisibility="Hidden"
+    <!-- SearchView.swift insets both sides alike (safeAreaPadding 110pt): the sixth poster ends 40 epx from the edge,
+         as the first starts. Its 14 epx item gap sits in the 26 epx right padding; TvSearchScreen.kt's adaptive cells
+         fill that 880 epx row with six 135 epx columns (SearchPage.PosterWidth, SearchLayoutTests). -->
+    <GridView x:Name="Results" Padding="40,2,26,40" SelectionMode="None" IsItemClickEnabled="True" ScrollViewer.VerticalScrollBarVisibility="Hidden"
               ItemClick="OnResultClick" GotFocus="OnResultFocus" LostFocus="OnResultBlur">
       <GridView.Header>
         <StackPanel Margin="0,90,0,0">
@@ -64,7 +67,7 @@
             </ItemsControl.ItemsPanel>
           </ItemsControl>
 
-          <StackPanel x:Name="PeopleSection" Margin="-40,12,-8,0" Visibility="Collapsed" Spacing="4">
+          <StackPanel x:Name="PeopleSection" Margin="-40,12,-26,0" Visibility="Collapsed" Spacing="4">
             <TextBlock Text="People" Margin="40,0,40,4" FontSize="15.5" LineHeight="18.9" FontWeight="SemiBold" Foreground="White" />
             <ListView x:Name="People" ItemTemplate="{StaticResource PersonTemplate}" Style="{StaticResource SkylineSearchPeopleRailStyle}"
                       ItemClick="OnPersonClick" GotFocus="OnPersonFocus" LostFocus="OnPersonBlur">

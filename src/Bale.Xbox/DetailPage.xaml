@@ -148,12 +148,20 @@
 
   <Grid x:Name="Root" SizeChanged="OnRootSizeChanged">
     <VisualStateManager.VisualStateGroups>
+      <!-- A series page's hero gives up top inset so the pinned first screen holds the whole episode rail
+           (TvDetailHero.kt seriesLift, TVDetailLayout.seriesHeroLift; SkylineDetailSeriesHeroInset). -->
       <VisualStateGroup x:Name="DetailBodyStates">
         <VisualState x:Name="LeafBody">
-          <VisualState.Setters><Setter Target="SupportingSections.Margin" Value="{StaticResource SkylineDetailLeafBodyInset}" /></VisualState.Setters>
+          <VisualState.Setters>
+            <Setter Target="Hero.Margin" Value="{StaticResource SkylineDetailHeroInset}" />
+            <Setter Target="SupportingSections.Margin" Value="{StaticResource SkylineDetailLeafBodyInset}" />
+          </VisualState.Setters>
         </VisualState>
         <VisualState x:Name="SeriesBody">
-          <VisualState.Setters><Setter Target="SupportingSections.Margin" Value="{StaticResource SkylineDetailSeriesBodyInset}" /></VisualState.Setters>
+          <VisualState.Setters>
+            <Setter Target="Hero.Margin" Value="{StaticResource SkylineDetailSeriesHeroInset}" />
+            <Setter Target="SupportingSections.Margin" Value="{StaticResource SkylineDetailSeriesBodyInset}" />
+          </VisualState.Setters>
         </VisualState>
       </VisualStateGroup>
     </VisualStateManager.VisualStateGroups>
@@ -164,7 +172,7 @@
     <ScrollViewer x:Name="PageScroller" VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled" IsTabStop="False">
       <StackPanel x:Name="PageContent" Padding="0,0,0,70">
         <!-- TvDetailHero.kt reserves stable editorial slots for series episode focus changes. -->
-        <StackPanel x:Name="Hero" Margin="50,58,50,0" HorizontalAlignment="Left">
+        <StackPanel x:Name="Hero" Margin="{StaticResource SkylineDetailHeroInset}" HorizontalAlignment="Left">
           <Grid x:Name="TitleSlot" Height="80" MaxWidth="540" HorizontalAlignment="Left">
             <StackPanel x:Name="TextTitle" VerticalAlignment="Bottom" Spacing="2">
               <Grid>

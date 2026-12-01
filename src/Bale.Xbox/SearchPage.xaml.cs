@@ -19,9 +19,13 @@ public sealed partial class SearchPage : Page, IRestoresFocus
     // TvSearchViewModel.kt searches any non-blank query after a 300ms pause.
     private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(300);
 
-    /// <summary>Android TV's search grid cell (TvArtworkDimens.GridPosterWidth): 138 dp wide, 2:3.</summary>
-    private const double PosterWidth = 138;
-    private const double PosterHeight = 207;
+    /// <summary>
+    /// TvSearchScreen.kt's adaptive cell (132 dp minimum, 14 dp apart, the card filling it), 2:3, across the 880 epx row
+    /// between the page's balanced 40 epx insets: six 135 epx columns. TvArtworkDimens.GridPosterWidth (138) is the same
+    /// cell at Android's 40/24 insets and stays the artwork request width below.
+    /// </summary>
+    private const double PosterWidth = 135;
+    private const double PosterHeight = 202.5;
     private static readonly ArtworkWidths SearchArtwork = ArtworkWidths.Tv1080 with { Poster = 276 };
 
     private readonly DispatcherTimer _typing = new() { Interval = TypingPause };

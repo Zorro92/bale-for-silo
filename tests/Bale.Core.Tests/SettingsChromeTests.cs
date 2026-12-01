@@ -27,6 +27,14 @@ public class SettingsChromeTests
     }
 
     [Fact]
+    public void RailFooterAddsTheTvosInnerBottomInset()
+    {
+        // TVSettingsView.swift's 24pt rail padding is separate from the outer safe-area inset.
+        Assert.Equal("0,0,0,12", Value(Style("SkylineSettingsRailStyle"), "Padding"));
+        Assert.Equal("12,6,0,0", Value(Style("SkylineSettingsVersionStyle"), "Margin"));
+    }
+
+    [Fact]
     public void CategorySelectionAndFocusUseSeparateFlatPlatters()
     {
         // TvSettingsCategoryRow: selected fill/border, then on-surface focus with dark content, no zoom.

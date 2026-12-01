@@ -970,11 +970,16 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
 
     private void ScrollTo(double offset) => PageScroller.ChangeView(null, Math.Max(0, offset), null);
 
-    /// <summary>A body section's top settles 18% down the screen when focus enters it (detailBodySectionAnchor).</summary>
+    /// <summary>
+    /// A body section's top settles 18% down the screen when focus enters it (detailBodySectionAnchor), higher only
+    /// when a section that fits would otherwise leave its captions in Xbox's bottom title-safe inset
+    /// (TVDetailFocusScroll reveals complete sections). Lateral steps still belong to Rail.
+    /// </summary>
     private void AnchorSection(FrameworkElement section)
     {
         var top = section.TransformToVisual(PageContent).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
-        ScrollTo(top - PageScroller.ViewportHeight * SectionAnchor);
+        ScrollTo(DetailFocusScroll.Target(top, section.ActualHeight, PageScroller.ViewportHeight,
+            PageScroller.ScrollableHeight, top - PageScroller.ViewportHeight * SectionAnchor));
     }
 
     private void OnCardFocus(object sender, RoutedEventArgs e) => ApplyCardFocus(e.OriginalSource as ContentControl, true);
