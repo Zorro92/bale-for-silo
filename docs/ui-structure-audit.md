@@ -1,6 +1,6 @@
 # Bale UI structure audit, re-judged against tvOS
 
-Read-only, 2026-12-01. Re-judges `/var/mnt/scratch/bale-ui-structure-audit.md`. That audit classified Bale's layout
+Read-only, 2026-12-01. Re-judges the first (Android-judged) structure audit. That audit classified Bale's layout
 values only against Android TV. This file classifies them against the Apple TV (tvOS) app, which is now the UI
 reference (`AGENTS.md:13-17`).
 
