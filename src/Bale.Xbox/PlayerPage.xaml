@@ -253,7 +253,7 @@
     <!-- Options (TvPlayerHud.kt): a top-centre card over the picture, tabs that follow focus. Info shows what is
          playing and how; Stats the playback readout; Video holds the automation rows (auto-play); Audio and Subtitles list the
          tracks and switch them; Chapters lists the file's chapters and seeks. Back closes it. -->
-    <Border x:Name="OptionsPanel" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,26,0,0"
+    <Border x:Name="OptionsPanel" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,27,0,0"
             Width="736" Padding="20,16" CornerRadius="16" Background="#F4131417" BorderBrush="#1AFFFFFF" BorderThickness="1"
             PreviewKeyDown="OnOptionsKeyDown">
       <StackPanel Spacing="14">

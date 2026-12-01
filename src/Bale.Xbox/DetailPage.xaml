@@ -309,7 +309,7 @@
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
                 <!-- TvSeasonPicker.kt: scroll to screen edges, with room for the outward focus ring. -->
-                <StackPanel Orientation="Horizontal" Spacing="6" Margin="50,4,50,4" />
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="{StaticResource SkylineDetailSeasonInset}" />
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
@@ -375,7 +375,7 @@
 
         <StackPanel x:Name="SupportingSections" Margin="{StaticResource SkylineDetailLeafBodyInset}" Spacing="{StaticResource SkylineDetailSectionGap}">
           <StackPanel x:Name="CastSection" Spacing="14" Visibility="Collapsed">
-            <TextBlock Text="Cast &amp; Crew" Margin="50,0,50,0" Style="{StaticResource SkylineDetailSectionHeaderStyle}" />
+            <TextBlock Text="Cast &amp; Crew" Margin="{StaticResource SkylineDetailHeaderInset}" Style="{StaticResource SkylineDetailSectionHeaderStyle}" />
             <ListView x:Name="Cast" ItemTemplate="{StaticResource CastTemplate}" Style="{StaticResource SkylineDetailCastRailStyle}"
                       ItemClick="OnCastClick" GotFocus="OnCardFocus" LostFocus="OnCardBlur">
               <ListView.ItemContainerStyle>

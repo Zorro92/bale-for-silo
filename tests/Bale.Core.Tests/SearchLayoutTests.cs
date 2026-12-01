@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Bale.Core.Browse;
 
 namespace Bale.Core.Tests;
 
@@ -11,47 +12,45 @@ public class SearchLayoutTests
     private static readonly XNamespace Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
     private static readonly XDocument Page = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "SearchPage.xaml"));
 
-    /// <summary>Bale lays out at 960×540 effective pixels (AGENTS.md, unit mapping).</summary>
-    private const double PageWidth = 960;
+    private static readonly XDocument Theme = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Skyline.xaml"));
 
     [Fact]
-    public void SixColumnsEndAsFarFromTheRightEdgeAsTheFirstStartsFromTheLeft()
+    public void SixWholeSlotsFitInsideTheTitleSafeInsets()
     {
+        var code = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", "SearchPage.xaml.cs"));
         var padding = Thickness(Attribute(Named("Results"), "Padding"));
-        // ItemsWrapGrid's cells include each container's margin, the last column's trailing gap too.
         var gap = Thickness(ItemContainerMargin()).Right;
-        var (width, height) = PosterSize();
+        var pageWidth = Constant(code, "LayoutWidth");
+        var columns = (int)Constant(code, "Columns");
+        var available = pageWidth - padding.Left - padding.Right;
+        var layout = CatalogGridLayout.Measure(available, columns, gap);
 
-        var columns = Math.Floor((PageWidth - padding.Left - padding.Right) / (width + gap));
-        var lastRight = padding.Left + columns * (width + gap) - gap;
-        // Both official apps show six columns at 1080p, as Bale has since 9ec3fd1.
+        Assert.Contains("CatalogGridLayout.Measure(LayoutWidth - Results.Padding.Left - Results.Padding.Right,", code);
+        Assert.Equal(960, pageWidth);
         Assert.Equal(6, columns);
-        // SearchView.swift's balanced horizontal inset: the sixth poster ends 40 epx from the edge.
-        Assert.Equal(padding.Left, PageWidth - lastRight);
-        Assert.Equal(width * 1.5, height);
-    }
-
-    [Fact]
-    public void ThePosterIsTheOfficialAdaptiveCellAcrossTheBalancedRow()
-    {
-        // TvSearchScreen.kt: GridCells.Adaptive(132.dp), 14.dp apart, each card filling its cell (TvCatalogGrid fillWidth).
-        const double minimumCell = 132;
-        var spacing = Thickness(ItemContainerMargin()).Right;
-        var row = PageWidth - 2 * Thickness(Attribute(Named("Results"), "Padding")).Left;
-        var columns = Math.Floor((row + spacing) / (minimumCell + spacing));
-        Assert.Equal(14, spacing);
-        Assert.Equal(6, columns);
-        Assert.Equal((row - (columns - 1) * spacing) / columns, PosterSize().Width);
+        Assert.Equal(14, gap);
+        Assert.Equal(gap, Constant(code, "ItemRightMargin"));
+        Assert.Equal(48, padding.Left);
+        // ItemsWrapGrid includes the last container's trailing gap in the viewport.
+        Assert.Equal(48, padding.Right + gap);
+        Assert.Equal(columns, Math.Floor(available / layout.ItemWidth));
+        Assert.Equal(132, layout.CardWidth);
+        Assert.Equal(198, layout.CardWidth * Constant(code, "PosterAspect"));
+        Assert.Equal(50, pageWidth - (padding.Left + columns * layout.ItemWidth - gap));
     }
 
     [Fact]
     public void ThePeopleRailStillSpansThePage()
     {
-        // The nested rail cancels both grid paddings, so only its own 40 epx insets place the portraits.
         var padding = Thickness(Attribute(Named("Results"), "Padding"));
         var people = Thickness(Attribute(Named("PeopleSection"), "Margin"));
         Assert.Equal(-padding.Left, people.Left);
         Assert.Equal(-padding.Right, people.Right);
+
+        var style = Resource("SkylineSearchPeopleRailStyle");
+        var setter = style.Elements(Ui + "Setter").Single(element =>
+            (string?)element.Attribute("Property") == "services:RailLayout.ContentInset");
+        Assert.Equal((48d, 12d, 48d, 4d), Thickness(Attribute(setter, "Value")));
     }
 
     private static XElement Named(string name) =>
@@ -64,17 +63,16 @@ public class SearchLayoutTests
         .Element(Ui + "GridView.ItemContainerStyle")!.Element(Ui + "Style")!.Elements(Ui + "Setter")
         .Single(setter => (string?)setter.Attribute("Property") == "Margin"), "Value");
 
-    private static (double Width, double Height) PosterSize()
-    {
-        var code = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", "SearchPage.xaml.cs"));
-        return (Constant(code, "PosterWidth"), Constant(code, "PosterHeight"));
-    }
+    private static XElement Resource(string key) =>
+        Theme.Root!.Elements().Single(element => (string?)element.Attribute(Xaml + "Key") == key);
 
     private static double Constant(string code, string name) => double.Parse(
-        Regex.Match(code, $@"const double {name} = ([0-9.]+);").Groups[1].Value, CultureInfo.InvariantCulture);
+        Regex.Match(code, $@"const (?:int|double) {name} = ([0-9.]+);").Groups[1].Value, CultureInfo.InvariantCulture);
 
     private static (double Left, double Top, double Right, double Bottom) Thickness(string value)
     {
+        const string prefix = "{StaticResource ";
+        if (value.StartsWith(prefix, StringComparison.Ordinal)) value = Resource(value[prefix.Length..^1]).Value;
         var parts = value.Split(',').Select(part => double.Parse(part, CultureInfo.InvariantCulture)).ToArray();
         return (parts[0], parts[1], parts[2], parts[3]);
     }

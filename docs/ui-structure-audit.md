@@ -27,6 +27,9 @@ Verdict words:
 
 ## 1. Summary
 
+Sections 1–3 capture the audit baseline. The owner’s 2026-12-01 decisions supersede the side-margin targets
+and landing-offset proposals there. See §4 and §6 for the implemented Xbox layout.
+
 ### How far Bale's layout is from tvOS
 
 Bale is close to tvOS in the **skeleton** and off in many **numbers**.
@@ -367,21 +370,21 @@ Abbreviations: **L/R/T/B** = left/right/top/bottom. "Bale now" cites `Themes/Sky
 
 ## 4. Revised layout tokens
 
-They replace audit §4.1. Every value is the tvOS value unless the Verdict column says otherwise. Tokens marked † are
-pending an owner decision, and their default is the tvOS value.
+These replace audit §4.1. Side and landing tokens reflect the implemented Xbox defaults. The remaining rows
+show tvOS targets. A † marks a value subject to an owner decision.
 
 | Token | epx | tvOS source | Replaces / used by |
 |---|---|---|---|
-| `SkylineSafeXChrome` † | 44 | `safeAreaX` 88 (`SiloTheme.swift:196`) | Top bar, marquee, Requests rows (both sides), Settings, Server list. D1 may raise it to 48. |
-| `SkylineSafeXContent` † | 40 | `safePadding` 80 (`SiloTheme.swift:132`) | Home / Library row header and rail (**both sides**), Library Browse, Collections, Calendar, Person, Watchlist / Favorites, Profiles picker, Profile editor, Search (design-review #3). D1 may raise it to 48. |
-| `SkylineSafeXDetail` | 50 | `horizontalInset` 100 (`TVDetailHero.swift:10`) | Detail and Request Detail hero, headers, rails |
-| `SkylineSafeXAuth` | 45 | 90 (`MarqueeLayout.swift:352`) | Main, Change Account |
-| `SkylineSafeXPushed` † | 24 | `padding` 48 (`SiloTheme.swift:126`) | History, Section catalog, Collection detail (D4: or reuse Content 40) |
+| `SkylineSafeXChrome` | 48 | `safeAreaX` 88 (`SiloTheme.swift:196`) | Top bar, marquee, Requests rows (both sides), Settings, Server list. |
+| `SkylineSafeXContent` | 48 | `safePadding` 80 (`SiloTheme.swift:132`) | Home / Library row header and rail (**both sides**), Library Browse, Collections, Calendar, Person, Watchlist / Favorites, Profiles picker, Profile editor, Search (design-review #3). |
+| `SkylineSafeXDetail` | 48 | `horizontalInset` 100 (`TVDetailHero.swift:10`) | Detail and Request Detail hero, headers, rails |
+| `SkylineSafeXAuth` | 48 | 90 (`MarqueeLayout.swift:352`) | Main, Change Account |
+| `SkylineSafeXPushed` | 48 | `padding` 48 (`SiloTheme.swift:126`) | History, Section catalog, Collection detail |
 | `SkylineBarTop` / `SkylineBarHeight` / `SkylineTabGap` | 28 / 32 / 4 | `SiloTheme.swift:198-202` | ShellPage |
 | `SkylineTopBarClearance` | 94 | `contentTopInset` 188 (`TVTopMenuBar.swift:37`) | Calendar, Watchlist / Favorites, Search (if under the bar), Library Collections base |
 | `SkylineLibraryContentTop` | 108 | 216 (`SiloTheme.swift:225`) | Library Browse; Collections = 108 + `SkylineCollectionsStackGap` |
 | `SkylineCollectionsStackGap` | 22 | 44 (`TVLibraryCollectionsView.swift:33,77`) | Collections top gap and group gap |
-| `SkylineLandingOffset` † | 28 | 56 (`SiloTheme.swift:282`) | Home, Library Recommended, Requests marquee + band (D2; 0 keeps today's deviation) |
+| `SkylineLandingOffset` | 0 | 56 (`SiloTheme.swift:282`) | Home, Library Recommended, Requests marquee + band (D2 keeps the landing layout at 0) |
 | `SkylineRowHeaderGap` | 10 | 20 (`MediaRow.swift:757-758`; `CalendarDayShelf.swift:127`) | Home / Library rows, Calendar shelves |
 | `SkylineCalendarShelfGap` / `SkylineCalendarSectionGap` | 18 / 15 | 30+6 / 30 pt (`CalendarView.swift:194,340-345`) | Calendar shelves; filter → strip → shelves |
 | `SkylineRowGap` | 5 | 10 (`SiloTheme.swift:347`) | Home / Library / Requests row spacing |
@@ -405,13 +408,13 @@ pending an owner decision, and their default is the tvOS value.
 | `SkylineRequestHeaderStyle` | 15 SemiBold + 8.5 Bold eyebrow (1.6 pt tracking, 55%) | `RequestCardRail.swift:68-76,103-124` | H1 (Requests), Request Detail |
 | `SkylineMonoEyebrowStyle` † | 11 mono caps, 0.26 em, 38% | `TVLibraryCollectionsView.swift:83-89` | H4; the dropdown variant 7 (D9, D10) |
 | `SkylinePageTitleStyle` | 32 Bold | `WatchlistView.swift:197` | H7 on root personal pages |
-| Card sizes | poster 88×132; thumb 180×100(101); grid 130×195; Detail poster 110×165; trailer 235×132; cast 100; Calendar 130×195; Request rec 110×165; Search 135×202.5 (design-review #3) | see §3 | `CardRailMetrics`, `RailLayout` styles |
+| Card sizes | poster 88×132; thumb 180×100(101); grid 130×195; Detail poster 110×165; trailer 235×132; cast 100; Calendar 130×195; Request rec 110×165; Search 132×198 (design-review #3) | see §3 | `CardRailMetrics`, `RailLayout` styles |
 | Dialog | scrim 62%, radius 15, padding 24 / 21, title 19 SemiBold, body 11, buttons 130 × row style, gap 8 | `TVSettingsComponents.swift:488-560` | `SkylineModalDialog` |
 | Picker | 380 wide, 195-380 high, radius 15, padding 15, scrim 88% | `TVSettingsComponents.swift:683-801` | `SettingsPickerSheet` |
 
-The audit's `SkylineSafeXCompact` and `SkylineSafeX` become `SkylineSafeXContent` and `SkylineSafeXChrome`. On tvOS
-they are not one value: chrome sits at 44 and content at 40. The audit's suggestion to "unify with SafeX at 48" is now
-decision D1.
+Chrome, content, detail, auth and pushed pages share the 48 epx Xbox margin (D1). Thickness variants
+preserve each surface’s vertical values and subtract the final item gap where the grid container supplies it.
+The series episode rail keeps its trailing bleed.
 
 ---
 
@@ -423,20 +426,16 @@ UWP. Each stage is still verified on the console with before/after screenshots. 
 
 | Stage | Scope (tvOS-adjusted) | tvOS values it brings |
 |---|---|---|
-| **1. Tokens + clear tvOS drifts** | Add the §4 token block with **today's values**, so the block itself changes nothing. Then apply the drifts that need no owner decision. **Drop** the audit's Episodes `0→50` and Trailers-gap changes (both already match tvOS). **Keep** Cast R `0→50` and Person `50→40`, 20→30. Catalog / Collections / **Explore-All** lift → 1.05; **Episode 1.04→1.05; Trailer 1.05→1.0; Calendar 1.06→1.05.** Personal row gap 32→30. Requests R 40→44. **Profile editor 80→40, top 60→30.** Profiles picker sides 44→40. Fold `RequestDetailPage` onto the shared `DetailFocusScroll` helper (value per D7). | §3A Person, Requests, Profile editor, Profiles; §3E lifts; §3C Cast R |
+| **1. Tokens + clear tvOS drifts** | Add the §4 token block with **today's values**, so the block itself changes nothing. Then apply the drifts that need no owner decision. **Drop** the audit's Episodes `0→50` and Trailers-gap changes (both already match tvOS). **Keep** the Cast’s trailing inset and Person’s 20→30 vertical gap. Their sides follow D1. Catalog / Collections / **Explore-All** lift → 1.05; **Episode 1.04→1.05; Trailer 1.05→1.0; Calendar 1.06→1.05.** Personal row gap 32→30. Side margins for Requests and Profiles follow D1. **Profile editor top 60→30.** Fold `RequestDetailPage` onto the shared `DetailFocusScroll` helper (value per D7). | §3A Person, Requests, Profile editor, Profiles; §3E lifts; §3C Cast R |
 | **2. Settings picker + rows + shells** | As in the audit (migrate the 5 inline pickers, add `SettingsValueRow`), **built with tvOS shell values**: picker max height 380 and padding 15, option row metrics, group header spacing. | §3K picker, §3L |
 | **3. MediaCard** | As in the audit, plus: **radius 8→6; three caption gaps (11 / 7 / 8); one caption focus treatment everywhere (dim 45/32 → 100/92 + glow + drop); centred captions for the grid / Detail-poster family (D3)**; caption type per D10. Badges unified. Check the Home re-entry memory as the audit says. | §3E, §3F |
-| **4. MediaGrid** | As in the audit (Person, then Search, then CatalogGrid), plus: **grid row gap 30 everywhere; Person header rhythm 24 / 10 / 14; Watchlist / Favorites column model (D6); pushed-page sides (D4); Library Collections top 130, group header eyebrow + gaps 10 / 22 (D9).** Search keeps design-review #3 widths; its gaps per D5. | §3H, §3A Collections / Personal |
+| **4. MediaGrid** | As in the audit (Person, then Search, then CatalogGrid), plus: **grid row gap 30 everywhere; Person header rhythm 24 / 10 / 14; Watchlist / Favorites column model (D6); pushed-page sides (D4); Library Collections top 130, group header eyebrow + gaps 10 / 22 (D9).** Search keeps six columns sized to the 48 epx side insets. Its gap decision is D5. | §3H, §3A Collections / Personal |
 | **5. MediaRail** | As in the audit, plus header variants **Section 18 / Request 15 + eyebrow** (drop Detail 18.1 and Calendar 18.92 as separate sizes). **Detail Similar / Collections 110×165, gap 22, header 7, padding 6; Cast gap 30, header 7, padding 6; Search People = the Cast rail values; Calendar 130×195, gap 20, padding 12, header gap 10, shelf bottom-align; Request Detail recs 110, gap 16, header 15 / 10; Home header gap 10, row gap 5, header 18.** The Episodes rail top 6 needs `DetailSeriesLayoutTests` updated in the same change. | §3B, §3C, §3D, §3G, §3J |
 | **6. Dialogs + readers** | `SkylineModalDialog` **with tvOS overlay values** (scrim 62%, radius 15, content width, 130 epx row-style buttons, gap 8). `TextReaderModal` **only if D8 keeps the readers.** If D8 follows tvOS, delete them instead (static 3-line synopsis, 7-line bio). | §3K |
-| **7. Global margins** | **Depends on D1, and now also on D2.** If D1 = tvOS: set Chrome 44 and Content 40; Home rows move from 44 to 40 (the only side-margin change). If D1 = 48: raise both tokens and record a deviation. D2 (28 offset) is a separate one-token change that is best checked in the same screenshot sweep. | §3A |
+| **7. Global margins** | **Implemented.** Apply 48 epx side insets, including pushed catalogs and Requests (D1), and keep the landing offset at 0 (D2). | §3A |
 
-Per-screen tvOS differences, and whether to copy or unify (each is a decision, see §6):
+§6 tracks the remaining screen-specific decisions.
 
-- Chrome 44 vs content 40 on the same Home screen. The marquee and rows do not line up on tvOS either (audit §6.3).
-  Copy, or unify via D1.
-- Requests rows at 44 while Home and Library rows are at 40. Copy (this is how tvOS draws the hub).
-- Pushed catalog pages at 24 while root grids are at 40 (D4).
 - Watchlist / Favorites with 8 dense columns while every other grid has 6 (D6).
 - Two caption alignments (D3).
 - Collections group headers use the mono eyebrow while every other grid header is sans (D9).
@@ -445,20 +444,15 @@ Per-screen tvOS differences, and whether to copy or unify (each is a decision, s
 
 ## 6. Owner decisions
 
-1. **D1, side margins.** tvOS: chrome 44, content 40 (rows, grids, Calendar, Person, Profiles). Xbox title-safe is 48
-   (design-review #1-2).
-   - (a) Copy tvOS. Home rows move 44 → 40, everything else is already there.
-   - (b) 48 for both, recorded as a deviation.
-   - (c) Copy tvOS's split but at 48 / 48.
-2. **D2, landing vertical offset.** tvOS shifts the marquee and rows down 28 epx on Home **and** every library landing
-   (rows at 298 vs Bale's 270). Bale dropped Android's Home-only 28 dp as a deviation (AGENTS.md). Under tvOS, the
-   choice is to apply 28 on all landings, or keep 0 and keep the deviation.
+1. **D1, side margins.** Use 48 epx consistently to align with Xbox’s title-safe edge (design-review #1–2).
+   This applies to pushed catalogs and Requests. The measured Apple TV edges vary by screen.
+2. **D2, landing vertical offset.** Keep 0 epx so the shared Home/library layout keeps the title of the row
+   after next visible. tvOS specifies a 28 epx shift on its landings in code.
 3. **D3, caption alignment.** tvOS centres captions on grids, Detail poster rails and box sets, and left-aligns them on
    Home rails and pushed catalog pages. Copy per family, or keep one alignment (left).
-4. **D4, pushed catalog pages** (History, Section catalog, Collection detail). tvOS draws them at 24 epx sides with a
-   system title. Copy 24, or unify at the content margin (40 or 48). Bale's History at 12 must change either way.
+4. **D4, pushed catalog pages** (History, Section catalog, Collection detail). Use the 48 epx sides from D1. tvOS uses a system title and a nominal 24 epx content inset.
 5. **D5, Search.** tvOS Search is full screen (no bar), with a centred column, a segmented filter that appears only
-   with a query, and 5 × 110 cards with 20/30 gaps. Design-review #3 kept 6 × 135 with 40/40.
+   with a query, and 5 × 110 cards with 20/30 gaps. Design-review #3 keeps six columns. At 48 epx sides the current posters are 132 epx wide.
    - Keep Search under the bar (then top 92 → 94) or go full screen (verified comparison #8)?
    - Move the result gaps from 14 / ≈20 to 20/30?
 6. **D6, Watchlist / Favorites columns.** tvOS uses 8 dense (88 epx) columns of Home cards. Bale uses 6 × 130. Copy, or
@@ -475,8 +469,7 @@ Per-screen tvOS differences, and whether to copy or unify (each is a decision, s
     or keep a floor (12 epx non-critical, 15 main). This affects every caption and header token above.
 11. **Movie Detail section order.** tvOS orders the movie page Cast, Trailers, Box Set, Collections, Similar. Bale
     places Collections before Trailers. Copy, or keep.
-12. **Requests R edge 44 and Requests card padding 13.** These are a deliberate tvOS per-screen difference from Home.
-    Copy (recommended, since it is tvOS's hub), or unify with Home.
+12. **Requests row padding.** Match tvOS’s 13 epx card padding when that stage lands. The horizontal end stop follows D1.
 
 ---
 
@@ -484,10 +477,10 @@ Per-screen tvOS differences, and whether to copy or unify (each is a decision, s
 
 | Decision | Answer |
 |---|---|
-| D1 side margins | Open: leaning to Microsoft's 48; wants a before/after comparison (40/44 vs 48) |
-| D2 landing offset | Open: leaning to no; wants before/after screenshots |
+| D1 side margins | Use one 48 epx Xbox title-safe side margin |
+| D2 landing offset | Keep 0 epx |
 | D3 caption alignment | Copy tvOS per family |
-| D4 pushed catalog pages | Copy tvOS (24), pending a maintainer screenshot of one such page |
+| D4 pushed catalog pages | Use 48 epx sides per D1 |
 | D5 Search | Match tvOS (full screen, tvOS cards and gaps) |
 | D6 Watchlist / Favorites | Match tvOS (8 dense columns) |
 | D7 Detail section anchor | Match tvOS (centre the focused section) |
@@ -495,17 +488,17 @@ Per-screen tvOS differences, and whether to copy or unify (each is a decision, s
 | D9 mono eyebrows | Match tvOS |
 | D10 small text | Open: wants to know requirement vs recommendation, and screens to review |
 | D11 movie section order | Match tvOS |
-| D12 Requests edge/padding | Match tvOS |
+| D12 Requests edge/padding | Use 48 epx sides per D1 and match tvOS card padding in the rail stage |
 
 ## 7. Official-app inconsistencies (audit §6), marked for a tvOS-following Bale
 
 | # | Audit item | Matters for Bale now? |
 |---|---|---|
-| 1 | Android `tvPageStartPadding = 12 dp` on Personal screens | **No longer a reason to keep 12.** tvOS History is at ≈24. It matters only as the source of Bale's 12 epx bug, which Stage 1 / D4 removes. |
-| 2 | Five horizontal insets across screens | **Matters.** tvOS still has five: 44 chrome, 40 content, 45 auth, 50 detail, 55 + column on Search, plus 24 on pushed pages. The audit's tvOS row is correct. These become the tokens in §4; whether to collapse them is D1/D4/D5. |
-| 3 | Marquee 44 vs rows 40 (Home and Library) | **Matters.** It is real on tvOS (`TVFocusMarquee.swift:1307` vs `MediaRow.swift:424,499`; screenshot 01 shows the marquee text at ≈44 and the cards at ≈40). Bale's rows currently start at 44, aligned with the marquee by accident of Android. D1. |
+| 1 | Android `tvPageStartPadding = 12 dp` on Personal screens | Bale History uses the 48 epx side margin (D4). tvOS History is at ≈24. |
+| 2 | Five horizontal insets across screens | **Matters.** tvOS still has five: 44 chrome, 40 content, 45 auth, 50 detail, 55 + column on Search, plus 24 on pushed pages. The audit's tvOS row is correct. Bale uses a uniform 48 epx per D1. |
+| 3 | Marquee 44 vs rows 40 (Home and Library) | **Matters.** It is real on tvOS (`TVFocusMarquee.swift:1307` vs `MediaRow.swift:424,499`; screenshot 01 shows the marquee text at ≈44 and the cards at ≈40). Bale’s marquee and rows align at 48 epx per D1. |
 | 4 | Android Search padding 40 / 24 | **No.** Android-only. Design-review #3 already chose balanced insets. |
-| 5 | `contentVerticalOffset` Home-only on Android vs all landings on tvOS | **Matters.** It is D2. Under tvOS the offset applies everywhere. |
+| 5 | `contentVerticalOffset` Home-only on Android vs all landings on tvOS | **Matters.** Bale uses 0 on all landings per D2. |
 | 6 | Mixed 40 / 50 inside Android's Detail | **No.** tvOS Detail is 50 throughout (`TVDetailHero.swift:10`; `TVSeriesDetailView.swift:312`). |
 | 7 | Trailers header 7 vs 20 on Android | **No.** tvOS uses 7 on both, and Bale already does. |
 | 8 | Settings rail bottom 12 (tvOS only) | **Already followed** (design-review #5). |

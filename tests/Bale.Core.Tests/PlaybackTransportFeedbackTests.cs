@@ -83,9 +83,11 @@ public class PlaybackTransportFeedbackTests
     }
 
     [Fact]
-    public void ThemeUsesTheOfficialRestingGeometryAndPlayerPalette()
+    public void ThemeUsesTitleSafeInsetsAndPreservesThePlayerPalette()
     {
-        Assert.Equal("48,0,48,86", Setter("SkylinePlayerTransportStyle", "Margin"));
+        Assert.Equal("48,0,48,27", Setter("SkylinePlayerControlsStyle", "Margin"));
+        // The passive track sits 44 epx of controls and a 16 epx gap above the 27 epx bottom inset.
+        Assert.Equal("48,0,48,87", Setter("SkylinePlayerTransportStyle", "Margin"));
         Assert.Equal("270", Setter("SkylinePlayerTransportScrimStyle", "Height"));
         Assert.Equal("28", Setter("SkylinePlayerTrackHostStyle", "Height"));
         Assert.Equal("4", Setter("SkylinePlayerTrackStyle", "Height"));

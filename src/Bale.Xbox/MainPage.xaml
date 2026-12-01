@@ -5,7 +5,7 @@
     xmlns:controls="using:Bale.Xbox.Controls"
     Background="{StaticResource SkylineAurora}">
   <Grid>
-  <!-- TvMarquee.kt: 45dp safe sides, left copy and a 320dp card, no signed-in shell chrome. -->
+  <!-- TvMarquee.kt: safe sides, left copy and a 320dp card, no signed-in shell chrome. -->
   <Grid x:Name="AuthLayout" Style="{StaticResource SkylineAuthLayoutStyle}">
     <Grid.RowDefinitions>
       <RowDefinition Height="{StaticResource SkylineAuthHeaderRow}" />

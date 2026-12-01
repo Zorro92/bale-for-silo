@@ -19,19 +19,18 @@ public sealed partial class SearchPage : Page, IRestoresFocus
     // TvSearchViewModel.kt searches any non-blank query after a 300ms pause.
     private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(300);
 
-    /// <summary>
-    /// TvSearchScreen.kt's adaptive cell (132 dp minimum, 14 dp apart, the card filling it), 2:3, across the 880 epx row
-    /// between the page's balanced 40 epx insets: six 135 epx columns. TvArtworkDimens.GridPosterWidth (138) is the same
-    /// cell at Android's 40/24 insets and stays the artwork request width below.
-    /// </summary>
-    private const double PosterWidth = 135;
-    private const double PosterHeight = 202.5;
+    private const double LayoutWidth = 960;
+    private const int Columns = 6;
+    private const double ItemRightMargin = 14;
+    private const double PosterAspect = 1.5;
+    // Keep TvArtworkDimens.GridPosterWidth (138 dp at Android’s insets) as the artwork request width.
     private static readonly ArtworkWidths SearchArtwork = ArtworkWidths.Tv1080 with { Poster = 276 };
 
     private readonly DispatcherTimer _typing = new() { Interval = TypingPause };
     private readonly SearchResults _state = new();
     private readonly ObservableCollection<CardView> _cards = [];
     private readonly CardMenuHost _cardMenu;
+    private readonly double _posterWidth;
     private readonly Rail _filterRail;
     private readonly Rail _peopleRail;
     private IReadOnlyList<SearchMediaFilter> _filters = [SearchMediaFilter.All, SearchMediaFilter.Movies, SearchMediaFilter.Series];
@@ -54,6 +53,8 @@ public sealed partial class SearchPage : Page, IRestoresFocus
     public SearchPage()
     {
         InitializeComponent();
+        _posterWidth = CatalogGridLayout.Measure(LayoutWidth - Results.Padding.Left - Results.Padding.Right,
+            Columns, ItemRightMargin).CardWidth;
         _cardMenu = new CardMenuHost(this, Results, OpenResult);
         _cardMenu.Changed += item => { if (item is CardView view) _state.UpdateCard(view.Card); };
         _filterRail = Rail.Attach(Filters);
@@ -560,7 +561,8 @@ public sealed partial class SearchPage : Page, IRestoresFocus
 
         foreach (var card in _state.Items.Skip(_cards.Count))
         {
-            _cards.Add(new CardView(card, "Search", PosterWidth, card.Type is "audiobook" or "audiobooks" ? PosterWidth : PosterHeight, landscape: false));
+            var height = card.Type is "audiobook" or "audiobooks" ? _posterWidth : _posterWidth * PosterAspect;
+            _cards.Add(new CardView(card, "Search", _posterWidth, height, landscape: false));
         }
 
         HookResults();

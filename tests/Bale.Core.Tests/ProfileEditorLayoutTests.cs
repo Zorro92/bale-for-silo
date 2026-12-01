@@ -61,14 +61,14 @@ public sealed class ProfileEditorLayoutTests
     }
 
     [Fact]
-    public void EditorMatchesOfficialGeometryWithoutInventingPreferenceSections()
+    public void EditorUsesTitleSafeSidesAndKeepsOfficialFormGeometry()
     {
         var theme = Load("Skyline.xaml");
         string? Value(string key, string property) => (string?)theme.Root!.Elements(Ui + "Style")
             .Single(style => (string?)style.Attribute(Xaml + "Key") == key).Elements(Ui + "Setter")
             .Single(setter => (string?)setter.Attribute("Property") == property).Attribute("Value");
         Assert.Equal("{ThemeResource SkylineProfileEditorInset}", Value("SkylineProfileEditorLayoutStyle", "Margin"));
-        Assert.Equal("40,30,40,0", Load("Skyline.xaml").Root!.Elements().Single(element => (string?)element.Attribute(Xaml + "Key") == "SkylineProfileEditorInset").Value);
+        Assert.Equal("48,30,48,0", Load("Skyline.xaml").Root!.Elements().Single(element => (string?)element.Attribute(Xaml + "Key") == "SkylineProfileEditorInset").Value);
         Assert.Equal("180", Value("SkylineProfilePreviewColumnStyle", "Width"));
         // TvProfileForm.kt's 584dp column gets the 580dp left in its row; the scroller overhangs 16dp each side.
         Assert.Equal("612", Value("SkylineProfileFormScrollerStyle", "Width"));

@@ -10,11 +10,11 @@ public class SettingsChromeTests
     private static readonly XDocument Theme = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Skyline.xaml"));
 
     [Fact]
-    public void SplitPaneKeepsOfficialDpGeometryAndScaledTypography()
+    public void SplitPaneUsesTitleSafeSidesAndKeepsOfficialPaneGeometry()
     {
-        // TvSettingsScreen.kt: 44/40dp outer padding, 245dp rail, 26dp gap, 540dp detail rows.
+        // TvSettingsScreen.kt: 40dp vertical padding, 245dp rail, 26dp gap, 540dp detail rows.
         Assert.Equal("{ThemeResource SkylineSettingsLayoutInset}", Value(Style("SkylineSettingsLayoutStyle"), "Padding"));
-        Assert.Equal("44,40,44,40", Style("SkylineSettingsLayoutInset").Value);
+        Assert.Equal("48,40,48,40", Style("SkylineSettingsLayoutInset").Value);
         Assert.Equal("245", Resource("SkylineSettingsRailWidth").Value);
         Assert.Equal("26,0,0,0", Resource("SkylineSettingsPaneInset").Value);
         Assert.Equal("540", Value(Style("SkylineSettingsGroupsStyle"), "Width"));

@@ -78,9 +78,13 @@ unchanged. Gap analysis and phases: docs/apple-playback-parity.md.
 - **Episode codes** are `S01E01` everywhere (`E01` without a season), as under the official season
   row; the official apps also use `S1:E2`, `S1·E2`, `S1 · E2` and `S1E2` elsewhere (owner, 2026-11-17;
   `EpisodeCode.Format`; reported upstream).
-- **Home layout** matches the libraries: no 28-point foreground drop (official `TvHomeScreen.kt`
-  `contentVerticalOffset = 28.dp`), so the title of the row after next stays on screen, as on Movies
-  (owner, 2026-11-17; reported upstream).
+- **Xbox title-safe sides (owner, 2026-12-01):** use a single 48 epx side margin at 960×540 so resting UI
+  aligns with the Xbox title-safe edge across screens. Apple TV screenshots show different margins per screen
+  (Home rows 40, Detail 50, player controls 80, Library Browse grid 8 epx). Keep intentional right-edge rail
+  bleed, such as series episodes. See docs/design-review.md, items 1–2.
+- **Landing layout (owner, 2026-12-01):** keep `SkylineLandingOffset` at 0 epx. The shared Home/library layout
+  keeps the title of the row after next visible. tvOS applies a 28 epx foreground offset in its layout and
+  Android applies 28 dp on Home. The owner first chose 0 for Home on 2026-11-17.
 - **Detail hero row memory** follows Apple TV (owner, 2026-11-18; Apple `067e6cee`, `TVDetailActions.swift`):
   entering the action row lands on the action last focused there, else Play; Play stands in for one that can't
   take focus, Watchlist for Play; reset per page (`DetailHeroFocus`). Android TV now does the same (`cb588a39f`,

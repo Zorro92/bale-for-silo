@@ -28,7 +28,7 @@ public class DetailSeriesLayoutTests
     {
         var hero = Thickness(Resource("SkylineDetailHeroInset"));
         var series = Thickness(Resource("SkylineDetailSeriesHeroInset"));
-        Assert.Equal((50d, 58d, 50d, 0d), hero); // TvDetailHero.kt HERO_TOP_INSET.
+        Assert.Equal((48d, 58d, 48d, 0d), hero); // TvDetailHero.kt HERO_TOP_INSET.
         Assert.Equal((hero.Left, hero.Right, hero.Bottom), (series.Left, series.Right, series.Bottom));
 
         // The 0.2.838 title-safe pass: unlifted, the focused card's title and air date sit in the bottom 27 epx.
@@ -56,8 +56,8 @@ public class DetailSeriesLayoutTests
     [Fact]
     public void CastHasBothDetailSideInsetsWhileEpisodesBleedAtTheEnd()
     {
-        Assert.Equal((50d, 12d, 50d, 12d), Thickness(StyleSetter("SkylineDetailCastRailStyle", "services:RailLayout.ContentInset")));
-        Assert.Equal((50d, 10d, 0d, 6d), Thickness(StyleSetter("SkylineDetailEpisodeRailStyle", "services:RailLayout.ContentInset")));
+        Assert.Equal((48d, 12d, 48d, 12d), Thickness(StyleSetter("SkylineDetailCastRailStyle", "services:RailLayout.ContentInset")));
+        Assert.Equal((48d, 10d, 0d, 6d), Thickness(StyleSetter("SkylineDetailEpisodeRailStyle", "services:RailLayout.ContentInset")));
     }
 
     [Fact]

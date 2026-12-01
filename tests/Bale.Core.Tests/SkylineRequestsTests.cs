@@ -20,7 +20,8 @@ public class SkylineRequestsTests
         Assert.Equal("{StaticResource SkylineRequestPosterWidth}", Value("SkylineRequestRailStyle", "services:RailLayout.CardWidth"));
         Assert.Equal("{StaticResource SkylineRequestPosterHeight}", Value("SkylineRequestRailStyle", "services:RailLayout.CardHeight"));
         Assert.Equal("{StaticResource SkylineRequestRailStyle}", (string?)Resource("SkylineRequestDetailRailStyle").Attribute("BasedOn"));
-        Assert.Equal("50,8,50,8", Value("SkylineRequestDetailRailStyle", "services:RailLayout.ContentInset"));
+        Assert.Equal("{StaticResource SkylineRequestDetailRailInset}", Value("SkylineRequestDetailRailStyle", "services:RailLayout.ContentInset"));
+        Assert.Equal("48,8,48,8", Resource("SkylineRequestDetailRailInset").Value);
     }
 
     [Fact]
