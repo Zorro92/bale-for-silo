@@ -902,3 +902,17 @@ Memory split first readings (before the correction above; not remeasured):
   hides small Rust heaps and GPU use mostly allocates through COM/D3D. Exact console byte readings remain to verify.
 - During playback `video 15.8`: the ledger counts Bale/fork D3D11 allocations only, not the system decoder's
   surfaces, so most video memory lands in `other` (400 MiB) with hardware decode.
+
+### Memory split on the console (0.2.851, 2026-12-01)
+
+Fresh launch, then the same 1080p HEVC title at 10 min (hardware decode), then Back to Home:
+
+| | Total | video (Bale/fork) | Rust | .NET | artwork | other |
+|---|---:|---:|---:|---:|---:|---:|
+| Home | 301 | 0 | <0.1 | 38 | ~46 | 217 |
+| Playback, 25 s | 464 | 16 | 30 (core) | 27 | ~0 | 392 |
+| Home again | 297 | 0 | 1.6 | 33 | ~46 | 217 |
+
+The artwork estimate is now plausible and `other` is never negative. With hardware decode, the system decoder's
+and Media Foundation's surfaces sit in `other` (about 175 MiB more than at Home). Returning from playback lands
+within 4 MiB of the first Home reading, so the Home rebuild and playback teardown leave nothing behind.
