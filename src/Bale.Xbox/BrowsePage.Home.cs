@@ -119,6 +119,7 @@ public sealed partial class BrowsePage
     /// <summary>A finished read's rows into the visible rails, marquee and remembered focus.</summary>
     private void ApplyHomeRows(HomeLoadRequest request)
     {
+        if (StoreDetachedRows(_homeState.Rows)) return;
         // Captured before the rows change, as the read itself did before this was split out.
         var previous = RememberedTarget();
         var headerFocused = SeeAllButtonOf(FocusManager.GetFocusedElement() as DependencyObject) is not null;
@@ -373,9 +374,8 @@ public sealed partial class BrowsePage
             // Re-entry ablation "focus" (docs/ui-memory.md): this FocusContent restores no card, so focus stays where
             // Windows puts it; Down from the bar still enters the rows. The return refresh below runs as usual.
             _debugSkipCardFocus = DebugReentryOff("focus");
-            // Experiments "shell-cache" and "home-tree": rebuilt rails take back their offsets before focus returns.
-            DebugRestoreHomeOffsets();
 #endif
+            RestoreTreeOffsets();
             // TvMainShell.kt restores the launch card before allowing resume refreshes. PageFrame
             // waits on these same FocusRetry moves while the incoming shell is still transparent.
             ApplyHomeSectionLayout();

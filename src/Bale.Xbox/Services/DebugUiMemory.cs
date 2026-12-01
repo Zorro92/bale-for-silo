@@ -11,6 +11,7 @@ internal enum DebugUiCounter
     WatchStart, WatchStop, BitmapFill, BitmapRelease, BackdropShow, BackdropResigned, SurfaceCreated, SurfaceDisposed,
     ArtGraphCreated, ArtGraphDisposed, WashCreated, WashDisposed, TintSample, ShadowCreated, ShadowDisposed,
     ResidencyScan, RailAttach, ShellUncached, ShellRestored, ShellRetired, HomeSeeded, HomeTreeDetached, HomeTreeRebuilt,
+    PlaybackBrowseDetached, PlaybackBrowseRebuilt, PlaybackDetailDetached, PlaybackDetailRebuilt,
 }
 
 /// <summary>Weak managed-wrapper counts, safe to read after GC from the debug worker. No XAML or reflection.</summary>
@@ -23,7 +24,7 @@ internal sealed class DebugUiMemoryState
         "watch-start", "watch-stop", "bitmap-fill", "bitmap-release", "backdrop-show", "backdrop-resigned", "surface-created", "surface-disposed",
         "art-graph-created", "art-graph-disposed", "wash-created", "wash-disposed", "tint-sample", "shadow-created", "shadow-disposed",
         "residency-scan", "rail-attach", "shell-uncached", "shell-restored", "shell-retired", "home-seeded", "home-tree-detached",
-        "home-tree-rebuilt",
+        "home-tree-rebuilt", "playback-browse-detached", "playback-browse-rebuilt", "playback-detail-detached", "playback-detail-rebuilt",
     ];
 
     private readonly object _gate = new();

@@ -11,8 +11,8 @@ using Windows.UI.Xaml.Shapes;
 namespace Bale.Xbox.Services;
 
 /// <summary>
-/// Drop decoded artwork, not the navigation/model tree. Empty BitmapImages stay bound so x:Bind,
-/// recycled rail containers, focus and scroll memories keep their identity. Only visible sources
+/// Drop decoded artwork. For retained trees, empty bitmaps stay bound so recycled rail containers,
+/// focus and scroll memories keep their identity. PlaybackMenus separately drops heavy playback-covered trees. Only visible sources
 /// are decoded again; a later layout/navigation/scroll reveals the rest through the same gate.
 /// </summary>
 internal static class UiResidency
@@ -49,8 +49,11 @@ internal static class UiResidency
     internal static void NavigationChanged(PageFrame frame, object content)
     {
         if (content is FrameworkElement page) TrackPage(page);
-        if (ReferenceEquals(frame, _root) && content is not PlayerPage)
-            Resume(UiResidencyReason.Playback);
+        if (ReferenceEquals(frame, _root))
+        {
+            PlaybackMenus.NavigationChanged(content is PlayerPage);
+            if (content is not PlayerPage) Resume(UiResidencyReason.Playback);
+        }
     }
 
     internal static void Register(IUiResource resource)
@@ -103,6 +106,9 @@ internal static class UiResidency
     internal static void EnterPlayback()
     {
         if (State.IsPlayback) return; // pause/retry/replan keep the same hidden-UI lifetime
+        // Drop containers first, then rescan the retained trees for art recipes. Otherwise the
+        // old SourceOwners lists themselves would keep the dropped cards' empty bitmaps alive.
+        PlaybackMenus.TakeOver();
         Release(UiResidencyReason.Playback);
         _ = PlaybackMemoryRelease.Shared.Schedule();
     }

@@ -1,13 +1,14 @@
 # UI artwork residency
 
 **UI off screen → release decoded artwork; visible again → restore from disk, visible art first.**
-This applies to EnteredBackground/Suspending and to the cached Browse/Detail pages underneath
-PlayerPage. Pause does not change residency. There is no navigation reset, cache eviction timer,
+This applies to EnteredBackground/Suspending and to pages underneath PlayerPage. During playback, heavy
+menu trees are also torn down ("Playback menu teardown" below); background alone keeps their existing trees. Pause does not change residency. There is no navigation reset, cache eviction timer,
 periodic foreground GC, or foreground driver Trim.
 
 An **uncached Detail page also retires its artwork when navigation leaves it**, after PageFrame's
 outgoing fade unloads it. Returning uses the existing data-only journal snapshot and local disk art,
-not the departed visual tree. Browse's cached page, focus and scroll state stay mounted/cached as before.
+not the departed visual tree. Browse's cached page, focus and scroll state stay cached during ordinary menu
+navigation. Playback also drops Browse's rails/cards, holding only row data and return positions.
 
 The implementation is locally tested; push CI verifies the Windows build. The memory and foreground-app GPU
 acceptance targets below still require the parent's console measurements. Object counts are not
@@ -92,8 +93,9 @@ from repeated-page growth; `requested` is not a completion or byte count.
 
 `Services/UiResidency.cs` coordinates a weak resource registry (`UiResidencyState`), weak page
 tracking from **every** PageFrame (including the nested shell frame), and per-host recipes. Lazy restore observes both layout and ScrollViewer.ViewChanged, since
-composited scrolling can reveal already-realized cards without a layout pass. It preserves Frame caches, journal parameters/Detail return entries, view/model/container identity,
-selected tabs, FocusRetry and RailScrollState. The registry cannot root a page by itself.
+composited scrolling can reveal already-realized cards without a layout pass. Background release preserves Frame caches, journal parameters/Detail return entries, view/model/container identity,
+selected tabs, FocusRetry and RailScrollState. Playback keeps the caches/journal but replaces heavy menu containers from
+data when their page returns. The registry cannot root a page by itself.
 
 | Owner | Release | Restore |
 |---|---|---|
@@ -656,3 +658,91 @@ Fresh launch each run, one Detail round trip from Home's second row:
 - `home-tree=off`, five different round trips: 336, 365, 370, 378, 381 MiB, then 340 after GC (default build:
   about 510 after ten, 487 after GC). The focused card came back every time, rails at the same offsets.
 - Cost: the return is prepared about 0.6–0.7 s later (1.0 → 1.65–1.72 s, before the 500 ms fade).
+
+
+## Playback menu teardown (production, 2026-12-01)
+
+Owner's rule: memory during playback belongs to playback. Home's reattached rails leave about 150 MiB that bitmap
+release and memory pressure do not reclaim; 117 MiB remained during video (508 MiB fresh-launch playback versus
+625 MiB after one earlier Home return, 0.2.844). The 0.2.846 experiment above isolated the rails/cards as the cause.
+Production now uses that tree-drop machinery **only while playback covers menus**. Ordinary Home ↔ Detail ↔ Settings
+navigation keeps its existing cached behavior and speed. `home-tree=off` remains the separate debug menu experiment.
+
+### Takeover and return
+
+- After PageFrame's outgoing fade, at `UiResidency.EnterPlayback`, before any attempt's player/decoder/presenter is
+  allocated, `PlaybackMenus` tears down every registered hidden Browse feed. The shell and selected root stay cached;
+  Home, library Recommended and For You Browse pages clear each rail's ItemsSource/remembered item, cards and row views,
+  then the outer Rows ItemsSource. They release their model bitmap sources and marquee logo. Backdrop/tint animations
+  were disposed on Unloaded; the existing art residency sweep releases all remaining images/surfaces/shadows/samples.
+  It scans after teardown so its page-owned recipe lists cannot keep the dropped cards' empty bitmaps.
+- What stays for Browse: Core `MediaRow`/`MediaCard` data (including Home's raw rows and local layout), the selected root,
+  row/card identities, each row's remembered card, horizontal rail offsets, vertical page offset, marquee identity,
+  small text/color state, and the lightweight page/shell skeleton. A first Home/For You/library read that finishes late
+  stores data without constructing cards under playback. The registry holds pages weakly.
+- The departing Detail already retires its owned art and clears cast, trailers, related, collection preview/cards,
+  seasons, episodes and facts ItemsSources after the fade. Takeover additionally disconnects its hero, supporting
+  sections, scroll content and root. Its existing `DetailReturnEntry` holds only Core data, playback selections,
+  selected/shown season, episode and return focus identities, plus data-only rail/page offsets and a small teardown
+  receipt (used only when playback tore down that tree, including an earlier Detail below another Detail). No departing Detail controls, artwork models or bitmaps are in the journal.
+- Root navigation to a non-player opens the tree and art gates. Only the page being returned to rebuilds: Detail from
+  its journal entry and disk art; Browse on its next Loaded, from held rows, then the usual `IRestoresFocus`/`FocusRetry`
+  path restores rail/page offsets and remembered focus. Back to Detail keeps Home dropped until the next Back to Home.
+  Home's existing playback prefetch and quiet return refresh still apply, including identity-first focus when a
+  progress row moves. Detail's existing playback/series/track return rules still choose the played/next episode.
+- A replacement PlayerPage for auto-play/next episode keeps the gate closed. Pause, seek, retry, replan, an error screen,
+  background and suspend never rebuild menus. LeavingBackground to the stopped player's Retry screen keeps them torn
+  down; Back from Retry uses the same return path. Background-only menu residency behavior is unchanged.
+- The artwork disk cache is unchanged (512 MB cap / 400 MB trim target). Returns decode from it; no disk data is cleared.
+  The existing playback-start collection wait runs after teardown to reclaim abandoned XAML/WinRT wrappers before
+  decoder allocations. No periodic foreground GC, new cache limit or player-buffer allocation is added; the change
+  returns UI headroom in the shared 3328 MiB pool (practical playback ceiling about 1.2 GB).
+
+### Switch, counters and timing
+
+`reentry playback-teardown=off` restores the previous playback behavior (art release and existing Detail retirement,
+retained cached Browse trees). `on` is the production/default behavior, reset on every launch. Set it **before** play;
+changing it mid-playback takes effect at the next playback lifetime, not between episodes. Keep `home-tree=on` and
+`shell-cache=on` for the production comparison. The separate menu experiments remain available.
+
+`mem` → `UI activity` adds running totals:
+
+- `playback-browse-detached` / `playback-browse-rebuilt`: Browse feeds whose heavy trees were dropped/restored.
+- `playback-detail-detached` / `playback-detail-rebuilt`: Detail trees disconnected at takeover and rebuilt from the
+  corresponding journal receipt. A return counts only if its old tree was actually torn down.
+
+Logs include `Browse: tree detached (playback)`, `Browse: tree rebuilt (playback)`,
+`Browse: rebuilt rails offsets restored=N/M`, `Detail: tree detached (playback)` and
+`Detail: tree rebuilt (playback return)`. The existing `UI residency`, lifetime and native memory lines remain.
+`navlog` still gives `page ShellPage return prepared ms=N shell=cached|fresh` (before its 500 ms fade); record it for
+Back to Home; `page DetailPage return prepared ms=N` gives the same interval for Back to Detail. The older menu experiment measured an
+extra 0.6–0.7 s for rebuilding Home; playback returns still need console timing on this implementation.
+
+### Console acceptance (parent; no console measurements yet)
+
+Fresh launch for every run, same profile, same Home, same 1080p title/version/start position/decoder. No input after
+play starts; read `mem` **25 s into playback** (well after the console's 10–15 s input-idle throttle).
+
+1. **Run A:** fresh launch → Home → Detail → play → 25 s → `mem`. Record App memory, non-GC, UI residency/activity,
+   lifetime/native ledger. Expected: dropped Browse/Detail counters increase once, rebuilt counters stay zero,
+   resident art stays zero, and playback memory is below the old 508 MiB fresh baseline.
+2. **Run B:** fresh launch → Home → Detail → real Back → Home, then the same Detail → play → 25 s → `mem`.
+   Expected: playback memory matches A within normal variance, below 508 MiB, without the old ~117 MiB return penalty.
+   Object/counter results are not proof of freed bytes; only the console memory comparison establishes that.
+3. For both, prepare a remembered Home card and scroll a different rail beforehand. Play from a Detail episode or
+   trailer as well as hero Play. Real Back → Detail: focus, episode/season/version/audio/subtitle choices and other rail
+   offsets survive; `playback-detail-rebuilt` increases, `playback-browse-rebuilt` stays zero. Real Back → Home:
+   original card/row/marquee, other rail offsets and page position survive, `playback-browse-rebuilt` increases once.
+   Capture focus/screenshots and timings from `navlog`; exercise a library Recommended root and For You too.
+4. Next episode/auto-play: sample `mem` before/after advancing. Detached totals stay unchanged, rebuilt totals stay zero.
+   Back only then rebuilds the menus and follows the existing series playback return landing.
+5. Background/suspend during playback → resume: Retry shows with both trees still dropped, no rebuilt-counter change,
+   resident underlying art zero. Back from Retry restores Detail, then Home, with focus/scroll intact.
+6. **A/B control:** repeat A and B with `reentry playback-teardown=off` before play; the earlier memory gap should return
+   and playback tree counters stay zero. Fresh launch/reset returns production defaults. Do one ordinary Home → Detail
+   → Back and Home → Settings → Back without playback: no playback tree-counter changes, existing cached timing.
+
+Linux tests execute the production playback lifetime policy (weak ownership, takeover/exit, replacement-player and
+suspend/Retry behavior, independent A/B lifetime) and row/card focus restoration into new models, plus data-only return
+receipts/offsets and source checks for the Windows page wiring. Windows CI compiles/packages XAML and Native AOT;
+console memory, focus/scroll and timing acceptance remain the parent's verification.

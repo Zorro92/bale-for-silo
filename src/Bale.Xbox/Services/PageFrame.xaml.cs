@@ -33,7 +33,7 @@ public sealed partial class PageFrame : Frame
 #if DEBUG_SERVER
     // Re-entry ablation "fade" for the newest navigation (docs/ui-memory.md): cut to the returning shell once prepared.
     private bool _debugCut;
-    // When the newest navigation began, for the shell-return timing in navlog (docs/ui-memory.md, "Fresh shell and Home tree").
+    // When navigation began, for shell/Detail return timing in navlog (docs/ui-memory.md).
     private long _debugNavigatingAt;
 #endif
 
@@ -168,6 +168,8 @@ public sealed partial class PageFrame : Frame
             // Back until the returning shell is ready to fade in, cached or built anew ("shell-cache", docs/ui-memory.md).
             if (generation == _generation && restoreFocus && page is ShellPage shell)
                 DebugServer.RecordShellReturn(fresh: !shell.DebugIsReentry, Environment.TickCount64 - _debugNavigatingAt);
+            if (generation == _generation && restoreFocus && page is DetailPage)
+                DebugServer.RecordDetailReturn(Environment.TickCount64 - _debugNavigatingAt);
             if (generation == _generation && _debugCut)
             {
                 FinishTransition();

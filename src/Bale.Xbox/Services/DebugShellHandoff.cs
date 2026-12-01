@@ -6,20 +6,8 @@ namespace Bale.Xbox.Services;
 /// <summary>One root tab of a dropped shell, as data: the fresh shell builds its own tab views from it.</summary>
 internal sealed record DebugShellTab(string Title, LibraryTab? LibraryTab, string? Page);
 
-/// <summary>
-/// Where Home's rails stood when it was left: the remembered card, each row's last-focused card (row id → card key,
-/// <see cref="BrowseFocus.CardKey"/>), each rail's horizontal offset, the page's vertical offset and the marquee's card.
-/// Data only, so neither the old page, its models nor its bitmaps outlive it through this.
-/// </summary>
-internal sealed record DebugHomeView(
-    BrowseReturnTarget? Focus,
-    IReadOnlyDictionary<string, string> RowFocus,
-    IReadOnlyDictionary<string, double> RowOffsets,
-    double VerticalOffset,
-    string? MarqueeKey);
-
 /// <summary>A Home's rows as read (before the device's section layout) and its view, for one session and profile.</summary>
-internal sealed record DebugHomeHandoff(object Client, string? ProfileId, IReadOnlyList<MediaRow> AvailableRows, DebugHomeView View);
+internal sealed record DebugHomeHandoff(object Client, string? ProfileId, IReadOnlyList<MediaRow> AvailableRows, BrowseTreeView View);
 
 /// <summary>What a shell dropped by "shell-cache=off" leaves for the fresh one a Back builds (docs/ui-memory.md).</summary>
 internal sealed record DebugShellHandoff(

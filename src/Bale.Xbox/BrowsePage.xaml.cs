@@ -19,7 +19,7 @@ namespace Bale.Xbox;
 /// (TvSkylineSectionFeed): a passive marquee previews the focused card above the server's rows, over
 /// a wash tinted from that card's art.
 /// </summary>
-public sealed partial class BrowsePage : Page, IRestoresFocus
+public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 {
     public const string HomeParameter = "home";
 
@@ -70,6 +70,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus
         _cardMenu.DismissedFromHome += OnHomeCardDismissed;
         _cardMenu.PlayRequested += OnCardPlayRequested;
 
+        PlaybackMenus.Register(this);
         Rows.ItemsSource = _rows;
         // The tunnelling pass runs before the ListView can make its own geometric (sideways) move.
         RowsScroller.PreviewKeyDown += OnRowsKeyDown;
@@ -111,9 +112,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus
     {
 #if DEBUG_SERVER
         DebugNoteLoaded();
-        // Re-entry experiment "home-tree" (docs/ui-memory.md): rails dropped while the shell was covered are rebuilt first.
-        DebugReattachHomeTree();
 #endif
+        PlaybackMenus.Restore(ReattachTree);
         _isLoaded = true;
         QueueSavedListFallback();
         try
@@ -149,6 +149,16 @@ public sealed partial class BrowsePage : Page, IRestoresFocus
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        ReleaseBrowsePresentation();
+#if DEBUG_SERVER
+        // Re-entry experiment "home-tree" (docs/ui-memory.md): with it off, Home's rails go until the shell comes back.
+        DebugDetachHomeTree();
+#endif
+    }
+
+    private void ReleaseBrowsePresentation()
+    {
+        if (!_isLoaded) return;
         SuspendLibraryRecommendedLoad();
         DetachHomeLifecycle();
         _isLoaded = false;
@@ -160,10 +170,6 @@ public sealed partial class BrowsePage : Page, IRestoresFocus
         _art = null;
         _wash?.Dispose();
         _wash = null;
-#if DEBUG_SERVER
-        // Re-entry experiment "home-tree" (docs/ui-memory.md): with it off, Home's rails go until the shell comes back.
-        DebugDetachHomeTree();
-#endif
     }
 
     public static string LibraryParameter(string libraryId, string libraryName) => $"library:{libraryId}:{libraryName}";
@@ -230,6 +236,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus
                 return;
             }
 
+            if (StoreDetachedRows(rows)) return;
             var restoreFocus = UpdateRows(rows, refresh);
             _savedListFallbackPending = _forYou && _rows.Count == 0;
             if (_savedListFallbackPending)
@@ -785,6 +792,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus
             _ = RestoreHomeFocusAsync();
             return;
         }
+        RestoreTreeOffsets();
         // The shell has finished its initial focus pass; explicit restoration now owns the target.
         _returning = false;
         if (_savedListFallbackPending)
@@ -924,7 +932,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus
         ShowFacts(card);
         MarqueeSynopsis.Text = card.Overview ?? string.Empty;
         MarqueeDetailLine.Text = string.Empty;
-        _ = ShowDetailLineAsync(view);
+        _ = ShowDetailLineAsync(view.Key, card);
         ShowBadges(card.SpecBadges);
 
         // A title with logo art waits briefly for it (decoded logos are kept in memory, and the
@@ -1028,17 +1036,17 @@ public sealed partial class BrowsePage : Page, IRestoresFocus
     };
 
     /// <summary>The cast line arrives with the title's detail, which the card's neighbours already preloaded.</summary>
-    private async Task ShowDetailLineAsync(CardView view)
+    private async Task ShowDetailLineAsync(string key, MediaCard card)
     {
-        if (Session.Client is not { } client || view.Card.IsCollection)
+        if (Session.Client is not { } client || card.IsCollection)
         {
             return;
         }
 
         try
         {
-            var detail = await client.Detail.GetAsync(view.Card.ContentId);
-            if (ReferenceEquals(_shownMarquee, view))
+            var detail = await client.Detail.GetAsync(card.ContentId);
+            if (_shownMarquee?.Key == key)
             {
                 MarqueeDetailLine.Text = detail.MarqueeLine ?? string.Empty;
             }
@@ -1078,9 +1086,11 @@ public sealed partial class BrowsePage : Page, IRestoresFocus
 
     private Task TintFromAsync(CardView view, Uri backdrop)
     {
+        // The host's tint recipe outlives dropped card models during playback; capture identity only.
+        var key = view.Key;
         AmbientTint.Apply(Wash, backdrop, tint =>
         {
-            if (!ReferenceEquals(_shownMarquee, view) || view.Card.BackdropUrl != backdrop) return;
+            if (_shownMarquee is not { } current || current.Key != key || current.Card.BackdropUrl != backdrop) return;
             _tint = tint;
             _wash?.Show(tint);
         });

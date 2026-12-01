@@ -16,7 +16,7 @@ using Windows.UI.Xaml.Navigation;
 namespace Bale.Xbox;
 
 /// <summary>A title's detail page (TvItemDetailScreen). Opened with the content id as the navigation parameter.</summary>
-public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus
+public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPlaybackMenuTree
 {
 #if DEBUG_SERVER
     internal string DebugRoute => $"content={_contentId}";
@@ -67,6 +67,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus
     {
         _pageCancellation = _pageWork.Token;
         InitializeComponent();
+        PlaybackMenus.Register(this);
         _cardMenu = new CardMenuHost(this, PageScroller, item =>
         {
             if (item is EpisodeView episode) _ = PlayEpisodeAsync(episode);

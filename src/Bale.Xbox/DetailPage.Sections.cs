@@ -225,7 +225,9 @@ public sealed partial class DetailPage
         DetailHeroAction? HeroAction,
         ItemCollectionsRow? Collections,
         string? CollectionsKey,
-        string? TrailerKey);
+        string? TrailerKey,
+        PlaybackTreeReturn? TreeReturn,
+        DetailTreeView? TreeView);
 
     private void NavigateWithReturn(Type page, object parameter)
     {
@@ -234,11 +236,13 @@ public sealed partial class DetailPage
             return;
         }
 
+        _playbackTreeReturn = new PlaybackTreeReturn();
         var saved = new DetailReturnEntry(detail, _tabs.Select(tab => tab.Season).OfType<SeasonChoice>().ToList(),
             _seriesOverview, _selectedTab?.Season?.Number, _shownSeason, Episodes.Items.OfType<EpisodeView>().Select(view => view.Episode).ToList(),
             _seasonsLoading || _episodesLoading, _playEpisode?.ContentId, _playbackSelections,
             _similarCards, _similarLoaded, _returnCastIndex, _returnSimilarId, _returnPlaybackFocus, _openedFromRelated,
-            _heroAction, _collections, _returnCollectionsKey, _returnTrailerKey);
+            _heroAction, _collections, _returnCollectionsKey, _returnTrailerKey, _playbackTreeReturn,
+            CaptureDetailTreeView());
         var frame = Frame;
         if (frame.Navigate(page, parameter) && frame.BackStack.Count > 0)
         {
@@ -248,6 +252,8 @@ public sealed partial class DetailPage
 
     private void RestoreEntry(DetailReturnEntry saved)
     {
+        var rebuilt = saved.TreeReturn?.TakeRebuild() == true;
+        _pendingDetailOffsets = rebuilt ? saved.TreeView : null;
         _detail = saved.Detail;
         _contentId = saved.Detail.ContentId;
         _returnCastIndex = saved.CastIndex;
@@ -294,12 +300,20 @@ public sealed partial class DetailPage
         if (!_similarLoaded) _ = LoadSimilarAsync(saved.Detail);
         // TvItemDetailViewModel.refreshOnReturn: a collection edited elsewhere shows on return; a failure keeps the row.
         _ = LoadCollectionsAsync(saved.Detail);
+        if (rebuilt)
+        {
+#if DEBUG_SERVER
+            DebugUiMemory.State.Count(DebugUiCounter.PlaybackDetailRebuilt);
+#endif
+            Log.Info("Detail: tree rebuilt (playback return)");
+        }
         // PageFrame restores return focus after layout, before revealing this page.
         if (saved.PlaybackFocus is { } playback) _ = RefreshAfterPlaybackAsync(playback);
     }
 
     private void RestoreSectionFocus()
     {
+        RestoreDetailTreeOffsets();
         var generation = ++_focusGeneration;
         if (_returnPlaybackFocus is { EpisodeId: null } playback)
         {

@@ -36,6 +36,7 @@ public sealed partial class BrowsePage
             var result = await client.Browse.LoadLibraryRecommendedAsync(libraryId, ArtworkWidths.Tv1080, scope, load.Token);
             if (!IsCurrent() || (refresh && !_isLoaded)) return;
 
+            if (StoreDetachedRows(result.Rows)) return;
             // TvSkylineSectionFeed.kt keeps row/card identities across a retry, just like the shared feed loader.
             var restoreFocus = UpdateRows(result.Rows, refresh);
             if (_rows.Count == 0)

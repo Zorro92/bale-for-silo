@@ -41,6 +41,12 @@ internal sealed partial class DebugServer
         Log.Info($"Shell: return prepared in {elapsedMs} ms ({shell} shell)");
     }
 
+    internal static void RecordDetailReturn(long elapsedMs)
+    {
+        DebugNavigationHistory.Shared.Add("page", $"DetailPage return prepared ms={elapsedMs}");
+        Log.Info($"Detail: return prepared in {elapsedMs} ms");
+    }
+
     private static string NavigationFocus() => FocusManager.GetFocusedElement() is FrameworkElement element
         ? DebugNavigationHistory.Identity(element.GetType().Name) + "#" + DebugNavigationHistory.Identity(element.Name)
         : "none";
