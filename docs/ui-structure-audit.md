@@ -480,6 +480,23 @@ Per-screen tvOS differences, and whether to copy or unify (each is a decision, s
 
 ---
 
+### Owner answers (2026-12-01)
+
+| Decision | Answer |
+|---|---|
+| D1 side margins | Open: leaning to Microsoft's 48; wants a before/after comparison (40/44 vs 48) |
+| D2 landing offset | Open: leaning to no; wants before/after screenshots |
+| D3 caption alignment | Copy tvOS per family |
+| D4 pushed catalog pages | Copy tvOS (24), pending a maintainer screenshot of one such page |
+| D5 Search | Match tvOS (full screen, tvOS cards and gaps) |
+| D6 Watchlist / Favorites | Match tvOS (8 dense columns) |
+| D7 Detail section anchor | Match tvOS (centre the focused section) |
+| D8 readers and More | Match tvOS (no readers; side popover for More) |
+| D9 mono eyebrows | Match tvOS |
+| D10 small text | Open: wants to know requirement vs recommendation, and screens to review |
+| D11 movie section order | Match tvOS |
+| D12 Requests edge/padding | Match tvOS |
+
 ## 7. Official-app inconsistencies (audit §6), marked for a tvOS-following Bale
 
 | # | Audit item | Matters for Bale now? |
