@@ -143,8 +143,8 @@
 
   <!-- TVEpisodeRail.swift:579,750-778: 180x101 still, 9 epx radius, shared caption focus treatment. -->
   <DataTemplate x:Key="SkylineEpisodeCardTemplate" x:DataType="views:EpisodeView">
-    <StackPanel Style="{StaticResource SkylineDetailEpisodeCardStyle}">
-      <Grid x:Name="Art" Width="{StaticResource SkylineDetailEpisodeWidth}" Height="{StaticResource SkylineDetailEpisodeHeight}">
+    <StackPanel Width="{x:Bind CardWidth}" Style="{StaticResource SkylineDetailEpisodeCardStyle}">
+      <Grid x:Name="Art" Width="{x:Bind CardWidth}" Height="{x:Bind CardHeight}">
         <Grid CornerRadius="{StaticResource SkylineDetailCardRadius}" Background="{StaticResource SkylineCardPlaceholder}">
           <Image Source="{x:Bind Still}" Stretch="UniformToFill" />
           <!-- TvDetailEpisodeRail.kt dims only the watched still, not its badge or caption. -->

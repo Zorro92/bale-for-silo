@@ -75,7 +75,7 @@ public sealed class XamlStartupSafetyTests
         Assert.StartsWith("#if DEBUG_SERVER", previewSource.TrimStart());
         Assert.EndsWith("#endif", previewSource.TrimEnd());
         Assert.Matches(@"#if DEBUG_SERVER\s*(?://[^\r\n]*\s*)?DebugLayoutPreview\.ApplySaved\(\(\) => Resources\);\s*#endif", onLaunched);
-        Assert.Matches(@"if \(margin != ""tvos"" && offset != ""28"" && text != ""floor"" && detailScrim != ""art"" && detailTopBar != ""dim""\)\s*return;\s*try\s*\{\s*(?://[^\r\n]*\s*)*var resources = getResources\(\);", previewSource);
+        Assert.Matches(@"if \(margin != ""tvos"" && offset != ""28"" && text != ""floor"" && detailScrim != ""art"" && detailLayout != ""compact""\)\s*return;\s*try\s*\{\s*(?://[^\r\n]*\s*)*var resources = getResources\(\);", previewSource);
     }
 
     [Fact]
@@ -455,6 +455,51 @@ public sealed class XamlStartupSafetyTests
 
         var personXaml = XDocument.Load(Path.Combine(XboxXamlRoot, "PersonPage.xaml"));
         Assert.DoesNotContain(personXaml.Descendants(), e => (string?)e.Attribute(Xaml + "Name") == "ArtBox");
+    }
+
+    [Fact]
+    public void CompactDetailPreviewPublishesBeforePagesAndOnlySlidesTheLandingShell()
+    {
+        string Source(params string[] path) => File.ReadAllText(Path.Combine([XboxSrcRoot, .. path]));
+        var app = Source("App.xaml.cs");
+        Assert.Contains("DebugLayoutPreview.ApplySaved(() => Resources);", ExtractMethodBody(app, "protected override void OnLaunched"));
+        var preview = Source("Services", "DebugLayoutPreview.cs");
+        Assert.Contains("\"detail-layout\" => option.Value is not (\"default\" or \"compact\")", preview);
+        Assert.Contains("values.Remove(DetailLayoutKey);", preview);
+        Assert.Contains("RailSlotTokens.AddDetailPreview(resources, preview,", preview);
+        Assert.Contains("resources.MergedDictionaries.Add(preview);", preview);
+        Assert.Contains("detail-layout=default|compact", Source("Services", "DebugServer.cs"));
+        Assert.Contains("detail-layout=(default|compact)", File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "bale-debug.sh")));
+
+        var frame = Source("Services", "PageFrame.xaml.cs");
+        Assert.Contains("DebugLayoutPreview.UseCompactDetail && ReferenceEquals(Window.Current?.Content, this)", frame);
+        Assert.Contains("_spare.Child is ShellPage { HasLandingMarquee: true } && e.Content is DetailPage", frame);
+        Assert.Contains("_spare.Child is DetailPage && e.Content is ShellPage { HasLandingMarquee: true }", frame);
+        Assert.Contains("TimeSpan.FromMilliseconds(240)", frame);
+        Assert.Contains("StartAnimation(\"Translation\", shift);", frame);
+        Assert.Contains("landing.Properties.InsertVector3(\"Translation\", Vector3.Zero);", frame);
+        Assert.Contains("HasLandingMarquee => ContentFrame.Content is BrowsePage", Source("ShellPage.xaml.cs"));
+        Assert.DoesNotContain("ChromeOverlay", frame);
+    }
+
+    [Fact]
+    public void CompactCastCardsUseTheSlotWidthAndKeepOneLinePerCaption()
+    {
+        var detail = XDocument.Load(Path.Combine(XboxXamlRoot, "DetailPage.xaml"));
+        var cast = detail.Descendants().Single(element => (string?)element.Attribute(Xaml + "Key") == "CastTemplate");
+        var photo = cast.Descendants().Single(element => (string?)element.Attribute(Xaml + "Name") == "Art");
+        Assert.Equal("{x:Bind CardWidth}", (string?)photo.Attribute("Width"));
+        Assert.Equal("{x:Bind CardWidth}", (string?)photo.Attribute("Height"));
+        var castName = cast.Descendants().Single(element => (string?)element.Attribute(Xaml + "Name") == "CastName");
+        Assert.Equal("{StaticResource SkylineDetailCastCardNameStyle}", (string?)castName.Attribute("Style"));
+
+        var tokens = File.ReadAllText(Path.Combine(XboxSrcRoot, "Services", "RailSlotTokens.cs"));
+        Assert.Contains("(TextBlock.MaxLinesProperty, 1)", tokens);
+        Assert.Contains("(TextBlock.TextWrappingProperty, TextWrapping.NoWrap)", tokens);
+        var views = File.ReadAllText(Path.Combine(XboxSrcRoot, "Views", "DetailViews.cs"));
+        Assert.Contains("Artwork.Load(member.PhotoUrl, width: (int)CardWidth, owner: owner)", views);
+        var artwork = File.ReadAllText(Path.Combine(XboxSrcRoot, "Services", "Artwork.cs"));
+        Assert.Contains("DecodePixelType = DecodePixelType.Logical", artwork);
     }
 
     [Fact]

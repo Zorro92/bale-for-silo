@@ -33,13 +33,7 @@ public sealed partial class ShellPage
         _searchSelected = false;
         UpdateChecked();
         ClosePanels();
-        if (ContentFrame.Content is CatalogGridPage existing && existing.EnterInlinePersonal(kind, fallback))
-        {
-#if DEBUG_SERVER
-            LeaveDetailForShellContent(() => existing.EnterInlinePersonal(kind, fallback));
-#endif
-            return;
-        }
+        if (ContentFrame.Content is CatalogGridPage existing && existing.EnterInlinePersonal(kind, fallback)) return;
         var source = PersonalSource(kind, client);
         if (kind == "favorites") source = source.ForInlineFavorites();
         ShowContent(typeof(CatalogGridPage), new CatalogGridEntry(source, client)

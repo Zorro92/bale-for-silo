@@ -1105,6 +1105,7 @@
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
+  <Style x:Key="SkylineDetailCastCardNameStyle" TargetType="TextBlock" BasedOn="{StaticResource SkylineDetailCastNameStyle}" />
   <!-- TvSearchPeopleRow.kt reuses TvCastCrewSection.kt's two-line name. Share its fixed
        two-line height so single- and two-line search names keep every card aligned. -->
   <Style x:Key="SkylineSearchPersonNameStyle" TargetType="TextBlock" BasedOn="{StaticResource SkylineDetailCastNameStyle}">

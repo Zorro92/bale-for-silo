@@ -15,18 +15,39 @@ public sealed partial class DetailPage
          (nameof(Trailers), Trailers), (nameof(Similar), Similar), (nameof(CollectionsSection), CollectionsSection.List)];
 
     private DetailTreeView CaptureDetailTreeView() => new(PageScroller.VerticalOffset,
-        DetailLists().ToDictionary(entry => entry.Key, entry => FindChild<ScrollViewer>(entry.List)?.HorizontalOffset ?? 0));
+        DetailLists().ToDictionary(entry => entry.Key, entry =>
+            (entry.List.Tag as Rail)?.CaptureSlotOffset() ?? FindChild<ScrollViewer>(entry.List)?.HorizontalOffset ?? 0));
 
-    private void RestoreDetailTreeOffsets()
+    private void RestoreDetailTreeOffsets(Rail? focusRail, object? focusItem)
     {
         if (_pendingDetailOffsets is not { } saved) return;
         _pendingDetailOffsets = null;
         UpdateLayout();
         foreach (var (key, list) in DetailLists())
-            if (saved.RailOffsets.TryGetValue(key, out var offset))
+        {
+            if (!saved.RailOffsets.TryGetValue(key, out var offset)) continue;
+            if (list.Tag is Rail { SlotLayout: not null } rail)
+            {
+                if (list.Items.Count == 0 || (rail == focusRail && focusItem is not null)) continue; // Restore with its card in RestoreSectionFocus.
+                var retries = 0;
+                FocusRetry.Until(list, () => !_active || RestoreDetailSlot(rail, offset, rail.Remembered, ++retries), attempts: 30);
+            }
+            else
+            {
                 FindChild<ScrollViewer>(list)?.ChangeView(offset, null, null, true);
+            }
+        }
         PageScroller.ChangeView(null, saved.VerticalOffset, null, true);
         UpdateLayout();
+    }
+
+    private static bool RestoreDetailSlot(Rail rail, double offset, object? item, int attempt)
+    {
+        if (FindChild<ScrollViewer>(rail.List) is not { } scroller) return false;
+        // A collection refresh can shorten a row. Give its old extent time to settle before
+        // taking the nearest whole slot the refreshed row can show.
+        return rail.TryRestoreSlotOffset(scroller, offset, item, force: attempt >= 20)
+            && rail.SlotSettled(item);
     }
 
     void IPlaybackMenuTree.TearDownForPlayback()

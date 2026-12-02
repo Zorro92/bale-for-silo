@@ -61,6 +61,46 @@ public sealed class RailSlotLayoutTests
         Assert.Equal(2 * inset, padding.Top + padding.Bottom + margin.Top + margin.Bottom);
     }
 
+    [Theory]
+    [InlineData("_castRail", "SkylineDetailCastRailStyle", false, 88, 6)]
+    [InlineData("_episodesRail", "SkylineDetailEpisodeRailStyle", true, 109, 0)]
+    [InlineData("_trailersRail", "SkylineDetailExtraRailStyle", true, 109, 0)]
+    [InlineData("_similarRail", "SkylineDetailRelatedRailStyle", false, 132, 6)]
+    [InlineData("_collectionsRail", "SkylineDetailRelatedRailStyle", false, 132, 6)]
+    public void CompactDetailRailsExtendAndRestoreOnTheirPreset(string rail, string style, bool landscape, double height, double outset)
+    {
+        var layout = landscape ? RailSlotLayout.HomeLandscape : RailSlotLayout.HomePoster;
+        var trailer = rail == "_trailersRail";
+        Assert.Equal(58, layout.FrameStart);
+        Assert.Equal(902, layout.FrameEnd);
+        Assert.True(layout.FitsWithinSafeLines(trailer ? CardRailMetrics.TrailerScale : CardRailMetrics.ArtScale, outset));
+        if (rail == "_castRail")
+        {
+            Assert.Equal(layout.CardWidth, height);
+            Assert.Equal(176, layout.PosterPixelWidth);
+        }
+        else
+        {
+            Assert.Equal(layout.CardHeight, height);
+        }
+
+        var total = layout.VisibleSlots + 3;
+        var end = layout.MaxOffset(total);
+        Assert.Equal(end, layout.ExtentWidth(total) - layout.CanvasWidth);
+        Assert.Equal(end, layout.RestoreOffset(end, total - 1, total, end));
+        Assert.Equal(0, layout.ScrollOffset(0, total, end));
+
+        string Source(string file) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", file));
+        var preset = landscape ? "HomeLandscape" : "HomePoster";
+        Assert.Contains($"{rail}.SlotLayout = RailSlotLayout.{preset};", Source("DetailPage.xaml.cs"));
+        var heightMember = rail == "_castRail" ? "CardWidth" : "CardHeight";
+        var token = landscape ? "landscape" : "poster";
+        Assert.Contains($"SlotStyle(\"{style}\", {token}, {token}.{heightMember});", Source("Services/RailSlotTokens.cs"));
+        Assert.Contains("?.CaptureSlotOffset()", Source("DetailPage.Memory.cs"));
+        Assert.Contains("rail.TryRestoreSlotOffset(scroller, offset, item", Source("DetailPage.Memory.cs"));
+        Assert.Contains("?.Depart()", Source("DetailPage.Sections.cs"));
+    }
+
     [Fact]
     public void FloorToHalfKeepsEdgesOnWhole1080pPixelsAndBalancesBreathing()
     {

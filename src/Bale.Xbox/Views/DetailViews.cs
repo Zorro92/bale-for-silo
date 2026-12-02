@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Bale.Core.Detail;
+using Bale.Xbox.Services;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Media.Imaging;
 
@@ -23,23 +24,25 @@ public sealed partial class CollectionExploreAllView : ExploreAllView
 /// <summary>An episode card on the series page (TvDetailEpisodeRail, series geometry): 180x101 still, "S01E02 · Title", date and runtime.</summary>
 public sealed partial class EpisodeView : INotifyPropertyChanged
 {
-    public const double StillWidth = 180;
-    public const double StillHeight = 101;
+    public EpisodeView(EpisodeCard episode, bool isCurrent) : this(episode, isCurrent, null, 180, 101) { }
 
-    public EpisodeView(EpisodeCard episode, bool isCurrent) : this(episode, isCurrent, null) { }
-
-    internal EpisodeView(EpisodeCard episode, bool isCurrent, Services.UiResourceOwner? owner)
+    internal EpisodeView(EpisodeCard episode, bool isCurrent, UiResourceOwner? owner, double width, double height)
     {
 #if DEBUG_SERVER
         if (owner is not null) Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.DetailModel);
 #endif
+        CardWidth = width;
+        CardHeight = height;
         Episode = episode;
         CurrentVisibility = isCurrent ? Visibility.Visible : Visibility.Collapsed;
         if (episode.StillUrl is not null)
         {
-            Still = Services.Artwork.Load(episode.StillUrl, width: (int)StillWidth, owner: owner);
+            Still = Services.Artwork.Load(episode.StillUrl, width: (int)CardWidth, owner: owner);
         }
     }
+
+    public double CardWidth { get; }
+    public double CardHeight { get; }
 
     public EpisodeCard Episode { get; private set; }
 
@@ -73,28 +76,32 @@ public sealed partial class EpisodeView : INotifyPropertyChanged
     public Visibility ProgressVisibility => Episode.Progress is > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     // The keyline bar is inset 10 on each side (SkylineWatchProgressStyle).
-    public double ProgressFillWidth => Math.Max(0, (StillWidth - 20) * Math.Clamp(Episode.Progress ?? 0, 0, 1));
+    public double ProgressFillWidth => Math.Max(0, (CardWidth - 20) * Math.Clamp(Episode.Progress ?? 0, 0, 1));
 
     public Visibility WatchedVisibility => Episode.Played ? Visibility.Visible : Visibility.Collapsed;
 }
 
-/// <summary>A cast member (TvCastCrewSection): 100 px round photo, name, role.</summary>
+/// <summary>A cast member with a round photo, name and role.</summary>
 public sealed partial class CastView
 {
-    public CastView(CastMember member) : this(member, null) { }
+    public CastView(CastMember member) : this(member, null, 100, false) { }
 
-    internal CastView(CastMember member, Services.UiResourceOwner? owner)
+    internal CastView(CastMember member, UiResourceOwner? owner, double width, bool reserveRole)
     {
 #if DEBUG_SERVER
         if (owner is not null) Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.DetailModel);
 #endif
+        CardWidth = width;
         Member = member;
+        RoleVisibility = reserveRole || !string.IsNullOrWhiteSpace(member.Role) ? Visibility.Visible : Visibility.Collapsed;
         PlaceholderVisibility = member.PhotoUrl is null ? Visibility.Visible : Visibility.Collapsed;
         if (member.PhotoUrl is not null)
         {
-            Photo = Services.Artwork.Load(member.PhotoUrl, width: 100, owner: owner);
+            Photo = Services.Artwork.Load(member.PhotoUrl, width: (int)CardWidth, owner: owner);
         }
     }
+
+    public double CardWidth { get; }
 
     public CastMember Member { get; }
 
@@ -102,7 +109,7 @@ public sealed partial class CastView
 
     public string Role => Member.Role ?? string.Empty;
 
-    public Visibility RoleVisibility => string.IsNullOrWhiteSpace(Member.Role) ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility RoleVisibility { get; }
 
     public BitmapImage? Photo { get; }
 
@@ -112,16 +119,21 @@ public sealed partial class CastView
 /// <summary>A local extra or supported remote trailer (TvDetailTrailersSection).</summary>
 public sealed partial class TrailerView
 {
-    public TrailerView(TrailerCard card) : this(card, null) { }
+    public TrailerView(TrailerCard card) : this(card, null, 235, 132) { }
 
-    internal TrailerView(TrailerCard card, Services.UiResourceOwner? owner)
+    internal TrailerView(TrailerCard card, UiResourceOwner? owner, double width, double height)
     {
 #if DEBUG_SERVER
         if (owner is not null) Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.DetailModel);
 #endif
+        CardWidth = width;
+        CardHeight = height;
         Card = card;
-        Thumbnail = card.ThumbnailUrl is { } url ? Services.Artwork.Load(url, width: 235, owner: owner) : null;
+        Thumbnail = card.ThumbnailUrl is { } url ? Services.Artwork.Load(url, width: (int)CardWidth, owner: owner) : null;
     }
+
+    public double CardWidth { get; }
+    public double CardHeight { get; }
 
     public TrailerCard Card { get; }
     public string Title => Card.Title;

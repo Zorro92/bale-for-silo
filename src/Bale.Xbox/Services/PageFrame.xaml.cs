@@ -1,4 +1,5 @@
 using System.Numerics;
+using Bale.Core.Detail;
 using Windows.UI.Composition;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
@@ -31,17 +32,11 @@ public sealed partial class PageFrame : Frame
     private int _generation;
     private TaskCompletionSource<bool>? _transitionFinished;
 #if DEBUG_SERVER
-    private Border? _chromeOverlay;
-    private UIElement? _chrome;
-    internal event Action<object?>? PageChanged;
-    internal void SetChromeOverlay(UIElement? element)
-    {
-        _chrome = element;
-        if (_chromeOverlay is not null) _chromeOverlay.Child = element;
-    }
-
     // Re-entry ablation "fade" for the newest navigation (docs/ui-memory.md): cut to the returning shell once prepared.
     private bool _debugCut;
+    private Border? _landingSlot;
+    private Visual? _landingVisual;
+    private bool _landingReturning;
     // When navigation began, for shell/Detail return timing in navlog (docs/ui-memory.md).
     private long _debugNavigatingAt;
 #endif
@@ -95,14 +90,6 @@ public sealed partial class PageFrame : Frame
 
         _current = firstSlot;
         _spare = secondSlot;
-#if DEBUG_SERVER
-        _chromeOverlay = GetTemplateChild("ChromeOverlay") as Border;
-        if (_chromeOverlay is not null)
-        {
-            Canvas.SetZIndex(_chromeOverlay, 10);
-            _chromeOverlay.Child = _chrome;
-        }
-#endif
         _current.Child = Content as UIElement;
         SetOpacity(_current, 1);
         SetOpacity(_spare, 0);
@@ -151,9 +138,6 @@ public sealed partial class PageFrame : Frame
         });
 #endif
         UiResidency.NavigationChanged(this, e.Content);
-#if DEBUG_SERVER
-        PageChanged?.Invoke(e.Content);
-#endif
         ApplyTemplate();
         if (_current is null || _spare is null || ReferenceEquals(_current.Child, e.Content))
         {
@@ -174,6 +158,17 @@ public sealed partial class PageFrame : Frame
         var reentry = e.Content is ShellPage shell && shell.DebugNoteNavigation(e.NavigationMode);
         if (reentry && !DebugReentry.Switches.Enabled("overlap")) _spare.Child = null;
         _debugCut = reentry && !DebugReentry.Switches.Enabled("fade");
+        if (DebugLayoutPreview.UseCompactDetail && ReferenceEquals(Window.Current?.Content, this))
+        {
+            if (_spare.Child is ShellPage { HasLandingMarquee: true } && e.Content is DetailPage)
+                _landingSlot = _spare;
+            else if (_spare.Child is DetailPage && e.Content is ShellPage { HasLandingMarquee: true }
+                && e.NavigationMode == NavigationMode.Back)
+            {
+                _landingSlot = incoming;
+                _landingReturning = true;
+            }
+        }
 #endif
         incoming.Child = e.Content as UIElement;
 
@@ -268,11 +263,15 @@ public sealed partial class PageFrame : Frame
         using var enter = compositor.CreateScalarKeyFrameAnimation();
         enter.InsertKeyFrame(0, 0);
         enter.InsertKeyFrame(1, 1, easing);
-        enter.Duration = Fade;
+        var duration = Fade;
+#if DEBUG_SERVER
+        if (_landingSlot is not null) duration = TimeSpan.FromMilliseconds(240);
+#endif
+        enter.Duration = duration;
         using var exit = compositor.CreateScalarKeyFrameAnimation();
         exit.InsertKeyFrame(0, 1);
         exit.InsertKeyFrame(1, 0, easing);
-        exit.Duration = Fade;
+        exit.Duration = duration;
 
         var generation = _generation;
         _batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
@@ -282,6 +281,21 @@ public sealed partial class PageFrame : Frame
         };
         incoming.StartAnimation(nameof(Visual.Opacity), enter);
         outgoing.StartAnimation(nameof(Visual.Opacity), exit);
+#if DEBUG_SERVER
+        if (_landingSlot is { } slot)
+        {
+            var raised = new Vector3(0, -DetailFirstScreenLayout.DetailHeroShift, 0);
+            ElementCompositionPreview.SetIsTranslationEnabled(slot, true);
+            var landing = ElementCompositionPreview.GetElementVisual(slot);
+            landing.Properties.InsertVector3("Translation", Vector3.Zero);
+            _landingVisual = landing;
+            using var shift = compositor.CreateVector3KeyFrameAnimation();
+            shift.InsertKeyFrame(0, _landingReturning ? raised : Vector3.Zero);
+            shift.InsertKeyFrame(1, _landingReturning ? Vector3.Zero : raised, easing);
+            shift.Duration = duration;
+            landing.StartAnimation("Translation", shift);
+        }
+#endif
         _batch.End();
     }
 
@@ -293,6 +307,16 @@ public sealed partial class PageFrame : Frame
         _preparing = null;
         _batch?.Dispose();
         _batch = null;
+#if DEBUG_SERVER
+        if (_landingVisual is { } landing)
+        {
+            landing.StopAnimation("Translation");
+            landing.Properties.InsertVector3("Translation", Vector3.Zero);
+            _landingVisual = null;
+        }
+        _landingSlot = null;
+        _landingReturning = false;
+#endif
         if (_current is not null) SetOpacity(_current, 1);
         if (_spare is not null)
         {

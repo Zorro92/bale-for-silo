@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Bale.Core.Browse;
 using Bale.Core.Detail;
 using Bale.Xbox.Services;
 
@@ -50,7 +51,7 @@ public class DetailSeriesLayoutTests
         Assert.Equal("{StaticResource SkylineDetailHeroInset}", StateSetter("LeafBody", "Hero.Margin"));
         Assert.Equal("{StaticResource SkylineDetailSeriesHeroInset}", StateSetter("SeriesBody", "Hero.Margin"));
         // Android passes compactSeries = isSeriesDetail; Bale's body state follows the same title type.
-        Assert.Contains("detail.IsSeries ? \"SeriesBody\" : \"LeafBody\"", Source("DetailPage.xaml.cs"));
+        Assert.Contains("UsesSeriesLayout(ItemDetail detail) => CompactLayout ? detail.PlaysEpisodes : detail.IsSeries;", Source("DetailPage.xaml.cs"));
     }
 
     [Fact]
@@ -70,6 +71,105 @@ public class DetailSeriesLayoutTests
         Assert.Contains("_episodesRail.Entered += () => ScrollTo(0);", code);
         Assert.Contains("ScrollTo(DetailFocusScroll.Target(", code);
         Assert.Contains("DetailFocusScroll.Target(top, RecommendationsSection.ActualHeight", Source("RequestDetailPage.xaml.cs"));
+    }
+
+    [Theory]
+    [InlineData(false, false, 503.46)]
+    [InlineData(true, false, 502.46)]
+    [InlineData(true, true, 512.46)]
+    public void CompactFirstScreenFitsEveryRow(bool series, bool textFloor, double expectedBottom)
+    {
+        var y = DetailFirstScreenLayout.HeroTop;
+
+        void Row(double height, double gap = 0)
+        {
+            y += gap;
+            Assert.InRange(y, DetailFocusScroll.TitleSafeInset, SafeLine);
+            y += height;
+            Assert.InRange(y, DetailFocusScroll.TitleSafeInset, SafeLine);
+        }
+
+        var titleLine = Resolve(StyleSetter("SkylineDetailTitleStyle", "LineHeight"));
+        var subtitleLine = Resolve(StyleSetter("SkylineDetailSubtitleStyle", "LineHeight"));
+        Assert.True(DetailFirstScreenLayout.LogoHeight >= Math.Max(2 * titleLine, titleLine + 2 + 2 * subtitleLine));
+        Row(DetailFirstScreenLayout.LogoHeight);
+        Row(Height(Named("Metadata")), DetailFirstScreenLayout.EditorialGap);
+        var synopsis = Named("Synopsis");
+        Assert.Equal(3, Number(synopsis, "MaxLines"));
+        Assert.True(DetailFirstScreenLayout.SynopsisHeight >= 3 * Number(synopsis, "LineHeight"));
+        Row(DetailFirstScreenLayout.SynopsisHeight, DetailFirstScreenLayout.EditorialGap);
+        Row(DetailFirstScreenLayout.CreditHeight, DetailFirstScreenLayout.CreditGap);
+        Row(Height(Named("PlaybackSummary")), 4);
+        Row(Height(Named("Actions")), series ? DetailFirstScreenLayout.SeriesActionsGap : 19);
+        Row(RowHeight(Named("ActionStatus")));
+
+        var layout = series ? RailSlotLayout.HomeLandscape : RailSlotLayout.HomePoster;
+        var visual = series ? RailFocusVisual.Episode : RailFocusVisual.Card;
+        var artHeight = series ? layout.CardHeight : layout.CardWidth;
+        if (series)
+        {
+            var chip = Named("Seasons").Descendants(Ui + "ToggleButton").Single();
+            var tabMargin = Thickness(Resource("SkylineDetailSeasonInset"));
+            Row(Height(chip), DetailFirstScreenLayout.EpisodesTopGap + tabMargin.Top);
+            y += tabMargin.Bottom;
+        }
+        else
+        {
+            Row(Metric("SkylineSectionHeaderLineHeight"), Thickness(Resource("SkylineDetailLeafBodyInset")).Top);
+            y += Metric("SkylineDetailHeaderGap");
+        }
+
+        var inset = DetailFirstScreenLayout.RailVerticalInset;
+        var (padding, margin) = CardRailMetrics.Layout(layout.CardWidth, artHeight,
+            new RailInsets(layout.SideInset, inset, layout.TrailingInset, inset), visual);
+        var focusRoom = CardRailMetrics.Headroom(artHeight, visual);
+        Row(artHeight, padding.Top + margin.Top);
+        Assert.InRange(y - artHeight - focusRoom, DetailFocusScroll.TitleSafeInset, SafeLine);
+        Assert.InRange(y + focusRoom, DetailFocusScroll.TitleSafeInset, SafeLine);
+
+        if (series)
+        {
+            var captionGap = Metric("SkylineDetailEpisodeCaptionGap");
+            Row(textFloor ? 18 : Metric("SkylineDetailEpisodeTitleLineHeight"), captionGap);
+            Row(textFloor ? 15 : Metric("SkylineDetailEpisodeMetadataLineHeight"), Metric("SkylineDetailEpisodeCaptionLineGap"));
+            Assert.True(y + CardRailMetrics.CaptionFocusDrop(artHeight, CardRailMetrics.ArtScale, captionGap) <= SafeLine);
+        }
+        else
+        {
+            var caption = Page.Descendants(Ui + "DataTemplate")
+                .Single(element => (string?)element.Attribute(Xaml + "Key") == "CastTemplate");
+            var lines = caption.Descendants(Ui + "TextBlock").ToArray();
+            Row(Resolve(StyleSetter("SkylineDetailCastNameStyle", "LineHeight")), Thickness(Attribute(lines[0], "Margin")).Top);
+            Row(Resolve(StyleSetter("SkylineDetailCastRoleStyle", "Height")), Thickness(Attribute(lines[1], "Margin")).Top);
+        }
+
+        Row(padding.Bottom + margin.Bottom);
+        Assert.Equal(expectedBottom, y, precision: 2);
+    }
+
+    [Fact]
+    public void CompactHeroUsesOneShiftFromTheLandingMarquee()
+    {
+        var browse = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "xbox-xaml", "BrowsePage.xaml"));
+        XElement Browse(string name) => browse.Descendants().Single(e => (string?)e.Attribute(Xaml + "Name") == name);
+        var code = Source("BrowsePage.xaml.cs");
+        var badgeHeight = 9 * InterLine + 2 * 2.5 + 2 * 0.5;
+        var landingTop = Height(Browse("MarqueeRegion")) - DetailFirstScreenLayout.LogoHeight
+            - Height(Browse("MarqueeFacts")) - Number(Browse("MarqueeSynopsis"), "LineHeight")
+            - RowHeight(Browse("MarqueeDetailLine")) - badgeHeight
+            - 4 * Number(Browse("Marquee"), "Spacing") - Thickness(Attribute(Browse("Badges"), "Margin")).Top;
+
+        Assert.Equal(DetailFirstScreenLayout.LandingTitleTop, Math.Round(landingTop));
+        Assert.Equal(DetailFirstScreenLayout.HeroTop, DetailFirstScreenLayout.LandingTitleTop - DetailFirstScreenLayout.DetailHeroShift);
+        Assert.True(DetailFirstScreenLayout.DetailHeroShift >= Metric("SkylineBarTop") + Metric("SkylineBarHeight"));
+        Assert.Contains($"LogoSlotHeight = {DetailFirstScreenLayout.LogoHeight};", code);
+        Assert.Equal(DetailFirstScreenLayout.TitleWidth, Number(Browse("MarqueeLogo"), "MaxWidth"));
+        Assert.Equal(DetailFirstScreenLayout.EditorialGap, Number(Browse("Marquee"), "Spacing"));
+        Assert.Equal(DetailFirstScreenLayout.MetadataGap, Number(Browse("MarqueeFacts"), "Spacing"));
+        Assert.Equal(DetailFirstScreenLayout.SynopsisWidth, Number(Browse("MarqueeSynopsis"), "MaxWidth"));
+        Assert.Equal(DetailFirstScreenLayout.CreditHeight, Height(Browse("MarqueeDetailLine")));
+        Assert.Equal(DetailFirstScreenLayout.CreditGap,
+            Number(Browse("Marquee"), "Spacing") + Thickness(Attribute(Browse("MarqueeDetailLine"), "Margin")).Top);
     }
 
     /// <summary>Content-space bottoms of the episode card's caption and of the rail's resting padding below it.</summary>

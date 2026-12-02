@@ -132,19 +132,75 @@ On movie Detail, series Detail and Request Detail, the top band above the hero t
   - Bright-sky and dark backdrops on movie Detail, series Detail and Request Detail: artwork visible edge-to-edge across the top band and upper right without a hard oval edge or 8-bit banding.
   - Text legibility behind every hero line (2-line title/logo, metadata, 3-line synopsis, credit line, `VERSION` / `AUDIO` / `SUBTITLES`, action buttons) and solid tinted `Wash` behind rail headers.
 
-### Dimmed ShellPage top bar on Detail (owner 2026-12-02)
+## Detail first screen (owner 2026-12-02)
 
-- **Debug preview switch (default unchanged):**
-  - `scripts/bale-debug.sh layout detail-topbar=dim` (applied on next launch; default `off`, cleared by `layout reset`): hosts `ShellPage`'s top bar and dropdown overlays in the root `PageFrame`'s `ChromeOverlay` over `DetailPage` (movie, series, episode) and `RequestDetailPage`, dimmed to `0.5` opacity while focus is in Detail content and rising to `1.0` on focus. `PlayerPage` and non-detail pushed pages hide it; Home rebuild-on-return and playback teardown are unchanged.
-  - **Layout clearance (960 × 540 epx):** Top bar sits at `y = 28..60` (`SkylineBarTop` 28 + `SkylineBarHeight` 32). Under `detail-topbar=dim`, Movie/Request Detail hero top shifts `58 → 68` epx (8 epx clearance; `TitleSlot` stays 80 epx at `y = 68..148`). Series Detail hero top shifts `37 → 64` epx (4 epx clearance), `TitleSlot`/`TitleLogo` max height `80 → 61` epx (`y = 64..125`, fitting 1-line title + 1-line episode subtitle `60.5` epx), and `Synopsis` height `56 → 48` epx (3 lines = `45.3` epx), keeping net delta `0` epx so the pinned episode rail stays above `y = 513` epx.
-- **Console check list (`layout detail-topbar=dim`, relaunch):**
-  - [ ] Open a movie Detail (tall logo and 2-line text title), a series Detail (logo and focused episode title/subtitle), an episode Detail and a Request Detail. Confirm the top bar is visible and dimmed (~50%), the selected tab pill matches the tab Detail was opened from, the avatar is dimmed too, and the bar does not overlap the hero title/logo or metadata.
-  - [ ] On series Detail with an episode focused, confirm the episode title and air-date lines remain above `y = 513` epx (1026 px at 1080p) and moving between hero, season tabs and episodes does not scroll the page.
-  - [ ] Press Up from the Detail hero action row (and from Request Detail actions): confirm focus moves into the top bar at the selected tab (or avatar from Requests), the bar rises to full opacity with normal focus visuals, and Down returns to the remembered hero action (`DetailHeroFocus`).
-  - [ ] With focus in the Detail top bar, test dwell menus (library cascade, For You dropdown, profile menu): confirm Down/Up/Left/Right/Back work identically to landing pages, and Back from the bar returns focus to the Detail hero without popping Detail.
-  - [ ] From Detail's top bar, select another tab, Search, a library section, a For You item, History, Requests and Settings: confirm each leaves Detail cleanly and Back from the new screen does not return to stale Detail pages.
-  - [ ] Start playback from Detail (Play and episode click): confirm `PlayerPage` never shows the top bar, and Back from playback restores Detail with the dimmed bar intact.
-  - [ ] Leave Detail with Back from the hero to return to Home: confirm Home rebuilds with its remembered card and scroll offsets, and `layout detail-topbar=off` / `layout reset` restores the default empty top band on next launch.
+Use `scripts/bale-debug.sh layout detail-layout=compact` and relaunch. `detail-layout=default` or
+`layout reset` restores the previous geometry on next launch. Detail has the full screen with the shell bar
+in its usual home on the landing pages. Episode routes that resolve to their parent series use the series
+layout and retain the route's episode selection.
+
+The reference landing slot starts at **94.5 epx**, rounded to 95. Browse's 266 epx bottom-aligned marquee
+uses an 84 epx logo slot, an 18 epx metadata row, one 18.6 epx synopsis line, a 20 epx credit row, a
+16.9 epx badge row and 14 epx of net gaps. `DetailHeroShift` is **65 epx**, which clears the
+bar (28 + 32 = 60) and sets both Detail hero tops to **30 epx**. The 240 ms Composition crossfade moves
+the whole departing landing Shell, including the bar, marquee and rails, through that shift. Back
+brings the landing Shell back down from −65 epx. Other page transitions keep the existing fade.
+
+The landing marquee moves its title as content changes. For example, a second synopsis line with badges
+moves the slot to about 75.9 epx, so its shifted position would be about 10.9 epx, 19.1 epx above the
+fixed Detail position and outside title safe. With a single synopsis line and no badges, the slot is about
+105.4 epx and its shifted position is about 40.4 epx. The landing marquee keeps its current layout.
+Detail matches its 84 epx logo slot, 440 epx title/logo width, 6 epx editorial gaps, 18 epx metadata row
+with 4 epx horizontal gaps, 390 epx synopsis width and 20 epx credit row with a 2 epx leading gap.
+Detail keeps its existing text sizes and uses a fixed 56 epx three-line synopsis slot. That slot is
+already 56 epx on series and previously followed text height on movies. A fallback title uses two
+heading lines, or one heading line when it has a subtitle. Logos now max out at 440 × 84 epx
+(previously 325 × 80), with their original aspect ratio.
+
+The title-to-metadata gap goes from 7 to 6 epx, the metadata-to-synopsis gap from 4 to 6, and the
+synopsis-to-credit gap from 13 (series) or 6 (movie) to 2. Movie readout spacing goes from 6 to 4.
+Series readout-to-actions spacing goes from 13 to 9, and the gap before the episode section goes from
+8 to 1. The episode shelf height follows the 109 epx still and both captions, including when
+`layout text=floor` is also active.
+
+| Element (resting y in epx) | Movie | Series / episode |
+|---|---:|---:|
+| Title or logo slot | 30–114 | 30–114 |
+| Metadata | 120–138 | 120–138 |
+| Synopsis, three lines | 144–200 | 144–200 |
+| Credit | 202–222 | 202–222 |
+| Version, audio and subtitles | 226–248 | 226–248 |
+| Actions | 267–305 | 257–295 |
+| Action status | 311–323.46 | 301–313.46 |
+| Cast heading / season tabs | 333.46–355.46 | 318.46–344.46 |
+| Cast photo / episode still | 368.46–456.46 | 354.46–463.46 |
+| Name / episode title | 464.46–479.96 | 470.46–482.46 |
+| Role / episode date and runtime | 481.96–497.46 | 485.46–496.46 |
+| Rail bottom with padding | 503.46 | 502.46 (512.46 with text floor) |
+
+Cast cards reserve two single-line captions, with ellipsis for long names and roles and a round 88 × 88 epx
+photo decoded at 176 px wide on a 1080p canvas. Cast, Collections, and Related use eight HomePoster slots
+(88 epx wide, 108 epx pitch). Episodes and Trailers use four HomeLandscape slots (196 × 109 epx,
+216 epx pitch). Every full rail rests at x=58..902 epx, and section headings start at x=48 epx.
+Series hero, season tabs and episodes remain pinned as focus moves between them. Supporting sections use
+the existing focus anchor. Returning restores the saved whole-slot offset and the selected card.
+
+### Console check list
+
+- [ ] Enable compact and relaunch. Open movies with tall logos and two-line fallback titles. At Play
+  focus, check the full cast row including both captions above y=513. Look for truncation on long names
+  and roles, missing photos, and focus lift on both ends.
+- [ ] Open a series and an episode through its parent route. Verify a three-line synopsis, season tabs,
+  four episodes with both captions, and the top and bottom focus rings. Move between all three regions
+  and change seasons in both directions. The page should stay still.
+- [ ] Exercise a short row and a long row of each card family. Check the x=48 headers, x=58..902 resting
+  grid, one-pitch scrolling, index-zero return, end alignment, and Back from a person, collection,
+  similar title or trailer. Verify focus and the previous offset after returning.
+- [ ] Open Detail from Home and a library landing, then go Back. Check the rise and reverse, Home's
+  remembered card and rail offset, and title continuity with both logo and text marquee variants.
+  Compare with Search, Calendar and Person entry, and Play then Back.
+- [ ] Check `layout detail-layout=default` and `layout reset` on relaunch. In both modes, press Up
+  from the hero and confirm focus stays in Detail.
 
 ## Related open decisions
 

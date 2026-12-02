@@ -26,7 +26,8 @@ public sealed partial class DetailPage
 
     private void ShowSupportingSections(ItemDetail detail)
     {
-        Trailers.ItemsSource = detail.Trailers.Select(card => new TrailerView(card, _artworkOwner)).ToList();
+        Trailers.ItemsSource = detail.Trailers.Select(card => new TrailerView(card, _artworkOwner,
+            TrailersSection.CardWidth, CompactLayout ? RailSlotLayout.HomeLandscape.CardHeight : 132)).ToList();
         TrailersSection.Visibility = detail.ShowsSupportingSections && detail.Trailers.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         DetailFacts.ItemsSource = detail.Details.Select((fact, index) => new DetailFactView(fact, index)).ToList();
         DetailsSection.Visibility = detail.ShowsSupportingSections && detail.Details.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -183,12 +184,6 @@ public sealed partial class DetailPage
         {
             stops[next].Focus();
         }
-#if DEBUG_SERVER
-        else if (index == 0 && direction == FocusNavigationDirection.Up)
-        {
-            ShellPage.TryFocusDetailTopBar(modalOpen: SelectorMenu.IsOpen || MorePopover.IsOpen);
-        }
-#endif
     }
 
     // TVMovieDetailView.swift:465 and TVSeriesDetailView.swift:1474 use 1.0 for trailers.
@@ -247,7 +242,7 @@ public sealed partial class DetailPage
     private void RestoreEntry(DetailReturnEntry saved)
     {
         var rebuilt = saved.TreeReturn?.TakeRebuild() == true;
-        _pendingDetailOffsets = rebuilt ? saved.TreeView : null;
+        _pendingDetailOffsets = rebuilt || CompactLayout ? saved.TreeView : null;
         _detail = saved.Detail;
         _contentId = saved.Detail.ContentId;
         _returnCastIndex = saved.CastIndex;
@@ -272,7 +267,8 @@ public sealed partial class DetailPage
             _selectedTab = _tabs.FirstOrDefault(tab => tab.Season?.Number == saved.SelectedSeason) ?? PlaySeasonTab();
             _shownSeason = saved.ShownSeason;
             EpisodesSection.Visibility = Visibility.Visible;
-            var episodes = saved.Episodes.Select(episode => new EpisodeView(episode, episode.ContentId == saved.PlayEpisodeId, _artworkOwner)).ToList();
+            var episodes = saved.Episodes.Select(episode => new EpisodeView(episode, episode.ContentId == saved.PlayEpisodeId, _artworkOwner,
+                EpisodesSectionRail.CardWidth, EpisodesSectionRail.CardHeight)).ToList();
             Episodes.ItemsSource = episodes;
             var current = episodes.FirstOrDefault(view => view.Episode.ContentId == saved.PlayEpisodeId);
             _episodesRail.Remembered = current;
@@ -307,10 +303,11 @@ public sealed partial class DetailPage
 
     private void RestoreSectionFocus()
     {
-        RestoreDetailTreeOffsets();
+        var offsets = _pendingDetailOffsets?.RailOffsets;
         var generation = ++_focusGeneration;
         if (_returnPlaybackFocus is { EpisodeId: null } playback)
         {
+            RestoreDetailTreeOffsets(null, null);
             var action = playback.StartOver && StartOverButton.Visibility == Visibility.Visible ? StartOverButton : PlayButton;
             FocusRetry.Until(PageContent, () => !_active || generation != _focusGeneration || FocusAction(action));
             return;
@@ -352,15 +349,24 @@ public sealed partial class DetailPage
             target = CollectionsView(collections.ReturnIndex(key));
         }
 
+        if (target is not null && rail is not null) rail.Remembered = target;
+        RestoreDetailTreeOffsets(rail, target);
         if (list is not null && rail is not null && target is not null)
         {
-            rail.Remembered = target;
-            list.ScrollIntoView(target);
+            var slotReturn = rail.SlotLayout is not null;
+            var railKey = DetailLists().First(entry => entry.List == list).Key;
+            var slot = offsets?.GetValueOrDefault(railKey) ?? 0;
+            if (!slotReturn) list.ScrollIntoView(target);
             var attempts = 60;
             FocusRetry.Until(PageContent, () =>
             {
                 if (!_active || generation != _focusGeneration) return true;
-                if (rail.FocusItem(target)) return true;
+                var visible = !slotReturn || RestoreDetailSlot(rail, slot, target, 61 - attempts);
+                if (visible && rail.FocusItem(target, preserveHorizontalOffset: slotReturn))
+                {
+                    if (slotReturn) rail.ReleaseSlotHold();
+                    return true;
+                }
                 return --attempts <= 0 && PlayButton.Focus(FocusState.Programmatic);
             });
         }
@@ -374,6 +380,9 @@ public sealed partial class DetailPage
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
+        if (CompactLayout)
+            foreach (var (_, list) in DetailLists())
+                (list.Tag as Rail)?.Depart();
         _active = false;
         _pageWork.Cancel();
         _logoGrace.Stop();

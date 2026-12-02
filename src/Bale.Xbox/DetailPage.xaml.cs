@@ -1,4 +1,5 @@
 using System.Numerics;
+using Bale.Core.Browse;
 using Bale.Core.Detail;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
@@ -27,7 +28,14 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     private ListView Trailers => TrailersSection.List;
     private ListView Similar => SimilarSection.List;
 
-    private const double LogoHeight = 80;
+    private bool CompactLayout { get; } =
+#if DEBUG_SERVER
+        DebugLayoutPreview.UseCompactDetail;
+#else
+        false;
+#endif
+
+    private bool UsesSeriesLayout(ItemDetail detail) => CompactLayout ? detail.PlaysEpisodes : detail.IsSeries;
 
     /// <summary>TvDetailHero's 0.42 sampled-tint strength over black.</summary>
     private const double TintStrength = 0.42;
@@ -111,6 +119,25 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         _collectionsRail.Entered += () => AnchorSection(CollectionsSection);
         // The section joins the page only once it has a row (PlaceCollectionsSection).
         SupportingSections.Children.Remove(CollectionsSection);
+        if (CompactLayout)
+        {
+            _castRail.SlotLayout = RailSlotLayout.HomePoster;
+            _episodesRail.SlotLayout = RailSlotLayout.HomeLandscape;
+            _trailersRail.SlotLayout = RailSlotLayout.HomeLandscape;
+            _similarRail.SlotLayout = RailSlotLayout.HomePoster;
+            _collectionsRail.SlotLayout = RailSlotLayout.HomePoster;
+
+            TitleSlot.Height = DetailFirstScreenLayout.LogoHeight;
+            TitleSlot.MaxWidth = DetailFirstScreenLayout.TitleWidth;
+            TitleLogo.MaxHeight = DetailFirstScreenLayout.LogoHeight;
+            TitleLogo.MaxWidth = DetailFirstScreenLayout.TitleWidth;
+            Metadata.Margin = new Thickness(0, DetailFirstScreenLayout.EditorialGap, 0, 0);
+            Metadata.Spacing = DetailFirstScreenLayout.MetadataGap;
+            Synopsis.Margin = new Thickness(0, DetailFirstScreenLayout.EditorialGap, 0, 0);
+            Synopsis.Width = DetailFirstScreenLayout.SynopsisWidth;
+            CreditLine.Height = DetailFirstScreenLayout.CreditHeight;
+            EpisodesSection.Margin = new Thickness(0, DetailFirstScreenLayout.EpisodesTopGap, 0, 0);
+        }
 
         ActionButton.Attach(StartOverButton);
         ActionButton.Attach(EditionSelector);
@@ -315,22 +342,41 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         }
 
         SubtitleSlot.Visibility = SubtitleText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (CompactLayout)
+        {
+            // One heading line and up to two subtitle lines fit the stable logo slot.
+            TitleText.MaxLines = SubtitleSlot.Visibility == Visibility.Visible ? 1 : 2;
+            TitleText.TextTrimming = TextTrimming.CharacterEllipsis;
+            SubtitleText.TextTrimming = TextTrimming.CharacterEllipsis;
+        }
+
         TitleLogo.Opacity = 0;
         // As on Home: a title with logo art waits briefly for it before showing the text title.
         TextTitle.Opacity = detail.LogoUrl is null ? 1 : 0;
         if (detail.LogoUrl is { } logo)
         {
             // The shared marquee logo cache must never own an outgoing Detail's decoded art.
-            var image = Artwork.Load(logo, width: 325, height: (int)LogoHeight, priority: true, owner: _artworkOwner);
+            var image = Artwork.Load(logo, width: (int)TitleLogo.MaxWidth, height: (int)TitleLogo.MaxHeight, priority: true, owner: _artworkOwner);
             TitleLogo.Source = image;
             _logoGrace.Start();
         }
 
-        // Only a series fixes the slots; a movie's stack follows its synopsis (TvDetailHero.kt).
-        Synopsis.Height = detail.IsSeries ? 56 : double.NaN;
-        CreditLine.Margin = new Thickness(0, detail.IsSeries ? 13 : 6, 0, 0);
-        PlaybackSummary.Margin = new Thickness(0, detail.IsSeries ? 4 : 6, 0, 0);
-        Actions.Margin = new Thickness(0, detail.IsSeries ? 13 : 19, 0, 0);
+        var seriesLayout = UsesSeriesLayout(detail);
+        if (CompactLayout)
+        {
+            Synopsis.Height = DetailFirstScreenLayout.SynopsisHeight;
+            CreditLine.Margin = new Thickness(0, DetailFirstScreenLayout.CreditGap, 0, 0);
+            PlaybackSummary.Margin = new Thickness(0, 4, 0, 0);
+            Actions.Margin = new Thickness(0, seriesLayout ? DetailFirstScreenLayout.SeriesActionsGap : 19, 0, 0);
+        }
+        else
+        {
+            // Only a series fixes the slots; a movie's stack follows its synopsis (TvDetailHero.kt).
+            Synopsis.Height = detail.IsSeries ? 56 : double.NaN;
+            CreditLine.Margin = new Thickness(0, detail.IsSeries ? 13 : 6, 0, 0);
+            PlaybackSummary.Margin = new Thickness(0, detail.IsSeries ? 4 : 6, 0, 0);
+            Actions.Margin = new Thickness(0, detail.IsSeries ? 13 : 19, 0, 0);
+        }
 
         ShowEditorial(detail, null);
         CreditLine.Text = detail.CreditLine ?? string.Empty;
@@ -712,7 +758,8 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         }
 
         var suggested = episodes.FirstOrDefault(episode => episode.ContentId == preferredEpisodeId) ?? DetailEpisodes.NextUp(episodes);
-        var views = episodes.Select(episode => new EpisodeView(episode, episode.ContentId == suggested?.ContentId, _artworkOwner)).ToList();
+        var views = episodes.Select(episode => new EpisodeView(episode, episode.ContentId == suggested?.ContentId, _artworkOwner,
+            EpisodesSectionRail.CardWidth, EpisodesSectionRail.CardHeight)).ToList();
         var target = focusEdge && views.Count > 0
             ? edge > 0 ? views[0] : views[^1]
             : views.FirstOrDefault(view => view.Episode.ContentId == suggested?.ContentId);
@@ -722,6 +769,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         _swapping = focusRail;
         _shownSeason = season.Number;
         Episodes.ItemsSource = views;
+        if (CompactLayout) _episodesRail.ResetSlotPosition();
         _episodesRail.Remembered = target;
         SetPlayEpisode(target?.Episode);
         ShowEditorial(_detail ?? detail, ShowingSeriesOverview ? null : _playEpisode);
@@ -778,6 +826,26 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     private void RevealEpisode(EpisodeView target, bool focus, bool center)
     {
         var version = _episodeLoadVersion;
+        if (_episodesRail.SlotLayout is { } slots)
+        {
+            // Keep the preferred episode near the middle when there is room, on the same
+            // whole-slot grid used by subsequent D-pad moves and the ends of the season.
+            var index = Episodes.Items.IndexOf(target);
+            var first = center ? index - (slots.VisibleSlots - 1) / 2 : index - slots.VisibleSlots + 1;
+            var offset = slots.SnapOffset(Episodes.Items.Count, first * slots.Pitch);
+            FocusRetry.Until(Episodes, () =>
+            {
+                if (version != _episodeLoadVersion || !_active) return true;
+                if (FindChild<ScrollViewer>(Episodes) is not { } scroller
+                    || !_episodesRail.TryRestoreSlotOffset(scroller, offset, target, force: false)
+                    || !_episodesRail.SlotSettled(target)) return false;
+                if (focus && !_episodesRail.FocusItem(target, FocusState.Keyboard, preserveHorizontalOffset: true)) return false;
+                _episodesRail.ReleaseSlotHold();
+                return true;
+            });
+            return;
+        }
+
         Episodes.ScrollIntoView(target);
         FocusRetry.Until(Episodes, () =>
         {
@@ -894,17 +962,8 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     {
         CastSection.Visibility = detail.ShowsSupportingSections && detail.Cast.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         // TvCastCrewSection.kt caps the rail at 24 people, preserving the server's cast order.
-        Cast.ItemsSource = detail.Cast.Take(24).Select(member => new CastView(member, _artworkOwner)).ToList();
-        VisualStateManager.GoToState(this, detail.IsSeries ? "SeriesBody" : "LeafBody", useTransitions: false);
-#if DEBUG_SERVER
-        if (DebugLayoutPreview.UseDimDetailTopBar)
-        {
-            var series = detail.IsSeries;
-            TitleSlot.Height = series ? DetailTopBarPolicy.SeriesTitleSlotHeight : 80;
-            TitleLogo.MaxHeight = series ? DetailTopBarPolicy.SeriesTitleSlotHeight : 80;
-            Synopsis.Height = series ? DetailTopBarPolicy.SeriesSynopsisHeight : 56;
-        }
-#endif
+        Cast.ItemsSource = detail.Cast.Take(24).Select(member => new CastView(member, _artworkOwner, CastSection.CardWidth, CompactLayout)).ToList();
+        VisualStateManager.GoToState(this, UsesSeriesLayout(detail) ? "SeriesBody" : "LeafBody", useTransitions: false);
     }
 
     private async void OnSeasonFocus(object sender, RoutedEventArgs e)
@@ -1150,14 +1209,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     }
 
     public void RestoreFocus() => RestoreSectionFocus();
-
-#if DEBUG_SERVER
-    internal void FocusHeroFromTopBar()
-    {
-        ScrollTo(0);
-        FocusAction(HeroEntry(), FocusState.Keyboard);
-    }
-#endif
 
     private async void OnWatchlistClick(object sender, RoutedEventArgs e) =>
         await ToggleAsync(flags => flags with { InWatchlist = !flags.InWatchlist }, (feed, id, flags) => feed.SetWatchlistAsync(id, flags.InWatchlist));

@@ -1,4 +1,5 @@
 #if DEBUG_SERVER
+using Bale.Core.Browse;
 using Bale.Core.Detail;
 using Bale.Xbox.Controls;
 using Windows.Storage;
@@ -14,20 +15,20 @@ internal static class DebugLayoutPreview
     private const string LandingOffsetKey = "debug.layout.landingOffset";
     private const string TextKey = "debug.layout.text";
     private const string DetailScrimKey = "debug.layout.detailScrim";
-    private const string DetailTopBarKey = "debug.layout.detailTopBar";
+    private const string DetailLayoutKey = "debug.layout.detailLayout";
 
     private static string _activeMargin = "48";
     private static string _activeOffset = "0";
     private static string _activeText = "default";
     private static string _activeDetailScrim = "default";
-    private static string _activeDetailTopBar = "off";
+    private static string _activeDetailLayout = "default";
+    internal static bool UseCompactDetail => _activeDetailLayout == "compact";
     internal static bool UseArtDetailScrim => _activeDetailScrim == "art";
-    internal static bool UseDimDetailTopBar => _activeDetailTopBar == "dim";
     private static string SavedMargin => ReadSaved(MarginKey, "default");
     private static string SavedOffset => ReadSaved(LandingOffsetKey, "0");
     private static string SavedText => ReadSaved(TextKey, "default");
     private static string SavedDetailScrim => ReadSaved(DetailScrimKey, "default");
-    private static string SavedDetailTopBar => ReadSaved(DetailTopBarKey, "off");
+    private static string SavedDetailLayout => ReadSaved(DetailLayoutKey, "default");
 
     private static string ReadSaved(string key, string fallback) =>
         ApplicationData.Current.LocalSettings.Values.TryGetValue(key, out var value) && value is string saved ? saved : fallback;
@@ -38,8 +39,8 @@ internal static class DebugLayoutPreview
         var offset = SavedOffset;
         var text = SavedText;
         var detailScrim = SavedDetailScrim;
-        var detailTopBar = SavedDetailTopBar;
-        if (margin != "tvos" && offset != "28" && text != "floor" && detailScrim != "art" && detailTopBar != "dim")
+        var detailLayout = SavedDetailLayout;
+        if (margin != "tvos" && offset != "28" && text != "floor" && detailScrim != "art" && detailLayout != "compact")
             return;
 
         try
@@ -282,17 +283,16 @@ internal static class DebugLayoutPreview
                     "SkylineDetailArtBoxStyle");
             }
 
-            if (detailTopBar == "dim")
+            if (detailLayout == "compact")
             {
-                // Dimmed ShellPage top bar on Detail pages (owner 2026-12-02): top bar occupies y=28..60 epx.
-                // Shift Movie/Request Detail hero top from 58 -> 68 epx (8 epx clearance) and Series Detail from
-                // 37 -> 64 epx (4 epx clearance; DetailPage pairs this with SeriesTitleSlotHeight/SeriesSynopsisHeight
-                // so the pinned episode rail stays above y=513 epx).
-                var detailSide = margin == "tvos" ? 50d : 48d;
-                Override("SkylineDetailHeroInset", new Thickness(detailSide, DetailTopBarPolicy.MovieHeroTopInset, detailSide, 0));
-                Override("SkylineDetailSeriesHeroInset", new Thickness(detailSide, DetailTopBarPolicy.SeriesHeroTopInset, detailSide, 0));
-                OverrideInset("SkylineRequestHeroInset", new Thickness(detailSide, DetailTopBarPolicy.MovieHeroTopInset, detailSide, 0),
-                    typeof(StackPanel), FrameworkElement.MarginProperty, "SkylineRequestHeroStyle");
+                const double side = RailSlotLayout.XboxSafeInset;
+                const double top = DetailFirstScreenLayout.HeroTop;
+                Override("SkylineDetailHeroInset", new Thickness(side, top, side, 0));
+                Override("SkylineDetailSeriesHeroInset", new Thickness(side, top, side, 0));
+                Override("SkylineDetailSeasonInset", new Thickness(side, 4, side, 4));
+                OverrideInset("SkylineDetailHeaderInset", new Thickness(side, 0, side, 0),
+                    typeof(StackPanel), FrameworkElement.MarginProperty, "SkylineDetailRailHeaderLayoutStyle");
+                RailSlotTokens.AddDetailPreview(resources, preview, text == "floor");
             }
 
             resources.MergedDictionaries.Add(preview);
@@ -300,8 +300,8 @@ internal static class DebugLayoutPreview
             _activeOffset = offset;
             _activeText = text == "floor" ? "floor" : "default";
             _activeDetailScrim = detailScrim == "art" ? "art" : "default";
-            _activeDetailTopBar = detailTopBar == "dim" ? "dim" : "off";
-            Log.Info($"Debug layout preview applied: margin={_activeMargin} landing-offset={_activeOffset} text={_activeText} detail-scrim={_activeDetailScrim} detail-topbar={_activeDetailTopBar}");
+            _activeDetailLayout = detailLayout == "compact" ? "compact" : "default";
+            Log.Info($"Debug layout preview applied: margin={_activeMargin} landing-offset={_activeOffset} text={_activeText} detail-scrim={_activeDetailScrim} detail-layout={_activeDetailLayout}");
         }
         catch (Exception ex)
         {
@@ -310,8 +310,8 @@ internal static class DebugLayoutPreview
     }
 
     internal static string Describe() =>
-        $"layout active: margin={_activeMargin} landing-offset={_activeOffset} text={_activeText} detail-scrim={_activeDetailScrim} detail-topbar={_activeDetailTopBar}\n" +
-        $"layout next launch: margin={SavedMargin} landing-offset={SavedOffset} text={SavedText} detail-scrim={SavedDetailScrim} detail-topbar={SavedDetailTopBar}\n";
+        $"layout active: margin={_activeMargin} landing-offset={_activeOffset} text={_activeText} detail-scrim={_activeDetailScrim} detail-layout={_activeDetailLayout}\n" +
+        $"layout next launch: margin={SavedMargin} landing-offset={SavedOffset} text={SavedText} detail-scrim={SavedDetailScrim} detail-layout={SavedDetailLayout}\n";
 
     internal static bool TrySet(IReadOnlyDictionary<string, string> query)
     {
@@ -322,7 +322,7 @@ internal static class DebugLayoutPreview
             values.Remove(LandingOffsetKey);
             values.Remove(TextKey);
             values.Remove(DetailScrimKey);
-            values.Remove(DetailTopBarKey);
+            values.Remove(DetailLayoutKey);
             return true;
         }
 
@@ -331,8 +331,8 @@ internal static class DebugLayoutPreview
             "margin" => option.Value is not ("tvos" or "48"),
             "landing-offset" => option.Value is not ("0" or "28"),
             "text" => option.Value is not ("tvos" or "floor" or "default"),
+            "detail-layout" => option.Value is not ("default" or "compact"),
             "detail-scrim" => option.Value is not ("default" or "art"),
-            "detail-topbar" => option.Value is not ("off" or "dim"),
             _ => true,
         }))
             return false;
@@ -341,7 +341,7 @@ internal static class DebugLayoutPreview
         if (query.TryGetValue("landing-offset", out var offset)) values[LandingOffsetKey] = offset;
         if (query.TryGetValue("text", out var text)) values[TextKey] = text;
         if (query.TryGetValue("detail-scrim", out var detailScrim)) values[DetailScrimKey] = detailScrim;
-        if (query.TryGetValue("detail-topbar", out var detailTopBar)) values[DetailTopBarKey] = detailTopBar;
+        if (query.TryGetValue("detail-layout", out var detailLayout)) values[DetailLayoutKey] = detailLayout;
         return true;
     }
 }

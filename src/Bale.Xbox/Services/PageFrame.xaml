@@ -9,9 +9,6 @@
              stays loaded until its fade ends. Borders, because AOT can't cast a ContentPresenter. -->
         <Border x:Name="FirstPresenter" />
         <Border x:Name="SecondPresenter" />
-        <!-- Optional shell chrome overlay above both fade slots (debug detail-topbar=dim preview).
-             Must stay strictly above the Canvas.SetZIndex(..., 1) applied to incoming page slots. -->
-        <Border x:Name="ChromeOverlay" Canvas.ZIndex="10" />
       </Grid>
     </ControlTemplate>
   </Frame.Template>

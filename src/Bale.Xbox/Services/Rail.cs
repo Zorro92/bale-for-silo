@@ -108,13 +108,18 @@ internal sealed class Rail
         {
             if (_slotLayout == value) return;
             _slotLayout = value;
-            _unloadedSlotOffset = null;
-            _place.Clear();
-            _driftRepairs = 0;
-            ReleaseHold();
-            _scrollState.Reset();
+            ResetSlotPosition();
             ApplyScrollOwnership();
         }
+    }
+
+    internal void ResetSlotPosition()
+    {
+        _unloadedSlotOffset = null;
+        _place.Clear();
+        _driftRepairs = 0;
+        ReleaseHold();
+        _scrollState.Reset();
     }
 
     /// <summary>The item focus last sat on; where focus returns when it comes back to the rail.</summary>

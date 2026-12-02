@@ -35,11 +35,7 @@ public sealed partial class ShellPage
         try
         {
             var capability = await client.Requests.RefreshCapabilityAsync(cancellation.Token);
-#if DEBUG_SERVER
-            if (cancellation.IsCancellationRequested || !IsActiveChromeOwner || !ReferenceEquals(Session.Client, client) || client.ProfileId != profile) return;
-#else
             if (cancellation.IsCancellationRequested || Current != this || !ReferenceEquals(Session.Client, client) || client.ProfileId != profile) return;
-#endif
             if (client.Requests.LastProbeError is { } error) Log.Error("Requests capability probe", error);
             else Log.Info($"Requests capability: enabled={capability.Enabled}, {client.Requests.LastProbeSummary}");
             var hadFocus = RequestsRow.FocusState != FocusState.Unfocused;
@@ -76,18 +72,9 @@ public sealed partial class ShellPage
         if (Session.Client?.Requests.Capability.Enabled != true) return;
         ClosePanels();
         _personalReturnToProfile = false;
-        if (ContentFrame.Content is RequestsPage requests)
-        {
-#if DEBUG_SERVER
-            if (LeaveDetailForShellContent(() => requests.EnterFromMenu())) return;
-#endif
-            requests.EnterFromMenu();
-        }
+        if (ContentFrame.Content is RequestsPage requests) requests.EnterFromMenu();
         else
         {
-#if DEBUG_SERVER
-            if (LeaveDetailForShellContent(() => ContentFrame.Navigate(typeof(RequestsPage)))) return;
-#endif
             // Requests is a secondary route, not another root tab: Back pops the previous root.
             ContentFrame.Navigate(typeof(RequestsPage));
         }

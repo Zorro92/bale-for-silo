@@ -12,8 +12,8 @@
        focus moves between the hero, season tabs and episodes. Supporting sections anchor below it. -->
   <Page.Resources>
     <DataTemplate x:Key="CastTemplate" x:DataType="views:CastView">
-      <StackPanel Width="100" Spacing="0">
-        <Grid x:Name="Art" Width="100" Height="100">
+      <StackPanel Width="{x:Bind CardWidth}" Spacing="0">
+        <Grid x:Name="Art" Width="{x:Bind CardWidth}" Height="{x:Bind CardWidth}">
           <Ellipse Fill="{StaticResource SkylineSurfaceElevated}" />
           <FontIcon Glyph="&#xE77B;" FontSize="40" Foreground="#99FFFFFF" Visibility="{x:Bind PlaceholderVisibility}" />
           <Ellipse>
@@ -24,15 +24,15 @@
           <Ellipse x:Name="FocusGlow" Margin="-6" Stroke="{StaticResource SkylineFocusGlow}" StrokeThickness="3" Opacity="0" IsHitTestVisible="False" />
           <Ellipse x:Name="FocusRing" Margin="-3" Stroke="{StaticResource SkylineCardFocusOutline}" StrokeThickness="2" Opacity="0" IsHitTestVisible="False" />
         </Grid>
-        <TextBlock x:Name="CastName" Text="{x:Bind Name}" Margin="0,8,0,0" Style="{StaticResource SkylineDetailCastNameStyle}" />
+        <TextBlock x:Name="CastName" Text="{x:Bind Name}" Margin="0,8,0,0" Style="{StaticResource SkylineDetailCastCardNameStyle}" />
         <TextBlock Text="{x:Bind Role}" Margin="0,2,0,0" Style="{StaticResource SkylineDetailCastRoleStyle}" Visibility="{x:Bind RoleVisibility}" />
       </StackPanel>
     </DataTemplate>
     <DataTemplate x:Key="TrailerTemplate" x:DataType="views:TrailerView">
       <!-- The trailer shows a focus ring and keeps its resting size (TVTrailersRail.swift). -->
       <Grid>
-      <StackPanel Width="{StaticResource SkylineDetailTrailerWidth}" Spacing="{StaticResource SkylineDetailHeaderGap}">
-        <Grid Width="{StaticResource SkylineDetailTrailerWidth}" Height="{StaticResource SkylineDetailTrailerHeight}">
+      <StackPanel Width="{x:Bind CardWidth}" Spacing="{StaticResource SkylineDetailHeaderGap}">
+        <Grid Width="{x:Bind CardWidth}" Height="{x:Bind CardHeight}">
           <Grid CornerRadius="{StaticResource SkylineDetailCardRadius}" Background="{StaticResource SkylineSurfaceElevated}">
             <FontIcon Glyph="&#xE8B2;" Style="{StaticResource SkylineDetailTrailerPlaceholderStyle}" Visibility="{x:Bind PlaceholderVisibility}" />
             <!-- Centred: YouTube's hqdefault is 4:3 with black bands; an over-sized image pins top-left, showing the top band. -->

@@ -18,9 +18,8 @@ namespace Bale.Xbox;
 /// </summary>
 public sealed partial class DetailPage
 {
-    // TVSimilarRail.swift:33-35 and TVItemCollectionsRow.swift:25-27 use 220 pt posters (SkylineDetailRelatedWidth/Height).
-    private const double DetailPosterWidth = 110;
-    private const double DetailPosterHeight = 165;
+    private double DetailPosterWidth => CollectionsSection.CardWidth;
+    private double DetailPosterHeight => CollectionsSection.CardHeight;
 
     private CardView DetailPoster(MediaCard card, string title, bool hasCardMenu = true) =>
         new(card, title, DetailPosterWidth, DetailPosterHeight, MediaCardKind.DetailPoster, owner: _artworkOwner) { HasCardMenu = hasCardMenu };

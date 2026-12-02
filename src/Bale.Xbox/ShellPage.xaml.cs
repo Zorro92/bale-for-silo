@@ -120,9 +120,6 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
 
     private bool FocusShellContent()
     {
-#if DEBUG_SERVER
-        if (IsOnDetailPage) return FocusDetailHero();
-#endif
         switch (ContentFrame.Content)
         {
             case BrowsePage browse: browse.FocusContent(); break;
@@ -178,9 +175,6 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
         Log.Info("Shell: navigated to " + (e.Parameter as string ?? ""));
         Current = this;
         _signingOut = false;
-#if DEBUG_SERVER
-        AttachDetailChromeIfEnabled();
-#endif
         // Recovery runs after the saved login and acting profile have both been restored.
         _ = PlaybackSessions.ReplayAsync();
         // A sign-in (the shell opening for a profile) reads the connection speed; a due test follows.
@@ -208,9 +202,8 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
                 if (_searchSelected || _selected != _tabs[0]) Select(_tabs[0]);
             }
             if (_librariesWithCollections is null) _ = ProbeLibraryCollectionsAsync();
-#if DEBUG_SERVER
-            RunPendingDetailExitAction();
             // PageFrame restores the selected content while the incoming shell is still transparent.
+#if DEBUG_SERVER
             _debugNavigationLoaded = true;
 #endif
             return;
@@ -342,6 +335,7 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
     }
 
 #if DEBUG_SERVER
+    internal bool HasLandingMarquee => ContentFrame.Content is BrowsePage;
     internal Page? DebugContentPage => ContentFrame.Content as Page;
     internal string DebugTab => _searchSelected ? "Search" : _selected?.Title ?? "none";
 #endif
@@ -491,9 +485,6 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
 
     private void ShowContent(Type page, object parameter)
     {
-#if DEBUG_SERVER
-        if (LeaveDetailForShellContent(() => ShowContent(page, parameter))) return;
-#endif
         ContentFrame.Navigate(page, parameter);
         ContentFrame.BackStack.Clear();
     }
@@ -549,11 +540,7 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
     private void OnAnyFocus(object sender, RoutedEventArgs e)
     {
         var inBar = IsInTopBar(e.OriginalSource as DependencyObject);
-#if DEBUG_SERVER
-        TopBar.Opacity = ComputeTopBarOpacity(inBar);
-#else
         TopBar.Opacity = inBar ? 1 : 0.7;
-#endif
         if (!inBar || ReferenceEquals(e.OriginalSource, SearchButton))
         {
             ClosePanels();
@@ -590,33 +577,18 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
     private void SwitchProfile(bool add = false)
     {
         if (ContentFrame.Content is BrowsePage browse) browse.PauseHomeForNavigation();
-#if DEBUG_SERVER
-        if (ActiveRootFrame is { } rootFrame) Session.SwitchProfile(rootFrame, add);
-#else
         Session.SwitchProfile(Frame, add);
-#endif
     }
 
     /// <summary>TvMainShell.kt / TvSettingsScreen.kt: hide all shell chrome and return to Home.</summary>
     internal void OpenSettings()
     {
-#if DEBUG_SERVER
-        var fromDetail = IsOnDetailPage;
-        if (!fromDetail && (Current != this || !ReferenceEquals(Frame.Content, this))) return;
-        if (ActiveRootFrame is not { } rootFrame) return;
-        ClosePanels();
-        _personalReturnToProfile = false;
-        _settingsReturnHome = true;
-        if (ContentFrame.Content is BrowsePage browse) browse.PauseHomeForNavigation();
-        if (rootFrame.Navigate(typeof(SettingsPage)) && fromDetail) TrimDetailEntriesAboveShell(rootFrame);
-#else
         if (Current != this || !ReferenceEquals(Frame.Content, this)) return;
         ClosePanels();
         _personalReturnToProfile = false;
         _settingsReturnHome = true;
         if (ContentFrame.Content is BrowsePage browse) browse.PauseHomeForNavigation();
         Frame.Navigate(typeof(SettingsPage));
-#endif
     }
 
     /// <summary>Pushes a title's detail page full screen over the shell (Skyline: detail has no top bar).</summary>
@@ -646,21 +618,12 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
         if (_signingOut) return;
         _signingOut = true;
         await Session.SignOutAsync(removeServer);
-#if DEBUG_SERVER
-        if (IsActiveChromeOwner && Session.Client is null && ActiveRootFrame is { } rootFrame)
-        {
-            // Removal resolves the MRU survivor; keeping the entry returns to Login on the same server.
-            rootFrame.Navigate(typeof(MainPage));
-            rootFrame.BackStack.Clear();
-        }
-#else
         if (Current == this && Session.Client is null)
         {
             // Removal resolves the MRU survivor; keeping the entry returns to Login on the same server.
             Frame.Navigate(typeof(MainPage));
             Frame.BackStack.Clear();
         }
-#endif
     }
 
     private static T? FindChild<T>(DependencyObject parent) where T : DependencyObject

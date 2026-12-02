@@ -382,12 +382,6 @@ public sealed partial class RequestDetailPage : Page, IRestoresFocus, IBackHandl
             {
                 if (step < 0) { PrimaryButton.Focus(FocusState.Keyboard); PageScroller.ChangeView(null, 0, null); }
             }
-#if DEBUG_SERVER
-            else if (step < 0 && Within(args.OriginalSource as DependencyObject, Actions))
-            {
-                ShellPage.TryFocusDetailTopBar(modalOpen: false);
-            }
-#endif
             else if (step > 0 && _recommendations.Count > 0)
             {
                 PinRecommendations();
@@ -401,21 +395,6 @@ public sealed partial class RequestDetailPage : Page, IRestoresFocus, IBackHandl
     public bool OnBack() => false;
     private async void OnRetryClick(object sender, RoutedEventArgs args) { _needFocus = true; await LoadAsync(); }
     public void RestoreFocus() { _needFocus = true; FocusTarget(); }
-
-#if DEBUG_SERVER
-    internal void FocusHeroFromTopBar()
-    {
-        PageScroller.ChangeView(null, 0, null);
-        Control target = _focusArea switch
-        {
-            "cancel" when CancelButton.Visibility == Visibility.Visible => CancelButton,
-            "follow" when FollowButton.Visibility == Visibility.Visible => FollowButton,
-            _ => PrimaryButton,
-        };
-        _actionRail.Remembered = target;
-        target.Focus(FocusState.Keyboard);
-    }
-#endif
 
     private void FocusTarget()
     {
