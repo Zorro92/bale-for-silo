@@ -493,6 +493,12 @@ rest and end grids unchanged. Took fbef9305 + b267ce6f + e202707f + d7cb2f76 (of
 visual on a recycled container, restore not held until shown). Not yet checked: library landing rows (4), the memory
 comparison (5; before on 0.2.881: app 349.6 MiB on fresh Home), Continue Watching reordering after playback.
 
+Library landings (0.2.885, 2026-12-01): check 4 passed. Series: Continue Watching (7 incl. Explore all) rests on 58,
+274, 490, 706 epx, ends with Explore all in slot 4, Detail → Back returns card 4 in the same slot; the poster row rests
+on 58..902. Movies: the landscape row (13) rests and ends on the same grid. Detail pages' own rails (cast, trailers,
+collections, related, episodes) are not on the slot rule yet and are unchanged: they start on the 48 epx line and end
+wherever the last card falls; scrolling, focus and Back work, no crash.
+
 ---
 
 ## 5. Revised stage plan
