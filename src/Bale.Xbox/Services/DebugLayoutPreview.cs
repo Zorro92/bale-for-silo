@@ -22,7 +22,8 @@ internal static class DebugLayoutPreview
     private static string _activeText = "default";
     private static string _activeDetailScrim = "default";
     private static string _activeDetailLayout = "default";
-    internal static bool UseCompactDetail => _activeDetailLayout == "compact";
+    internal static bool UseCompactDetail => CompactDetail is not null;
+    internal static DetailPreviewLayout? CompactDetail { get; private set; }
     internal static bool UseArtDetailScrim => _activeDetailScrim == "art";
     private static string SavedMargin => ReadSaved(MarginKey, "default");
     private static string SavedOffset => ReadSaved(LandingOffsetKey, "0");
@@ -283,24 +284,34 @@ internal static class DebugLayoutPreview
                     "SkylineDetailArtBoxStyle");
             }
 
+            DetailPreviewLayout? compact = null;
             if (detailLayout == "compact")
             {
+                compact = new DetailPreviewLayout(key => (double)(preview.TryGetValue(key, out var value) ? value : resources[key]));
+                var screen = compact.Screen;
                 const double side = RailSlotLayout.XboxSafeInset;
-                const double top = DetailFirstScreenLayout.HeroTop;
-                // The compact landing and Detail share a top anchor. Keep compact geometry
-                // consistent even when a legacy landing offset has been saved.
+                // Compact geometry takes precedence over the optional legacy landing offset.
                 Override("SkylineLandingOffset", new Thickness(0));
-                Override("SkylineLandingMarqueeHeight", DetailFirstScreenLayout.LandingRowsTop);
-                Override("SkylineLandingRowsInset", new Thickness(0, DetailFirstScreenLayout.LandingRowsTop, 0, 0));
-                Override("SkylineDetailHeroInset", new Thickness(side, top, side, 0));
-                Override("SkylineDetailSeriesHeroInset", new Thickness(side, top, side, 0));
-                Override("SkylineDetailSeasonInset", new Thickness(side, 4, side, 4));
+                Override("SkylineLandingMarqueeHeight", screen.LandingRowsTop);
+                Override("SkylineLandingRowsInset", new Thickness(0, screen.LandingRowsTop, 0, 0));
+                Override("SkylineDetailHeroInset", new Thickness(side, screen.HeroTop, side, 0));
+                Override("SkylineDetailSeriesHeroInset", new Thickness(side, screen.HeroTop, side, 0));
+                Override("SkylineDetailLeafBodyInset", new Thickness(0));
+                Override("SkylineDetailSeriesBodyInset", new Thickness(0));
+                Override("SkylineDetailSeasonInset", new Thickness(side, screen.SeasonInset, side, screen.SeasonInset));
                 OverrideInset("SkylineDetailHeaderInset", new Thickness(side, 0, side, 0),
                     typeof(StackPanel), FrameworkElement.MarginProperty, "SkylineDetailRailHeaderLayoutStyle");
-                RailSlotTokens.AddDetailPreview(resources, preview, text == "floor");
+                Override("SkylineDetailPreviewHeaderGap", screen.HeaderGap);
+                Override("SkylineDetailPreviewTrailerGap", compact.Trailers.CaptionGap);
+                OverrideDouble("SkylineDetailTrailerTitleHeight", compact.Trailers.Caption,
+                    typeof(TextBlock), FrameworkElement.HeightProperty, "SkylineDetailTrailerTitleStyle");
+                OverrideDouble("SkylineDetailTrailerSecondaryHeight", compact.Trailers.Secondary,
+                    typeof(TextBlock), FrameworkElement.HeightProperty, "SkylineDetailTrailerSecondaryStyle");
+                RailSlotTokens.AddDetailPreview(resources, preview, compact);
             }
 
             resources.MergedDictionaries.Add(preview);
+            CompactDetail = compact;
             _activeMargin = margin == "tvos" ? "tvos" : "48";
             _activeOffset = offset;
             _activeText = text == "floor" ? "floor" : "default";

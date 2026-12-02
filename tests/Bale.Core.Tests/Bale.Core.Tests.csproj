@@ -27,6 +27,7 @@
     <None Include="../../src/Bale.Xbox/PlayerPage.DebugUrl.cs" Link="PlayerPage.DebugUrl.cs.txt" CopyToOutputDirectory="PreserveNewest" />
     <!-- Exercise Xbox's pure layout math on Linux without referencing UWP/XAML. -->
     <Compile Include="../../src/Bale.Xbox/Services/CardRailMetrics.cs" Link="CardRailMetrics.cs" />
+    <Compile Include="../../src/Bale.Xbox/Services/DetailPreviewLayout.cs" Link="DetailPreviewLayout.cs" />
     <Compile Include="../../src/Bale.Xbox/Services/MediaGridLayout.cs" Link="MediaGridLayout.cs" />
     <Compile Include="../../src/Bale.Xbox/Views/MediaGridViews.cs" Link="MediaGridViews.cs" />
     <Compile Include="../../src/Bale.Xbox/Services/CardMenuPlacement.cs" Link="CardMenuPlacement.cs" />

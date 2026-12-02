@@ -80,6 +80,9 @@ public sealed record MediaCard(
     /// </summary>
     public IReadOnlyList<string> MarqueeFacts { get; init; } = [];
 
+    /// <summary>The compact marquee's facts, formatted with the same rules as Detail.</summary>
+    public Detail.HeroMetadata? CompactMetadata { get; init; }
+
     /// <summary>The one rating a marquee shows: IMDb, else TMDB (ExternalRatings.primary).</summary>
     public Detail.DisplayRating? Rating { get; init; }
 

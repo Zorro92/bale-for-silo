@@ -498,6 +498,7 @@ public sealed partial class BrowseFeed
             ProgressUpdatedAt = item.ProgressUpdatedAt,
             ContentRating = string.IsNullOrWhiteSpace(item.ContentRating) ? null : item.ContentRating!.Trim().ToUpperInvariant(),
             MarqueeFacts = MarqueeFacts(item, isEpisode),
+            CompactMetadata = Detail.HeroMetadata.FromCard(item),
             Rating = isEpisode ? null : Detail.DetailFeed.OutOfTen("imdb", "IMDb", item.RatingImdb) ?? Detail.DetailFeed.OutOfTen("tmdb", "TMDB", item.RatingTmdb),
             Genre = isEpisode ? null : (item.Genres ?? []).FirstOrDefault(genre => !string.IsNullOrWhiteSpace(genre)),
             SpecBadges = SpecBadges(item.OverlaySummary),
@@ -542,18 +543,18 @@ public sealed partial class BrowseFeed
         season is null && episode is null ? null : $"{(season is { } s ? $"S{s:00}" : "")}{(episode is { } e ? $"E{e:00}" : "")}";
 
     /// <summary>"1h 36m", "2h", "52 min": the runtime, else the file's duration (lengthText).</summary>
-    internal static string? Length(long? runtimeMinutes, double? durationSeconds)
-    {
-        var minutes = runtimeMinutes is > 0 ? runtimeMinutes.Value
+    internal static long LengthMinutes(long? runtimeMinutes, double? durationSeconds) =>
+        runtimeMinutes is > 0 ? runtimeMinutes.Value
             : durationSeconds is > 0 && double.IsFinite(durationSeconds.Value) ? (long)Math.Round(durationSeconds.Value / 60) : 0;
-        return minutes switch
+
+    internal static string? Length(long? runtimeMinutes, double? durationSeconds) =>
+        LengthMinutes(runtimeMinutes, durationSeconds) switch
         {
             <= 0 => null,
-            < 60 => $"{minutes} min",
-            _ when minutes % 60 == 0 => $"{minutes / 60}h",
-            _ => $"{minutes / 60}h {minutes % 60}m",
+            < 60 and var minutes => $"{minutes} min",
+            var minutes when minutes % 60 == 0 => $"{minutes / 60}h",
+            var minutes => $"{minutes / 60}h {minutes % 60}m",
         };
-    }
 
     /// <summary>"4K · DOLBY VISION · EAC3 5.1" as separate, uppercased badges (TvMarqueeContent.specLine).</summary>
     internal static IReadOnlyList<string> SpecBadges(CatalogItemOverlay? overlay)

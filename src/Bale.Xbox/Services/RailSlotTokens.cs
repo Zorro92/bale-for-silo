@@ -1,5 +1,4 @@
 using Bale.Core.Browse;
-using Bale.Core.Detail;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 
@@ -75,40 +74,37 @@ internal static class RailSlotTokens
     }
 
 #if DEBUG_SERVER
-    internal static void AddDetailPreview(ResourceDictionary resources, ResourceDictionary preview, bool textFloor)
+    internal static void AddDetailPreview(ResourceDictionary resources, ResourceDictionary preview, DetailPreviewLayout layout)
     {
         var poster = RailSlotLayout.HomePoster;
         var landscape = RailSlotLayout.HomeLandscape;
-        const double vertical = DetailFirstScreenLayout.RailVerticalInset;
-        void SlotStyle(string key, RailSlotLayout layout, double artHeight) =>
+        var vertical = layout.Screen.RailInset;
+        void SlotStyle(string key, RailSlotLayout slots, double artHeight) =>
             ShadowStyle(resources, preview, key, typeof(ListView),
-                (RailLayout.CardWidthProperty, layout.CardWidth),
+                (RailLayout.CardWidthProperty, slots.CardWidth),
                 (RailLayout.CardHeightProperty, artHeight),
-                (RailLayout.ContentInsetProperty, new Thickness(layout.SideInset, vertical, layout.TrailingInset, vertical)),
+                (RailLayout.ContentInsetProperty, new Thickness(slots.SideInset, vertical, slots.TrailingInset, vertical)),
                 (ItemsControl.ItemContainerStyleProperty, resources["SkylineCardItemStyle"]));
 
         SlotStyle("SkylineDetailCastRailStyle", poster, poster.CardWidth);
         SlotStyle("SkylineDetailEpisodeRailStyle", landscape, landscape.CardHeight);
         SlotStyle("SkylineDetailExtraRailStyle", landscape, landscape.CardHeight);
         SlotStyle("SkylineDetailRelatedRailStyle", poster, poster.CardHeight);
-        // Caption height: 7 epx above the title, 3 epx between lines, then 12 + 11 epx
-        // of D10 text or 18 + 15 epx when the text floor preview is also active.
-        const double captionGaps = 7 + 3;
-        preview["SkylineDetailEpisodeRailHeight"] = landscape.CardHeight + 2 * vertical + captionGaps
-            + (textFloor ? 18 + 15 : 12 + 11);
+        preview["SkylineDetailEpisodeRailHeight"] = layout.Screen.RailHeight(layout.Episodes);
 
         ShadowStyle(resources, preview, "SkylineDetailEpisodeCardStyle", typeof(StackPanel),
-            (FrameworkElement.WidthProperty, landscape.CardWidth));
+            (FrameworkElement.WidthProperty, landscape.CardWidth),
+            (StackPanel.SpacingProperty, layout.Episodes.CaptionGap));
+        ShadowStyle(resources, preview, "SkylineDetailEpisodeCaptionStyle", typeof(StackPanel),
+            (StackPanel.SpacingProperty, layout.Episodes.LineGap));
         ShadowStyle(resources, preview, "SkylineDetailEpisodeSkeletonStillStyle", typeof(Border),
             (FrameworkElement.WidthProperty, landscape.CardWidth),
             (FrameworkElement.HeightProperty, landscape.CardHeight));
         ShadowStyle(resources, preview, "SkylineDetailEpisodeSkeletonRailStyle", typeof(StackPanel),
             (StackPanel.SpacingProperty, landscape.Gap),
             (StackPanel.PaddingProperty, new Thickness(landscape.SideInset, vertical, landscape.TrailingInset, vertical)));
-        ShadowStyle(resources, preview, "SkylineDetailNoEpisodesStyle", typeof(TextBlock),
-            (TextBlock.PaddingProperty, new Thickness(landscape.SideInset, 8, landscape.SideInset, 8)));
         ShadowStyle(resources, preview, "SkylineDetailCastCardNameStyle", typeof(TextBlock),
-            (FrameworkElement.HeightProperty, 15.5d),
+            (FrameworkElement.HeightProperty, layout.Cast.Caption),
             (TextBlock.MaxLinesProperty, 1),
             (TextBlock.TextWrappingProperty, TextWrapping.NoWrap));
     }

@@ -23,6 +23,8 @@ public sealed partial class DetailPage
     private bool _openedFromRelated;
     private int _focusGeneration;
     private bool _openingPerson;
+    private readonly double _supportingSectionGap;
+    private readonly Thickness _detailFactsInset;
 
     private void ShowSupportingSections(ItemDetail detail)
     {
@@ -32,6 +34,7 @@ public sealed partial class DetailPage
         DetailFacts.ItemsSource = detail.Details.Select((fact, index) => new DetailFactView(fact, index)).ToList();
         DetailsSection.Visibility = detail.ShowsSupportingSections && detail.Details.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         SimilarSection.Title = detail.SimilarTitle;
+        UpdateCompactSupportingGaps();
     }
 
     private async Task LoadSimilarAsync(ItemDetail detail)
@@ -77,6 +80,39 @@ public sealed partial class DetailPage
         _similarRail.Remembered = null;
         Similar.ItemsSource = cards.Select(card => DetailPoster(card, SimilarSection.Title ?? string.Empty)).ToList();
         SimilarSection.Visibility = cards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateCompactSupportingGaps();
+    }
+
+    private void UpdateCompactSupportingGaps()
+    {
+        if (CompactDetail is not { } compact || _detail is not { } detail) return;
+
+        // StackPanel.Spacing counts collapsed sections. Apply it only between visible rows.
+        var series = UsesSeriesLayout(detail);
+        var hasEpisodeRail = series && EpisodeRailBand.Visibility == Visibility.Visible;
+        var first = true;
+        foreach (var child in SupportingSections.Children)
+        {
+            if (child is not FrameworkElement { Visibility: Visibility.Visible } section) continue;
+
+            var gap = _supportingSectionGap;
+            if (first && !hasEpisodeRail)
+            {
+                if (ReferenceEquals(section, DetailsSection))
+                {
+                    gap = compact.Screen.Unit;
+                }
+                else
+                {
+                    var row = ReferenceEquals(section, CastSection) ? compact.Cast
+                        : ReferenceEquals(section, TrailersSection) ? compact.Trailers : compact.Posters;
+                    gap = compact.Screen.PlaceFirstRow(row, series).Gap;
+                }
+            }
+            var inset = ReferenceEquals(section, DetailsSection) ? _detailFactsInset : default;
+            section.Margin = new Thickness(inset.Left, inset.Top + gap, inset.Right, inset.Bottom);
+            first = false;
+        }
     }
 
     private void OnDetailsFocus(object sender, RoutedEventArgs e) => AnchorSection(DetailsSection);

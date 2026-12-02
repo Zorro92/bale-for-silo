@@ -18,11 +18,22 @@
       </StackPanel>
       <Image x:Name="TitleLogo" MaxHeight="80" MaxWidth="325" HorizontalAlignment="Left" VerticalAlignment="Bottom" Stretch="Uniform" Opacity="0" />
     </Grid>
-    <StackPanel x:Name="Metadata" Margin="0,7,0,0" Orientation="Horizontal" Spacing="7" Height="18" />
+    <Grid x:Name="MetadataRow" Margin="0,7,0,0" Height="18">
+      <StackPanel x:Name="Metadata" Orientation="Horizontal" Spacing="7" />
+      <Grid x:Name="CompactMetadata" Visibility="Collapsed">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Border x:Name="RatingSlot" />
+        <TextBlock x:Name="FactsLine" Grid.Column="1" FontSize="12" FontWeight="Medium" Foreground="#E0FFFFFF"
+                   VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+      </Grid>
+    </Grid>
     <!-- TVHeroSynopsis.swift:4-22: static 3-line synopsis, not focusable (D8). -->
     <TextBlock x:Name="Synopsis" Margin="0,4,0,0" Height="56" Width="540" HorizontalAlignment="Left"
-               FontSize="11.2" LineHeight="15.1" LineStackingStrategy="BlockLineHeight" Foreground="#EBFFFFFF"
+               FontSize="11.2" LineHeight="{StaticResource SkylineDetailSynopsisLineHeight}" LineStackingStrategy="BlockLineHeight" Foreground="#EBFFFFFF"
                TextWrapping="Wrap" MaxLines="3" TextTrimming="WordEllipsis" />
-    <TextBlock x:Name="CreditLine" Margin="0,13,0,0" Height="14" FontSize="10.3" FontWeight="Medium" Foreground="#9EFFFFFF" TextTrimming="CharacterEllipsis" />
+    <TextBlock x:Name="CreditLine" Margin="0,13,0,0" Height="14" FontSize="{StaticResource SkylineDetailCreditSize}" FontWeight="Medium" Foreground="#9EFFFFFF" TextTrimming="CharacterEllipsis" />
   </StackPanel>
 </UserControl>

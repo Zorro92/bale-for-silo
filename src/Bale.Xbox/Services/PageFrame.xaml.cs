@@ -1,5 +1,4 @@
 using System.Numerics;
-using Bale.Core.Detail;
 using Windows.UI.Composition;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
@@ -282,9 +281,9 @@ public sealed partial class PageFrame : Frame
         incoming.StartAnimation(nameof(Visual.Opacity), enter);
         outgoing.StartAnimation(nameof(Visual.Opacity), exit);
 #if DEBUG_SERVER
-        if (_landingSlot is { } slot)
+        if (_landingSlot is { } slot && DebugLayoutPreview.CompactDetail is { } layout)
         {
-            var raised = new Vector3(0, -DetailFirstScreenLayout.DetailHeroShift, 0);
+            var raised = new Vector3(0, -(float)layout.Screen.HeroShift, 0);
             ElementCompositionPreview.SetIsTranslationEnabled(slot, true);
             var landing = ElementCompositionPreview.GetElementVisual(slot);
             landing.Properties.InsertVector3("Translation", Vector3.Zero);

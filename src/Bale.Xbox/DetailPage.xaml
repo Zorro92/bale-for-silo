@@ -31,7 +31,7 @@
     <DataTemplate x:Key="TrailerTemplate" x:DataType="views:TrailerView">
       <!-- The trailer shows a focus ring and keeps its resting size (TVTrailersRail.swift). -->
       <Grid>
-      <StackPanel Width="{x:Bind CardWidth}" Spacing="{StaticResource SkylineDetailHeaderGap}">
+      <StackPanel Width="{x:Bind CardWidth}" Spacing="{StaticResource SkylineDetailPreviewTrailerGap}">
         <Grid Width="{x:Bind CardWidth}" Height="{x:Bind CardHeight}">
           <Grid CornerRadius="{StaticResource SkylineDetailCardRadius}" Background="{StaticResource SkylineSurfaceElevated}">
             <FontIcon Glyph="&#xE8B2;" Style="{StaticResource SkylineDetailTrailerPlaceholderStyle}" Visibility="{x:Bind PlaceholderVisibility}" />
@@ -87,7 +87,13 @@
         <!-- TvDetailHero.kt reserves stable editorial slots for series episode focus changes. -->
         <StackPanel x:Name="Hero" Margin="{StaticResource SkylineDetailHeroInset}" HorizontalAlignment="Left">
           <controls:TitleBlock x:Name="Editorial" HorizontalAlignment="Left" />
-          <controls:VideoDetailsStrip x:Name="VideoDetails" Margin="0,4,0,0" />
+          <Grid x:Name="PlaybackBlock" Margin="0,4,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <controls:VideoDetailsStrip x:Name="VideoDetails" />
+          </Grid>
 
           <StackPanel x:Name="ActionsRow" Margin="0,13,0,0">
             <!-- rail-layout: non-card — TvItemDetailScreen.kt's horizontal hero actions, not media cards. -->
@@ -168,29 +174,35 @@
         </StackPanel>
 
         <StackPanel x:Name="EpisodesSection" Margin="0,8,0,0" Visibility="Collapsed">
-          <!-- rail-layout: non-card — Show/season tabs, not media cards. -->
-          <ItemsControl x:Name="Seasons" IsTabStop="False">
-            <ItemsControl.Template>
-              <ControlTemplate TargetType="ItemsControl">
-                <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" IsTabStop="False">
-                  <ItemsPresenter />
-                </ScrollViewer>
-              </ControlTemplate>
-            </ItemsControl.Template>
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <!-- TvSeasonPicker.kt: scroll to screen edges, with room for the outward focus ring. -->
-                <StackPanel Orientation="Horizontal" Spacing="6" Margin="{StaticResource SkylineDetailSeasonInset}" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="views:SeasonView">
-                <ToggleButton Content="{x:Bind Title}" Style="{StaticResource SkylineChipStyle}" Click="OnSeasonClick" GotFocus="OnSeasonFocus" Loaded="OnTabLoaded" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+          <Grid x:Name="SeasonBand">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <!-- rail-layout: non-card — Show/season tabs, not media cards. -->
+            <ItemsControl x:Name="Seasons" IsTabStop="False">
+              <ItemsControl.Template>
+                <ControlTemplate TargetType="ItemsControl">
+                  <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" IsTabStop="False">
+                    <ItemsPresenter />
+                  </ScrollViewer>
+                </ControlTemplate>
+              </ItemsControl.Template>
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <!-- TvSeasonPicker.kt: scroll to screen edges, with room for the outward focus ring. -->
+                  <StackPanel Orientation="Horizontal" Spacing="6" Margin="{StaticResource SkylineDetailSeasonInset}" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="views:SeasonView">
+                  <ToggleButton Content="{x:Bind Title}" Style="{StaticResource SkylineChipStyle}" Click="OnSeasonClick" GotFocus="OnSeasonFocus" Loaded="OnTabLoaded" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Grid>
           <!-- TvItemDetailScreen.kt keeps the rail footprint and tabs mounted on empty/failed loads. -->
-          <Grid Height="{StaticResource SkylineDetailEpisodeRailHeight}">
+          <Grid x:Name="EpisodeRailBand" Height="{StaticResource SkylineDetailEpisodeRailHeight}">
             <controls:MediaRail x:Name="EpisodesSectionRail" ItemTemplate="{StaticResource SkylineEpisodeCardTemplate}"
                                 ListStyle="{StaticResource SkylineDetailEpisodeRailStyle}"
                                 CardClick="OnEpisodeClick" CardFocused="OnCardFocus" CardBlurred="OnCardBlur" />
@@ -241,20 +253,20 @@
 
         <StackPanel x:Name="SupportingSections" Margin="{StaticResource SkylineDetailLeafBodyInset}" Spacing="{StaticResource SkylineDetailSectionGap}">
           <controls:MediaRail x:Name="CastSection" Title="Cast &amp; Crew" Visibility="Collapsed"
-                              HeaderLayoutStyle="{StaticResource SkylineDetailRailHeaderLayoutStyle}" HeaderGap="{StaticResource SkylineDetailHeaderGap}" ListStyle="{StaticResource SkylineDetailCastRailStyle}"
+                              HeaderLayoutStyle="{StaticResource SkylineDetailRailHeaderLayoutStyle}" HeaderGap="{StaticResource SkylineDetailPreviewHeaderGap}" ListStyle="{StaticResource SkylineDetailCastRailStyle}"
                               ItemTemplate="{StaticResource CastTemplate}" CardClick="OnCastClick" CardFocused="OnCardFocus" CardBlurred="OnCardBlur" />
 
           <controls:MediaRail x:Name="TrailersSection" Title="Trailers &amp; More" Visibility="Collapsed"
-                              HeaderLayoutStyle="{StaticResource SkylineDetailRailHeaderLayoutStyle}" HeaderGap="{StaticResource SkylineDetailHeaderGap}" ListStyle="{StaticResource SkylineDetailExtraRailStyle}"
+                              HeaderLayoutStyle="{StaticResource SkylineDetailRailHeaderLayoutStyle}" HeaderGap="{StaticResource SkylineDetailPreviewHeaderGap}" ListStyle="{StaticResource SkylineDetailExtraRailStyle}"
                               ItemTemplate="{StaticResource TrailerTemplate}" CardClick="OnTrailerClick" CardFocused="OnCardFocus" CardBlurred="OnCardBlur" />
 
           <!-- The collection preview uses the same list and adds an Explore-All end card. -->
-          <controls:MediaRail x:Name="CollectionsSection" HeaderLayoutStyle="{StaticResource SkylineDetailRailHeaderLayoutStyle}" HeaderGap="{StaticResource SkylineDetailHeaderGap}"
+          <controls:MediaRail x:Name="CollectionsSection" HeaderLayoutStyle="{StaticResource SkylineDetailRailHeaderLayoutStyle}" HeaderGap="{StaticResource SkylineDetailPreviewHeaderGap}"
                               ListStyle="{StaticResource SkylineDetailRelatedRailStyle}" ItemTemplateSelector="{StaticResource SkylineBrowseTileTemplates}"
                               CardClick="OnCollectionClick" CardFocused="OnCardFocus" CardBlurred="OnCardBlur" />
 
           <controls:MediaRail x:Name="SimilarSection" Visibility="Collapsed"
-                              HeaderLayoutStyle="{StaticResource SkylineDetailRailHeaderLayoutStyle}" HeaderGap="{StaticResource SkylineDetailHeaderGap}" ListStyle="{StaticResource SkylineDetailRelatedRailStyle}"
+                              HeaderLayoutStyle="{StaticResource SkylineDetailRailHeaderLayoutStyle}" HeaderGap="{StaticResource SkylineDetailPreviewHeaderGap}" ListStyle="{StaticResource SkylineDetailRelatedRailStyle}"
                               ItemTemplate="{StaticResource SkylineMediaCardTemplate}"
                               CardClick="OnSimilarClick" CardFocused="OnCardFocus" CardBlurred="OnCardBlur" />
           <Button x:Name="DetailsSection" Style="{StaticResource SkylineDetailFactsStopStyle}" Visibility="Collapsed"

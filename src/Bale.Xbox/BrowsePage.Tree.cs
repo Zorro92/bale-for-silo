@@ -409,7 +409,7 @@ public sealed partial class BrowsePage
     }
 
     private double RowsViewportHeight => RowsScroller.ViewportHeight > 0 ? RowsScroller.ViewportHeight
-        : CompactMarquee ? 540 - Bale.Core.Detail.DetailFirstScreenLayout.LandingRowsTop : HomeRowVirtualization.DefaultViewportHeight;
+        : CompactMarqueeLayout is { } layout ? 540 - layout.LandingRowsTop : HomeRowVirtualization.DefaultViewportHeight;
 
     /// <summary>A row's top in the Rows stack once laid out (what PinRow scrolls to).</summary>
     private double? RowTop(int index) =>

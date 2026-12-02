@@ -33,12 +33,14 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     private ListView Trailers => TrailersSection.List;
     private ListView Similar => SimilarSection.List;
 
-    private bool CompactLayout { get; } =
+    private DetailPreviewLayout? CompactDetail { get; } =
 #if DEBUG_SERVER
-        DebugLayoutPreview.UseCompactDetail;
+        DebugLayoutPreview.CompactDetail;
 #else
-        false;
+        null;
 #endif
+
+    private bool CompactLayout => CompactDetail is not null;
 
     private bool UsesSeriesLayout(ItemDetail detail) => CompactLayout ? detail.PlaysEpisodes : detail.IsSeries;
 
@@ -125,7 +127,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         _collectionsRail.Entered += () => AnchorSection(CollectionsSection);
         // The section joins the page only once it has a row (PlaceCollectionsSection).
         SupportingSections.Children.Remove(CollectionsSection);
-        if (CompactLayout)
+        if (CompactDetail is { } compact)
         {
             _castRail.SlotLayout = RailSlotLayout.HomePoster;
             _episodesRail.SlotLayout = RailSlotLayout.HomeLandscape;
@@ -133,8 +135,36 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             _similarRail.SlotLayout = RailSlotLayout.HomePoster;
             _collectionsRail.SlotLayout = RailSlotLayout.HomePoster;
 
-            Editorial.UseCompactLayout();
-            EpisodesSection.Margin = new Thickness(0, DetailFirstScreenLayout.EpisodesTopGap, 0, 0);
+            var screen = compact.Screen;
+            Editorial.UseCompactLayout(screen);
+            Hero.HorizontalAlignment = HorizontalAlignment.Stretch;
+            PlaybackBlock.Margin = new Thickness(0, screen.Unit, 0, 0);
+            PlaybackBlock.Height = screen.Type.VideoDetails;
+            ActionsRow.Margin = new Thickness(0, screen.Unit, 0, 0);
+            Actions.Height = screen.Type.Actions;
+            // The status shares the strip, so an error never changes the first-row budget.
+            ActionsRow.Children.Remove(ActionStatus);
+            ActionStatus.Margin = new Thickness(screen.Unit, 0, 0, 0);
+            ActionStatus.VerticalAlignment = VerticalAlignment.Center;
+            ActionStatus.HorizontalAlignment = HorizontalAlignment.Right;
+            ActionStatus.TextTrimming = TextTrimming.CharacterEllipsis;
+            Grid.SetColumn(ActionStatus, 1);
+            PlaybackBlock.Children.Add(ActionStatus);
+
+            EpisodesSection.Margin = new Thickness(0, screen.Unit, 0, 0);
+            SeasonBand.Height = screen.SeasonBandHeight;
+            EpisodeRailBand.Margin = new Thickness(0, compact.EpisodePlacement.Gap, 0, 0);
+            // Keep the tabs pinned even for an empty season. The empty message shares that band,
+            // and the first supporting row gets the space normally occupied by the episode cards.
+            EpisodeRailBand.Children.Remove(NoEpisodes);
+            NoEpisodes.Padding = new Thickness(0);
+            NoEpisodes.Margin = new Thickness(screen.Unit, 0, RailSlotLayout.XboxSafeInset, 0);
+            NoEpisodes.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(NoEpisodes, 1);
+            SeasonBand.Children.Add(NoEpisodes);
+            _supportingSectionGap = SupportingSections.Spacing;
+            _detailFactsInset = DetailsSection.Margin;
+            SupportingSections.Spacing = 0;
         }
 
         ActionButton.Attach(StartOverButton);
@@ -335,18 +365,17 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             _logoGrace.Start();
         }
 
-        var seriesLayout = UsesSeriesLayout(detail);
         if (!CompactLayout)
         {
             // Only a series fixes the slots in the default layout.
             Synopsis.Height = detail.IsSeries ? 56 : double.NaN;
             CreditLine.Margin = new Thickness(0, detail.IsSeries ? 13 : 6, 0, 0);
+            PlaybackBlock.Margin = new Thickness(0, detail.IsSeries ? 4 : 6, 0, 0);
+            ActionsRow.Margin = new Thickness(0, detail.IsSeries ? 13 : 19, 0, 0);
         }
-        VideoDetails.Margin = new Thickness(0, CompactLayout || seriesLayout ? DetailFirstScreenLayout.StripGap : 6, 0, 0);
-        ActionsRow.Margin = new Thickness(0, seriesLayout ? DetailFirstScreenLayout.SeriesActionsGap : 19, 0, 0);
 
         ShowEditorial(detail, null);
-        CreditLine.Text = detail.CreditLine ?? string.Empty;
+        Editorial.SetCredit(detail.CreditLine);
 
         ShowPlayback();
         // TvItemDetailScreen.kt reserves 170dp so episode labels never shift the round actions.
@@ -368,16 +397,13 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     /// </summary>
     private void ShowEditorial(ItemDetail detail, EpisodeCard? episode)
     {
-        if (episode is null)
-        {
-            Editorial.SetMetadata(detail.ContentRating, detail.Facts, detail.Ratings, detail.SourceTokens);
-            Editorial.SetOverview(detail.Overview);
-        }
+        if (CompactLayout)
+            Editorial.SetMetadata(HeroMetadata.FromDetail(detail, episode));
         else
-        {
-            Editorial.SetMetadata(detail.ContentRating, episode.HeroFacts, detail.Ratings, episode.HeroTokens);
-            Editorial.SetOverview(string.IsNullOrWhiteSpace(episode.Overview) ? null : episode.HeroSynopsis);
-        }
+            Editorial.SetMetadata(detail.ContentRating, episode?.HeroFacts ?? detail.Facts, detail.Ratings, episode?.HeroTokens ?? detail.SourceTokens);
+
+        Editorial.SetOverview(episode is null ? detail.Overview
+            : string.IsNullOrWhiteSpace(episode.Overview) ? null : episode.HeroSynopsis);
     }
 
     private string? PlayTargetId => _detail is { } detail
@@ -659,6 +685,11 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         var empty = Episodes.Items.Count == 0;
         EpisodesLoading.Visibility = pending && empty ? Visibility.Visible : Visibility.Collapsed;
         NoEpisodes.Visibility = !pending && empty ? Visibility.Visible : Visibility.Collapsed;
+        if (CompactLayout)
+        {
+            EpisodeRailBand.Visibility = !pending && empty ? Visibility.Collapsed : Visibility.Visible;
+            UpdateCompactSupportingGaps();
+        }
         ShowPlaybackSummary();
     }
 

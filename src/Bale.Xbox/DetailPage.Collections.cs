@@ -143,7 +143,11 @@ public sealed partial class DetailPage
         _collectionsShown = shown;
         if (!shown)
         {
-            if (index >= 0) children.RemoveAt(index);
+            if (index >= 0)
+            {
+                children.RemoveAt(index);
+                UpdateCompactSupportingGaps();
+            }
             return;
         }
 
@@ -155,6 +159,7 @@ public sealed partial class DetailPage
         if (index >= 0) children.RemoveAt(index);
         var target = afterCast ? children.IndexOf(CastSection) + 1 : children.IndexOf(SimilarSection);
         children.Insert(target, CollectionsSection);
+        UpdateCompactSupportingGaps();
     }
 
     private void OnCollectionClick(object sender, ItemClickEventArgs e)

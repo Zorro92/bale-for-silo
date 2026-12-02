@@ -10,7 +10,9 @@ namespace Bale.Xbox.Controls;
 /// <summary>Title art, facts, synopsis and credits shared by landing and Detail.</summary>
 public sealed partial class TitleBlock : UserControl
 {
-    private bool _compact;
+    private DetailFirstScreenLayout? _compact;
+    private const int CompactTitleWidth = 440;
+    private const int CompactSynopsisWidth = 390;
     private bool _defaultLanding;
 
     public TitleBlock() => InitializeComponent();
@@ -22,24 +24,35 @@ public sealed partial class TitleBlock : UserControl
     internal TextBlock Overview => Synopsis;
     internal TextBlock Credit => CreditLine;
 
-    internal void UseCompactLayout()
+    internal void UseCompactLayout(DetailFirstScreenLayout layout)
     {
-        _compact = true;
-        MinHeight = DetailFirstScreenLayout.TitleBlockHeight;
+        _compact = layout;
+        Height = layout.TitleBlockHeight;
+        Width = CompactTitleWidth;
         Editorial.VerticalAlignment = VerticalAlignment.Top;
-        TitleSlot.Height = DetailFirstScreenLayout.LogoHeight;
-        TitleSlot.MaxWidth = DetailFirstScreenLayout.TitleWidth;
-        TitleLogo.MaxHeight = DetailFirstScreenLayout.LogoHeight;
-        TitleLogo.MaxWidth = DetailFirstScreenLayout.TitleWidth;
-        Metadata.Margin = new Thickness(0, DetailFirstScreenLayout.EditorialGap, 0, 0);
-        Metadata.Spacing = DetailFirstScreenLayout.MetadataGap;
-        Synopsis.Margin = new Thickness(0, DetailFirstScreenLayout.EditorialGap, 0, 0);
-        Synopsis.Width = DetailFirstScreenLayout.SynopsisWidth;
-        // Let the credit follow the actual text. Any spare room belongs to the fixed strip anchor.
+        TitleSlot.Height = layout.TitleHeight;
+        TitleSlot.MaxWidth = CompactTitleWidth;
+        TitleText.LineHeight = layout.Type.TitleLine;
+        SubtitleText.MaxLines = 1;
+        TitleLogo.MaxHeight = layout.TitleHeight;
+        TitleLogo.MaxWidth = CompactTitleWidth;
+        MetadataRow.Height = layout.Type.Metadata;
+        MetadataRow.Margin = TopGap(layout.Unit);
+        Metadata.Visibility = Visibility.Collapsed;
+        CompactMetadata.Visibility = Visibility.Visible;
+        FactsLine.FontSize = DetailPreviewLayout.MetadataFontSize;
+        Synopsis.Margin = TopGap(layout.Unit);
+        Synopsis.Width = CompactSynopsisWidth;
+        // The credit follows the actual text within a band that fits the three-line case.
         Synopsis.Height = double.NaN;
-        CreditLine.Margin = new Thickness(0, DetailFirstScreenLayout.CreditGap, 0, 0);
-        CreditLine.Height = DetailFirstScreenLayout.CreditHeight;
+        Synopsis.LineHeight = layout.Type.SynopsisLine;
+        Synopsis.MaxLines = DetailFirstScreenLayout.SynopsisLines;
+        Synopsis.MaxHeight = layout.SynopsisHeight;
+        CreditLine.Margin = TopGap(layout.Unit);
+        CreditLine.Height = layout.Type.Credit;
     }
+
+    private static Thickness TopGap(double gap) => new(0, gap, 0, 0);
 
     internal void UseDefaultLandingLayout()
     {
@@ -59,7 +72,7 @@ public sealed partial class TitleBlock : UserControl
         TitleLogo.MaxHeight = double.PositiveInfinity;
         TitleLogo.MaxWidth = 440;
         TitleLogo.VerticalAlignment = VerticalAlignment.Stretch;
-        Metadata.Margin = new Thickness(0);
+        MetadataRow.Margin = new Thickness(0);
         Metadata.Spacing = 4;
         Synopsis.Margin = new Thickness(0);
         Synopsis.Height = double.NaN;
@@ -79,8 +92,24 @@ public sealed partial class TitleBlock : UserControl
     internal void SetOverview(string? overview)
     {
         Synopsis.Text = overview ?? string.Empty;
-        if (_compact)
+        if (_compact is not null)
             Synopsis.Visibility = string.IsNullOrWhiteSpace(overview) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    internal void SetCredit(string? credit)
+    {
+        CreditLine.Text = credit ?? string.Empty;
+        if (_compact is not null)
+            CreditLine.Visibility = string.IsNullOrWhiteSpace(credit) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    internal void SetMetadata(HeroMetadata? metadata)
+    {
+        var rating = metadata?.ContentRating;
+        var text = metadata?.Text ?? string.Empty;
+        RatingSlot.Child = rating is null ? null : Chip(rating);
+        RatingSlot.Margin = new Thickness(0, 0, rating is null ? 0 : 2 * (_compact?.Unit ?? 0), 0);
+        FactsLine.Text = rating is not null && text.Length > 0 ? "· " + text : text;
     }
 
     internal void SetTitle(string title, string? episodeTitle = null)
@@ -101,7 +130,7 @@ public sealed partial class TitleBlock : UserControl
         }
 
         SubtitleSlot.Visibility = SubtitleText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        if (_compact)
+        if (_compact is not null)
         {
             TitleText.MaxLines = SubtitleSlot.Visibility == Visibility.Visible ? 1 : 2;
             TitleText.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -187,7 +216,7 @@ public sealed partial class TitleBlock : UserControl
         Child = new TextBlock
         {
             Text = text,
-            FontSize = _defaultLanding ? 9.5 : 9,
+            FontSize = _defaultLanding ? 9.5 : DetailPreviewLayout.RatingFontSize,
             FontWeight = _defaultLanding ? Windows.UI.Text.FontWeights.SemiBold : Windows.UI.Text.FontWeights.Black,
             CharacterSpacing = 30,
             Foreground = new SolidColorBrush(Colors.White),

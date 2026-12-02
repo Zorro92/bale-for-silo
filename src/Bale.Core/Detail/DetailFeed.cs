@@ -260,47 +260,11 @@ public sealed partial class DetailFeed
             ? new DisplayRating(source, name, (Math.Round(value.Value * 10, MidpointRounding.AwayFromZero) / 10).ToString("0.0", CultureInfo.InvariantCulture))
             : null;
 
-    /// <summary>"TV Show · Comedy · Animation" (TvDetailMetadata.sourceTokens).</summary>
-    internal static IReadOnlyList<string> SourceTokens(CatalogItemDetail item)
-    {
-        var genres = (item.Genres ?? []).Where(genre => !string.IsNullOrWhiteSpace(genre)).Take(2);
-        return item.Type switch
-        {
-            "series" => ["TV Show", .. genres],
-            "episode" => new[]
-            {
-                item.SeasonNumber is { } season ? season == 0 ? "Specials" : $"Season {season}" : null,
-                item.EpisodeNumber is > 0 ? $"Episode {item.EpisodeNumber}" : null,
-                (item.Genres ?? []).FirstOrDefault(genre => !string.IsNullOrWhiteSpace(genre)),
-            }.OfType<string>().ToList(),
-            "movie" => ["Movie", .. genres],
-            _ => [CultureInfo.InvariantCulture.TextInfo.ToTitleCase(item.Type ?? string.Empty), .. genres],
-        };
-    }
+    internal static IReadOnlyList<string> SourceTokens(CatalogItemDetail item) =>
+        HeroMetadata.SourceTokens(item.Type, item.Genres, item.SeasonNumber, item.EpisodeNumber);
 
-    /// <summary>"1997 · 29 Seasons" for a series, year and runtime otherwise (TvDetailMetadata.factsLine).</summary>
-    internal static IReadOnlyList<string> Facts(CatalogItemDetail item)
-    {
-        var facts = new List<string>();
-        if (item.Year is > 0)
-        {
-            facts.Add(item.Year.Value.ToString(CultureInfo.InvariantCulture));
-        }
-
-        if (item.Type == "series")
-        {
-            if (item.SeasonCount is > 0 and var count)
-            {
-                facts.Add($"{count} Season{(count == 1 ? string.Empty : "s")}");
-            }
-        }
-        else if (BrowseFeed.Runtime(item.Runtime) is { } runtime)
-        {
-            facts.Add(runtime);
-        }
-
-        return facts;
-    }
+    internal static IReadOnlyList<string> Facts(CatalogItemDetail item) =>
+        HeroMetadata.Facts(item.Type, item.Year, item.Runtime, item.SeasonCount);
 
     /// <summary>The quality chips after the facts: "4K"/"HD", "HDR"/"DOLBY VISION", "5.1"/"7.1".</summary>
     internal static IReadOnlyList<string> QualityBadges(CatalogItemOverlay? overlay)

@@ -35,7 +35,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     private static readonly TimeSpan MarqueeSettle = TimeSpan.FromMilliseconds(150);
 
     /// <summary>The logo slot's fixed height, so the block doesn't jump as art loads (TvFocusMarquee).</summary>
-    private const double LogoSlotHeight = DetailFirstScreenLayout.LogoHeight;
+    private const double DefaultLogoSlotHeight = 84;
 
     private readonly DispatcherTimer _marqueeTimer = new() { Interval = MarqueeSettle };
 
@@ -64,26 +64,27 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     private (int Row, BrowseTileView Card)? _lastCard;
 
     private Image MarqueeLogo => Editorial.Logo;
-    private TextBlock MarqueeDetailLine => Editorial.Credit;
 
-    private bool CompactMarquee { get; } =
+    private DetailFirstScreenLayout? CompactMarqueeLayout { get; } =
 #if DEBUG_SERVER
-        DebugLayoutPreview.UseCompactDetail;
+        DebugLayoutPreview.CompactDetail?.Screen;
 #else
-        false;
+        null;
 #endif
+
+    private bool CompactMarquee => CompactMarqueeLayout is not null;
 
     public BrowsePage()
     {
         InitializeComponent();
-        if (CompactMarquee)
+        if (CompactMarqueeLayout is { } layout)
         {
-            Editorial.UseCompactLayout();
+            Editorial.UseCompactLayout(layout);
             Marquee.VerticalAlignment = VerticalAlignment.Top;
-            Marquee.Margin = new Thickness(RailSlotLayout.XboxSafeInset, DetailFirstScreenLayout.LandingTitleTop, 0, 0);
-            Marquee.Spacing = DetailFirstScreenLayout.StripGap;
+            Marquee.Margin = new Thickness(RailSlotLayout.XboxSafeInset, layout.LandingTitleTop, 0, 0);
+            Marquee.Spacing = layout.Unit;
             VideoDetails.Margin = new Thickness(0);
-            VideoDetails.Height = DetailFirstScreenLayout.VideoDetailsHeight;
+            VideoDetails.Height = layout.Type.VideoDetails;
         }
         else
         {
@@ -1037,11 +1038,11 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         _shownMarquee = view;
         PrefetchAround(view);
         var card = view.Card;
-        if (CompactMarquee) Editorial.SetTitle(card.Title);
+        if (CompactMarquee) Editorial.SetTitle(card.Title, card.EpisodeTitle);
         else Editorial.Heading.Text = card.Title;
         ShowFacts(card);
         Editorial.SetOverview(card.Overview);
-        MarqueeDetailLine.Text = string.Empty;
+        Editorial.SetCredit(null);
         _ = ShowDetailLineAsync(view.Key, card);
         VideoDetails.ShowBadges(card.SpecBadges);
 
@@ -1054,11 +1055,12 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         MarqueeLogo.Opacity = 0;
         MarqueeLogo.Source = null;
         Editorial.HeadingGroup.Opacity = card.LogoUrl is null ? 1 : 0;
-        if (!CompactMarquee) Editorial.TitleContainer.Height = card.LogoUrl is null ? double.NaN : LogoSlotHeight;
+        var logoHeight = CompactMarqueeLayout?.TitleHeight ?? DefaultLogoSlotHeight;
+        if (!CompactMarquee) Editorial.TitleContainer.Height = card.LogoUrl is null ? double.NaN : logoHeight;
         if (card.LogoUrl is { } logo)
         {
-            if (!CompactMarquee) MarqueeLogo.Height = LogoSlotHeight;
-            var image = Artwork.LoadKept(logo, (int)LogoSlotHeight, out var ready);
+            if (!CompactMarquee) MarqueeLogo.Height = logoHeight;
+            var image = Artwork.LoadKept(logo, (int)Math.Ceiling(logoHeight), out var ready);
             MarqueeLogo.Source = image;
             if (ready)
             {
@@ -1087,10 +1089,16 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         }
     }
 
-    private void ShowFacts(MediaCard card) => Editorial.SetMetadata(card.ContentRating, card.MarqueeFacts,
-        card.Rating is { } score ? [score] : [], card.Genre is { } genre ? [genre] : []);
+    private void ShowFacts(MediaCard card)
+    {
+        if (CompactMarquee)
+            Editorial.SetMetadata(card.CompactMetadata);
+        else
+            Editorial.SetMetadata(card.ContentRating, card.MarqueeFacts,
+                card.Rating is { } score ? [score] : [], card.Genre is { } genre ? [genre] : []);
+    }
 
-    /// <summary>The cast line arrives with the title's detail, which the card's neighbours already preloaded.</summary>
+    /// <summary>The credit arrives with the title's detail, which the card's neighbours already preloaded.</summary>
     private async Task ShowDetailLineAsync(string key, MediaCard card)
     {
         if (Session.Client is not { } client || card.IsCollection)
@@ -1101,14 +1109,20 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         try
         {
             var detail = await client.Detail.GetAsync(card.ContentId);
-            if (_shownMarquee?.Key == key)
+            if (_shownMarquee?.Key != key) return;
+            Editorial.SetCredit(CompactMarquee ? detail.CreditLine : detail.MarqueeLine);
+            if (CompactMarquee && detail.SeriesEntry is { } entry)
             {
-                MarqueeDetailLine.Text = detail.MarqueeLine ?? string.Empty;
+                // An episode or season can open its parent Detail page. Use that same credit
+                // when the parent exists, keeping the leaf credit during the lookup.
+                var parent = await client.Detail.GetAsync(entry.SeriesId);
+                if (_shownMarquee?.Key == key && parent.IsSeries)
+                    Editorial.SetCredit(parent.CreditLine);
             }
         }
         catch (Exception)
         {
-            // The line stays empty, as when a title has no cast.
+            // Keep any credit already shown when enrichment is unavailable.
         }
     }
 

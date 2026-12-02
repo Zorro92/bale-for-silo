@@ -186,11 +186,7 @@ public sealed record EpisodeCard(
     public IReadOnlyList<string> HeroFacts => new[] { Date, Browse.BrowseFeed.Runtime(RuntimeMinutes) }.OfType<string>().ToList();
 
     /// <summary>"Season 1", "Episode 1" after the rating.</summary>
-    public IReadOnlyList<string> HeroTokens => new[]
-    {
-        SeasonNumber == 0 ? "Specials" : $"Season {SeasonNumber}",
-        EpisodeNumber > 0 ? $"Episode {EpisodeNumber}" : null,
-    }.OfType<string>().ToList();
+    public IReadOnlyList<string> HeroTokens => HeroMetadata.EpisodeTokens(SeasonNumber, EpisodeNumber);
 
     /// <summary>"Pilot · While the boys…": the hero synopsis names the episode first.</summary>
     public string HeroSynopsis => string.Join(" · ", new[] { Title, Overview }.Where(part => !string.IsNullOrWhiteSpace(part)));

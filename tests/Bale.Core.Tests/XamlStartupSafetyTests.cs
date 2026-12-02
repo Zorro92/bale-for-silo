@@ -494,15 +494,30 @@ public sealed class XamlStartupSafetyTests
             var xaml = XDocument.Load(Path.Combine(XboxXamlRoot, page + ".xaml"));
             Assert.Equal("TitleBlock", Find(xaml, "Editorial").Name.LocalName);
             Assert.Equal("VideoDetailsStrip", Find(xaml, "VideoDetails").Name.LocalName);
-            Assert.Contains("Editorial.UseCompactLayout();", Source(page + ".xaml.cs"));
+            Assert.Contains("Editorial.UseCompactLayout(", Source(page + ".xaml.cs"));
         }
 
         Assert.Contains("VideoDetails.ShowBadges(card.SpecBadges);", Source("BrowsePage.xaml.cs"));
         Assert.Contains("VideoDetails.ShowPlayback(values);", Source("DetailPage.xaml.cs"));
         var title = Source("Controls", "TitleBlock.xaml.cs");
-        Assert.Contains("MinHeight = DetailFirstScreenLayout.TitleBlockHeight;", title);
-        Assert.Contains("Synopsis.Height = double.NaN;", title);
-        Assert.Contains("CreditLine.Margin = new Thickness(0, DetailFirstScreenLayout.CreditGap, 0, 0);", title);
+        Assert.Contains("Height = layout.TitleBlockHeight;", title);
+        Assert.Contains("TitleSlot.Height = layout.TitleHeight;", title);
+        Assert.Contains("TitleText.LineHeight = layout.Type.TitleLine;", title);
+        Assert.Contains("Synopsis.MaxHeight = layout.SynopsisHeight;", title);
+        Assert.Contains("CreditLine.Margin = TopGap(layout.Unit);", title);
+        var titleXaml = XDocument.Load(Path.Combine(XboxXamlRoot, "Controls", "TitleBlock.xaml"));
+        Assert.Equal("NoWrap", (string?)Find(titleXaml, "FactsLine").Attribute("TextWrapping"));
+        Assert.Equal("CharacterEllipsis", (string?)Find(titleXaml, "FactsLine").Attribute("TextTrimming"));
+
+        var landing = Source("BrowsePage.xaml.cs");
+        Assert.Contains("Editorial.SetMetadata(card.CompactMetadata);", landing);
+        Assert.Contains("Editorial.SetCredit(CompactMarquee ? detail.CreditLine : detail.MarqueeLine);", landing);
+        var detail = Source("DetailPage.xaml.cs");
+        Assert.Contains("Editorial.SetMetadata(HeroMetadata.FromDetail(detail, episode));", detail);
+        Assert.Contains("Editorial.SetCredit(detail.CreditLine);", detail);
+        Assert.Contains("PlaybackBlock.Height = screen.Type.VideoDetails;", detail);
+        Assert.Contains("SupportingSections.Spacing = 0;", detail);
+        Assert.Contains("Visibility: Visibility.Visible", Source("DetailPage.Sections.cs"));
     }
 
     [Fact]

@@ -139,60 +139,65 @@ Use `scripts/bale-debug.sh layout detail-layout=compact` and relaunch. `detail-l
 in its usual home on the landing pages. Episode routes that resolve to their parent series use the series
 layout and retain the route's episode selection.
 
-The old landing marquee is bottom-aligned and has a variable title position. Its 266 epx reference
-case with an 84 epx logo slot, one 18.6 epx synopsis line and format badges starts at **94.5 epx**.
-Compact mode anchors the landing title at **95 epx**. `DetailHeroShift` is **65 epx**. It clears the
-bar (28 + 32 = 60) and puts both Detail heroes at **30 epx**. The 240 ms Composition crossfade moves
-the whole departing landing Shell, including the bar, marquee and rails, through that shift. Back
-brings the landing Shell down from −65 epx. Other page transitions keep the existing fade.
+The compact layout uses a 2 epx spacing unit and a two-unit margin inside the Xbox title-safe band
+of y=27..513. That puts the Detail title at y=31 and the padded, focused end of the first card row at
+y=509. The landing bar's top and height plus one unit determine the 62 epx transition shift, so the
+landing title starts at y=93. The 240 ms Composition crossfade still moves the whole departing landing
+Shell, including its bar and rails, and reverses the movement on Back.
 
-Landing and Detail use the same `TitleBlock` for the logo/title, metadata, synopsis and credit.
-Landing already shows a cast credit, so both credits occupy that same shared row. Compact mode
-uses Detail's existing typography and a title/logo cap of 440 × 84 epx (previously 325 × 80 on Detail).
-Two title lines fit, or one title line with a subtitle. Both pages use a 390 epx synopsis width with
-up to three 15.1 epx lines. Its height follows the actual text, so the credit starts 2 epx after the
-synopsis, or 2 epx below the metadata when the synopsis is empty.
+Landing and Detail use the same `TitleBlock`. The logo and fallback title share a 440 × 79 epx slot
+sized from two 39.5 epx title lines. A title with a subtitle uses one line each. The outlined rating
+badge leads one metadata line, followed by year, runtime or season count, TMDB score, type, and up to
+two genres. A standalone episode uses season and episode labels and up to one genre. A focused
+episode in series Detail uses its air date and runtime with the parent rating. The landing card
+supplies the fields it has, including the raw TMDB score when returned. Season count and the
+server's formatted rating list come from Detail. Both pages show up to three synopsis lines at
+390 epx width. Credit follows the synopsis by one unit, or follows the metadata if the synopsis is
+empty. Both use the same detail-derived director or starring credit. For an episode or season that
+opens a parent series, the landing credit switches to the parent's credit when it arrives.
 
-The TitleBlock reserves a **182 epx minimum band**. Any spare height is below the credit, keeping
-the strip, actions and primary rails at fixed y positions even as episode editorial changes. The
-shared `VideoDetailsStrip` starts 4 epx below that band and holds a 22 epx row. Landing shows the
-existing quality badges. Detail shows the live VERSION / AUDIO / SUBTITLES readout. The Detail-only
-action row sits below the strip. This puts the landing strip at y=281..303 and requires the landing
-rows to start at y=307 (270 in default), with 4 epx of clearance. Detail's strip starts at y=216.
-Compact geometry takes precedence over the optional legacy landing offset.
+The title block reserves space for all three synopsis lines and one credit line. The previous minimum
+height let XAML's natural editorial measurement extend the block and move the controls below it. In
+compact mode the shared strip and Detail actions now start at fixed positions. Detail action messages
+share the strip, and landing shelves begin one unit below it. On a series, the season band stays
+pinned. An empty season shows its message alongside the tabs and gives the card space to the first
+supporting row.
 
-Compared with default Detail, the title-to-metadata gap goes from 7 to 6 epx, the metadata-to-synopsis
-gap from 4 to 6, and the synopsis-to-credit gap from 13 (series) or 6 (movie) to 2. Movie readout spacing
-goes from 6 to 4. The series readout-to-actions gap stays at 13, and the gap from the actions block
-(including status) to the episode section goes from 8 to 7. The season tabs' outward padding and the
-episode rail's top inset put the stills 10 epx below the tabs at rest.
-
-| Element (resting y in epx) | Movie | Series / episode |
+| Hero element (resting y in epx) | Detail | Landing |
 |---|---:|---:|
-| Title or logo slot | 30–114 | 30–114 |
-| Metadata | 120–138 | 120–138 |
-| Synopsis, one to three lines | 144–159.1 / 189.3 | 144–159.1 / 189.3 |
-| Credit, one-line / three-line synopsis | 161.1–181.1 / 191.3–211.3 | 161.1–181.1 / 191.3–211.3 |
-| Version, audio and subtitles | 216–238 | 216–238 |
-| Actions | 257–295 | 251–289 |
-| Action status | 301–313.46 | 295–307.46 |
-| Cast heading / season tabs | 323.46–345.46 | 318.46–344.46 |
-| Cast photo / episode still | 358.46–446.46 | 354.46–463.46 |
-| Name / episode title | 454.46–469.96 | 470.46–482.46 |
-| Role / episode date and runtime | 471.96–487.46 | 485.46–496.46 |
-| Rail bottom with padding | 493.46 | 502.46 (512.46 with text floor) |
+| Title or logo slot | 31–110 | 93–172 |
+| Metadata | 112–127.5 | 174–189.5 |
+| Synopsis, one to three lines | 129.5–144.5 / 174.5 | 191.5–206.5 / 236.5 |
+| Credit, after one / three synopsis lines | 146.5–159 / 176.5–189 | 208.5–221 / 238.5–251 |
+| Video details | 191–213 | 253–275 |
+| Actions | 215–253 | — |
+| Season band, when present | 255–289 | — |
+| Landing shelves | — | 277 onward |
 
-Cast cards reserve two single-line captions, with ellipsis for long names and roles and a round 88 × 88 epx
-photo decoded at 176 px wide on a 1080p canvas. Cast, Collections, and Related use eight HomePoster slots
-(88 epx wide, 108 epx pitch). Episodes and Trailers use four HomeLandscape slots (196 × 109 epx,
-216 epx pitch). Every full rail rests at x=58..902 epx, and section headings start at x=48 epx.
-Series hero, season tabs and episodes remain pinned as focus moves between them. Supporting sections use
-the existing focus anchor. Returning restores the saved whole-slot offset and the selected card.
+The row starts where its heading, art, two caption lines, focus clearance and rail padding end at
+y=509. The art's focus outline fits within the heading gap and the card's caption space. Any
+downward caption shift is reserved after the caption before counting the bottom padding. The
+flexible gap before that row is the only gap that depends on its kind. A gap below one
+unit fails the layout calculation. Collapsed sections contribute no spacing.
+
+| First row | Flexible gap after actions / season band | Resting art y | Last caption bottom | Bottom with focus and padding |
+|---|---:|---:|---:|---:|
+| Cast, eight 88 × 88 photos | 89 / 53 | 374–462 | 503 | 509 |
+| Trailers, four 196 × 109 stills | 73.5 / 37.5 | 358.5–467.5 | 503 | 509 |
+| Posters, eight 88 × 132 covers | 48 / 12 | 333–465 | 503 | 509 |
+| Episodes, four 196 × 109 stills | — / 64 | 359–468 | 503 | 509 |
+| Trailers with text floor | 63.5 / 27.5 | 348.5–457.5 | 503 | 509 |
+| Posters with text floor | 42.5 / 6.5 | 327.5–459.5 | 503 | 509 |
+| Episodes with text floor | — / 54 | 349–458 | 503 | 509 |
+
+Cast photos decode at 176 px wide on a 1080p canvas. Every full rail rests at x=58..902 epx and
+section headings start at x=48 epx. Supporting sections retain their focus anchors. Returning
+restores the saved whole-slot offset and the selected card.
 
 ### Console check list
 
 - [ ] Enable compact and relaunch. Open movies with tall logos and two-line fallback titles. At Play
-  focus, check the full cast row including both captions above y=513. Look for truncation on long names
+  focus, check cast, trailers and poster first rows including both captions above y=513. Look for truncation on long names
   and roles, missing photos, and focus lift on both ends.
 - [ ] Open a series and an episode through its parent route. Verify a three-line synopsis, season tabs,
   four episodes with both captions, and the top and bottom focus rings. Move between all three regions
