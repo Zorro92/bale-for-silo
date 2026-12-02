@@ -263,8 +263,13 @@ public sealed partial class ChangeAccountPage : Page, IBackHandler, IRestoresFoc
         var isOpen = Servers.ActiveAccount?.Id == account.Id;
         if (isOpen && !account.NeedsSignIn && Session.Client is not null)
         {
-            // The open account from the profile menu: its picker, as Switch Profile opens it.
-            Session.ShowProfilePicker(Frame);
+            // AppRouter+Accounts.swift showCurrentAccountPicker: reuse the picker when it opened Change Account.
+            if (Frame.CanGoBack && Frame.BackStack[^1].SourcePageType == typeof(ProfilesPage))
+            {
+                Frame.GoBack();
+                Frame.ForwardStack.Clear();
+            }
+            else Session.SwitchProfile(Frame);
             return;
         }
         _changing = true;

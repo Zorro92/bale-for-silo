@@ -76,11 +76,9 @@ public sealed partial class ProfilesPage : Page, IBackHandler, IRestoresFocus
         }
         _household = household;
         _reverify.Activate(household.Repository.Management);
-        // TvAppNavigation.kt makes the real picker a root; pushed editors and disposable previews retain Back.
-        if (!household.IsPreview && e.NavigationMode != NavigationMode.Back) Frame.BackStack.Clear();
         await LoadAsync(restoreFocus: returning);
         // The profile menu's Add Profile: the picker's Add, primary PIN first (ProfileMenuRow.kt).
-        if (household.StartAdd && e.NavigationMode != NavigationMode.Back && IsCurrent && _gate is { } gate && _profiles.Count > 0
+        if (household.StartAdd && e.NavigationMode != NavigationMode.Back && CanUsePicker && _gate is { } gate && _profiles.Count > 0
             && CanAddProfile)
             ApplyManagementAction(gate.Request(_profiles, add: true));
     }
@@ -94,6 +92,8 @@ public sealed partial class ProfilesPage : Page, IBackHandler, IRestoresFocus
         _mutation?.Cancel();
         _reverify.Deactivate();
         if (e.SourcePageType != typeof(ProfileEditorPage)) _gate?.Done();
+        if (!IsProfilePreview && e.SourcePageType != typeof(ProfileEditorPage) && e.SourcePageType != typeof(ChangeAccountPage))
+            Session.ForgetProfileSwitchReturn();
         PinPrompt.Hide(restoreFocus: false);
         SignOutPrompt.Hide();
         DeletePrompt.Hide();
@@ -115,14 +115,17 @@ public sealed partial class ProfilesPage : Page, IBackHandler, IRestoresFocus
 #if DEBUG_SERVER
             if (IsProfilePreview) return DebugServer.CloseAuthPreview(Frame);
 #endif
-            // TvProfileSelectionScreen.kt / StatusViews.kt install no error-screen Back handler;
-            // TvAppNavigation.kt makes ProfileSelection a root, so Back leaves the app, not sign-in.
+            // ProfileSelectionView.swift: Back dismisses the switch only after its child prompts have had a turn.
+            if (_leaving || _deleting || Session.TryCancelProfileSwitch(Frame)) return true;
             Application.Current.Exit();
         }
         return true;
     }
 
-    private async void OnRetryClick(object sender, RoutedEventArgs e) => await LoadAsync();
+    private async void OnRetryClick(object sender, RoutedEventArgs e)
+    {
+        if (CanUsePicker) await LoadAsync();
+    }
 
     private async Task LoadAsync(bool restoreFocus = false)
     {
@@ -383,7 +386,7 @@ public sealed partial class ProfilesPage : Page, IBackHandler, IRestoresFocus
 
     private void OnProfileClick(object sender, ItemClickEventArgs e)
     {
-        if (_leaving || _deleting || !IsCurrent || e.ClickedItem is not ProfileView chosen || FocusManager.GetFocusedElement() is Button) return;
+        if (!CanUsePicker || e.ClickedItem is not ProfileView chosen || FocusManager.GetFocusedElement() is Button) return;
         if (chosen.IsAdd) { ApplyManagementAction(_gate!.Request(_profiles, add: true)); return; }
         if (string.IsNullOrEmpty(chosen.Profile.Id)) return;
         if (_gate?.IsManaging == true) { OpenEditor(chosen.Profile); return; }
@@ -407,7 +410,8 @@ public sealed partial class ProfilesPage : Page, IBackHandler, IRestoresFocus
     private void ClosePin()
     {
         _pinVerification?.Cancel();
-        if (!_pinForManagement && !IsProfilePreview) Session.Client?.UseProfile(null);
+        if (!_pinForManagement && !IsProfilePreview && Session.Client is { ProfileId: not null } client)
+            client.UseProfile(null);
         _gate?.CancelPin();
         ReturnFocusToProfile(_pinProfile?.Profile.Id);
         _pinForManagement = false;
@@ -531,6 +535,7 @@ public sealed partial class ProfilesPage : Page, IBackHandler, IRestoresFocus
     {
         if (IsProfilePreview) return;
         _leaving = true;
+        Session.ForgetProfileSwitchReturn();
         Session.Persist();
         Frame.Navigate(typeof(ShellPage));
         Frame.BackStack.Clear();
@@ -539,7 +544,7 @@ public sealed partial class ProfilesPage : Page, IBackHandler, IRestoresFocus
     private void OnSignOutClick(object sender, RoutedEventArgs e)
     {
         if (IsProfilePreview) { ShowError("Profile preview; signed-in session unchanged."); return; }
-        if (!_leaving && !_deleting) SignOutPrompt.Show();
+        if (CanUsePicker) SignOutPrompt.Show();
     }
 
     private async void OnSignOutRequested(bool removeServer) => await LeaveServerAsync(removeServer);
@@ -554,7 +559,7 @@ public sealed partial class ProfilesPage : Page, IBackHandler, IRestoresFocus
     private void OnChangeAccountClick(object sender, RoutedEventArgs e)
     {
         if (IsProfilePreview) { ShowError("Profile preview; signed-in server unchanged."); return; }
-        if (!_leaving && !_deleting) Frame.Navigate(typeof(ChangeAccountPage));
+        if (CanUsePicker) Frame.Navigate(typeof(ChangeAccountPage));
     }
 
     private async Task LeaveServerAsync(bool removeServer = false)

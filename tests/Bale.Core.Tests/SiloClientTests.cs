@@ -1,5 +1,6 @@
 using System.Net;
 using Bale.Core.Connection;
+using Microsoft.Kiota.Abstractions;
 
 namespace Bale.Core.Tests;
 
@@ -13,6 +14,91 @@ public class SiloClientTests
     {
         ServerAddress.TryParse("silo.example.com", out var server);
         return new SiloClient(server, new ClientIdentity("d", "Test Xbox", "xbox", "Bale"), stub);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ClosedProfileReopensOnlyAfterViewerGateAcceptsIt(bool pinProtected)
+    {
+        var stub = new StubHandler().Enqueue("""{"items":[]}""");
+        using var client = Create(stub);
+        var proof = pinProtected ? "fixture-proof" : null;
+        client.RestoreSession("rt", "at", DateTimeOffset.MaxValue, "viewer", proof);
+
+        var closed = Assert.IsType<SiloClient.ClosedProfile>(client.CloseProfileForSwitch());
+        Assert.Null(client.ProfileId);
+        Assert.Null(client.ProfileToken);
+        Assert.False(closed.TryReopen());
+
+        Assert.True(await closed.VerifyAsync(CancellationToken.None));
+        Assert.Null(client.ProfileId);
+        var request = Assert.Single(stub.Requests);
+        Assert.Equal("/api/v2/user/libraries", request.RequestUri!.AbsolutePath);
+        Assert.Equal("viewer", Assert.Single(request.Headers.GetValues("X-Profile-Id")));
+        Assert.Equal(proof, request.Headers.TryGetValues("X-Profile-Token", out var values) ? Assert.Single(values) : null);
+
+        Assert.True(closed.TryReopen());
+        Assert.Equal("viewer", client.ProfileId);
+        Assert.Equal(proof, client.ProfileToken);
+        Assert.False(closed.TryReopen());
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.NotFound)]
+    public async Task RefusedProfileReturnLeavesThePickerWithoutAnotherAttempt(HttpStatusCode status)
+    {
+        var stub = new StubHandler().Enqueue(status, """{"title":"Viewer refused"}""");
+        using var client = Create(stub);
+        client.RestoreSession("rt", "at", DateTimeOffset.MaxValue, "viewer", "fixture-proof");
+        var closed = Assert.IsType<SiloClient.ClosedProfile>(client.CloseProfileForSwitch());
+
+        var error = await Assert.ThrowsAnyAsync<ApiException>(() => closed.VerifyAsync(CancellationToken.None));
+        Assert.Equal((int)status, error.ResponseStatusCode);
+        Assert.False(await closed.VerifyAsync(CancellationToken.None));
+        Assert.False(closed.TryReopen());
+        Assert.Null(client.ProfileId);
+        Assert.Null(client.ProfileToken);
+        Assert.Single(stub.Requests);
+    }
+
+    [Fact]
+    public void PickerWithoutAnOpenViewerHasNoSwitchReturn()
+    {
+        using var client = Create(new StubHandler());
+        client.RestoreSession("rt");
+
+        Assert.Null(client.CloseProfileForSwitch());
+    }
+
+    [Fact]
+    public async Task AccountReplacementInvalidatesTheClosedProfile()
+    {
+        var stub = new StubHandler();
+        using var client = Create(stub);
+        client.RestoreSession("rt", "at", DateTimeOffset.MaxValue, "viewer");
+        var closed = Assert.IsType<SiloClient.ClosedProfile>(client.CloseProfileForSwitch());
+        client.RestoreSession("next", "at", DateTimeOffset.MaxValue);
+
+        Assert.False(await closed.VerifyAsync(CancellationToken.None));
+        Assert.False(closed.TryReopen());
+        Assert.Empty(stub.Requests);
+    }
+
+    [Fact]
+    public async Task ANewSelectionWinsEvenAfterTheClosedProfileWasVerified()
+    {
+        using var client = Create(new StubHandler().Enqueue("""{"items":[]}"""));
+        client.RestoreSession("rt", "at", DateTimeOffset.MaxValue, "viewer");
+        var closed = Assert.IsType<SiloClient.ClosedProfile>(client.CloseProfileForSwitch());
+        Assert.True(await closed.VerifyAsync(CancellationToken.None));
+
+        client.UseProfile("other");
+        Assert.False(closed.TryReopen());
+        Assert.Equal("other", client.ProfileId);
+        client.UseProfile(null);
+        Assert.False(closed.TryReopen());
     }
 
     [Fact]

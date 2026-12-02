@@ -340,7 +340,7 @@ public sealed partial class ProfileEditorPage : Page, IBackHandler, IRestoresFoc
     private void ReturnToPicker()
     {
         if (Frame.CanGoBack) Frame.GoBack();
-        else Frame.Navigate(typeof(ProfilesPage), _household);
+        else if (Frame.Navigate(typeof(ProfilesPage), _household) && _household?.IsPreview != true) Frame.BackStack.Clear();
     }
     public bool OnBack()
     {

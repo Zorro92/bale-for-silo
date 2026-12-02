@@ -26,6 +26,8 @@ public sealed partial class ProfilesPage
     private bool IsCurrent => _active && _household is { } household
         && (household.IsPreview || ReferenceEquals(Session.Client?.Profiles, household.Repository));
 
+    private bool CanUsePicker => IsCurrent && !_leaving && !_deleting && !Session.IsReopeningProfile;
+
     private ProfileView ViewFor(Profile profile) => new(profile, ProfileAvatars.ImageUrl(profile.AvatarUrl, _household!.ResolveAvatar));
 
     /// <summary>Hidden once the household reaches its limit (ProfileMenu.CanAdd).</summary>
@@ -85,7 +87,7 @@ public sealed partial class ProfilesPage
 
     private void OnManageClick(object sender, RoutedEventArgs args)
     {
-        if (_deleting || !IsCurrent || _gate is null) return;
+        if (!CanUsePicker || _gate is null) return;
         if (_gate.IsManaging)
         {
             _gate.Done();
@@ -112,13 +114,13 @@ public sealed partial class ProfilesPage
 
     private void OpenEditor(Profile? profile = null)
     {
-        if (_household is null || _gate?.IsManaging != true || _deleting || !IsCurrent) return;
+        if (_household is null || _gate?.IsManaging != true || !CanUsePicker) return;
         Frame.Navigate(typeof(ProfileEditorPage), new ProfileEditorNavigation(_household, profile));
     }
 
     private void OnDeleteProfileClick(object sender, RoutedEventArgs args)
     {
-        if (_deleting || !IsCurrent || _gate?.IsManaging != true || sender is not FrameworkElement { DataContext: ProfileView view }
+        if (!CanUsePicker || _gate?.IsManaging != true || sender is not FrameworkElement { DataContext: ProfileView view }
             || view.IsAdd || !ProfileManagementGate.CanDelete(view.Profile)) return;
         _lastProfileIndex = Math.Max(0, Profiles.Items.IndexOf(view));
         _lastDelete = true;

@@ -162,7 +162,7 @@ public sealed partial class ShellPage
         if (_signingOut) return;
         // TvMainShell.kt closes the menu, then opens the picker's new-profile form (primary PIN first).
         ClosePanels();
-        Session.ShowProfilePicker(Frame, add: true);
+        SwitchProfile(add: true);
     }
 
     private void OnPersonalListClick(object sender, RoutedEventArgs e)

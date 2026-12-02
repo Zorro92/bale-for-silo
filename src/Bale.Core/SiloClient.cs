@@ -210,7 +210,9 @@ public sealed class SiloClient : IDisposable
     }
 
     /// <summary>Acts as this profile; null clears selection. New locked picks need <see cref="VerifyPinAsync"/>.</summary>
-    public void UseProfile(string? profileId)
+    public void UseProfile(string? profileId) => SetProfile(profileId, null);
+
+    private void SetProfile(string? profileId, string? proof)
     {
         Interlocked.Increment(ref _playbackProfileGeneration);
         Requests.Reset();
@@ -218,7 +220,64 @@ public sealed class SiloClient : IDisposable
         Settings.Reset();
         SubtitleSettings.Reset();
         ProfileId = profileId;
-        ProfileToken = null;
+        ProfileToken = proof;
+    }
+
+    /// <summary>Closes the viewer and keeps its proof in memory for one attempt to cancel Switch Profile.</summary>
+    public ClosedProfile? CloseProfileForSwitch()
+    {
+        var id = ProfileId;
+        var proof = ProfileToken;
+        var account = Interlocked.Read(ref _accountGeneration);
+        UseProfile(null);
+        return IsSignedIn && !string.IsNullOrEmpty(id)
+            ? new(this, id, proof, account, Interlocked.Read(ref _playbackProfileGeneration))
+            : null;
+    }
+
+    /// <summary>AuthService.swift reopenProfile: only the account and selection that opened the picker can return.</summary>
+    public sealed class ClosedProfile
+    {
+        private readonly SiloClient _client;
+        private readonly string _id;
+        private readonly string? _proof;
+        private readonly long _account;
+        private readonly long _selection;
+        private int _attempted;
+        private bool _verified;
+
+        internal ClosedProfile(SiloClient client, string id, string? proof, long account, long selection)
+        {
+            _client = client;
+            _id = id;
+            _proof = proof;
+            _account = account;
+            _selection = selection;
+        }
+
+        private bool CanReopen() => _client.IsSignedIn && _client.ProfileId is null
+            && _account == Interlocked.Read(ref _client._accountGeneration)
+            && _selection == Interlocked.Read(ref _client._playbackProfileGeneration);
+
+        public async Task<bool> VerifyAsync(CancellationToken cancellationToken)
+        {
+            if (Interlocked.Exchange(ref _attempted, 1) != 0 || !CanReopen()) return false;
+            cancellationToken.ThrowIfCancellationRequested();
+            // The account-level picker list does not check the acting profile. The libraries route
+            // uses the viewer gate, which rejects a deleted profile or stale PIN proof.
+            var libraries = await _client.Api.Api.V2.User.Libraries.GetAsync(config =>
+                config.Options.Add(new ProfileRequestOption(_id, _proof, CanReopen)), cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            return _verified = libraries is not null && CanReopen();
+        }
+
+        /// <summary>Commit on the caller's navigation turn, after confirming the same picker is still open.</summary>
+        public bool TryReopen()
+        {
+            if (!_verified || !CanReopen()) return false;
+            _client.SetProfile(_id, _proof);
+            return true;
+        }
     }
 
     /// <summary>Checks a locked profile's PIN and, when it's right, acts as that profile.</summary>
@@ -242,13 +301,7 @@ public sealed class SiloClient : IDisposable
 
         // TvProfileSelectionViewModel.kt drops a late answer after Cancel or another profile pick.
         cancellationToken.ThrowIfCancellationRequested();
-        Interlocked.Increment(ref _playbackProfileGeneration);
-        Requests.Reset();
-        LibraryBrowse.RatingSources.Reset();
-        Settings.Reset();
-        SubtitleSettings.Reset();
-        ProfileId = profileId;
-        ProfileToken = proof;
+        SetProfile(profileId, proof);
         return true;
     }
 

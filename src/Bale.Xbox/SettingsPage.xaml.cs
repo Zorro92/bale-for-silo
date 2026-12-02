@@ -454,7 +454,9 @@ public sealed partial class SettingsPage : Page, IBackHandler, IRestoresFocus
 
     private void OnAccountClick(object sender, RoutedEventArgs e)
     {
-        if (OwnsSettings) Session.ShowProfilePicker(Frame);
+        if (!OwnsSettings) return;
+        _returnTarget = AccountButton;
+        Session.SwitchProfile(Frame);
     }
 
     private void OnHomeSectionsClick(object sender, RoutedEventArgs e)

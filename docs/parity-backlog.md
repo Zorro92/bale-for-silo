@@ -56,7 +56,15 @@ Console 0.2.841 (2026-11-30): the row, footer and picker work; with Above 1080p,
   - [x] Picker backdrop: the APK draws the colored Aurora light, Bale a dark gradient (official picker draws MarqueeBackdrop stage 2 + Ambient scrim, not TvAuroraBackdrop; static phase-zero pose ported and seen on the console, 0.1.162; side-by-side with the official picker on 0.1.186: same blue top-left, amber center, red top-right and black lower half)
   - [x] Add profile tile: the APK's ring is dashed (6/5) with a centered +; Bale drew it solid with the + off-center (TvProfileSelectionScreen.kt TvAddProfileTile; fixed and compared side by side on the console, 0.1.189, resting and focused)
   - [x] Avatar fill for profiles without an image (APK: Kids is salmon, Bale slate) (MarqueeProfileAvatar.kt ProfileTilePalette + radial shading; verified on the console, 0.1.162: Kids is salmon)
-- [x] Back from Switch Profile exits (picker is the root)
+- [ ] Back cancels an in-app Switch Profile (implemented, console checks pending). Follows
+  tvOS `Navigation/AppRouter.swift:1190`, `Screens/Profiles/ProfileSelectionView.swift:124` and
+  `Screens/Auth/AuthService.swift:712`. The original profile must still pass the server's viewer check.
+  - Settings › General › account card › Back returns to General with the account card focused.
+  - Profile menu › Switch Profile › Back returns to the same Home card and scroll position. Repeat from a library tab.
+  - Profile menu › Change Account › current account › Back returns to that account card.
+  - Back on the launch or post-sign-in picker still exits. Repeat after active-profile deletion.
+  - From a PIN-protected profile, switch and press Back with valid proof. It returns without another PIN prompt.
+    Repeat after changing the PIN elsewhere. The picker stays up and the next Back exits.
 - [ ] Login: two columns, "Sign in to <server>", QR + code card + status ("Continue on your phone"), actions row; declined stays with retry; Back on the code screen exits (layout, copy, QR/code card and serif-initial mark verified on the console, 0.1.155; decline → retry and Back-exits need a real signed-out session, still to check with the owner)
 - [x] Server entry copy: "Enter your server address", Connect / Back (source-matched field centering, select-to-open keyboard, Language icon and TV-name chip landed) (verified on the console, 0.1.157: Down→Connect, Right→Back, Up→field, rounded corners when focused)
   - [ ] Advanced options: Auto / HTTPS / HTTP and port with matching URL-candidate probing (implemented with the wave 3 connection flows; Xbox verification pending)

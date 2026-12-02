@@ -3,6 +3,7 @@ using Bale.Core.Auth;
 using Bale.Core.Connection;
 using Windows.UI.Core;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Navigation;
 
 namespace Bale.Xbox.Services;
 
@@ -14,6 +15,11 @@ internal static class Session
     private static bool _routingExpiry;
     private static bool _foreground = true;
     private static string? _clientAccountId;
+    private static ProfileSwitchReturn? _profileSwitchReturn;
+    private static CancellationTokenSource? _profileReopen;
+
+    private sealed record ProfileSwitchReturn(SiloClient.ClosedProfile Profile, PageStackEntry[] Journal,
+        string? Name, Uri? Avatar);
 
     public static SiloClient? Client { get; private set; }
 
@@ -36,7 +42,11 @@ internal static class Session
         if (_foreground == foreground) return;
         _foreground = foreground;
         if (foreground) Reachability?.StartForeground();
-        else Reachability?.StopForeground();
+        else
+        {
+            ForgetProfileSwitchReturn();
+            Reachability?.StopForeground();
+        }
     }
 
     public static SiloClient Connect(Uri server)
@@ -86,6 +96,7 @@ internal static class Session
 
     private static void Disconnect()
     {
+        ForgetProfileSwitchReturn();
         ServerVersion = null;
         Reachability?.Dispose();
         Reachability = null;
@@ -199,6 +210,7 @@ internal static class Session
     private static void EndOpenClientIfRemoved(IReadOnlyList<SavedAccount> removed)
     {
         if (Client is not { } client || !removed.Any(a => a.Id == _clientAccountId)) return;
+        ForgetProfileSwitchReturn();
         Reachability?.Dispose();
         Reachability = null;
         Client = null; // Detached first, so no late refresh writes it back.
@@ -321,6 +333,7 @@ internal static class Session
     /// <param name="choose">An account was just chosen on Change Account: its picker waits for a choice.</param>
     public static void ContinueToHome(Frame frame, bool choose = false)
     {
+        ForgetProfileSwitchReturn();
         var client = Client!;
         var id = choose ? null : ProfileChoice.AutomaticId(AppSettings.ProfileId, AppSettings.OpenProfileAutomatically);
         if (id is null)
@@ -342,20 +355,81 @@ internal static class Session
         frame.BackStack.Clear();
     }
 
-    /// <summary>Switch Profile replaces the shell, not a Back destination (TvAppNavigation.kt onSwitchProfile).</summary>
+    /// <summary>AppRouter.swift switchProfile: temporarily close the viewer and remember where Back should return.</summary>
+    /// <param name="frame">The root frame hosting the switch action.</param>
     /// <param name="add">Open the new-profile form once the picker loads (the profile menu's Add Profile).</param>
-    public static void ShowProfilePicker(Frame frame, bool add = false)
+    public static void SwitchProfile(Frame frame, bool add = false)
     {
-        Client?.UseProfile(null);
-        if (Client is not null && AppSettings.Servers.ActiveAccount is { } account && account.Id == _clientAccountId)
-        {
-            AppSettings.SaveProfileToken(account, null);
-        }
+        ForgetProfileSwitchReturn();
+        var name = ProfileName;
+        var avatar = ProfileAvatar;
+        var closed = Client?.CloseProfileForSwitch();
+        ShowProfilePicker(frame, closed, name, avatar, add);
+    }
 
+    private static void ShowProfilePicker(Frame frame, SiloClient.ClosedProfile? closed = null,
+        string? name = null, Uri? avatar = null, bool add = false)
+    {
         ClearProfile();
-        frame.Navigate(typeof(ProfilesPage), add && Client is { } current
-            ? new ProfileNavigation(current.Profiles, current.Browse.Resolve, StartAdd: true) : null);
+        if (!frame.Navigate(typeof(ProfilesPage), add && Client is { } current
+            ? new ProfileNavigation(current.Profiles, current.Browse.Resolve, StartAdd: true) : null)) return;
+        // Keep the picker a root. Only cancellation may put the old journal back, after the same viewer is open.
+        if (closed is not null && frame.BackStack.Count > 0)
+            _profileSwitchReturn = new(closed, frame.BackStack.ToArray(), name, avatar);
         frame.BackStack.Clear();
+    }
+
+    public static bool IsReopeningProfile => _profileReopen is not null;
+
+    public static void ForgetProfileSwitchReturn()
+    {
+        _profileSwitchReturn = null;
+        _profileReopen?.Cancel();
+    }
+
+    public static bool TryCancelProfileSwitch(Frame frame)
+    {
+        if (IsReopeningProfile) return true;
+        if (_profileSwitchReturn is not { } saved || Client is not { } client) return false;
+        _profileSwitchReturn = null;
+        _ = ReopenProfileAsync(frame, saved, client);
+        return true;
+    }
+
+    private static async Task ReopenProfileAsync(Frame frame, ProfileSwitchReturn saved, SiloClient client)
+    {
+        using var reopen = new CancellationTokenSource();
+        _profileReopen = reopen;
+        var opened = false;
+        try
+        {
+            if (!await saved.Profile.VerifyAsync(reopen.Token) || reopen.IsCancellationRequested
+                || frame.Content is not ProfilesPage || !ReferenceEquals(Client, client) || !saved.Profile.TryReopen()) return;
+            opened = true;
+            ProfileName = saved.Name;
+            ProfileAvatar = saved.Avatar;
+            Persist();
+            foreach (var entry in saved.Journal) frame.BackStack.Add(entry);
+            frame.GoBack();
+            if (frame.Content is ProfilesPage) throw new InvalidOperationException("Profile return navigation did not complete.");
+            frame.ForwardStack.Clear();
+        }
+        catch (OperationCanceledException) when (reopen.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            // AppRouter.swift cancelProfileSwitch: the picker stays, and the next Back leaves it.
+            Log.Info($"Switch Profile return failed type={ex.GetType().Name}");
+            if (opened && frame.Content is ProfilesPage && ReferenceEquals(Client, client))
+            {
+                frame.BackStack.Clear();
+                client.UseProfile(null);
+                ClearProfile();
+            }
+        }
+        finally
+        {
+            _profileReopen = null;
+        }
     }
 
     /// <summary>
@@ -367,6 +441,8 @@ internal static class Session
     {
         if (!ReferenceEquals(Client, client) || client.ProfileId != profileId || _rootFrame is not { } frame) return false;
         Log.Info("Active profile deleted: Who's watching");
+        ForgetProfileSwitchReturn();
+        client.UseProfile(null);
         ShowProfilePicker(frame);
         return true;
     }
@@ -383,6 +459,7 @@ internal static class Session
         }
 
         _routingExpiry = true;
+        ForgetProfileSwitchReturn();
         if (AppSettings.Servers.ActiveAccount is { } account && account.Id == _clientAccountId)
         {
             AppSettings.Servers.MarkNeedsSignIn(account.Id);
@@ -410,6 +487,7 @@ internal static class Session
                 : removeServer && entry is not null ? AppSettings.Servers.Remove(entry.Id) : [];
             Reachability?.Dispose();
             Reachability = null;
+            ForgetProfileSwitchReturn();
             client = Client;
             Client = null; // A late refresh must not write a signed-out session back to the vault.
             _clientAccountId = null;
@@ -433,6 +511,8 @@ internal static class Session
 
     private static void ClearProfile()
     {
+        if (Client is not null && AppSettings.Servers.ActiveAccount is { } account && account.Id == _clientAccountId)
+            AppSettings.SaveProfileToken(account, null);
         AppSettings.ProfileId = null;
         AppSettings.ProfileName = null;
         AppSettings.ProfileAvatar = null;

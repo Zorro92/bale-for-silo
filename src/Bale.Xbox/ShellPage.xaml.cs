@@ -570,7 +570,13 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
     private void OnSwitchProfileClick(object sender, RoutedEventArgs e)
     {
         ClosePanels();
-        Session.ShowProfilePicker(Frame);
+        SwitchProfile();
+    }
+
+    private void SwitchProfile(bool add = false)
+    {
+        if (ContentFrame.Content is BrowsePage browse) browse.PauseHomeForNavigation();
+        Session.SwitchProfile(Frame, add);
     }
 
     /// <summary>TvMainShell.kt / TvSettingsScreen.kt: hide all shell chrome and return to Home.</summary>
