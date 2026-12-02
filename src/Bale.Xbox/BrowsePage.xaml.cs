@@ -65,12 +65,14 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 
     private Image MarqueeLogo => Editorial.Logo;
 
-    private DetailFirstScreenLayout? CompactMarqueeLayout { get; } =
+    private DetailPreviewLayout? CompactDetail { get; } =
 #if DEBUG_SERVER
-        DebugLayoutPreview.CompactDetail?.Screen;
+        DebugLayoutPreview.CompactDetail;
 #else
         null;
 #endif
+
+    private DetailFirstScreenLayout? CompactMarqueeLayout => CompactDetail?.Screen;
 
     private bool CompactMarquee => CompactMarqueeLayout is not null;
 
@@ -348,7 +350,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
                 var existing = _rows.Skip(index).FirstOrDefault(view => view.Row.Id == row.Id);
                 if (existing is null)
                 {
-                    _rows.Insert(index, new RowView(row, realize: !deferNew, useSlotLayout: !_forYou));
+                    // The compact preview puts For You's rows on the landing pages' 58 epx slot frame too.
+                    _rows.Insert(index, new RowView(row, realize: !deferNew, useSlotLayout: !_forYou || CompactMarquee));
                 }
                 else
                 {
@@ -408,6 +411,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
             _updatingRows = false;
         }
 
+        UpdateCompactLandingPadding();
         if (deferNew)
         {
             RealizeVisibleRows();
@@ -712,10 +716,10 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 #endif
     }
 
-    /// <summary>The focused row moves up to sit right under the marquee.</summary>
+    /// <summary>The focused row moves up to sit right under the marquee (bottom-anchored in the compact preview).</summary>
     private void PinRow(ListView row)
     {
-        if (RowIndexOf(row) is { } index && RowTop(index) is { } top)
+        if (RowIndexOf(row) is { } index && RowPinOffset(index) is { } top)
             RowsScroller.ChangeView(null, top, null);
     }
 

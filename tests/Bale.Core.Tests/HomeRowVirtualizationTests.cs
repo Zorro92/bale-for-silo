@@ -142,6 +142,59 @@ public sealed class HomeRowVirtualizationTests
     }
 
     [Fact]
+    public void CompactLandingShowsOneCompleteBottomAnchoredRowAtEveryPinAndReturn()
+    {
+        // The compact preview's landing page (docs/design-review.md, "Detail first screen"): every pinned row, the first
+        // screen's included, ends on Detail's first-row line with its neighbours off screen, and Home's lazy return builds
+        // just that row first. Heights are the Skyline estimates the return falls back to.
+        var preview = DetailSeriesLayoutTests.CompactPreview();
+        var screen = preview.Screen;
+        MediaRow[] rows =
+        [
+            Row("continue", CardShape.Landscape, false, Card("c1", "S01E02 • Pilot", "episode")),
+            Row("recent", CardShape.Poster, true, Card("r1"), Card("r2")),
+            Row("books", CardShape.Poster, false, Card("b1", type: "audiobook")),
+            Row("collections", CardShape.Poster, false, Card("k1", null, "collection")),
+            Row("next", CardShape.Landscape, false, Card("n1", null, "episode")),
+            Row("picks", CardShape.Poster, false, Card("p1")),
+        ];
+        var heights = rows.Select(row => HomeRowVirtualization.EstimateInnerRowHeight(row)).ToArray();
+        var leads = rows.Select(preview.LandingLeadGap).ToArray();
+        var railTops = Enumerable.Repeat(HomeRowVirtualization.EstimateRailTop, rows.Length).ToArray();
+        var gap = preview.LandingRowGap;
+        var viewport = screen.CanvasHeight - screen.LandingRowsTop;
+        Assert.Equal(263, viewport);
+        Assert.Equal(70, gap);
+        Assert.Equal(new double[] { 40, 13, 57, 26, 53, 13 }, leads);
+
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var offset = HomeRowVirtualization.ReturnVerticalOffset(heights, i, savedOffset: 0, keepSavedOffset: false,
+                gap, leads[0], leads[i]);
+            double ScreenTop(int row) => screen.LandingRowsTop + HomeRowVirtualization.EstimateRowTop(heights, row, gap, leads[0]) - offset;
+
+            // Bottom-anchored on Detail's first-row line, the rail on the row's computed placement.
+            Assert.Equal(preview.LandingPlacement(rows[i]).Top, ScreenTop(i));
+            Assert.Equal(screen.FirstRowBottom, ScreenTop(i) + heights[i]);
+            // The next row's heading stays below the canvas; the row above ends at the viewport's top or above it.
+            if (i + 1 < rows.Length) Assert.True(ScreenTop(i + 1) >= screen.CanvasHeight);
+            if (i > 0) Assert.True(ScreenTop(i - 1) + heights[i - 1] <= screen.LandingRowsTop);
+
+            Assert.Equal(new RowRealizationWindow(i, i),
+                HomeRowVirtualization.VisibleRails(heights, railTops, offset, viewport, gap, leads[0]));
+            Assert.Equal([i], HomeRowVirtualization.RowsToBuild(heights, railTops, offset, viewport, i, buffer: 0, gap, leads[0]));
+            Assert.Equal(new[] { i, i + 1, i - 1 }.Where(row => row >= 0 && row < rows.Length),
+                HomeRowVirtualization.RowsToBuild(heights, railTops, offset, viewport, i, buffer: 1, gap, leads[0]));
+        }
+
+        // The first screen is offset 0, and the last row pins without any trailing padding: its own gap holds it.
+        Assert.Equal(0, HomeRowVirtualization.ReturnVerticalOffset(heights, 0, 0, false, gap, leads[0], leads[0]));
+        var extent = HomeRowVirtualization.EstimateRowTop(heights, rows.Length, gap, leads[0]);
+        Assert.True(HomeRowVirtualization.ReturnVerticalOffset(heights, rows.Length - 1, 0, false, gap, leads[0], leads[^1])
+            <= extent - viewport);
+    }
+
+    [Fact]
     public void AWaitingRowHoldsItsHeightAndRemembersItsCardUntilBuilt()
     {
         var media = Row("recent", CardShape.Poster, false, Card("m1"), Card("m2"), Card("m3"));
@@ -269,8 +322,17 @@ public sealed class HomeRowVirtualizationTests
         Assert.True(cardFocus.IndexOf("_pendingRowOffsets?.Remove(", Ordinal) < cardFocus.IndexOf("if (_updatingRows || _returning)", Ordinal));
         // A return builds what it shows and holds the rows beyond until its focus has settled.
         var rebuild = Section(tree, "private bool RebuildHomeRows(", "private void RestoreTreeOffsets()");
-        Assert.Contains("_pendingVerticalOffset, RowsViewportHeight, focused, buffer: 0);", rebuild);
+        Assert.Contains("_pendingVerticalOffset, RowsViewportHeight, focused, buffer: 0, rowBottomMargin, topPadding);", rebuild);
         Assert.Contains("_rowsAheadHeld = true;", rebuild);
+        // The compact preview plans with its own row gap and the first row's lead gap, and every pin keeps a row
+        // bottom-anchored: Up/Down (PinRow), a return's re-read of the laid-out row and the reopening offset alike.
+        Assert.Contains("!_returnPinsRow, rowBottomMargin, topPadding, focusedLeadGap);", rebuild);
+        Assert.Contains("UpdateCompactLandingPadding();", rebuild);
+        Assert.Contains("CompactRowBottomMargin, CompactRowLeadGap(0));", Section(tree, "private IReadOnlyList<int> PlanRows(", "\n    }\n"));
+        Assert.Contains("RowPinOffset(last.Row) is { } top) _pendingVerticalOffset = top;",
+            Section(tree, "private void RestoreTreeOffsets()", "\n    }\n"));
+        Assert.Contains("RowPinOffset(index) is { } top", Section(browse, "private void PinRow(", "\n    }\n"));
+        Assert.Contains("UpdateCompactLandingPadding();", Section(browse, "private bool UpdateRows(", "private BrowseReturnTarget?"));
         var focus = Section(home, "private async Task RestoreHomeFocusAsync()", "catch (Exception error)");
         Assert.True(focus.IndexOf("await FocusRetry.WhenSettledAsync(this, CancellationToken.None);", Ordinal)
             < focus.IndexOf("ReleaseRowsAhead();", Ordinal));

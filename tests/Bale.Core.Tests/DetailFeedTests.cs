@@ -72,9 +72,14 @@ public class DetailFeedTests
             Crew = [new CrewCredit { Name = "Director A", Job = "Director" }],
         });
 
-        var expected = new HeroMetadata("G", "2008 · 8 min · TMDB 6.5 · Movie · Animation · Comedy");
+        // The TMDB score stays its own part, drawn as RatingMark's mark between the facts and the type and genres.
+        var expected = new HeroMetadata("G", ["2008", "8 min"], new DisplayRating("tmdb", "TMDB", "6.5"), ["Movie", "Animation", "Comedy"]);
         Assert.Equal(expected, HeroMetadata.FromCard(card));
         Assert.Equal(expected, HeroMetadata.FromDetail(detail));
+        Assert.Equal(expected.GetHashCode(), HeroMetadata.FromDetail(detail).GetHashCode());
+        Assert.Equal("2008 · 8 min · TMDB 6.5 · Movie · Animation · Comedy", expected.Text);
+        Assert.NotEqual(expected, expected with { Trailing = ["Movie", "Animation"] });
+        Assert.NotEqual(expected, expected with { Tmdb = null });
         Assert.Equal("Directed by Director A", detail.CreditLine);
     }
 
@@ -88,8 +93,11 @@ public class DetailFeedTests
             Cast = [new CastCredit { Name = "Actor A" }],
         });
 
-        Assert.Equal(new HeroMetadata(null, "2025 · TV Show · Drama"), landing);
-        Assert.Equal(new HeroMetadata(null, "2025 · 1 Season · TV Show · Drama"), HeroMetadata.FromDetail(detail));
+        Assert.Equal(new HeroMetadata(null, ["2025"], null, ["TV Show", "Drama"]), landing);
+        Assert.Equal("2025 · TV Show · Drama", landing.Text);
+        var expectedDetail = new HeroMetadata(null, ["2025", "1 Season"], null, ["TV Show", "Drama"]);
+        Assert.Equal(expectedDetail, HeroMetadata.FromDetail(detail));
+        Assert.Equal("2025 · 1 Season · TV Show · Drama", expectedDetail.Text);
         Assert.Equal("Starring Actor A", detail.CreditLine);
     }
 
@@ -106,13 +114,14 @@ public class DetailFeedTests
             Type = "episode", Year = episode.Year, Runtime = 22, SeasonNumber = 0, EpisodeNumber = 2,
             Genres = episode.Genres, RatingTmdb = episode.RatingTmdb,
         });
+        Assert.Equal(new DisplayRating("tmdb", "TMDB", "7.5"), HeroMetadata.FromCard(episode).Tmdb);
         Assert.Equal("2026 · 22 min · TMDB 7.5 · Specials · Episode 2 · Comedy", HeroMetadata.FromCard(episode).Text);
         Assert.Equal(HeroMetadata.FromCard(episode), HeroMetadata.FromDetail(leaf));
         Assert.Null(leaf.CreditLine);
 
         var parent = leaf with { Type = "series", ContentRating = "TV-14" };
         var focused = new EpisodeCard("e", 0, 2, "", null, null, new DateOnly(2026, 3, 12), 22, null, false);
-        Assert.Equal(new HeroMetadata("TV-14", "Mar 12, 2026 · 22 min · TMDB 7.5 · Specials · Episode 2"),
+        Assert.Equal(new HeroMetadata("TV-14", ["Mar 12, 2026", "22 min"], new DisplayRating("tmdb", "TMDB", "7.5"), ["Specials", "Episode 2"]),
             HeroMetadata.FromDetail(parent, focused));
     }
 

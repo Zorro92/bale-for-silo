@@ -40,7 +40,8 @@ public sealed partial class TitleBlock : UserControl
         MetadataRow.Margin = TopGap(layout.Unit);
         Metadata.Visibility = Visibility.Collapsed;
         CompactMetadata.Visibility = Visibility.Visible;
-        FactsLine.FontSize = DetailPreviewLayout.MetadataFontSize;
+        MetadataLead.Spacing = 2 * layout.Unit;
+        MetadataTail.FontSize = DetailPreviewLayout.MetadataFontSize;
         Synopsis.Margin = TopGap(layout.Unit);
         Synopsis.Width = CompactSynopsisWidth;
         // The credit follows the actual text within a band that fits the three-line case.
@@ -103,13 +104,39 @@ public sealed partial class TitleBlock : UserControl
             CreditLine.Visibility = string.IsNullOrWhiteSpace(credit) ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    /// <summary>
+    /// The compact line, landing and Detail alike (TVDetailHero.factsRow): the outlined rating badge leads, then the facts,
+    /// the TMDB mark and score (RatingMark) and the type and genres, with dimmed dots between them, each one spacing step
+    /// apart. Only the last token trims, so the line never wraps (TVDetailHero: genres give way before any score).
+    /// </summary>
     internal void SetMetadata(HeroMetadata? metadata)
     {
-        var rating = metadata?.ContentRating;
-        var text = metadata?.Text ?? string.Empty;
-        RatingSlot.Child = rating is null ? null : Chip(rating);
-        RatingSlot.Margin = new Thickness(0, 0, rating is null ? 0 : 2 * (_compact?.Unit ?? 0), 0);
-        FactsLine.Text = rating is not null && text.Length > 0 ? "· " + text : text;
+        var textColor = Color.FromArgb(0xE0, 0xFF, 0xFF, 0xFF);
+        var dotColor = Color.FromArgb(0x73, 0xFF, 0xFF, 0xFF);
+        MetadataLead.Children.Clear();
+        MetadataTail.Text = string.Empty;
+        if (metadata is not null)
+        {
+            if (metadata.ContentRating is { } rating) MetadataLead.Children.Add(Chip(rating));
+            var tokens = 0;
+            void Add(UIElement token)
+            {
+                if (tokens++ > 0) MetadataLead.Children.Add(Fact("·", dotColor));
+                MetadataLead.Children.Add(token);
+            }
+
+            foreach (var fact in metadata.Leading) Add(Fact(fact, textColor));
+            if (metadata.Tmdb is { } tmdb) Add(RatingMark.Build(tmdb, DetailPreviewLayout.MetadataFontSize));
+            for (var i = 0; i < metadata.Trailing.Count - 1; i++) Add(Fact(metadata.Trailing[i], textColor));
+            if (metadata.Trailing.Count > 0)
+            {
+                if (tokens > 0) MetadataLead.Children.Add(Fact("·", dotColor));
+                MetadataTail.Text = metadata.Trailing[^1];
+            }
+        }
+
+        // The tail sits in the next column, outside the panel's spacing.
+        MetadataTail.Margin = new Thickness(MetadataLead.Children.Count > 0 ? MetadataLead.Spacing : 0, 0, 0, 0);
     }
 
     internal void SetTitle(string title, string? episodeTitle = null)

@@ -147,21 +147,36 @@ Shell, including its bar and rails, and reverses the movement on Back.
 
 Landing and Detail use the same `TitleBlock`. The logo and fallback title share a 440 × 79 epx slot
 sized from two 39.5 epx title lines. A title with a subtitle uses one line each. The outlined rating
-badge leads one metadata line, followed by year, runtime or season count, TMDB score, type, and up to
-two genres. A standalone episode uses season and episode labels and up to one genre. A focused
-episode in series Detail uses its air date and runtime with the parent rating. The landing card
-supplies the fields it has, including the raw TMDB score when returned. Season count and the
-server's formatted rating list come from Detail. Both pages show up to three synopsis lines at
-390 epx width. Credit follows the synopsis by one unit, or follows the metadata if the synopsis is
-empty. Both use the same detail-derived director or starring credit. For an episode or season that
-opens a parent series, the landing credit switches to the parent's credit when it arrives.
+badge leads one metadata line, followed by year, runtime or season count, the TMDB mark (`RatingMark`:
+the teal TMDB wordmark and pill, then the score), type, and up to two genres, with dimmed dots between
+them two units apart (`TVDetailHero.factsRow`). The line never wraps: only its last token trims. A
+standalone episode uses season and episode labels and up to one genre. A focused episode in series
+Detail uses its air date and runtime with the parent rating. The landing card supplies the fields it
+has, including the raw TMDB score when returned. Season count and the server's formatted rating list
+come from Detail. Both pages show up to three synopsis lines at 390 epx width. Credit follows the
+synopsis by one unit, or follows the metadata if the synopsis is empty. Both use the same
+detail-derived director or starring credit. For an episode or season that opens a parent series, the
+landing credit switches to the parent's credit when it arrives.
 
 The title block reserves space for all three synopsis lines and one credit line. The previous minimum
 height let XAML's natural editorial measurement extend the block and move the controls below it. In
 compact mode the shared strip and Detail actions now start at fixed positions. Detail action messages
-share the strip, and landing shelves begin one unit below it. On a series, the season band stays
-pinned. An empty season shows its message alongside the tabs and gives the card space to the first
-supporting row.
+share the strip.
+
+Every first screen follows one page model (owner 2026-12-02): the top region (the bar on a landing
+page, shifted out on Detail), the info box top-anchored under it at a fixed maximum size, exactly one
+complete row bottom-anchored at y=509 with its rail on the 58 epx slot frame, and one flexible gap
+between them. On a series, the season tabs sit directly above the episode rail (their band one unit,
+2 epx, above it) and the flexible gap lies between the actions and the tabs. The first screen stays
+pinned between hero, tabs and episodes. An empty season shows its message alongside the tabs, and
+the band then sits one unit above the first supporting row. Landing pages (Home, library landings and
+For You Recommendations, whose rows move onto the slot frame too) end their first row on Detail's line.
+The rows' viewport starts one unit under the info box (y=277), and the first row's lead gap tops the
+row stack. Every row has the same space below it (`LandingRowGap`, 70 epx, or 67 with the text floor),
+the smallest that keeps the next row's heading below the canvas and the row above under the info box
+for every row kind. Square covers without a second caption line sit lowest. Up/Down, a quiet refresh
+and Home's return pin each row the same way, so every scroll position shows one complete
+bottom-anchored row.
 
 | Hero element (resting y in epx) | Detail | Landing |
 |---|---:|---:|
@@ -171,24 +186,39 @@ supporting row.
 | Credit, after one / three synopsis lines | 146.5–159 / 176.5–189 | 208.5–221 / 238.5–251 |
 | Video details | 191–213 | 253–275 |
 | Actions | 215–253 | — |
-| Season band, when present | 255–289 | — |
-| Landing shelves | — | 277 onward |
+| Season band, above episodes (default / text floor) | 317–351 / 307–341 | — |
+| Landing scroll viewport | — | 277–540 |
 
 The row starts where its heading, art, two caption lines, focus clearance and rail padding end at
 y=509. The art's focus outline fits within the heading gap and the card's caption space. Any
 downward caption shift is reserved after the caption before counting the bottom padding. The
-flexible gap before that row is the only gap that depends on its kind. A gap below one
-unit fails the layout calculation. Collapsed sections contribute no spacing.
+flexible gap before that row (or before the season band on series Detail) is the only gap that depends
+on its kind. A gap below one unit fails the layout calculation. Collapsed sections contribute no
+spacing.
 
-| First row | Flexible gap after actions / season band | Resting art y | Last caption bottom | Bottom with focus and padding |
-|---|---:|---:|---:|---:|
-| Cast, eight 88 × 88 photos | 89 / 53 | 374–462 | 503 | 509 |
-| Trailers, four 196 × 109 stills | 73.5 / 37.5 | 358.5–467.5 | 503 | 509 |
-| Posters, eight 88 × 132 covers | 48 / 12 | 333–465 | 503 | 509 |
-| Episodes, four 196 × 109 stills | — / 64 | 359–468 | 503 | 509 |
-| Trailers with text floor | 63.5 / 27.5 | 348.5–457.5 | 503 | 509 |
-| Posters with text floor | 42.5 / 6.5 | 327.5–459.5 | 503 | 509 |
-| Episodes with text floor | — / 54 | 349–458 | 503 | 509 |
+| Detail first row | Flexible gap (leaf / series) | Season band y (series) | Resting art y | Last caption bottom | Bottom with focus and padding |
+|---|---:|---:|---:|---:|---:|
+| Cast, eight 88 × 88 photos | 89 / 53 | 306–340 | 374–462 | 503 | 509 |
+| Trailers, four 196 × 109 stills | 73.5 / 37.5 | 290.5–324.5 | 358.5–467.5 | 503 | 509 |
+| Posters, eight 88 × 132 covers | 48 / 12 | 265–299 | 333–465 | 503 | 509 |
+| Episodes, four 196 × 109 stills | — / 64 | 317–351 | 359–468 | 503 | 509 |
+| Trailers with text floor | 63.5 / 27.5 | 280.5–314.5 | 348.5–457.5 | 503 | 509 |
+| Posters with text floor | 42.5 / 6.5 | 259.5–293.5 | 327.5–459.5 | 503 | 509 |
+| Episodes with text floor | — / 54 | 307–341 | 349–458 | 503 | 509 |
+
+A landing row keeps Browse's own header gap (10 epx) and 7 epx rail inset, so its last caption line
+ends at y=502. A row whose cards have no second caption line (no year, as on collections) keeps the
+2 epx line gap and sits lower by that line. Each cell below gives the value with two caption lines and
+then with the title line only.
+
+| Landing first row | Flexible gap | Row top y | Resting art y | Last caption bottom | Bottom with focus and padding |
+|---|---:|---:|---:|---:|---:|
+| Posters, eight 88 × 132 covers | 15 / 28 | 290 / 303 | 329–461 / 342–474 | 502 | 509 |
+| Landscape, four 196 × 109 thumbs | 42 / 55 | 317 / 330 | 356–465 / 369–478 | 502 | 509 |
+| Square, eight 88 × 88 covers | 59 / 72 | 334 / 347 | 373–461 / 386–474 | 502 | 509 |
+| Posters with text floor | 9.5 / 25 | 284.5 / 300 | 323.5–455.5 / 339–471 | 502 | 509 |
+| Landscape with text floor | 36.5 / 52 | 311.5 / 327 | 350.5–459.5 / 366–475 | 502 | 509 |
+| Square with text floor | 53.5 / 69 | 328.5 / 344 | 367.5–455.5 / 383–471 | 502 | 509 |
 
 Cast photos decode at 176 px wide on a 1080p canvas. Every full rail rests at x=58..902 epx and
 section headings start at x=48 epx. Supporting sections retain their focus anchors. Returning
@@ -209,6 +239,14 @@ restores the saved whole-slot offset and the selected card.
 - [ ] Open Detail from Home and a library landing, then go Back. Check the rise and reverse, Home's
   remembered card and rail offset, and title continuity with both logo and text marquee variants.
   Compare with Search, Calendar and Person entry, and Play then Back.
+- [ ] On Home, a library landing and For You, check that the first row's focused card and both caption lines end
+  where Detail's first row does, with no part of the next row's heading on screen. Press Down and Up through
+  posters, Continue Watching and a row without years. Every row should settle bottom-anchored, with the row above
+  hidden under the info box. Repeat after Home → Detail → Back, and confirm the reopened row, card and rail offset.
+- [ ] On a series, check that the tabs sit directly on the episode rail, with the free space between the actions
+  and the tabs and none below the episodes. For an empty season, the tabs should sit on the first supporting row.
+- [ ] The metadata line on landing and Detail should show the outlined rating badge, the teal TMDB wordmark and pill
+  before the score, and dimmed dots. A long genre list should trim only its last genre.
 - [ ] Check `layout detail-layout=default` and `layout reset` on relaunch. In both modes, press Up
   from the hero and confirm focus stays in Detail.
 

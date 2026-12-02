@@ -90,13 +90,19 @@ internal static class HomeRowVirtualization
     }
 
     /// <summary>From one row's top to the next one's.</summary>
-    internal static double RowPitch(double innerHeight) => Math.Max(0, innerHeight) + RowBottomMargin;
+    internal static double RowPitch(double innerHeight, double rowBottomMargin = RowBottomMargin) =>
+        Math.Max(0, innerHeight) + rowBottomMargin;
 
-    /// <summary>The top of row <paramref name="rowIndex"/> in the Rows stack.</summary>
-    internal static double EstimateRowTop(IReadOnlyList<double> innerHeights, int rowIndex)
+    /// <summary>
+    /// The top of row <paramref name="rowIndex"/> in the Rows stack. The compact preview (docs/design-review.md, "Detail
+    /// first screen") tops the stack with the first row's lead gap (<paramref name="topPadding"/>, Rows.Padding) and
+    /// spaces rows by its own SkylineRowGap (<paramref name="rowBottomMargin"/>).
+    /// </summary>
+    internal static double EstimateRowTop(IReadOnlyList<double> innerHeights, int rowIndex,
+        double rowBottomMargin = RowBottomMargin, double topPadding = 0)
     {
-        double top = 0;
-        for (var i = 0; i < Math.Clamp(rowIndex, 0, innerHeights.Count); i++) top += RowPitch(innerHeights[i]);
+        double top = topPadding;
+        for (var i = 0; i < Math.Clamp(rowIndex, 0, innerHeights.Count); i++) top += RowPitch(innerHeights[i], rowBottomMargin);
         return top;
     }
 
@@ -104,14 +110,16 @@ internal static class HomeRowVirtualization
     /// The page offset a rebuilt Home opens at: its focused row pinned under the marquee (PinRow), at that row's top in the
     /// rebuilt stack. Rows above it are placeholders of exactly these heights, so this is where layout puts the row even
     /// when a refresh moved it; Home was left with that row pinned, so unchanged rows give the saved offset back. The
-    /// re-entry "rail" ablation keeps the saved offset as it was.
+    /// re-entry "rail" ablation keeps the saved offset as it was. In the compact preview a pinned row sits its own lead gap
+    /// (<paramref name="focusedLeadGap"/>) below the viewport top, bottom-anchored.
     /// </summary>
     internal static double ReturnVerticalOffset(IReadOnlyList<double> innerHeights, int? focusedRow, double savedOffset,
-        bool keepSavedOffset = false)
+        bool keepSavedOffset = false, double rowBottomMargin = RowBottomMargin, double topPadding = 0, double focusedLeadGap = 0)
     {
         if (keepSavedOffset) return Math.Max(0, savedOffset);
         if (focusedRow is not { } row || row <= 0 || innerHeights.Count == 0) return 0;
-        return EstimateRowTop(innerHeights, Math.Min(row, innerHeights.Count - 1));
+        var top = EstimateRowTop(innerHeights, Math.Min(row, innerHeights.Count - 1), rowBottomMargin, topPadding);
+        return Math.Max(0, top - focusedLeadGap);
     }
 
     /// <summary>
@@ -119,12 +127,12 @@ internal static class HomeRowVirtualization
     /// is not among them: its placeholder already draws that header.
     /// </summary>
     internal static RowRealizationWindow VisibleRails(IReadOnlyList<double> innerHeights, IReadOnlyList<double> railTops,
-        double verticalOffset, double viewportHeight)
+        double verticalOffset, double viewportHeight, double rowBottomMargin = RowBottomMargin, double topPadding = 0)
     {
         var top = Math.Max(0, verticalOffset);
         var bottom = top + (viewportHeight > 0 ? viewportHeight : DefaultViewportHeight);
         int first = -1, last = -1;
-        double y = 0;
+        double y = topPadding;
         for (var i = 0; i < innerHeights.Count && y < bottom; i++)
         {
             var railTop = y + (i < railTops.Count ? railTops[i] : 0);
@@ -133,7 +141,7 @@ internal static class HomeRowVirtualization
                 if (first < 0) first = i;
                 last = i;
             }
-            y += RowPitch(innerHeights[i]);
+            y += RowPitch(innerHeights[i], rowBottomMargin);
         }
         return first < 0 ? RowRealizationWindow.Empty : new(first, last);
     }
@@ -144,7 +152,8 @@ internal static class HomeRowVirtualization
     /// one) first, the row below before the one above.
     /// </summary>
     internal static IReadOnlyList<int> RowsToBuild(IReadOnlyList<double> innerHeights, IReadOnlyList<double> railTops,
-        double verticalOffset, double viewportHeight, int? focusedRow, int buffer)
+        double verticalOffset, double viewportHeight, int? focusedRow, int buffer,
+        double rowBottomMargin = RowBottomMargin, double topPadding = 0)
     {
         var count = innerHeights.Count;
         var rows = new HashSet<int>();
@@ -153,7 +162,7 @@ internal static class HomeRowVirtualization
             for (var i = Math.Max(0, from - buffer); i <= Math.Min(count - 1, to + buffer); i++) rows.Add(i);
         }
 
-        var visible = VisibleRails(innerHeights, railTops, verticalOffset, viewportHeight);
+        var visible = VisibleRails(innerHeights, railTops, verticalOffset, viewportHeight, rowBottomMargin, topPadding);
         if (!visible.IsEmpty) Around(visible.Start, visible.End);
         if (focusedRow is { } focused && focused >= 0 && focused < count) Around(focused, focused);
         var anchor = focusedRow is { } f && f >= 0 && f < count ? f : visible.IsEmpty ? 0 : visible.Start;

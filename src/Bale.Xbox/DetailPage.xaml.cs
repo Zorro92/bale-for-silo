@@ -151,11 +151,12 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             Grid.SetColumn(ActionStatus, 1);
             PlaybackBlock.Children.Add(ActionStatus);
 
-            EpisodesSection.Margin = new Thickness(0, screen.Unit, 0, 0);
+            // The flexible gap goes above the season tabs, which sit one season gap above the episode rail.
+            EpisodesSection.Margin = new Thickness(0, compact.EpisodePlacement.Gap, 0, 0);
             SeasonBand.Height = screen.SeasonBandHeight;
-            EpisodeRailBand.Margin = new Thickness(0, compact.EpisodePlacement.Gap, 0, 0);
-            // Keep the tabs pinned even for an empty season. The empty message shares that band,
-            // and the first supporting row gets the space normally occupied by the episode cards.
+            EpisodeRailBand.Margin = new Thickness(0, screen.SeasonGap, 0, 0);
+            // Keep the tabs on the first screen even for an empty season. The empty message shares that band, and the
+            // first supporting row takes the episode cards' place under it (UpdateCompactSupportingGaps).
             EpisodeRailBand.Children.Remove(NoEpisodes);
             NoEpisodes.Padding = new Thickness(0);
             NoEpisodes.Margin = new Thickness(screen.Unit, 0, RailSlotLayout.XboxSafeInset, 0);

@@ -20,13 +20,15 @@
     </Grid>
     <Grid x:Name="MetadataRow" Margin="0,7,0,0" Height="18">
       <StackPanel x:Name="Metadata" Orientation="Horizontal" Spacing="7" />
+      <!-- TVDetailHero.factsRow: one line that never wraps; the rating badge, facts and TMDB mark stay whole and the
+           last type or genre token gives way. -->
       <Grid x:Name="CompactMetadata" Visibility="Collapsed">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
-        <Border x:Name="RatingSlot" />
-        <TextBlock x:Name="FactsLine" Grid.Column="1" FontSize="12" FontWeight="Medium" Foreground="#E0FFFFFF"
+        <StackPanel x:Name="MetadataLead" Orientation="Horizontal" VerticalAlignment="Center" />
+        <TextBlock x:Name="MetadataTail" Grid.Column="1" FontSize="12" FontWeight="Medium" Foreground="#E0FFFFFF"
                    VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
       </Grid>
     </Grid>

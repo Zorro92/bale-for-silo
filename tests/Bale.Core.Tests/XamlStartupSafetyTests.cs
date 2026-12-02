@@ -505,19 +505,39 @@ public sealed class XamlStartupSafetyTests
         Assert.Contains("TitleText.LineHeight = layout.Type.TitleLine;", title);
         Assert.Contains("Synopsis.MaxHeight = layout.SynopsisHeight;", title);
         Assert.Contains("CreditLine.Margin = TopGap(layout.Unit);", title);
+        // The shared metadata line keeps the outlined rating badge and the TMDB mark (not plain "TMDB 6.5" text), with
+        // dimmed dots, and only its last token trims.
+        var metadata = ExtractMethodBody(title, "internal void SetMetadata(HeroMetadata? metadata)");
+        Assert.Contains("MetadataLead.Children.Add(Chip(rating));", metadata);
+        Assert.Contains("Add(RatingMark.Build(tmdb, DetailPreviewLayout.MetadataFontSize));", metadata);
+        Assert.Contains("MetadataLead.Children.Add(Fact(\"·\", dotColor));", metadata);
+        Assert.Contains("MetadataTail.Text = metadata.Trailing[^1];", metadata);
+        Assert.DoesNotContain("TMDB ", metadata);
+        Assert.Contains("MetadataLead.Spacing = 2 * layout.Unit;", title);
         var titleXaml = XDocument.Load(Path.Combine(XboxXamlRoot, "Controls", "TitleBlock.xaml"));
-        Assert.Equal("NoWrap", (string?)Find(titleXaml, "FactsLine").Attribute("TextWrapping"));
-        Assert.Equal("CharacterEllipsis", (string?)Find(titleXaml, "FactsLine").Attribute("TextTrimming"));
+        Assert.Equal("Horizontal", (string?)Find(titleXaml, "MetadataLead").Attribute("Orientation"));
+        Assert.Equal("NoWrap", (string?)Find(titleXaml, "MetadataTail").Attribute("TextWrapping"));
+        Assert.Equal("CharacterEllipsis", (string?)Find(titleXaml, "MetadataTail").Attribute("TextTrimming"));
+        Assert.Equal("1", (string?)Find(titleXaml, "MetadataTail").Attribute("Grid.Column"));
 
         var landing = Source("BrowsePage.xaml.cs");
         Assert.Contains("Editorial.SetMetadata(card.CompactMetadata);", landing);
         Assert.Contains("Editorial.SetCredit(CompactMarquee ? detail.CreditLine : detail.MarqueeLine);", landing);
+        Assert.Contains("useSlotLayout: !_forYou || CompactMarquee", landing);
+        Assert.Contains("RowPinOffset(index)", landing);
         var detail = Source("DetailPage.xaml.cs");
         Assert.Contains("Editorial.SetMetadata(HeroMetadata.FromDetail(detail, episode));", detail);
         Assert.Contains("Editorial.SetCredit(detail.CreditLine);", detail);
         Assert.Contains("PlaybackBlock.Height = screen.Type.VideoDetails;", detail);
+        // Series: the flexible gap above the season tabs, the tabs one season gap above the episode rail.
+        Assert.Contains("EpisodesSection.Margin = new Thickness(0, compact.EpisodePlacement.Gap, 0, 0);", detail);
+        Assert.Contains("EpisodeRailBand.Margin = new Thickness(0, screen.SeasonGap, 0, 0);", detail);
         Assert.Contains("SupportingSections.Spacing = 0;", detail);
-        Assert.Contains("Visibility: Visibility.Visible", Source("DetailPage.Sections.cs"));
+        var sections = Source("DetailPage.Sections.cs");
+        Assert.Contains("Visibility: Visibility.Visible", sections);
+        Assert.Contains("var seasonBandGap = hasEpisodeRail ? compact.EpisodePlacement.Gap : screen.Unit;", sections);
+        Assert.Contains("gap = series ? screen.SeasonGap : placement.Gap;", sections);
+        Assert.Contains("if (series) EpisodesSection.Margin = new Thickness(0, seasonBandGap, 0, 0);", sections);
     }
 
     [Fact]

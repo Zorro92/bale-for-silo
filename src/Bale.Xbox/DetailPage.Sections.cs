@@ -88,8 +88,12 @@ public sealed partial class DetailPage
         if (CompactDetail is not { } compact || _detail is not { } detail) return;
 
         // StackPanel.Spacing counts collapsed sections. Apply it only between visible rows.
+        var screen = compact.Screen;
         var series = UsesSeriesLayout(detail);
         var hasEpisodeRail = series && EpisodeRailBand.Visibility == Visibility.Visible;
+        // On a series the flexible gap sits above the season band, which stays one season gap above the row it heads:
+        // the episodes, or an empty season's first supporting row. With no card row the band follows the actions.
+        var seasonBandGap = hasEpisodeRail ? compact.EpisodePlacement.Gap : screen.Unit;
         var first = true;
         foreach (var child in SupportingSections.Children)
         {
@@ -100,19 +104,23 @@ public sealed partial class DetailPage
             {
                 if (ReferenceEquals(section, DetailsSection))
                 {
-                    gap = compact.Screen.Unit;
+                    gap = screen.Unit;
                 }
                 else
                 {
                     var row = ReferenceEquals(section, CastSection) ? compact.Cast
                         : ReferenceEquals(section, TrailersSection) ? compact.Trailers : compact.Posters;
-                    gap = compact.Screen.PlaceFirstRow(row, series).Gap;
+                    var placement = screen.PlaceFirstRow(row, series);
+                    gap = series ? screen.SeasonGap : placement.Gap;
+                    if (series) seasonBandGap = placement.Gap;
                 }
             }
             var inset = ReferenceEquals(section, DetailsSection) ? _detailFactsInset : default;
             section.Margin = new Thickness(inset.Left, inset.Top + gap, inset.Right, inset.Bottom);
             first = false;
         }
+
+        if (series) EpisodesSection.Margin = new Thickness(0, seasonBandGap, 0, 0);
     }
 
     private void OnDetailsFocus(object sender, RoutedEventArgs e) => AnchorSection(DetailsSection);

@@ -181,10 +181,15 @@ public sealed partial class BrowsePage
         // Re-entry ablation "rail" (docs/ui-memory.md): nothing re-pins, so the page stays at the offset it was left at.
         _returnPinsRow = !DebugReentryOff("rail");
 #endif
-        _pendingVerticalOffset = HomeRowVirtualization.ReturnVerticalOffset(heights, focused, view.VerticalOffset, !_returnPinsRow);
+        // The compact preview's first screen: the first row's lead gap tops the stack and every row pins bottom-anchored.
+        var rowBottomMargin = CompactRowBottomMargin;
+        var topPadding = CompactRowLeadGap(shown[0]);
+        var focusedLeadGap = focused is { } index && index >= 0 && index < shown.Count ? CompactRowLeadGap(shown[index]) : 0;
+        _pendingVerticalOffset = HomeRowVirtualization.ReturnVerticalOffset(heights, focused, view.VerticalOffset,
+            !_returnPinsRow, rowBottomMargin, topPadding, focusedLeadGap);
         var railTops = Enumerable.Repeat(HomeRowVirtualization.EstimateRailTop, shown.Count).ToArray();
         var build = HomeRowVirtualization.RowsToBuild(heights, railTops,
-            _pendingVerticalOffset, RowsViewportHeight, focused, buffer: 0);
+            _pendingVerticalOffset, RowsViewportHeight, focused, buffer: 0, rowBottomMargin, topPadding);
         _updatingRows = true;
         try
         {
@@ -194,6 +199,7 @@ public sealed partial class BrowsePage
         {
             _updatingRows = false;
         }
+        UpdateCompactLandingPadding();
         _rowsAheadHeld = true;
         return true;
     }
@@ -209,7 +215,7 @@ public sealed partial class BrowsePage
         try
         {
             // PinRow's target: where layout put the focused row, even if Home's section layout changed rows above it since.
-            if (_returnPinsRow && _lastCard is { } last && RowTop(last.Row) is { } top) _pendingVerticalOffset = top;
+            if (_returnPinsRow && _lastCard is { } last && RowPinOffset(last.Row) is { } top) _pendingVerticalOffset = top;
             RealizeVisibleRows(_pendingVerticalOffset);
             RestoreRailOffsets(force: false);
             RowsScroller.ChangeView(null, _pendingVerticalOffset, null, true);
@@ -405,11 +411,36 @@ public sealed partial class BrowsePage
         }
         // Until RestoreTreeOffsets runs, the page is still where the dropped tree left it: plan for where it is going.
         var offset = verticalOffset ?? (_pendingTreeOffsets is not null ? _pendingVerticalOffset : RowsScroller.VerticalOffset);
-        return HomeRowVirtualization.RowsToBuild(heights, railTops, offset, RowsViewportHeight, _lastCard?.Row, buffer);
+        return HomeRowVirtualization.RowsToBuild(heights, railTops, offset, RowsViewportHeight, _lastCard?.Row, buffer,
+            CompactRowBottomMargin, CompactRowLeadGap(0));
     }
 
+    /// <summary>SkylineRowGap's bottom margin: the compact preview's keeps the next row's heading off the first screen.</summary>
+    private double CompactRowBottomMargin => CompactDetail?.LandingRowGap ?? HomeRowVirtualization.RowBottomMargin;
+
+    /// <summary>
+    /// The compact preview's gap from the rows' viewport top to a bottom-anchored row (DetailPreviewLayout.LandingLeadGap);
+    /// 0 in the default layout, where a pinned row sits at the viewport top.
+    /// </summary>
+    private double CompactRowLeadGap(MediaRow row) => CompactDetail?.LandingLeadGap(row) ?? 0;
+
+    private double CompactRowLeadGap(int index) =>
+        index >= 0 && index < _rows.Count ? CompactRowLeadGap(_rows[index].Row) : 0;
+
+    /// <summary>The compact first screen: the first row's lead gap above the stack bottom-anchors it at the page's top.</summary>
+    private void UpdateCompactLandingPadding()
+    {
+        if (CompactDetail is null) return;
+        var padding = Rows.Padding;
+        Rows.Padding = new Thickness(padding.Left, CompactRowLeadGap(0), padding.Right, padding.Bottom);
+    }
+
+    /// <summary>Where PinRow scrolls: the row's top, less its lead gap in the compact preview (bottom-anchored).</summary>
+    private double? RowPinOffset(int index) =>
+        RowTop(index) is { } top ? Math.Max(0, top - CompactRowLeadGap(index)) : null;
+
     private double RowsViewportHeight => RowsScroller.ViewportHeight > 0 ? RowsScroller.ViewportHeight
-        : CompactMarqueeLayout is { } layout ? 540 - layout.LandingRowsTop : HomeRowVirtualization.DefaultViewportHeight;
+        : CompactMarqueeLayout is { } layout ? layout.CanvasHeight - layout.LandingRowsTop : HomeRowVirtualization.DefaultViewportHeight;
 
     /// <summary>A row's top in the Rows stack once laid out (what PinRow scrolls to).</summary>
     private double? RowTop(int index) =>

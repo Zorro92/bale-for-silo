@@ -119,13 +119,24 @@ public class DetailSeriesLayoutTests
         Assert.Equal(191, screen.StripTop);
         Assert.Equal(215, screen.ActionsTop);
         Assert.Equal(253, screen.ActionsBottom);
-        Assert.Equal(289, screen.SeasonBandTop + screen.SeasonBandHeight);
+        Assert.Equal(34, screen.SeasonBandHeight);
+        Assert.Equal(screen.Unit, screen.SeasonGap);
         Assert.Equal(Height(Named("Actions")), screen.Type.Actions);
         Assert.Equal(Height(Named("PlaybackSummary")), screen.Type.VideoDetails);
         Assert.Equal(Height(Named("Seasons").Descendants(Ui + "ToggleButton").Single()), screen.Type.SeasonTab);
 
         Assert.Equal(screen.HeroTop - DetailFocusScroll.TitleSafeInset, SafeLine - placement.Bottom);
-        Assert.Equal((series ? screen.SeasonBandTop + screen.SeasonBandHeight : screen.ActionsBottom) + placement.Gap, placement.Top);
+        if (series)
+        {
+            Assert.NotNull(placement.SeasonBandTop);
+            Assert.Equal(screen.ActionsBottom + placement.Gap, placement.SeasonBandTop!.Value);
+            Assert.Equal(placement.SeasonBandTop.Value + screen.SeasonBandHeight + screen.SeasonGap, placement.Top);
+        }
+        else
+        {
+            Assert.Null(placement.SeasonBandTop);
+            Assert.Equal(screen.ActionsBottom + placement.Gap, placement.Top);
+        }
         Assert.True(placement.Gap >= screen.Unit);
         var visual = rail switch
         {
@@ -157,6 +168,134 @@ public class DetailSeriesLayoutTests
         var compact = CompactPreview(textFloor: true);
         var row = compact.Posters with { Art = compact.Posters.Art + 5 };
         Assert.Throws<ArgumentOutOfRangeException>(() => compact.Screen.PlaceFirstRow(row, series: true));
+
+        // The tallest landing kind (posters with two caption lines) has 9.5 epx of flexible gap with the text floor.
+        var poster = compact.LandingRow(LandingRow("poster", subtitle: true));
+        Assert.Equal(9.5, compact.LandingPlacements[poster].Gap);
+        Assert.Throws<ArgumentOutOfRangeException>(() => compact.Screen.PlaceLandingRow(poster with { Art = poster.Art + 8 },
+            compact.LandingHeaderGap, compact.LandingRailInset));
+        // A theme whose landing row kinds no longer fit publishes no preview: the constructor checks every kind. The
+        // default posters' 15 epx flexible gap takes 13 epx more header gap (one unit stays), not 14.
+        var tight = new DetailPreviewLayout(key => key == "SkylineRowHeaderGap" ? Metric(key) + 13 : Metric(key));
+        Assert.Equal(tight.Screen.Unit, tight.LandingPlacements.Values.Min(placement => placement.Gap));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new DetailPreviewLayout(key => key == "SkylineRowHeaderGap" ? Metric(key) + 14 : Metric(key)));
+    }
+
+    public static TheoryData<string, bool, bool, double, double, double> CompactLandingRows() => new()
+    {
+        // Kind, second caption line, text floor: flexible gap below the info box (y=275), row top, resting art top.
+        { "poster", true, false, 15, 290, 329 },
+        { "poster", false, false, 28, 303, 342 },
+        { "landscape", true, false, 42, 317, 356 },
+        { "landscape", false, false, 55, 330, 369 },
+        { "square", true, false, 59, 334, 373 },
+        { "square", false, false, 72, 347, 386 },
+        { "poster", true, true, 9.5, 284.5, 323.5 },
+        { "poster", false, true, 25, 300, 339 },
+        { "landscape", true, true, 36.5, 311.5, 350.5 },
+        { "landscape", false, true, 52, 327, 366 },
+        { "square", true, true, 53.5, 328.5, 367.5 },
+        { "square", false, true, 69, 344, 383 },
+    };
+
+    [Theory]
+    [MemberData(nameof(CompactLandingRows))]
+    public void CompactLandingFirstScreenBottomAnchorsEveryRowKindOnDetailsLine(
+        string kind, bool subtitle, bool textFloor, double expectedGap, double expectedTop, double expectedArtTop)
+    {
+        var preview = CompactPreview(textFloor);
+        var screen = preview.Screen;
+        var media = LandingRow(kind, subtitle);
+        var row = preview.LandingRow(media);
+        var placement = preview.LandingPlacement(media);
+
+        // The info box keeps its top; the one complete row ends where Detail's first row does.
+        Assert.Equal(93, screen.LandingTitleTop);
+        Assert.Equal(275, screen.LandingInfoBottom);
+        Assert.Equal(screen.FirstRowBottom, placement.Bottom);
+        Assert.Equal(screen.PlaceFirstRow(preview.Cast, series: false).Bottom, placement.Bottom);
+        Assert.Equal(509, placement.Bottom);
+        Assert.Equal(expectedGap, placement.Gap);
+        Assert.Equal(expectedTop, placement.Top);
+        Assert.Equal(expectedArtTop, placement.ArtTop);
+        Assert.Equal(screen.LandingInfoBottom + placement.Gap, placement.Top);
+        Assert.Equal(placement.Top - screen.LandingRowsTop, preview.LandingLeadGap(media));
+        Assert.True(placement.Gap >= screen.Unit);
+        Assert.Equal(placement.Bottom, placement.CaptionBottom + row.FocusReserve + preview.LandingRailInset);
+
+        // Focus outline and caption shift stay inside the row's own band.
+        var artRoom = CardRailMetrics.Headroom(row.Art, RailFocusVisual.Card);
+        Assert.InRange(placement.ArtTop - artRoom, placement.Top + row.Heading, placement.ArtTop);
+        Assert.InRange(placement.ArtTop + row.Art + artRoom, placement.ArtTop, placement.CaptionBottom);
+        Assert.True(placement.CaptionBottom + CardRailMetrics.CaptionFocusDrop(row.Art, CardRailMetrics.ArtScale, row.CaptionGap)
+            + preview.LandingRailInset <= placement.Bottom);
+
+        // BrowsePage's measured row (RowTemplate) is the row the placement fits: the Skyline estimate ends on the line.
+        if (!textFloor)
+            Assert.Equal(screen.FirstRowBottom - row.FocusReserve,
+                screen.LandingRowsTop + preview.LandingLeadGap(media) + HomeRowVirtualization.EstimateInnerRowHeight(media));
+    }
+
+    [Theory]
+    [InlineData(false, 70)]
+    [InlineData(true, 67)]
+    public void CompactLandingRowGapKeepsNeighboursOffTheFirstScreen(bool textFloor, double expectedGap)
+    {
+        var preview = CompactPreview(textFloor);
+        var screen = preview.Screen;
+        var gap = preview.LandingRowGap;
+        Assert.Equal(expectedGap, gap);
+        Assert.Equal(6, preview.LandingPlacements.Count);
+
+        foreach (var (row, placement) in preview.LandingPlacements)
+        {
+            // The next row's heading starts at or below the canvas bottom while this row is bottom-anchored.
+            Assert.True(screen.FirstRowBottom - row.FocusReserve + gap >= screen.CanvasHeight);
+            // Pinned the same way, the row above ends at the rows' viewport top or above it.
+            Assert.True(placement.Top - gap <= screen.LandingRowsTop);
+        }
+
+        // The smallest gap that does both: the square covers without a second caption line sit lowest.
+        Assert.Equal(preview.LandingPlacements.Values.Max(placement => placement.Top) - screen.LandingRowsTop, gap);
+    }
+
+    [Fact]
+    public void CompactSeriesSeasonTabsSitOnTheEpisodeRailWithTheFlexibleGapAboveThem()
+    {
+        foreach (var textFloor in new[] { false, true })
+        {
+            var preview = CompactPreview(textFloor);
+            var screen = preview.Screen;
+            var episodes = preview.EpisodePlacement;
+            // Actions, one flexible gap, the season tabs' band, one season gap, the episode rail on the bottom line.
+            Assert.Equal(screen.ActionsBottom + episodes.Gap, episodes.SeasonBandTop);
+            Assert.Equal(episodes.SeasonBandTop + screen.SeasonBandHeight + screen.SeasonGap, episodes.Top);
+            Assert.Equal(screen.FirstRowBottom, episodes.Bottom);
+            Assert.Equal(textFloor ? 307 : 317, episodes.SeasonBandTop);
+            Assert.Equal(textFloor ? 54 : 64, episodes.Gap);
+
+            // An empty season: the band heads the first supporting row the same way.
+            foreach (var row in new[] { preview.Cast, preview.Trailers, preview.Posters })
+            {
+                var placement = screen.PlaceFirstRow(row, series: true);
+                Assert.Equal(placement.SeasonBandTop + screen.SeasonBandHeight + screen.SeasonGap, placement.Top);
+                Assert.Equal(screen.ActionsBottom + placement.Gap, placement.SeasonBandTop);
+            }
+        }
+    }
+
+    private static MediaRow LandingRow(string kind, bool subtitle)
+    {
+        var (shape, type) = kind switch
+        {
+            "landscape" => (CardShape.Landscape, "episode"),
+            "square" => (CardShape.Poster, "audiobook"),
+            _ => (CardShape.Poster, "movie"),
+        };
+        var card = new MediaCard($"{kind}-1", type, kind, subtitle ? "2024" : null, null, null, null, null, null, null, null, null,
+            null, [], null, null, null);
+        return new MediaRow(kind, kind, "recently_added", false, shape, [card]);
     }
 
     [Fact]
@@ -171,7 +310,7 @@ public class DetailSeriesLayoutTests
         Assert.Equal(277, screen.LandingRowsTop);
     }
 
-    private static DetailPreviewLayout CompactPreview(bool textFloor = false) => new(key => textFloor ? key switch
+    internal static DetailPreviewLayout CompactPreview(bool textFloor = false) => new(key => textFloor ? key switch
     {
         "SkylineCaptionTitleLineHeight" or "SkylineDetailEpisodeTitleLineHeight" => 18,
         "SkylineCaptionSubtitleLineHeight" => 15.5,

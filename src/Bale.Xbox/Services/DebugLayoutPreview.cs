@@ -294,6 +294,8 @@ internal static class DebugLayoutPreview
                 Override("SkylineLandingOffset", new Thickness(0));
                 Override("SkylineLandingMarqueeHeight", screen.LandingRowsTop);
                 Override("SkylineLandingRowsInset", new Thickness(0, screen.LandingRowsTop, 0, 0));
+                // One complete landing row per screen: neighbours stay off it while a row is bottom-anchored.
+                Override("SkylineRowGap", new Thickness(0, 0, 0, compact.LandingRowGap));
                 Override("SkylineDetailHeroInset", new Thickness(side, screen.HeroTop, side, 0));
                 Override("SkylineDetailSeriesHeroInset", new Thickness(side, screen.HeroTop, side, 0));
                 Override("SkylineDetailLeafBodyInset", new Thickness(0));
