@@ -147,9 +147,11 @@ silo-android's TV app (AGENTS.md); where that differs from Microsoft's guidance,
 - **SystemMediaTransportControls.** The engine player registers with SMTC (`EngineSystemControls`): play, pause, next /
   fast-forward and previous / rewind from media remotes and the system overlay, with the playback status kept current.
 - **Text and control sizes.** Microsoft suggests at least 15 epx for main text, 12 epx for non-critical text and 32 epx
-  high interactive elements. Bale maps Android's sizes (text `sp × 0.86`), so some captions and badges are smaller:
-  for example 9-9.9 epx episode captions on Detail, 7.74 epx badges and the skip icons' 6.5 epx numerals; tabs are
-  30 epx high, buttons 32. A Store requirement only in the general 10.4 sense; see the decisions below.
+  high interactive elements (archived guidance, not a certification requirement). Per owner decision D10 (2026-12-01),
+  Bale matches tvOS's halved point sizes everywhere — including captions (12/10), episodes (10/8.5), trailers (10.5/8.5),
+  Settings group headers (9.5) and rail descriptions (8), picker detail/subtitle/hint (10/9.5/8.5), dialog body (11),
+  action popover rows (11), eyebrows (11/8.5/7), and empty states (14/11); tabs are 30 epx high, buttons 32. A Store
+  requirement only in the general 10.4 sense; see the decisions below.
 - **Prompt start, suspend and resume.** Launch shows the first page without waiting on the network. Entering the
   background or suspending releases UI art and suspends playback within the deadline (`App.OnSuspending`,
   `OnEnteredBackground`, `UiResidency`), restores the HDMI mode, and resume reloads lazily. Check: launch a game
@@ -206,7 +208,9 @@ silo-android's TV app (AGENTS.md); where that differs from Microsoft's guidance,
   builds must never be installed on someone else's console; production has none of it (CI checks).
 - **Plain HTTP to non-local servers.** Allowed today after the per-origin warning, as in the official clients. Restrict
   consent to private-network addresses in Store builds (10.5.4), or keep parity?
-- **Text below Microsoft's minimums** (above): keep the Skyline sizes, or raise the smallest captions and badges.
+- **Text below Microsoft's minimums** (above): resolved 2026-12-01 (owner, D10). Match tvOS's halved point sizes
+  everywhere, below Microsoft's 15 / 12 epx archived Xbox design guidance (a recommendation, not a certification
+  requirement; `docs/ui-structure-audit.md` §6). Debug `layout text=floor` keeps the old floor for A/B comparison.
 - **Debug-only native code**: resolved 2026-11-30. Caller audit of Bale's C# imports and the FFmpegInteropX fork's
   named loaders: `debug-probes` now gates bale_gpu's `bale_frame_observer_*`, `bale_gpu_engine_present` and
   `bale_gpu_engine_session_open` / `bale_gpu_engine_session_volume`, and bale_core's `bale_core_frames_*`,

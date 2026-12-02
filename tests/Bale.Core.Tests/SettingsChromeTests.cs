@@ -131,9 +131,15 @@ public class SettingsChromeTests
         Assert.Equal("{StaticResource SkylineSettingsRowTextStyle}", Attribute(Style("SkylineSettingsPickerOptionTextStyle"), "BasedOn"));
         Assert.Equal("0,1.5,0,0", Value(Style("SkylineSettingsPickerDetailStyle"), "Margin"));
         Assert.Equal("0.72", Value(Style("SkylineSettingsPickerDetailStyle"), "Opacity"));
-        // Text below Microsoft's 12 epx floor keeps today's size until owner decision D10: the detail and the hint.
+        // D10 (owner, 2026-12-01): match tvOS picker text sizes (detail 10, subtitle 9.5, hint 8.5), group header 9.5 and rail description 8.
         Assert.Equal("{StaticResource SkylineSettingsSmallTextStyle}", Attribute(Style("SkylineSettingsPickerDetailStyle"), "BasedOn"));
+        Assert.Equal("{StaticResource SkylineSettingsSmallTextStyle}", Attribute(Style("SkylineSettingsPickerSubtitleStyle"), "BasedOn"));
         Assert.Equal("{StaticResource SkylineSettingsSmallTextStyle}", Attribute(Style("SkylineSettingsPickerHintTextStyle"), "BasedOn"));
+        Assert.Equal("10", Resource("SkylineSettingsPickerDetailSize").Value);
+        Assert.Equal("9.5", Resource("SkylineSettingsPickerSubtitleSize").Value);
+        Assert.Equal("8.5", Resource("SkylineSettingsPickerHintSize").Value);
+        Assert.Equal("9.5", Resource("SkylineSettingsGroupHeaderSize").Value);
+        Assert.Equal("8", Resource("SkylineSettingsRailDescriptionSize").Value);
     }
 
     [Fact]

@@ -31,19 +31,19 @@ public sealed class HomeRowVirtualizationTests
         var landscape = Row("continue", CardShape.Landscape, false, Card("c1", "Pilot", "episode"));
         var square = Row("books", CardShape.Poster, false, Card("b1", type: "audiobook"));
 
-        // Header line 22, gap 10, rail insets 7 + 7, 132 art, 11 caption gap, caption 16 + 2 + 15.5.
+        // Header line 22, gap 10, rail insets 7 + 7, 132 art, 11 caption gap, caption 15 + 2 + 13 (D10 tvOS sizes).
         Assert.Equal(32, HomeRowVirtualization.EstimateRailTop, 3);
-        Assert.Equal(222.5, HomeRowVirtualization.EstimateInnerRowHeight(poster), 3);
+        Assert.Equal(219, HomeRowVirtualization.EstimateInnerRowHeight(poster), 3);
         // StackPanel.Spacing keeps the 2 epx line gap for a collapsed subtitle (AGENTS.md).
-        Assert.Equal(207, HomeRowVirtualization.EstimateInnerRowHeight(noSubtitle), 3);
+        Assert.Equal(206, HomeRowVirtualization.EstimateInnerRowHeight(noSubtitle), 3);
         // The progress icon fits the shared title line; 101.25 art and a 7 epx caption gap.
-        Assert.Equal(187.75, HomeRowVirtualization.EstimateInnerRowHeight(landscape), 3);
+        Assert.Equal(184.25, HomeRowVirtualization.EstimateInnerRowHeight(landscape), 3);
         // Square audiobook covers are 88 epx.
-        Assert.Equal(178.5, HomeRowVirtualization.EstimateInnerRowHeight(square), 3);
+        Assert.Equal(175, HomeRowVirtualization.EstimateInnerRowHeight(square), 3);
 
         var resolved = HomeRowVirtualization.ResolveInnerRowHeights([landscape, poster, noSubtitle],
             new Dictionary<string, double> { ["continue"] = 199.5, ["recent"] = 0 });
-        Assert.Equal([199.5, 222.5, 207], resolved.Select(height => Math.Round(height, 2)));
+        Assert.Equal([199.5, 219, 206], resolved.Select(height => Math.Round(height, 2)));
     }
 
     [Fact]

@@ -17,7 +17,7 @@
           <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
           <StackPanel Style="{StaticResource SkylineSettingsPickerTitleStyle}">
             <TextBlock x:Name="TitleText" Style="{StaticResource SkylineSettingsPickerTitleTextStyle}" />
-            <TextBlock Text="Choose an option" Style="{StaticResource SkylineSettingsPickerHintTextStyle}" />
+            <TextBlock Text="Choose an option" Style="{StaticResource SkylineSettingsPickerSubtitleStyle}" />
           </StackPanel>
           <Border Grid.Column="1" Style="{StaticResource SkylineSettingsPickerHintStyle}">
             <StackPanel Style="{StaticResource SkylineSettingsPickerHintContentStyle}">

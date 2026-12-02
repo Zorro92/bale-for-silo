@@ -78,8 +78,8 @@ next launch. Use `layout margin=48` for the new default or `layout reset` to res
 - The menus float over the page with their own shadow. Both directions use a 120 ms ease-out fade and
   scale between 0.96 and 1 around the tab anchor. The Xbox animations setting can suppress the motion.
   See `TVMainTabView.swift:744-748,805-824,870-882` and `SiloTheme.swift:242-247`.
-- The headers use an uppercase mono face, 0.26 em tracking and 38% white (D9). The 14 pt and 13 pt tvOS
-  variants would be 7 and 6.5 epx. Both stay at 12 epx pending D10. The panels clamp to Xbox's 48 epx
+- The headers use an uppercase mono face, 0.26 em tracking and 38% white (D9) at 7 epx (D10, matching
+  tvOS's 14 pt `TVSkylinePanelHeader`). The panels clamp to Xbox's 48 epx
   side inset and omit the controller hint footers. See `TVTopMenuBar.swift:978-994,1220-1241`,
   `TVCascadeSelector.swift:217-230,369-384` and `SiloTheme.swift:227-234,270`.
 - Level 1 shows an Xbox equivalent of the tvOS film, television, music note, book or mixed library stack

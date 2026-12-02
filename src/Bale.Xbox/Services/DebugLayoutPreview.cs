@@ -28,7 +28,7 @@ internal static class DebugLayoutPreview
         var margin = SavedMargin;
         var offset = SavedOffset;
         var text = SavedText;
-        if (margin != "tvos" && offset != "28" && text is not ("tvos" or "floor"))
+        if (margin != "tvos" && offset != "28" && text != "floor")
             return;
 
         try
@@ -159,30 +159,38 @@ internal static class DebugLayoutPreview
             if (offset == "28")
                 Override("SkylineLandingOffset", new Thickness(0, 28, 0, 0));
 
-            if (text is "tvos" or "floor")
+            if (text == "floor")
             {
-                var tvos = text == "tvos";
-                // D10 comparison: tvOS sizes halved vs Microsoft Xbox minimums (>=15 main, >=12 minor).
-                var captionTitle = tvos ? 12d : 15d;
-                var captionTitleLine = tvos ? 15d : 18d;
-                var captionSubtitle = tvos ? 10d : 12d;
-                var captionSubtitleLine = tvos ? 13d : 15.5d;
-                var episodeTitle = tvos ? 10d : 15d;
-                var episodeTitleLine = tvos ? 12d : 18d;
-                var episodeMeta = tvos ? 8.5d : 12d;
-                var episodeMetaLine = tvos ? 11d : 15d;
-                var trailerTitle = tvos ? 10.5d : 15d;
-                var trailerSecondary = tvos ? 8.5d : 12d;
-                var calendarTitle = tvos ? 14d : 15.05d;
-                var calendarTitleLine = tvos ? 17d : 17.63d;
-                var calendarSubtitle = tvos ? 11d : 12.04d;
-                var calendarSubtitleLine = tvos ? 14d : 15.48d;
-                var settingsHeader = tvos ? 9.5d : 12.04d;
-                var monoEyebrow = tvos ? 7d : 12.04d;
-                var collectionsEyebrow = tvos ? 11d : 12.04d;
-                var requestEyebrow = tvos ? 8.5d : 12.04d;
-                var gridEmptyTitle = tvos ? 14d : 15.48d;
-                var gridEmptyBody = tvos ? 11d : 12.04d;
+                // D10 A/B comparison: tvOS sizes are now the default; "floor" restores Microsoft Xbox minimums (>=15 main, >=12 minor).
+                const double captionTitle = 15d;
+                const double captionTitleLine = 18d;
+                const double captionSubtitle = 12d;
+                const double captionSubtitleLine = 15.5d;
+                const double episodeTitle = 15d;
+                const double episodeTitleLine = 18d;
+                const double episodeMeta = 12d;
+                const double episodeMetaLine = 15d;
+                const double trailerTitle = 15d;
+                const double trailerSecondary = 12d;
+                const double calendarTitle = 15.05d;
+                const double calendarTitleLine = 17.63d;
+                const double calendarSubtitle = 12.04d;
+                const double calendarSubtitleLine = 15.48d;
+                const double settingsHeader = 12.04d;
+                const double pickerSubtitle = 12.04d;
+                const double pickerSubtitleLine = 15.48d;
+                const double pickerHint = 12.04d;
+                const double pickerHintLine = 15.48d;
+                const double pickerDetail = 12.04d;
+                const double pickerDetailLine = 15.48d;
+                const double dialogMessage = 12.04d;
+                const double dialogMessageLine = 17d;
+                const double actionPopoverRow = 12d;
+                const double monoEyebrow = 12.04d;
+                const double collectionsEyebrow = 12.04d;
+                const double requestEyebrow = 12.04d;
+                const double gridEmptyTitle = 15.48d;
+                const double gridEmptyBody = 12.04d;
 
                 OverrideDouble("SkylineCaptionTitleSize", captionTitle, typeof(TextBlock), TextBlock.FontSizeProperty,
                     "SkylineMediaCardTitleStyle", "SkylineDetailPosterTitleStyle", "SkylineCatalogCardTitleStyle",
@@ -221,8 +229,26 @@ internal static class DebugLayoutPreview
                     "SkylineCalendarCardSubtitleStyle", "SkylineCalendarFallbackStyle");
                 OverrideDouble("SkylineSettingsGroupHeaderSize", settingsHeader, typeof(TextBlock), TextBlock.FontSizeProperty,
                     "SkylineSettingsGroupHeaderStyle");
+                OverrideDouble("SkylineSettingsPickerSubtitleSize", pickerSubtitle, typeof(TextBlock), TextBlock.FontSizeProperty,
+                    "SkylineSettingsPickerSubtitleStyle");
+                OverrideDouble("SkylineSettingsPickerSubtitleLineHeight", pickerSubtitleLine, typeof(TextBlock), TextBlock.LineHeightProperty,
+                    "SkylineSettingsPickerSubtitleStyle");
+                OverrideDouble("SkylineSettingsPickerHintSize", pickerHint, typeof(TextBlock), TextBlock.FontSizeProperty,
+                    "SkylineSettingsPickerHintTextStyle");
+                OverrideDouble("SkylineSettingsPickerHintLineHeight", pickerHintLine, typeof(TextBlock), TextBlock.LineHeightProperty,
+                    "SkylineSettingsPickerHintTextStyle");
+                OverrideDouble("SkylineSettingsPickerDetailSize", pickerDetail, typeof(TextBlock), TextBlock.FontSizeProperty,
+                    "SkylineSettingsPickerDetailStyle");
+                OverrideDouble("SkylineSettingsPickerDetailLineHeight", pickerDetailLine, typeof(TextBlock), TextBlock.LineHeightProperty,
+                    "SkylineSettingsPickerDetailStyle");
+                OverrideDouble("SkylineDialogMessageSize", dialogMessage, typeof(TextBlock), TextBlock.FontSizeProperty,
+                    "SkylineDialogMessageStyle", "SkylineLinkQrAddressStyle");
+                OverrideDouble("SkylineDialogMessageLineHeight", dialogMessageLine, typeof(TextBlock), TextBlock.LineHeightProperty,
+                    "SkylineDialogMessageStyle", "SkylineLinkQrAddressStyle");
+                OverrideDouble("SkylineActionPopoverRowTextSize", actionPopoverRow, typeof(Button), Control.FontSizeProperty,
+                    "SkylineActionPopoverRowStyle");
                 OverrideDouble("SkylineMonoEyebrowSize", monoEyebrow, typeof(TextBlock), TextBlock.FontSizeProperty,
-                    "SkylineMonoEyebrowStyle");
+                    "SkylineMonoEyebrowStyle", "SkylineLibraryCascadeHeaderStyle");
                 OverrideDouble("SkylineCollectionsEyebrowSize", collectionsEyebrow, typeof(TextBlock), TextBlock.FontSizeProperty,
                     "SkylineCollectionsGroupHeaderStyle");
                 OverrideDouble("SkylineRequestEyebrowSize", requestEyebrow, typeof(TextBlock), TextBlock.FontSizeProperty,
@@ -236,7 +262,7 @@ internal static class DebugLayoutPreview
             resources.MergedDictionaries.Add(preview);
             _activeMargin = margin == "tvos" ? "tvos" : "48";
             _activeOffset = offset;
-            _activeText = text is "tvos" or "floor" ? text : "default";
+            _activeText = text == "floor" ? "floor" : "default";
             Log.Info($"Debug layout preview applied: margin={_activeMargin} landing-offset={_activeOffset} text={_activeText}");
         }
         catch (Exception ex)

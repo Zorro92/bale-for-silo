@@ -222,7 +222,7 @@ Abbreviations: **L/R/T/B** = left/right/top/bottom. "Bale now" cites `Themes/Sky
 | **Episodes** inset L,T,R,B | `50,10,0,6` (`Sx:503`) | 50,6,50,6 | L 50 + ≈5.5 hover inset (`TVEpisodeRail.swift:4-7,386-389`). T/B 6 (`:394`). **R: bleed to edge** (`TVSeriesDetailView.swift:941`). | R matches (keep 0). T differs → 6, but only with D-review-#4 tests. |
 | Episode card | 180×101, radius 9, gap 20 (`Sx:451-452`; `DetailPage.xaml:328`) | 180×101, 20 | 180×100 (`SiloTheme.swift:154-156` via `TVSeriesDetailView.swift:929-931`), radius 9 (18 pt, `TVEpisodeRail.swift:579`), gap 20 (40 pt, `:931`) | Matches |
 | Episode lift | 1.04 (`CardRailMetrics.cs:17`) | 1.04 | 1.05, a 300 ms smooth curve (`TVEpisodeRail.swift:538-543` → `tvCardLift`, `TVCardFocusStyle.swift:150-153`) | Differs → 1.05 |
-| Episode caption | gap ?, type 9-9.9 (store-readiness) | — | gap 9 (18 pt), title 10 SemiBold, meta 8.5 Medium (`TVEpisodeRail.swift:750-767,884-892`) | Owner D10 (minimum text size) |
+| Episode caption | gap ?, type 9-9.9 (store-readiness) | — | gap 9 (18 pt), title 10 SemiBold, meta 8.5 Medium (`TVEpisodeRail.swift:750-767,884-892`) | **Done (D10):** 10 SemiBold / 8.5 Medium |
 | Season tabs | gap 6, `50,4,50,4` (`DetailPage.xaml:302-321`) | 6, 50 | gap 6 (12 pt), vertical 2 (`TVSeriesDetailView.swift:686,724`). Tabs → rail 7 (14 pt, `:651`). | Gap matches. Vertical spacing: check against the rail arithmetic. |
 | **Cast** inset | `50,12,0,12` (`Sx:509`) | 50,12,50,12 | L/R 50 (end stop), T/B **6** (`TVDetailCastRail.swift:34`) | Differs → R 50, T/B 6 |
 | Cast card / gap | 100 circle, gap 22 (`DetailPage.xaml:384`) | 100, 22 | 100 (200 pt), **gap 30** (60 pt) (`TVDetailCastRail.swift:15-16`; screenshot 02 ≈30), lift 1.05 (`:67`) | Size matches. Gap differs → 30. |
@@ -275,7 +275,7 @@ Abbreviations: **L/R/T/B** = left/right/top/bottom. "Bale now" cites `Themes/Sky
 | Home landscape gap | 7 | 7 | 7: 14 pt (`EpisodeThumbCard.swift:62`) | Matches |
 | Grid / Detail poster rail gap | 11 Catalog (`Sx:3322`), 9 Search / Person (`SearchPage.xaml:115`; `Sx:3065`), 11 Detail | 11 | **8**: 16 pt (`TVMediaCard.swift:67`) | Differs → 8 |
 | Calendar gap | 8 (`SkylineCalendarCaptionGap`, `Sx:2667`) | 8 | 8: 16 pt (`CalendarEventCard.swift:297`) | Matches |
-| Title / subtitle type | 13.3 SemiBold / 12 (`Sx:96-97`) | 15.5 / 14 sp × 0.86 | **12 Medium / 10 Regular**: 24 / 20 pt (`Typography.swift:22,25`) | Differs. Owner D10 (10 epx is below Microsoft's 12 epx non-critical minimum). |
+| Title / subtitle type | 13.3 SemiBold / 12 (`Sx:96-97`) | 15.5 / 14 sp × 0.86 | **12 Medium / 10 Regular**: 24 / 20 pt (`Typography.swift:22,25`) | **Done (D10):** 12 Medium / 10 Regular (below Microsoft's 12 epx non-critical guidance). |
 | Title → subtitle line gap | (line heights) | — | 2: 4 pt (`MediaCard.swift:694`; `TVMediaCard.swift:265`) | → 2 |
 | Alignment | left everywhere | left | Home left (`MediaCard.swift:700,708`); **grids, Detail poster rails, box sets centred** (`TVMediaCard.swift:271,279,284`). Pushed catalog pages left (`CatalogGrid.swift:239`). | Differs on grids and Detail poster rails → centred. Owner D3 (per family vs unify). |
 | Focus treatment | static 78%/70% on Browse/Search/Detail/Person; bright overlay on Catalog/Collections/Calendar | static | **dim 45/32% → 100/92% + glow + drop**, on every family (`TVCardFocusStyle.swift:105-129,181-215`; `MediaCard.swift:690-717`; `CalendarEventCard.swift:309-312`) | Differs → one treatment everywhere |
@@ -291,8 +291,8 @@ Abbreviations: **L/R/T/B** = left/right/top/bottom. "Bale now" cites `Themes/Sky
 | H5 Detail section header | 18.1 SemiBold, inset 50 (`Sx:875-881`) | 21 sp × 0.86 | 18 SemiBold (`TVSectionHeader.swift:10`) | Matches |
 | H6 Calendar day header | 18.92 Bold (`Sx:2826`) | 22 sp Bold | 18 SemiBold (`CalendarDayShelf.swift:32`) | Differs → 18 SemiBold |
 | H7 Catalog title | 24.08 Black (`Sx:3335-3339`) | 28 sp × 0.86 | Watchlist / Favorites **32 Bold** (64 pt; `WatchlistView.swift:197`; `FavoritesView.swift:538`). Library grid header 32 Bold (`TVLibraryGridView.swift:312`). Pushed pages use the system nav title. | Differs → 32 Bold for root personal pages. Pushed pages: no tvOS equivalent (keep). |
-| H8 Settings group | 12.04 SemiBold, spacing 71, `12,8,0,2` (`Sx:4040-4043`) | — | 9.5 SemiBold, tracking 1.2 pt, secondary; padding 12 / T 13 / B 3 (`tvOS/Screens/Settings/TVSettingsComponents.swift:429-442`) | Differs. Size: D10. |
-| H8 Library cascade / dropdown header | 12.04 Medium, tracking 107, 38% (`Sx:3750-3754`) | — | 7 monospaced, tracking 0.26 em, 38% (`TVTopMenuBar.swift:978-994`; `SiloTheme.swift:232`) | Differs. Size D10, face D9. |
+| H8 Settings group | 12.04 SemiBold, spacing 71, `12,8,0,2` (`Sx:4040-4043`) | — | 9.5 SemiBold, tracking 1.2 pt, secondary; padding 12 / T 13 / B 3 (`tvOS/Screens/Settings/TVSettingsComponents.swift:429-442`) | **Done (D10):** 9.5 SemiBold tracked |
+| H8 Library cascade / dropdown header | 12.04 Medium, tracking 107, 38% (`Sx:3750-3754`) | — | 7 monospaced, tracking 0.26 em, 38% (`TVTopMenuBar.swift:978-994`; `SiloTheme.swift:232`) | **Done (D9, D10):** 7 mono tracked |
 | H8 Profile section, Home sections, More actions | 3 separate styles (`Sx:4152,4655`; `DetailPage.xaml:464`) | various | More actions: a 280 epx popover, not a modal (verified comparison §5). Home sections: no equivalent. | Unify the style key. The values wait for D8/D9. |
 
 ### 3H. Grids (G1-G6)
@@ -349,11 +349,11 @@ Abbreviations: **L/R/T/B** = left/right/top/bottom. "Bale now" cites `Themes/Sky
 | Scrim | #C7 black, 78% (`Sx:1983`) | 78% | 62% black (`TVSettingsComponents.swift:503`) | Differs → #9E000000 |
 | Card width | 470 / 640 Sign-out (`Sx:1985-1994`) | 470 / 640 | content-sized: buttons 130 each (160 with three), 8 gap, 24 side padding → about 316-540. Message max 410 (`TVSettingsComponents.swift:516,528,557,581-583`). | Differs → content-sized with a 410 max text column |
 | Radius / padding | 22 / `32,30,32,28` (`Sx:2017-2027`) | 22 | **15** (30 pt) / **24 H, 21 V** (`TVSettingsComponents.swift:557-560`) | Differs |
-| Title / message | 20.64 Bold / 12.9 at 60% (`Sx:2030-2043`) | — | **19 SemiBold / 11**, secondary, centred (`TVSettingsComponents.swift:506-517`). Title → buttons 14. | Differs (11: D10) |
+| Title / message | 20.64 Bold / 12.9 at 60% (`Sx:2030-2043`) | — | **19 SemiBold / 11**, secondary, centred (`TVSettingsComponents.swift:506-517`). Title → buttons 14. | **Done (Stage 6 + D10):** 19 SemiBold / 11 |
 | Buttons | 44 high capsule, 26 padding (`Sx:2050-2056`) | 44 capsule | fixed 130 width, Settings pane-row style (pad 12 / 8.5, radius 7), label 12 SemiBold (`TVSettingsComponents.swift:521-552,249-262`) | Differs |
 | Picker sheet card | 380 wide, max 460, radius 15 (`Sx:4108-4110`) | 380 | 380 (760 pt), **max 380 high**, min 195, radius 15, padding 15 (`TVSettingsComponents.swift:685-690,709,801`) | Width and radius match. Height → max 380. Padding → 15. **Done in Stage 2.** |
 | Picker scrim | #E0 black, 88% (`Sx:3855`) | — | `siloBackground` 88% (`TVSettingsComponents.swift:683`) | Matches |
-| Picker title / rows | header `18,16,14,12`; options `12,10` gap 4; option `12,8` (`Sx:4112-4125`) | — | title 21 Bold; header → list 9; rows gap 5; row pad 12 / 8.5; label 13.5; detail 10 at 72% (`TVSettingsComponents.swift:711-768,894-903`) | **Done in Stage 2**, except text below 12 epx (detail 10, "Choose an option" 9.5, hint 8.5), which waits for D10. The 12 / 8.5 row padding counts from the row's edge, so it is a 1 epx border plus 11 / 7.5 in UWP. |
+| Picker title / rows | header `18,16,14,12`; options `12,10` gap 4; option `12,8` (`Sx:4112-4125`) | — | title 21 Bold; header → list 9; rows gap 5; row pad 12 / 8.5; label 13.5; detail 10 at 72% (`TVSettingsComponents.swift:711-768,894-903`) | **Done (Stage 2 + D10):** detail 10, "Choose an option" 9.5, hint 8.5 Medium. The 12 / 8.5 row padding counts from the row's edge, so it is a 1 epx border plus 11 / 7.5 in UWP. |
 | Text reader modals (Synopsis ×2, Bio) | 3 inline modals | Android dialogs | **none**: synopsis 3 lines, not focusable (`tvOS/Screens/Detail/TVHeroSynopsis.swift:4-22`); bio 7 static lines (`PersonDetailView.swift:459-466`) | No tvOS equivalent. Owner D8. |
 | More actions | 380 centred modal over #C7 (`DetailPage.xaml:451-525`) | modal | 280 epx side-anchored popover with submenus (`tvOS/Screens/Detail/TVActionPopoverMenu.swift:54`) | Differs (structure). Out of scope here; listed for D8. |
 
@@ -364,7 +364,7 @@ Abbreviations: **L/R/T/B** = left/right/top/bottom. "Bale now" cites `Themes/Sky
 | Rail / gap | 245 / 26 (`Sx:3856,3860`) | 245 / 26 | 245 / 26 (`TVSettingsView.swift:145-148`) | Matches |
 | Value row | height 38, pad 12, radius 7, label 12.9, value 12.9 at 68% (`Sx:3880-3887,3969-3975`) | Android | pad 12 / 8.5 (≈33 high), radius 7, label 13, value 12 (`TVSettingsComponents.swift:249-262,306-324`) | Padding / radius / sizes ≈ match. Height 38 vs ≈33: owner D10 (Microsoft's 32 epx interactive minimum is met either way). Stage 2 made every value and action row one control, `Controls/SettingsValueRow`, with these values unchanged. |
 | Rows gap / groups gap | 4 / 10 (`Sx:4038-4039`) | — | one `VStack(spacing: 8)` per pane (`TVGeneralSettingsView.swift:28`, `TVPlaybackSettingsView.swift:18`, `TVSubtitleSettingsView.swift:18`, `TVSettingsView.swift:504`): 4 between rows, footers and groups; section header padding T 13 B 3 (`TVSettingsComponents.swift:439-441`); pane header → rows 13 (`TVSettingsView.swift:428-432`), 9 on Accounts (`TVAccountsSettingsView.swift:37-39`) | **Done in Stage 2:** groups 4, header margin `12,13,0,3`, pane header 13 (Accounts 9) |
-| Rail rows | (rail styles) | — | pad 10 / 7.5, radius 7 (`TVSettingsComponents.swift:200-205`); title 24 Bold (`TVSettingsView.swift:185-188`) | Checked in Stage 2, not changed: Bale's rows are Android's 50 high with 12 padding and a 20.64 title. The tvOS row (≈40 high) carries an 8 epx description (D10). |
+| Rail rows | (rail styles) | — | pad 10 / 7.5, radius 7 (`TVSettingsComponents.swift:200-205`); title 24 Bold (`TVSettingsView.swift:185-188`) | Checked in Stage 2: Bale's rows keep Android's 50 high with 12 padding and a 20.64 title. **Done (D10):** rail-row description is now 8 epx (`TVSettingsView.swift:256`). |
 
 ---
 
@@ -403,10 +403,10 @@ show tvOS targets. A † marks a value subject to an owner decision.
 | `SkylineDetailCardRadius` | 9 | 18 | Episodes, trailers |
 | `SkylineCardFocusScale` | 1.05 | `TVCardFocusStyle.swift:5,71` | Every card incl. Explore-All, episodes, Calendar; `SkylineTrailerFocusScale` = 1.0 |
 | `SkylineCaptionGapHome` / `…Thumb` / `…Grid` | 11 / 7 / 8 | `MediaCard.swift:663`; `EpisodeThumbCard.swift:62`; `TVMediaCard.swift:67` | MediaCard variants |
-| `SkylineCaptionTitle` / `…Subtitle` † | 12 Medium / 10 | `Typography.swift:22,25` | D10 (min text) |
+| `SkylineCaptionTitle` / `…Subtitle` | 12 Medium / 10 | `Typography.swift:22,25` | D10 (implemented) |
 | `SkylineSectionHeaderStyle` | 18 SemiBold | `Typography.swift:14`; `TVSectionHeader.swift:10` | H1 (Home), H2, H3, H5, H6 |
-| `SkylineRequestHeaderStyle` | 15 SemiBold + 8.5 Bold eyebrow (1.6 pt tracking, 55%) | `RequestCardRail.swift:68-76,103-124` | H1 (Requests), Request Detail |
-| `SkylineMonoEyebrowStyle` † | 11 mono caps, 0.26 em, 38% | `TVLibraryCollectionsView.swift:83-89` | H4; the dropdown variant 7 (D9, D10) |
+| `SkylineRequestHeaderStyle` | 15 SemiBold + 8.5 Bold eyebrow (1.6 pt tracking, 55%) | `RequestCardRail.swift:68-76,103-124` | H1 (Requests), Request Detail (D10 implemented) |
+| `SkylineMonoEyebrowStyle` | 11 mono caps, 0.26 em, 38% | `TVLibraryCollectionsView.swift:83-89` | H4; the dropdown variant 7 (D9, D10 implemented) |
 | `SkylinePageTitleStyle` | 32 Bold | `WatchlistView.swift:197` | H7 on root personal pages |
 | Card sizes | poster 88×132; thumb 180×100(101); grid 130×195; Detail poster 110×165; trailer 235×132; cast 100; Calendar 130×195; Request rec 110×165; Search 132×198 (design-review #3) | see §3 | `CardRailMetrics`, `RailLayout` styles |
 | Dialog | scrim 62%, radius 15, padding 24 / 21, title 19 SemiBold, body 11, buttons 130 × row style, gap 8 | `TVSettingsComponents.swift:488-560` | `SkylineModalDialog` |
@@ -435,8 +435,9 @@ UWP. Each stage is still verified on the console with before/after screenshots. 
 | **7. Global margins** | **Implemented.** Apply 48 epx side insets, including pushed catalogs and Requests (D1), and keep the landing offset at 0 (D2). | §3A |
 
 **Stage 3 implemented.** `Themes/MediaCards.xaml` shares compiled templates across Home and library rails,
-grids, Detail poster rails, Search, Person, Calendar, Collections, Watchlist and Favorites. Use the debug
-`layout text=tvos|floor|default` preview to compare caption sizes before resolving D10. Caption glow detaches on
+grids, Detail poster rails, Search, Person, Calendar, Collections, Watchlist and Favorites. Following D10, tvOS
+caption sizes (12 Medium / 10 Regular) are the defaults; debug `layout text=floor` keeps the old 15/12 epx floor for
+A/B comparison (`default` and `tvos` use the tvOS defaults). Caption glow detaches on
 blur and leaves its Composition visuals open until XAML releases them. Build 0.2.866 failed with `RO_E_CLOSED`
 when XAML's hit-test walk reached a closed visual after navigation. Console verification and the Home re-entry
 memory check are pending.
@@ -465,9 +466,9 @@ separately built grids:
   controls → grid 16 (`TVLibraryGridView.swift:166`); a pushed page's title or controls → grid 24 (SiloTheme.padding:
   `SectionCatalogView.swift:75`, `HistoryView.swift:44`, `CollectionsView.swift:839`); saved lists' controls → grid 20
   (`WatchlistView.swift:193`); Search's result count → grid 24 (`SearchView.swift:275`).
-- **Library Collections (D9).** Group names as the mono eyebrow (Consolas caps, tracked 0.26 em, siloOnSurface 38%,
+- **Library Collections (D9, D10).** Group names as the mono eyebrow (Consolas caps, tracked 0.26 em, siloOnSurface 38%,
   one line; `TVLibraryCollectionsView.swift:81-91`), 10 epx above their grid, groups 22 epx apart, the first at 130 epx
-  (108 + 22; `:33-35,77-79`). The size stays 12.04 until D10 (tvOS 11; `layout text=tvos` previews it).
+  (108 + 22; `:33-35,77-79`), at 11 epx (tvOS default; `layout text=floor` previews 12.04).
 - **Loading.** Library Browse's first load and every query change show two rows of poster placeholders (white 9%, card
   radius, no caption) under the controls instead of a spinner (`TVLibraryGridView.swift:193-208`,
   `PosterSkeletons.swift:5-12`). tvOS draws nothing while the other grids' first page loads (`HistoryView.swift:15-22`,
@@ -477,7 +478,7 @@ separately built grids:
   icon, title and body, centred, with tvOS's English copy; Library Browse's no-match state adds the centred Clear filters
   pill (`TVLibraryGridView.swift:264-299`): Down from the controls reaches it, Up returns, Right enters the A–Z rail, and
   pressing it clears the facets and letter, keeps the sort and focuses Sort. A row that is no longer available shows
-  "Row unavailable" under the row's title. Title and body stay at 15.48 / 12.04 until D10 (tvOS 14 / 11).
+  "Row unavailable" under the row's title. Title and body are 14 / 11 epx per D10 (`layout text=floor` previews 15.48 / 12.04).
 - **Search (D5), grid part only.** The results use the MediaGrid with tvOS's 110 epx cards and 20 / 30 epx gaps; inside
   the 48 epx sides tvOS's own fitting rule gives six columns (tvOS shows five because its full-screen column is 752 epx).
   The full-screen layout is a separate change: see "Search follow-up" below.
@@ -543,7 +544,7 @@ content focus path redone with it.
 | D7 Detail section anchor | Match tvOS (centre the focused section) |
 | D8 readers and More | Match tvOS (no readers; side popover for More) |
 | D9 mono eyebrows | Match tvOS |
-| D10 small text | Open: wants to know requirement vs recommendation, and screens to review |
+| D10 small text | Match tvOS sizes, below Microsoft's 12 epx non-critical minimum |
 | D11 movie section order | Match tvOS |
 | D12 Requests edge/padding | Use 48 epx sides per D1 and match tvOS card padding in the rail stage |
 
@@ -645,7 +646,7 @@ Explore-All end card. The Home header is passive (`MediaRow.swift:399-404`).
 
 | Surface | Reference and resting geometry in epx |
 |---|---|
-| Section and Request headers | Section 18 SemiBold (`TVSectionHeader.swift:8-11`, `Typography.swift:14`); Request 15 SemiBold with an optional eyebrow (`RequestCardRail.swift:68-76,102-115`). The eyebrow keeps its 12.04 epx size pending D10, and `layout text=tvos` previews 8.5. |
+| Section and Request headers | Section 18 SemiBold (`TVSectionHeader.swift:8-11`, `Typography.swift:14`); Request 15 SemiBold with an optional 8.5 Bold eyebrow (D10, `RequestCardRail.swift:68-76,102-115`; `layout text=floor` previews 12.04). |
 | Home and library landings | Header gap 10, progress icon 16 + gap 7, card gap 20 (`MediaRow.swift:756-785`); row gap 5 and card padding 7 (`SiloTheme.swift:347-351`). |
 | Detail | Similar and Collections 110×165, card gap 22, header gap 7 and padding 6 (`TVSimilarRail.swift:33-36,59-63,70-85`, `TVItemCollectionsRow.swift:24-27,69-76`, `TVDetailHero.swift:17`). Cast uses 100 epx circles, gap 30, padding 6 (`TVDetailCastRail.swift:15-16,34`); its header gap is 7 (`TVMovieDetailView.swift:473-475`). Trailers retain 235×132, gap 24, header gap 7 and padding 6 (`TVTrailersRail.swift:24-26,49-51,75-77`). Episodes use 6 top and bottom with a right-edge bleed (`TVEpisodeRail.swift:386-403`, `TVSeriesDetailView.swift:929-941`). The series hero top moves from 33 to 37 to use that reclaimed space above the episodes while keeping both caption lines in the title-safe area. |
 | Search People | Same geometry as Cast (`SearchView.swift:254-263`). |
@@ -678,7 +679,7 @@ left of the 48 epx line (its text is on the line) — compare with tvOS's facts 
 `Controls/SkylineModalDialog` shares one confirmation/modal shell with tvOS `TVSettingsConfirmationOverlay`
 (`TVSettingsComponents.swift:488-583`) and `TVSettingsPaneRowStyle` (`:249-299`): 62% black scrim (`#9E000000`, `:501`),
 radius 15 (`:560,564`), 24 / 21 epx padding (`:557-558`), content-sized card, 19 epx SemiBold centred title (`:508`),
-12.04 epx message (D10 floor; tvOS 11 epx, `:513`) up to 410 epx wide (`:516`), 130 epx row-style buttons (160 epx with
+11 epx message (D10, `:513`; `layout text=floor` previews 12.04) up to 410 epx wide (`:516`), 130 epx row-style buttons (160 epx with
 three, `:580-582`), 8 epx gap (`:521`), and focused destructive text `#D22F3F` on `siloOnSurface` (`:284,290`).
 `SettingsConfirmDialog` and `RequestDialog` are replaced directly by `SkylineModalDialog`; `SignOutDialog`,
 `ConnectionDialog`, `LinkQrDialog` and `ProfileTextDialog` compose it. `ProfilePinDialog` keeps its full-screen keypad.
@@ -701,3 +702,17 @@ More (`…`) actions open in `Controls/DetailActionPopover` (`TVActionPopoverMen
 Favorites" focused, Back returns to More; Person bio static; Subtitles › Reset Appearance dialog (Cancel focused, Back
 returns to the row); Privacy Policy QR dialog (Done focused, Back returns to the row); no crash. Not opened on purpose
 (account safety): Sign Out, Remove Server, HTTP warning, Delete profile, the 3-button account dialog — for the owner.
+
+### D10 small-text console check (pending)
+
+D10 (owner, 2026-12-01) makes tvOS's halved point sizes the defaults everywhere the audit held them at the 12 / 15 epx
+floor. Debug `layout text=floor` restores the old floor for A/B comparison; `default` and `tvos` use the new defaults.
+
+- [ ] **Home captions**: poster and landscape rows show 12 epx Medium titles and 10 epx Regular subtitles without descender clipping; unfocused dim / focused bright + glow and Home return row heights hold.
+- [ ] **Movies grid**: 6-column poster captions are centred at 12 epx Medium / 10 epx Regular with 30 epx row rhythm and no clipping; Library Collections group eyebrows render at 11 epx mono caps.
+- [ ] **Series Detail episodes**: episode titles at 10 epx SemiBold and metadata at 8.5 epx Medium sit cleanly inside the 12 / 11 epx line heights above the bottom title-safe line (513 epx); Trailers show 10.5 epx SemiBold / 8.5 epx Medium captions.
+- [ ] **Settings group headers and pickers**: section headers render at 9.5 epx SemiBold tracked; rail-row descriptions render at 8 epx; picker sheets show "Choose an option" at 9.5 epx, "Back to close" at 8.5 epx Medium, and option details (e.g. Profile Selection) at 10 epx without clipping.
+- [ ] **Dialog**: open Settings › Subtitles › Reset Appearance (or Privacy Policy QR) and confirm the body text renders at 11 epx (15 epx line height), centred, within the 410 epx column; Detail's More (`…`) popover rows render at 11 epx SemiBold.
+- [ ] **Top-bar menus' eyebrow**: dwell on a Library tab and on For You; confirm the uppercase mono header renders at 7 epx, 0.26 em tracking, 38% white, without clipping.
+- [ ] **Empty state**: open an empty Watchlist/Favorites or a no-match filter on Library Browse; confirm the centred title and body render at 14 / 11 epx cleanly.
+- [ ] **A/B switch**: verify `bale-debug.sh layout text=floor` switches back to the 15/12 epx floor on next launch and `layout text=default` (or `layout reset`) restores the tvOS defaults.

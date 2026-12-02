@@ -56,6 +56,8 @@ public sealed class Stage6DialogsAndPopoverTests
         Assert.Equal("130", Resource(theme, "SkylineDialogButtonWidth").Value);
         Assert.Equal("160", Resource(theme, "SkylineDialogThreeButtonWidth").Value);
         Assert.Equal("410", Resource(theme, "SkylineDialogMessageMaxWidth").Value);
+        Assert.Equal("11", Resource(theme, "SkylineDialogMessageSize").Value);
+        Assert.Equal("11", Resource(theme, "SkylineActionPopoverRowTextSize").Value);
 
         var card = Resource(theme, "SkylineDialogCardStyle");
         Assert.DoesNotContain(card.Elements(Ui + "Setter"), s => s.Attribute("Property")?.Value == "Width");

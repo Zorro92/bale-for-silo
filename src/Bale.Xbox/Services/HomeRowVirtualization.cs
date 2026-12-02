@@ -26,13 +26,13 @@ internal static class HomeRowVirtualization
     internal const double HeaderTitleLineHeight = 22.0;
 
     /// <summary>SkylineCaptionTitleLineHeight.</summary>
-    internal const double CaptionTitleLineHeight = 16.0;
+    internal const double CaptionTitleLineHeight = 15.0;
 
     /// <summary>SkylineCaptionLineGap. StackPanel.Spacing counts a collapsed subtitle too (AGENTS.md), so it is always there.</summary>
     internal const double CaptionLineGap = 2.0;
 
     /// <summary>SkylineCaptionSubtitleLineHeight.</summary>
-    internal const double CaptionSubtitleLineHeight = 15.5;
+    internal const double CaptionSubtitleLineHeight = 13.0;
 
     internal const double PosterWidth = 88.0;
     internal const double PosterHeight = 132.0;

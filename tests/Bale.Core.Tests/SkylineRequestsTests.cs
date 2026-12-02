@@ -30,10 +30,14 @@ public class SkylineRequestsTests
     [Fact]
     public void PosterAndActionTypographyApplyTheTvFontScale()
     {
-        // Request posters share the MediaCard caption styles (Stage 3; tokens carry the tv font scale).
+        // Request posters share the MediaCard caption styles (Stage 3; D10 tvOS sizes).
         Assert.Equal("{StaticResource SkylineMediaCardTitleStyle}", (string?)Resource("SkylineRequestCardTitleStyle").Attribute("BasedOn"));
-        Assert.Equal("13.33", Resource("SkylineCaptionTitleSize").Value);
-        Assert.Equal("16", Resource("SkylineCaptionTitleLineHeight").Value);
+        Assert.Equal("12", Resource("SkylineCaptionTitleSize").Value);
+        Assert.Equal("15", Resource("SkylineCaptionTitleLineHeight").Value);
+        Assert.Equal("10", Resource("SkylineCaptionSubtitleSize").Value);
+        Assert.Equal("13", Resource("SkylineCaptionSubtitleLineHeight").Value);
+        Assert.Equal("Medium", Value("SkylineMediaCardTitleStyle", "FontWeight"));
+        Assert.Equal("8.5", Resource("SkylineRequestEyebrowSize").Value);
         Assert.Equal("12.04", Value("SkylineRequestSecondaryStyle", "FontSize"));
         Assert.Equal("15.48", Value("SkylineRequestSecondaryStyle", "LineHeight"));
         Assert.Equal("0.45", Value("SkylineMediaCardTitleStyle", "Opacity"));

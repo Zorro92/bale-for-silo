@@ -86,6 +86,12 @@ unchanged. Gap analysis and phases: docs/apple-playback-parity.md.
 - **Landing layout (owner, 2026-12-01):** keep `SkylineLandingOffset` at 0 epx. The shared Home/library layout
   keeps the title of the row after next visible. tvOS applies a 28 epx foreground offset in its layout and
   Android applies 28 dp on Home. The owner first chose 0 for Home on 2026-11-17.
+- **Small text below Microsoft's Xbox guidance (owner, 2026-12-01; D10):** follow tvOS text sizes (points halved)
+  everywhere, including captions (12/10), episodes (10/8.5), trailers (10.5/8.5), Calendar (14/11), Settings group
+  headers (9.5) and rail descriptions (8), picker detail/subtitle/hint (10/9.5/8.5), dialog body (11), action popover
+  rows (11), Collections/Request/dropdown eyebrows (11/8.5/7), and empty states (14/11), below Microsoft's archived
+  15/12 epx guidance (a recommendation, not a Store certification requirement; `docs/store-readiness.md`). Debug
+  `layout text=floor` restores the old 15/12 epx floor for A/B comparison; `default` (and `tvos`) uses tvOS sizes.
 - **Detail hero row memory** follows Apple TV (owner, 2026-11-18; Apple `067e6cee`, `TVDetailActions.swift`):
   entering the action row lands on the action last focused there, else Play; Play stands in for one that can't
   take focus, Watchlist for Play; reset per page (`DetailHeroFocus`). Android TV now does the same (`cb588a39f`,
