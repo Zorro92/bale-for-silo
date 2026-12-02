@@ -3324,8 +3324,10 @@
       </Setter.Value>
     </Setter>
   </Style>
-  <!-- Use the Detail facts focus surface without padding the synopsis or shifting its text. -->
+  <!-- Use the Detail facts focus surface without padding the synopsis or shifting its text. A Button doesn't inherit
+       the page's font, so the synopsis names Inter itself (the system font set it narrower and rewrapped it). -->
   <Style x:Key="SkylineDetailSynopsisButtonStyle" TargetType="Button" BasedOn="{StaticResource SkylineDetailFactsStopStyle}">
+    <Setter Property="FontFamily" Value="{StaticResource SkylineFont}" />
     <Setter Property="Margin" Value="0" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="MinWidth" Value="0" />
