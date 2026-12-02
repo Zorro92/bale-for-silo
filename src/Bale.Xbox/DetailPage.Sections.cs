@@ -191,6 +191,8 @@ public sealed partial class DetailPage
 
         // TVDetailActions.swift (Apple 067e6cee; owner, 2026-11-18, not Android's selectorFocus): entering the hero
         // row from a season pill or a rail lands on the action last focused there, else Play.
+        if (FocusableSynopsis is { } synopsis)
+            stops.Add((synopsis, () => synopsis.Focus(FocusState.Keyboard)));
         stops.Add((Actions, () => FocusAction(HeroEntry(), FocusState.Keyboard)));
         if (EpisodesSection.Visibility == Visibility.Visible)
         {
@@ -420,6 +422,8 @@ public sealed partial class DetailPage
             foreach (var (_, list) in DetailLists())
                 (list.Tag as Rail)?.Depart();
         _active = false;
+        SynopsisReader.Hide();
+        AttachSynopsis(null);
         _pageWork.Cancel();
         _logoGrace.Stop();
         HideSelectorMenu(restoreFocus: false);

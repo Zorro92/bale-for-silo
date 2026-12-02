@@ -274,7 +274,7 @@ episode title leads the synopsis. Episode codes stay on the cards and the Play a
 - [ ] Repeat with `layout text=floor`: landing headings at y=284.5, the Detail line at y=310 (2 epx under
   the actions) and the log line `Compact Detail runs past y=509: series 5 epx, poster-first movie 14.5 epx`.
   Check `layout detail-layout=default` and `layout reset` on relaunch, and press Up from the actions to
-  confirm focus stays in Detail.
+  confirm a cut-off synopsis takes focus and a fitting synopsis leaves focus on the action.
 
 ## Related open decisions
 
@@ -303,7 +303,7 @@ with `press` and `key`. Use `focus` and screenshots to check the focused control
 
 | Rule | Home, Movies, Series and For You landings | Movie, series and episode Detail |
 |---|---|---|
-| 1. Vertical steps | From a card past the first slot, Down enters the next rail, then Up returns to the same card. Up from the first row enters the selected tab. Down from the last row stops. | Up from actions stops. On a movie, Down enters cast, trailers or posters, whichever comes first. On a series or routed episode, it enters the selected season, then episodes, then the visible supporting rows in their displayed order. |
+| 1. Vertical steps | From a card past the first slot, Down enters the next rail, then Up returns to the same card. Up from the first row enters the selected tab. Down from the last row stops. | Up from actions enters a cut-off synopsis and stops on the action when the text fits. On a movie, Down enters cast, trailers or posters, whichever comes first. On a series or routed episode, it enters the selected season, then episodes, then the visible supporting rows in their displayed order. |
 | 2. Horizontal boundaries | Go Left on the first card and Right on the last, including Explore All where present. Focus stays in that rail. | Check both ends of actions, season tabs and each card rail. With the router on, episode boundaries stop. With it off, the original season handoff can apply. |
 | 3. Entry targets | Visit a later rail, move across it, go Up and Down again. Entry selects its remembered card. An untouched rail starts on its first card. | Enter the actions after leaving a secondary action focused. Entry uses that action, or Play on a new page. Enter seasons from actions and episodes from seasons. They use the selected season and the remembered or next-up episode. |
 | 4. Empty zones | On empty or failed Home, move Up from the visible action to the bar, then Down. In an empty library, verify Back still goes Home. | Open a title missing cast or trailers, and a series with an empty season. Vertical moves skip empty rails and leave the remaining sections reachable. |
@@ -312,6 +312,19 @@ with `press` and `key`. Use `focus` and screenshots to check the focused control
 | 7. Return | Move beyond the first viewport of a rail, open Detail, then Back. The same card, row, whole-slot offset and focus ring return. | From a later supporting card, open a nested Detail or Person page, then Back. Repeat from an episode with playback. Check the same card or action, offset, and focus ring. |
 | 8. Scroll ownership | Up/Down pin the row heading. Moving across a viewport boundary advances one whole slot, and bumpers, triggers and Page Up/Down leave focus and scroll in place. | Up/Down anchor supporting sections. Actions, seasons and episodes stay pinned on the first screen. Horizontal motion stays within a rail and paging keys leave scroll in place. |
 | 9. Top bar | On a plain tab, Down returns to the remembered content. Dwell on a library or For You tab for 250 ms with the router on, then Down to enter its menu. Check Up/Down within the menu, Left/Right between library columns, and Back to the anchor. Compare the original dwell with the router off. | Up from actions never reveals the bar. Check that menus above the page capture the D-pad until dismissed and restore the action or card that opened them. |
+
+D8 amendment (owner 2026-12-02) restores a reader for cut-off Detail synopses as a deviation from tvOS.
+Run these checks in both Detail layouts with the router on and off.
+
+- [ ] From Play and a secondary action, press Up on long, fitting and empty synopses. Only the cut-off
+  synopsis takes focus. Its focus highlight leaves the text and hero in place. Left, Right and Up stop.
+  Down returns to the last action, with Play as the default.
+- [ ] Press A to open the reader with the item or episode title and full synopsis. Scroll both ways
+  with the D-pad and left thumbstick. Back and B each close the reader and restore focus to the synopsis.
+  Reopen it and verify it starts at the top.
+- [ ] Compare the series overview, a focused episode and Show Series Info. Confirm the reader follows
+  the displayed synopsis and focus goes to Play if a focused synopsis starts fitting. Verify the
+  Home and library synopsis remains outside the focus order.
 
 Console check (0.2.896 = cbb32c56, 2026-12-02 night, compact layout + router on): no crash. Peek fix confirmed: on movie
 Detail the next section ("Trailers & More") is no longer visible on the first screen. Detail (movie): Up from actions

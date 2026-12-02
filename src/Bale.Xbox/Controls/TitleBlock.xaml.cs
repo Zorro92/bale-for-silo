@@ -22,6 +22,7 @@ public sealed partial class TitleBlock : UserControl
     internal TextBlock Heading => TitleText;
     internal Image Logo => TitleLogo;
     internal TextBlock Overview => Synopsis;
+    internal Button OverviewButton => SynopsisButton;
     internal TextBlock Credit => CreditLine;
 
     internal void UseCompactLayout(DetailFirstScreenLayout layout)
@@ -43,10 +44,10 @@ public sealed partial class TitleBlock : UserControl
         CompactMetadata.Visibility = Visibility.Visible;
         MetadataLead.Spacing = 2 * layout.Unit;
         MetadataTail.FontSize = DetailPreviewLayout.MetadataFontSize;
-        Synopsis.Margin = TopGap(layout.Unit);
+        SynopsisButton.Margin = TopGap(layout.Unit);
         Synopsis.Width = CompactSynopsisWidth;
         // The credit follows the actual text within a band that fits the three-line case.
-        Synopsis.Height = double.NaN;
+        SynopsisButton.Height = double.NaN;
         Synopsis.LineHeight = layout.Type.SynopsisLine;
         Synopsis.MaxLines = DetailFirstScreenLayout.SynopsisLines;
         Synopsis.MaxHeight = layout.SynopsisHeight;
@@ -76,8 +77,8 @@ public sealed partial class TitleBlock : UserControl
         TitleLogo.VerticalAlignment = VerticalAlignment.Stretch;
         MetadataRow.Margin = new Thickness(0);
         Metadata.Spacing = 4;
-        Synopsis.Margin = new Thickness(0);
-        Synopsis.Height = double.NaN;
+        SynopsisButton.Margin = new Thickness(0);
+        SynopsisButton.Height = double.NaN;
         Synopsis.Width = double.NaN;
         Synopsis.MaxWidth = 390;
         Synopsis.FontSize = 13.8;
@@ -95,7 +96,7 @@ public sealed partial class TitleBlock : UserControl
     {
         if (Synopsis.Text != (overview ?? string.Empty)) Synopsis.Text = overview ?? string.Empty;
         if (_compact is not null)
-            Synopsis.Visibility = string.IsNullOrWhiteSpace(overview) ? Visibility.Collapsed : Visibility.Visible;
+            SynopsisButton.Visibility = string.IsNullOrWhiteSpace(overview) ? Visibility.Collapsed : Visibility.Visible;
     }
 
     internal void SetCredit(string? credit)

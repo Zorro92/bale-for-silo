@@ -34,6 +34,7 @@ public sealed partial class SkylineModalDialog : UserControl
     private readonly Rail _actions;
     private UIElement? _focusRoot;
     private bool _backPressed;
+    private bool _scrollMessageWithDirections;
     private bool _primaryDismisses = true;
     private bool _secondaryDismisses;
     private Control? _initialFocusButton;
@@ -90,6 +91,15 @@ public sealed partial class SkylineModalDialog : UserControl
             destructiveLabel: confirmLabel,
             initialFocus: SkylineModalDialogAction.Primary,
             primaryDismisses: true);
+
+    internal void ShowReader(string title, string message)
+    {
+        Show(title, message, cancelLabel: "Close");
+        _scrollMessageWithDirections = true;
+        // Lay out the newly shown text before resetting a reader that was previously scrolled.
+        MessageScroller.UpdateLayout();
+        MessageScroller.ChangeView(null, 0, null, disableAnimation: true);
+    }
 
     public void ShowModal(
         string title,
@@ -149,6 +159,7 @@ public sealed partial class SkylineModalDialog : UserControl
         ModalLayer.Visibility = Visibility.Collapsed;
         IsHitTestVisible = false;
         _backPressed = false;
+        _scrollMessageWithDirections = false;
         if (_focusRoot is not null) _focusRoot.GettingFocus -= OnRootGettingFocus;
         _focusRoot = null;
     }
@@ -233,7 +244,13 @@ public sealed partial class SkylineModalDialog : UserControl
         else if (SettingsInput.VerticalStep(args.Key) is var step && step != 0)
         {
             args.Handled = true;
-            if (CustomInitialFocus is { } custom)
+            if (_scrollMessageWithDirections)
+            {
+                var offset = Math.Clamp(MessageScroller.VerticalOffset + step * 3 * MessageText.LineHeight,
+                    0, MessageScroller.ScrollableHeight);
+                MessageScroller.ChangeView(null, offset, null, disableAnimation: true);
+            }
+            else if (CustomInitialFocus is { } custom)
             {
                 if (step < 0) custom.Focus(FocusState.Keyboard);
                 else _actions.Focus(FocusState.Keyboard);

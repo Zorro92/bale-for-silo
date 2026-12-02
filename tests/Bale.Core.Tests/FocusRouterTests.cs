@@ -92,6 +92,48 @@ public class FocusRouterTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void DetailOnlyRoutesUpFromActionsWhenTheSynopsisIsTrimmed(bool hasSynopsis)
+    {
+        var actions = new FocusZone("hero", 5) { NamedItem = 0, Remembered = 3 };
+        var map = FocusMap.Detail(actions, [Rail("cast")], hasSynopsis: hasSynopsis);
+        Moves(FocusRouter.Route(map, null, FocusInput.Open), FocusMap.Actions, 3);
+        for (var item = 0; item < actions.Count; item++)
+        {
+            var up = Key(map, FocusMap.Actions, item, FocusInput.Up);
+            if (hasSynopsis) Moves(up, FocusMap.Synopsis, 0);
+            else Assert.Equal(FocusRouteKind.Stop, up.Kind);
+        }
+    }
+
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData(3, 3)]
+    public void DetailSynopsisReturnsDownToTheRememberedActionOrPlay(int? remembered, int expected)
+    {
+        var actions = new FocusZone("hero", 5) { NamedItem = 0, Remembered = remembered };
+        var map = FocusMap.Detail(actions, [], hasSynopsis: true);
+        Moves(Key(map, FocusMap.Synopsis, 0, FocusInput.Down), FocusMap.Actions, expected);
+        foreach (var input in new[] { FocusInput.Left, FocusInput.Right, FocusInput.Up })
+            Assert.Equal(FocusRouteKind.Stop, Key(map, FocusMap.Synopsis, 0, input).Kind);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BackFromTheReaderClosesItAndReturnsToTheSynopsisWhenStillAvailable(bool hasSynopsis)
+    {
+        var synopsis = new FocusAddress(FocusMap.Synopsis, 0);
+        var map = FocusMap.Detail(new("hero", 2), [], hasSynopsis: hasSynopsis) with
+        {
+            Overlay = new FocusOverlay(new("dialog", 1), CapturesDirections: false) { ReturnTo = synopsis },
+        };
+        Assert.Equal(new FocusRoute(FocusRouteKind.CloseOverlay, hasSynopsis ? synopsis : null),
+            Key(map, "dialog", 0, FocusInput.Back));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void SeriesAndRoutedEpisodesEnterSelectedSeasonAndRememberedOrNextUpEpisode(bool empty)
     {
         // Both routes resolve to the same map. An empty season has a band but no focusable episodes.

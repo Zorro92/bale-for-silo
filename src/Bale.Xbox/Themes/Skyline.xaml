@@ -3324,6 +3324,14 @@
       </Setter.Value>
     </Setter>
   </Style>
+  <!-- Use the Detail facts focus surface without padding the synopsis or shifting its text. -->
+  <Style x:Key="SkylineDetailSynopsisButtonStyle" TargetType="Button" BasedOn="{StaticResource SkylineDetailFactsStopStyle}">
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
   <x:Double x:Key="SkylineDetailFactsGap">28</x:Double>
   <x:Double x:Key="SkylineDetailFactsWidth">700</x:Double>
   <Style x:Key="SkylineDetailFactRowStyle" TargetType="Grid">

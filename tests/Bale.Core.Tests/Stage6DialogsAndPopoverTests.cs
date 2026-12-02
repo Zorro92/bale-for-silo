@@ -5,7 +5,7 @@ namespace Bale.Core.Tests;
 
 /// <summary>
 /// Stage 6 verification: shared SkylineModalDialog with tvOS TVSettingsConfirmationOverlay values,
-/// removal of Synopsis and Bio reader modals (D8), and side-anchored Detail More popover (D8).
+/// conditional Detail synopsis reader and static Person bio (D8), and side-anchored Detail More popover (D8).
 /// </summary>
 public sealed class Stage6DialogsAndPopoverTests
 {
@@ -91,13 +91,14 @@ public sealed class Stage6DialogsAndPopoverTests
     }
 
     [Fact]
-    public void SynopsisAndBioReaderModalsAreRemovedAndStatic()
+    public void DetailUsesTheSharedReaderWhileRequestSynopsisAndPersonBioStayStatic()
     {
         var detail = LoadXaml("DetailPage.xaml");
         Assert.DoesNotContain(detail.Descendants(), e => (string?)e.Attribute(Xaml + "Name") is "SynopsisButton" or "SynopsisPanel" or "FullSynopsis");
         Assert.Equal("TitleBlock", Named(LoadXaml("Controls/CompactHeroLayer.xaml"), "Editorial").Name.LocalName);
+        Assert.Equal("SkylineModalDialog", Named(detail, "SynopsisReader").Name.LocalName);
         var titleBlock = LoadXaml("Controls/TitleBlock.xaml");
-        Assert.DoesNotContain(titleBlock.Descendants(), e => (string?)e.Attribute(Xaml + "Name") is "SynopsisButton" or "SynopsisPanel" or "FullSynopsis");
+        Assert.Equal("False", Named(titleBlock, "SynopsisButton").Attribute("IsTabStop")?.Value);
         var detailSynopsis = Named(titleBlock, "Synopsis");
         Assert.Equal("TextBlock", detailSynopsis.Name.LocalName);
         Assert.Equal("3", detailSynopsis.Attribute("MaxLines")?.Value);

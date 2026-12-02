@@ -288,6 +288,7 @@
 
     <!-- TVActionPopoverMenu (TVActionPopoverMenu.swift:35-503): side-anchored More popover without a dark scrim (D8). -->
     <controls:DetailActionPopover x:Name="MorePopover" />
+    <controls:SkylineModalDialog x:Name="SynopsisReader" />
     <controls:PlaybackSelectorMenu x:Name="SelectorMenu" IsHitTestVisible="False"
                                    AnchorGap="{StaticResource SkylinePlaybackSelectorGap}" WindowInset="{StaticResource SkylinePlaybackSelectorWindowInset}" />
   </Grid>

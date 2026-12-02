@@ -29,7 +29,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     private TitleBlock Editorial => _defaultEditorial!;
     private Image TitleLogo => Editorial.Logo;
     private StackPanel TextTitle => Editorial.HeadingGroup;
-    private TextBlock Synopsis => Editorial.Overview;
     private TextBlock CreditLine => Editorial.Credit;
 
     private ListView Episodes => EpisodesSectionRail.List;
@@ -95,6 +94,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             _defaultEditorial = new TitleBlock { HorizontalAlignment = HorizontalAlignment.Left };
             _defaultVideoDetails = new VideoDetailsStrip();
             Hero.Children.Insert(0, _defaultEditorial);
+            AttachSynopsis(_defaultEditorial);
             PlaybackBlock.Children.Add(_defaultVideoDetails);
             _defaultVideoDetails.UsePlaybackSummary();
             TitleLogo.ImageOpened += OnLogoOpened;
@@ -187,6 +187,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         ActionButton.Attach(SubtitleSelector);
         ActionButton.Attach(WatchlistButton);
         ActionButton.Attach(MoreButton);
+        SynopsisReader.Dismissed += RestoreSynopsisFocus;
         SelectorMenu.Chosen += OnPlaybackOptionChosen;
         SelectorMenu.Dismissed += CloseSelectorMenu;
 
@@ -385,7 +386,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             }
 
             // Only a series fixes the slots in the default layout.
-            Synopsis.Height = detail.IsSeries ? 56 : double.NaN;
+            Editorial.OverviewButton.Height = detail.IsSeries ? 56 : double.NaN;
             CreditLine.Margin = new Thickness(0, detail.IsSeries ? 13 : 6, 0, 0);
             PlaybackBlock.Margin = new Thickness(0, detail.IsSeries ? 4 : 6, 0, 0);
             ActionsRow.Margin = new Thickness(0, detail.IsSeries ? 13 : 19, 0, 0);
@@ -415,9 +416,13 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     {
         // OnNavigatedTo may already have data before PageFrame installs its incoming slot.
         if (!IsLoaded || SharedHero(create: true) is not { } hero) return;
-        hero.ShowDetail(detail, ShowingSeriesOverview || _playEpisode is null ? _routedEpisode : null,
+        AttachSynopsis(hero.EditorialBlock, hero);
+        var episode = ShowingSeriesOverview ? null : _playEpisode;
+        var routedEpisode = episode is null ? _routedEpisode : null;
+        UpdateSynopsisReader(detail, episode, routedEpisode);
+        hero.ShowDetail(detail, episode, routedEpisode,
             keepLandingArt: (Frame as PageFrame)?.KeepsLandingArt(this) == true);
-        if (!ShowingSeriesOverview && _playEpisode is { } episode) hero.ShowEditorial(detail, episode, null);
+        RefreshSynopsisFocus();
         hero.ShowPlayback(_compactPlayback);
         UpdateCompactHeroScroll();
     }
@@ -438,12 +443,17 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     {
         if (CompactLayout)
         {
-            SharedHero()?.ShowEditorial(detail, episode, episode is null ? _routedEpisode : null);
+            var routedEpisode = episode is null ? _routedEpisode : null;
+            UpdateSynopsisReader(detail, episode, routedEpisode);
+            SharedHero()?.ShowEditorial(detail, episode, routedEpisode);
+            RefreshSynopsisFocus();
             return;
         }
         Editorial.SetMetadata(detail.ContentRating, episode?.HeroFacts ?? detail.Facts, detail.Ratings, episode?.HeroTokens ?? detail.SourceTokens);
+        UpdateSynopsisReader(detail, episode);
         Editorial.SetOverview(episode is null ? detail.Overview
             : string.IsNullOrWhiteSpace(episode.Overview) ? null : episode.HeroSynopsis);
+        RefreshSynopsisFocus();
     }
 
     private string? PlayTargetId => _detail is { } detail
@@ -1166,6 +1176,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
 
     public bool OnBack()
     {
+        if (SynopsisReader.Dismiss()) return true;
         if (SelectorMenu.IsOpen)
         {
             CloseSelectorMenu();
@@ -1300,7 +1311,11 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
 
     private void ShowError(string message)
     {
-        if (CompactLayout) (Frame as PageFrame)?.ClearDetailHero(this);
+        if (CompactLayout)
+        {
+            AttachSynopsis(null);
+            (Frame as PageFrame)?.ClearDetailHero(this);
+        }
         ErrorText.Text = message;
         PageScroller.Visibility = Visibility.Collapsed;
         ErrorPanel.Visibility = Visibility.Visible;

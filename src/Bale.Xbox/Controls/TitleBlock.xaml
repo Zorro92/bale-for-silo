@@ -32,10 +32,13 @@
                    VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
       </Grid>
     </Grid>
-    <!-- TVHeroSynopsis.swift:4-22: static 3-line synopsis, not focusable (D8). -->
-    <TextBlock x:Name="Synopsis" Margin="0,4,0,0" Height="56" Width="540" HorizontalAlignment="Left"
-               FontSize="11.2" LineHeight="{StaticResource SkylineDetailSynopsisLineHeight}" LineStackingStrategy="BlockLineHeight" Foreground="#EBFFFFFF"
-               TextWrapping="Wrap" MaxLines="3" TextTrimming="WordEllipsis" />
+    <!-- TVHeroSynopsis.swift:4-22 supplies the three-line preview. Detail alone can activate its reader. -->
+    <Button x:Name="SynopsisButton" Height="56" Margin="0,4,0,0" Style="{StaticResource SkylineDetailSynopsisButtonStyle}"
+            AutomationProperties.Name="Synopsis" IsTabStop="False" IsHitTestVisible="False">
+      <TextBlock x:Name="Synopsis" Width="540" HorizontalAlignment="Left"
+                 FontSize="11.2" LineHeight="{StaticResource SkylineDetailSynopsisLineHeight}" LineStackingStrategy="BlockLineHeight" Foreground="#EBFFFFFF"
+                 TextWrapping="Wrap" MaxLines="3" TextTrimming="WordEllipsis" />
+    </Button>
     <TextBlock x:Name="CreditLine" Margin="0,13,0,0" Height="14" FontSize="{StaticResource SkylineDetailCreditSize}" FontWeight="Medium" Foreground="#9EFFFFFF" TextTrimming="CharacterEllipsis" />
   </StackPanel>
 </UserControl>

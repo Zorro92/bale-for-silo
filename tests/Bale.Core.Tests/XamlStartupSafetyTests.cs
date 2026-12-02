@@ -479,7 +479,8 @@ public sealed class XamlStartupSafetyTests
 
         var frameXaml = XDocument.Load(Path.Combine(XboxXamlRoot, "Services", "PageFrame.xaml"));
         var host = frameXaml.Descendants().Single(element => (string?)element.Attribute(Xaml + "Name") == "HeroLayerHost");
-        Assert.Equal("False", (string?)host.Attribute("IsHitTestVisible"));
+        var layerXaml = XDocument.Load(Path.Combine(XboxXamlRoot, "Controls", "CompactHeroLayer.xaml"));
+        Assert.Equal("False", (string?)layerXaml.Root!.Attribute("IsHitTestVisible"));
         Assert.Equal("FirstPresenter", (string?)host.ElementsAfterSelf().First().Attribute(Xaml + "Name"));
         var handoff = Source("Services", "PageFrame.CompactHero.cs");
         Assert.Contains("ReferenceEquals(Window.Current?.Content, this)", handoff);

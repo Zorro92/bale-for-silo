@@ -100,7 +100,13 @@ public static class FocusRouter
 
     private static FocusRoute Back(FocusMap map, FocusAddress? current)
     {
-        if (map.Overlay is not null) return new(FocusRouteKind.CloseOverlay);
+        if (map.Overlay is { } overlay)
+        {
+            var target = overlay.ReturnTo;
+            var index = IndexOf(map.Zones, target?.ZoneId);
+            return new(FocusRouteKind.CloseOverlay,
+                index >= 0 && Contains(map.Zones[index], target?.Item) ? target : null);
+        }
         if (current?.ZoneId == FocusMap.TopBar && EnterContent(map, includeBar: false) is { Kind: FocusRouteKind.Move } content)
             return content;
         return new(map.Back switch
@@ -116,6 +122,9 @@ public static class FocusRouter
         var remembered = IndexOf(map.Zones, map.RememberedContent?.ZoneId);
         if (remembered >= 0 && map.RememberedContent is { } address && map.Zones[remembered] is { Count: > 0 } zone)
             return address.Item >= 0 && address.Item < zone.Count ? new(FocusRouteKind.Move, address) : Enter(zone);
+
+        var preferred = IndexOf(map.Zones, map.DefaultContentZone);
+        if (preferred >= 0 && map.Zones[preferred] is { Count: > 0 } entry) return Enter(entry);
 
         var first = map.Zones.FirstOrDefault(zone => zone.Count > 0 && zone.Id != FocusMap.TopBar);
         return first is not null ? Enter(first)

@@ -49,6 +49,8 @@ public sealed partial class CompactHeroLayer : UserControl
         VideoDetails.Height = layout.Type.VideoDetails;
     }
 
+    internal TitleBlock EditorialBlock => Editorial;
+
     internal string? ContentId { get; private set; }
 
     internal void ShowLanding(MediaCard card)
@@ -85,7 +87,7 @@ public sealed partial class CompactHeroLayer : UserControl
         if (_landingCard is { } card) ShowLanding(card);
     }
 
-    internal void ShowDetail(ItemDetail detail, ItemDetail? routedEpisode, bool keepLandingArt)
+    internal void ShowDetail(ItemDetail detail, EpisodeCard? episode, ItemDetail? routedEpisode, bool keepLandingArt)
     {
         _detail = true;
         if (!keepLandingArt)
@@ -93,7 +95,7 @@ public sealed partial class CompactHeroLayer : UserControl
         if (!keepLandingArt || detail.ContentId == ContentId)
             Editorial.SetTitle(detail.Title);
         Editorial.SetCredit(detail.CreditLine);
-        ShowEditorial(detail, episode: null, routedEpisode);
+        ShowEditorial(detail, episode, routedEpisode);
     }
 
     internal void ShowEditorial(ItemDetail detail, EpisodeCard? episode, ItemDetail? routedEpisode)

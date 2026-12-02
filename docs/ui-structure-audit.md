@@ -354,7 +354,7 @@ Abbreviations: **L/R/T/B** = left/right/top/bottom. "Bale now" cites `Themes/Sky
 | Picker sheet card | 380 wide, max 460, radius 15 (`Sx:4108-4110`) | 380 | 380 (760 pt), **max 380 high**, min 195, radius 15, padding 15 (`TVSettingsComponents.swift:685-690,709,801`) | Width and radius match. Height → max 380. Padding → 15. **Done in Stage 2.** |
 | Picker scrim | #E0 black, 88% (`Sx:3855`) | — | `siloBackground` 88% (`TVSettingsComponents.swift:683`) | Matches |
 | Picker title / rows | header `18,16,14,12`; options `12,10` gap 4; option `12,8` (`Sx:4112-4125`) | — | title 21 Bold; header → list 9; rows gap 5; row pad 12 / 8.5; label 13.5; detail 10 at 72% (`TVSettingsComponents.swift:711-768,894-903`) | **Done (Stage 2 + D10):** detail 10, "Choose an option" 9.5, hint 8.5 Medium. The 12 / 8.5 row padding counts from the row's edge, so it is a 1 epx border plus 11 / 7.5 in UWP. |
-| Text reader modals (Synopsis ×2, Bio) | 3 inline modals | Android dialogs | **none**: synopsis 3 lines, not focusable (`tvOS/Screens/Detail/TVHeroSynopsis.swift:4-22`); bio 7 static lines (`PersonDetailView.swift:459-466`) | No tvOS equivalent. Owner D8. |
+| Text reader modals (Synopsis ×2, Bio) | 3 inline modals | Android dialogs | **none**: synopsis 3 lines, not focusable (`tvOS/Screens/Detail/TVHeroSynopsis.swift:4-22`); bio 7 static lines (`PersonDetailView.swift:459-466`) | D8 amendment (owner 2026-12-02) restores the reader on Detail when the synopsis is cut off, a Bale deviation from tvOS. |
 | More actions | 380 centred modal over #C7 (`DetailPage.xaml:451-525`) | modal | 280 epx side-anchored popover with submenus (`tvOS/Screens/Detail/TVActionPopoverMenu.swift:54`) | Differs (structure). Out of scope here; listed for D8. |
 
 ### 3L. Settings rows
@@ -514,7 +514,7 @@ UWP. Each stage is still verified on the console with before/after screenshots. 
 | **3. MediaCard** | As in the audit, plus: **radius 8→6; three caption gaps (11 / 7 / 8); one caption focus treatment everywhere (dim 45/32 → 100/92 + glow + drop); centred captions for the grid / Detail-poster family (D3)**; caption type per D10. Badges unified. Check the Home re-entry memory as the audit says. | §3E, §3F |
 | **4. MediaGrid** | As in the audit (Person, then Search, then CatalogGrid), plus: **grid row gap 30 everywhere; Person header rhythm 24 / 10 / 14; Watchlist / Favorites column model (D6); pushed-page sides (D4); Library Collections top 130, group header eyebrow + gaps 10 / 22 (D9).** Search uses tvOS's gaps and the shared poster frame (D5 as revised by the owner). **Implemented 2026-12-01; console check pending** (below). | §3H, §3A Collections / Personal |
 | **5. MediaRail** | As in the audit, plus header variants **Section 18 / Request 15 + eyebrow** (drop Detail 18.1 and Calendar 18.92 as separate sizes). **Detail Similar / Collections 110×165, gap 22, header 7, padding 6; Cast gap 30, header 7, padding 6; Search People = the Cast rail values; Calendar 130×195, gap 20, padding 12, header gap 10, shelf bottom-align; Request Detail recs 110, gap 16, header 15 / 10; Home header gap 10, row gap 5, header 18.** The Episodes rail top 6 needs `DetailSeriesLayoutTests` updated in the same change. | §3B, §3C, §3D, §3G, §3J |
-| **6. Dialogs + readers** | `SkylineModalDialog` **with tvOS overlay values** (scrim 62%, radius 15, content width, 130 epx row-style buttons, gap 8). **Implemented 2026-12-01; console check pending** (below). D8 follows tvOS: Synopsis and Bio reader modals removed (static 3-line synopsis, 7-line bio), and Detail's More (`…`) actions open as a side-anchored popover (`Controls/DetailActionPopover`). | §3K |
+| **6. Dialogs + readers** | `SkylineModalDialog` **with tvOS overlay values** (scrim 62%, radius 15, content width, 130 epx row-style buttons, gap 8). **Implemented 2026-12-01; console check pending** (below). D8 moved Detail's More (`…`) actions to a side-anchored popover (`Controls/DetailActionPopover`) and made synopsis and bio static. The owner amended D8 on 2026-12-02 to restore the reader for cut-off Detail synopses. | §3K |
 | **7. Global margins** | **Implemented.** Apply 48 epx side insets, including pushed catalogs and Requests (D1), and keep the landing offset at 0 (D2). | §3A |
 
 **Stage 3 implemented.** `Themes/MediaCards.xaml` shares compiled templates across Home and library rails,
@@ -600,7 +600,8 @@ content focus path redone with it.
    title-safe guard (design-review #4, console-checked). Keep Bale's, or move to centring. Request Detail follows the
    same helper either way.
 8. **D8, text readers and More actions.** tvOS has no Synopsis or Bio reader (static 3 and 7 lines) and uses a side
-   popover for More. Keep Bale's readers (a deviation that helps 10-foot reading), or drop them. This decides Stage 6.
+   popover for More. Stage 6 adopted that behavior. On 2026-12-02 the owner amended D8 to provide a reader for
+   cut-off Detail synopses as a Bale deviation from tvOS.
 9. **D9, monospaced eyebrows.** tvOS uses SF Mono caps for Collections group headers (11 epx) and dropdown headers
    (7 epx). Bale has Consolas available (`Sx:16-18`). Adopt mono, or keep sans at tvOS sizes.
 10. **D10, text below Microsoft's minimums** (`docs/store-readiness.md:149-152,210`). Many tvOS sizes halve to small
@@ -623,7 +624,7 @@ content focus path redone with it.
 | D5 Search | Match tvOS (full screen, tvOS cards and gaps) |
 | D6 Watchlist / Favorites | Match tvOS (8 dense columns) |
 | D7 Detail section anchor | Match tvOS (centre the focused section) |
-| D8 readers and More | Match tvOS (no readers; side popover for More) |
+| D8 readers and More | Side popover for More. Owner amendment 2026-12-02 restores the reader for cut-off Detail synopses, a deviation from tvOS. Request Detail synopsis and Person bio are static. |
 | D9 mono eyebrows | Match tvOS |
 | D10 small text | Match tvOS sizes, below Microsoft's 12 epx non-critical minimum |
 | D11 movie section order | Match tvOS |
@@ -773,16 +774,19 @@ radius 15 (`:560,564`), 24 / 21 epx padding (`:557-558`), content-sized card, 19
 three, `:580-582`), 8 epx gap (`:521`), and focused destructive text `#D22F3F` on `siloOnSurface` (`:284,290`).
 `SettingsConfirmDialog` and `RequestDialog` are replaced directly by `SkylineModalDialog`; `SignOutDialog`,
 `ConnectionDialog`, `LinkQrDialog` and `ProfileTextDialog` compose it. `ProfilePinDialog` keeps its full-screen keypad.
-Per D8, Synopsis and Bio reader modals are removed (static non-focusable 3-line synopsis on Detail and Request Detail,
-`TVHeroSynopsis.swift:4-22`; static non-focusable 7-line bio on Person, `PersonDetailView.swift:459-466`), and Detail's
-More (`…`) actions open in `Controls/DetailActionPopover` (`TVActionPopoverMenu.swift:35-503`, `SiloTheme.swift:229-255`:
+The owner amended D8 on 2026-12-02. If the three-line Detail synopsis is cut off, Up from the actions reaches it
+and A reads the full text in a `SkylineModalDialog`. This deviates from tvOS `TVHeroSynopsis.swift:4-22`.
+Request Detail has a static three-line synopsis and Person has a static seven-line bio (`PersonDetailView.swift:459-466`).
+Detail's More (`…`) actions open in `Controls/DetailActionPopover` (`TVActionPopoverMenu.swift:35-503`, `SiloTheme.swift:229-255`:
 280 epx side-anchored popover, 8 epx anchor gap, 24 epx screen inset, radius 11, padding 7, no dark scrim).
 
 - [ ] **Settings › Subtitles › Reset subtitle appearance**: opens `SkylineModalDialog` over the 62% scrim, content-sized card, Cancel focused first, 130 epx row-style buttons with 8 epx gap; focusing Reset turns it light with `#D22F3F` text; Back closes and returns focus to Reset.
 - [ ] **Sign Out** (from profile menu, picker, Settings › Accounts, or Server list): 2-button and 3-button ("Sign Out & Remove Server" on last account) variants render at 130 / 160 epx button widths, Cancel focused first; Back closes and restores focus.
 - [ ] **Server list / HTTP warning / Delete profile** (`ConnectionDialog`) and **Requests long-press** (`ActionDialog`): verify copy, initial focus (Cancel on Remove server / Requests, Connect on HTTP warning, Sign in again on Account), Back dismiss and return focus.
 - [ ] **Settings › Server › About** (`LinkQrDialog`) and **Profile Name / PIN / Rename Server** (`ProfileTextDialog`): verify QR code / text input inside the shared radius-15 card, IME opens and lifts card on text entry, Back dismisses and returns focus.
-- [ ] **Detail & Request Detail synopsis (D8)**: synopsis is clamped to 3 static lines and skipped by D-pad focus; Up from the hero action row stays on the action row; `DetailHeroFocus` and series first-screen episode alignment still hold.
+- [ ] **Detail synopsis (D8 amendment)**. With both layouts and both router settings, check Up from Play and a secondary action on long, fitting and empty synopses. Focus reaches only the cut-off synopsis and its highlight leaves the hero text and actions in place. Left, Right and Up stop on it. Down returns to the remembered action, with Play as the default.
+- [ ] Open the reader with A. Verify the title and full text, scroll both ways with the D-pad and left thumbstick, and check that Back and B return focus to the synopsis. Reopen the reader and check that it starts at the top.
+- [ ] On series Detail, read the series overview, focus an episode and read its synopsis, then use Show Series Info to return to the series. Check that focus goes to Play if the focused synopsis becomes short or empty. Check first-screen episode alignment and confirm landing and Request Detail synopses are skipped by focus.
 - [ ] **Person bio (D8)**: bio is clamped to 7 static lines and skipped by D-pad focus; page opens on filmography filters; Up from filters scrolls to top without focusing bio; Down enters filmography.
 - [ ] **Detail More (`…`) popover (D8)**: pressing More opens the 280 epx side-anchored popover beside the More button with no dark scrim; first action takes focus; Up/Down stop at ends; Left/Right stay trapped; Back closes and returns focus to More; all actions (Show Series Info on episode hero, Favorites, Watched, Season Watched, Go to Season, Go to Series) work as before.
 

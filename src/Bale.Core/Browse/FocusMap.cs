@@ -30,16 +30,21 @@ public sealed record FocusZone(string Id, int Count, FocusEntryRule EntryRule = 
 }
 
 /// <param name="CapturesDirections">A dwell preview is open for Back, but directions still belong to its anchor tab until it is entered.</param>
-public sealed record FocusOverlay(FocusZone Zone, bool CapturesDirections = true);
+public sealed record FocusOverlay(FocusZone Zone, bool CapturesDirections = true)
+{
+    public FocusAddress? ReturnTo { get; init; }
+}
 
 /// <summary>Ordered zones for one page. The view supplies current selection, memory and the topmost overlay.</summary>
 public sealed record FocusMap(IReadOnlyList<FocusZone> Zones, FocusBackDestination Back)
 {
     public const string TopBar = "top-bar";
+    public const string Synopsis = "synopsis";
     public const string Actions = "actions";
     public const string Seasons = "seasons";
     public const string Episodes = "episodes";
 
+    public string? DefaultContentZone { get; init; }
     public FocusAddress? RememberedContent { get; init; }
     public FocusOverlay? Overlay { get; init; }
     public int? MenuAnchorItem { get; init; }
@@ -49,18 +54,17 @@ public sealed record FocusMap(IReadOnlyList<FocusZone> Zones, FocusBackDestinati
             .. rows.Select(zone => zone.WithVerticalNeighbors())], home ? FocusBackDestination.Exit : FocusBackDestination.Home);
 
     public static FocusMap Detail(FocusZone actions, IEnumerable<FocusZone> sections,
-        FocusZone? seasons = null, FocusZone? episodes = null)
+        FocusZone? seasons = null, FocusZone? episodes = null, bool hasSynopsis = false)
     {
-        var zones = new List<FocusZone>
-        {
-            (actions with { Id = Actions, EntryRule = FocusEntryRule.Remembered }).WithVerticalNeighbors()
-                with { Up = default },
-        };
+        var zones = new List<FocusZone>();
+        if (hasSynopsis) zones.Add(new(Synopsis, 1) { Down = FocusEdge.NextZone });
+        zones.Add((actions with { Id = Actions, EntryRule = FocusEntryRule.Remembered }).WithVerticalNeighbors()
+            with { Up = hasSynopsis ? FocusEdge.NextZone : default });
         if (seasons is not null)
             zones.Add((seasons with { Id = Seasons, EntryRule = FocusEntryRule.Selected }).WithVerticalNeighbors());
         if (episodes is not null)
             zones.Add((episodes with { Id = Episodes, EntryRule = FocusEntryRule.Remembered }).WithVerticalNeighbors());
         zones.AddRange(sections.Select(zone => zone.WithVerticalNeighbors()));
-        return new(zones, FocusBackDestination.Pop);
+        return new(zones, FocusBackDestination.Pop) { DefaultContentZone = Actions };
     }
 }

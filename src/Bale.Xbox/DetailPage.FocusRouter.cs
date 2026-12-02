@@ -30,6 +30,11 @@ public sealed partial class DetailPage
 
     internal FocusRoute? RouteFocus(DependencyObject? source, XamlFocusRouter.Input input)
     {
+        var readingSynopsis = SynopsisReader.IsOpen;
+        // The reader owns the direction keys for text scrolling. System Back still routes through the map.
+        if (readingSynopsis && input.Key != FocusInput.Back) return null;
+        var synopsis = FocusableSynopsis is { } button
+            ? XamlFocusRouter.Controls(FocusMap.Synopsis, [button], focus: _ => RestoreSynopsisFocus()) : null;
         var hero = XamlFocusRouter.Controls(FocusMap.Actions, Actions.Items.OfType<Control>(),
             remembered: HeroEntry(), named: PlayButton, focus: control => FocusAction(control, FocusState.Keyboard));
         var sections = new List<XamlFocusRouter.Binding>();
@@ -55,17 +60,27 @@ public sealed partial class DetailPage
         if (ErrorPanel.Visibility == Visibility.Visible) sections.Add(XamlFocusRouter.Controls("retry", [RetryButton]));
 
         var bindings = new List<XamlFocusRouter.Binding> { hero };
+        if (synopsis is not null) bindings.Add(synopsis);
         if (seasons is not null) bindings.Add(seasons);
         if (episodes is not null) bindings.Add(episodes);
         bindings.AddRange(sections);
 
-        var overlay = _cardMenu.RouterOverlay() ?? (SelectorMenu.IsOpen ? SelectorMenu.RouterZone()
-            : MorePopover.IsOpen ? MorePopover.RouterZone() : null);
-        var map = FocusMap.Detail(hero.Zone, sections.Select(binding => binding.Zone), seasons?.Zone, episodes?.Zone)
-            with { Overlay = overlay is null ? null : new FocusOverlay(overlay.Zone) };
+        var overlay = readingSynopsis ? SynopsisReader.RouterActions()
+            : _cardMenu.RouterOverlay() ?? (SelectorMenu.IsOpen ? SelectorMenu.RouterZone()
+                : MorePopover.IsOpen ? MorePopover.RouterZone() : null);
+        var map = FocusMap.Detail(hero.Zone, sections.Select(binding => binding.Zone), seasons?.Zone, episodes?.Zone,
+            hasSynopsis: synopsis is not null)
+            with
+            {
+                Overlay = overlay is null ? null : new FocusOverlay(overlay.Zone, CapturesDirections: !readingSynopsis)
+                {
+                    ReturnTo = readingSynopsis ? new FocusAddress(FocusMap.Synopsis, 0) : null,
+                },
+            };
         return XamlFocusRouter.Apply(map, bindings, source, input, overlay,
             closeOverlay: () => { if (!CardMenuHost.CloseActive()) OnBack(); },
-            onDirection: () => _focusGeneration++);
+            onDirection: () => _focusGeneration++,
+            closeForRestore: SynopsisReader.Hide);
     }
 }
 #endif
