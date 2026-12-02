@@ -274,7 +274,7 @@ episode title leads the synopsis. Episode codes stay on the cards and the Play a
 - [ ] Repeat with `layout text=floor`: landing headings at y=284.5, the Detail line at y=310 (2 epx under
   the actions) and the log line `Compact Detail runs past y=509: series 5 epx, poster-first movie 14.5 epx`.
   Check `layout detail-layout=default` and `layout reset` on relaunch, and press Up from the actions to
-  confirm a cut-off synopsis takes focus and a fitting synopsis leaves focus on the action.
+  confirm the synopsis takes focus (any non-empty one, cut off or not).
 
 ## Related open decisions
 
@@ -313,17 +313,19 @@ with `press` and `key`. Use `focus` and screenshots to check the focused control
 | 8. Scroll ownership | Up/Down pin the row heading. Moving across a viewport boundary advances one whole slot, and bumpers, triggers and Page Up/Down leave focus and scroll in place. | Up/Down anchor supporting sections. Actions, seasons and episodes stay pinned on the first screen. Horizontal motion stays within a rail and paging keys leave scroll in place. |
 | 9. Top bar | On a plain tab, Down returns to the remembered content. Dwell on a library or For You tab for 250 ms with the router on, then Down to enter its menu. Check Up/Down within the menu, Left/Right between library columns, and Back to the anchor. Compare the original dwell with the router off. | Up from actions never reveals the bar. Check that menus above the page capture the D-pad until dismissed and restore the action or card that opened them. |
 
-D8 amendment (owner 2026-12-02) restores a reader for cut-off Detail synopses as a deviation from tvOS.
+D8 amendment (owner 2026-12-02) restores a reader for every non-empty Detail synopsis as a deviation from tvOS
+(0.2.897 limited it to cut-off ones; console-checked 0.2.898: focus, reader, Back, Down to the remembered action).
 Run these checks in both Detail layouts with the router on and off.
 
-- [ ] From Play and a secondary action, press Up on long, fitting and empty synopses. Only the cut-off
-  synopsis takes focus. Its focus highlight leaves the text and hero in place. Left, Right and Up stop.
+- [ ] From Play and a secondary action, press Up on long, fitting and empty synopses. Long and fitting
+  synopses take focus; an empty one doesn't. Its focus highlight leaves the text and hero in place. Left, Right and Up stop.
   Down returns to the last action, with Play as the default.
 - [ ] Press A to open the reader with the item or episode title and full synopsis. Scroll both ways
   with the D-pad and left thumbstick. Back and B each close the reader and restore focus to the synopsis.
   Reopen it and verify it starts at the top.
 - [ ] Compare the series overview, a focused episode and Show Series Info. Confirm the reader follows
-  the displayed synopsis and focus goes to Play if a focused synopsis starts fitting. Verify the
+  the displayed synopsis and focus goes to Play if a focused synopsis becomes empty. The reader's title and Close button are
+  centred on the card (a lone button sat 12 epx left before 0.2.899). Verify the
   Home and library synopsis remains outside the focus order.
 
 Console check (0.2.896 = cbb32c56, 2026-12-02 night, compact layout + router on): no crash. Peek fix confirmed: on movie

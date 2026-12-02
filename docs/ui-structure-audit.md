@@ -354,7 +354,7 @@ Abbreviations: **L/R/T/B** = left/right/top/bottom. "Bale now" cites `Themes/Sky
 | Picker sheet card | 380 wide, max 460, radius 15 (`Sx:4108-4110`) | 380 | 380 (760 pt), **max 380 high**, min 195, radius 15, padding 15 (`TVSettingsComponents.swift:685-690,709,801`) | Width and radius match. Height → max 380. Padding → 15. **Done in Stage 2.** |
 | Picker scrim | #E0 black, 88% (`Sx:3855`) | — | `siloBackground` 88% (`TVSettingsComponents.swift:683`) | Matches |
 | Picker title / rows | header `18,16,14,12`; options `12,10` gap 4; option `12,8` (`Sx:4112-4125`) | — | title 21 Bold; header → list 9; rows gap 5; row pad 12 / 8.5; label 13.5; detail 10 at 72% (`TVSettingsComponents.swift:711-768,894-903`) | **Done (Stage 2 + D10):** detail 10, "Choose an option" 9.5, hint 8.5 Medium. The 12 / 8.5 row padding counts from the row's edge, so it is a 1 epx border plus 11 / 7.5 in UWP. |
-| Text reader modals (Synopsis ×2, Bio) | 3 inline modals | Android dialogs | **none**: synopsis 3 lines, not focusable (`tvOS/Screens/Detail/TVHeroSynopsis.swift:4-22`); bio 7 static lines (`PersonDetailView.swift:459-466`) | D8 amendment (owner 2026-12-02) restores the reader on Detail when the synopsis is cut off, a Bale deviation from tvOS. |
+| Text reader modals (Synopsis ×2, Bio) | 3 inline modals | Android dialogs | **none**: synopsis 3 lines, not focusable (`tvOS/Screens/Detail/TVHeroSynopsis.swift:4-22`); bio 7 static lines (`PersonDetailView.swift:459-466`) | D8 amendment (owner 2026-12-02) restores the reader on Detail for every non-empty synopsis, a Bale deviation from tvOS (whose reader was removed as a side fix in silo-apple `89c015ca`, not a design decision). |
 | More actions | 380 centred modal over #C7 (`DetailPage.xaml:451-525`) | modal | 280 epx side-anchored popover with submenus (`tvOS/Screens/Detail/TVActionPopoverMenu.swift:54`) | Differs (structure). Out of scope here; listed for D8. |
 
 ### 3L. Settings rows
@@ -774,8 +774,8 @@ radius 15 (`:560,564`), 24 / 21 epx padding (`:557-558`), content-sized card, 19
 three, `:580-582`), 8 epx gap (`:521`), and focused destructive text `#D22F3F` on `siloOnSurface` (`:284,290`).
 `SettingsConfirmDialog` and `RequestDialog` are replaced directly by `SkylineModalDialog`; `SignOutDialog`,
 `ConnectionDialog`, `LinkQrDialog` and `ProfileTextDialog` compose it. `ProfilePinDialog` keeps its full-screen keypad.
-The owner amended D8 on 2026-12-02. If the three-line Detail synopsis is cut off, Up from the actions reaches it
-and A reads the full text in a `SkylineModalDialog`. This deviates from tvOS `TVHeroSynopsis.swift:4-22`.
+The owner amended D8 on 2026-12-02. Up from the actions reaches the Detail synopsis whenever it has text (cut off
+or not, as on Android TV) and A reads the full text in a `SkylineModalDialog`. This deviates from tvOS `TVHeroSynopsis.swift:4-22`.
 Request Detail has a static three-line synopsis and Person has a static seven-line bio (`PersonDetailView.swift:459-466`).
 Detail's More (`…`) actions open in `Controls/DetailActionPopover` (`TVActionPopoverMenu.swift:35-503`, `SiloTheme.swift:229-255`:
 280 epx side-anchored popover, 8 epx anchor gap, 24 epx screen inset, radius 11, padding 7, no dark scrim).
@@ -784,9 +784,9 @@ Detail's More (`…`) actions open in `Controls/DetailActionPopover` (`TVActionP
 - [ ] **Sign Out** (from profile menu, picker, Settings › Accounts, or Server list): 2-button and 3-button ("Sign Out & Remove Server" on last account) variants render at 130 / 160 epx button widths, Cancel focused first; Back closes and restores focus.
 - [ ] **Server list / HTTP warning / Delete profile** (`ConnectionDialog`) and **Requests long-press** (`ActionDialog`): verify copy, initial focus (Cancel on Remove server / Requests, Connect on HTTP warning, Sign in again on Account), Back dismiss and return focus.
 - [ ] **Settings › Server › About** (`LinkQrDialog`) and **Profile Name / PIN / Rename Server** (`ProfileTextDialog`): verify QR code / text input inside the shared radius-15 card, IME opens and lifts card on text entry, Back dismisses and returns focus.
-- [ ] **Detail synopsis (D8 amendment)**. With both layouts and both router settings, check Up from Play and a secondary action on long, fitting and empty synopses. Focus reaches only the cut-off synopsis and its highlight leaves the hero text and actions in place. Left, Right and Up stop on it. Down returns to the remembered action, with Play as the default.
+- [ ] **Detail synopsis (D8 amendment)**. With both layouts and both router settings, check Up from Play and a secondary action on long, fitting and empty synopses. Focus reaches every non-empty synopsis (empty ones are skipped) and its highlight leaves the hero text and actions in place. Left, Right and Up stop on it. Down returns to the remembered action, with Play as the default.
 - [ ] Open the reader with A. Verify the title and full text, scroll both ways with the D-pad and left thumbstick, and check that Back and B return focus to the synopsis. Reopen the reader and check that it starts at the top.
-- [ ] On series Detail, read the series overview, focus an episode and read its synopsis, then use Show Series Info to return to the series. Check that focus goes to Play if the focused synopsis becomes short or empty. Check first-screen episode alignment and confirm landing and Request Detail synopses are skipped by focus.
+- [ ] On series Detail, read the series overview, focus an episode and read its synopsis, then use Show Series Info to return to the series. Check that focus goes to Play if the focused synopsis becomes empty. Check first-screen episode alignment and confirm landing and Request Detail synopses are skipped by focus.
 - [ ] **Person bio (D8)**: bio is clamped to 7 static lines and skipped by D-pad focus; page opens on filmography filters; Up from filters scrolls to top without focusing bio; Down enters filmography.
 - [ ] **Detail More (`…`) popover (D8)**: pressing More opens the 280 epx side-anchored popover beside the More button with no dark scrim; first action takes focus; Up/Down stop at ends; Left/Right stay trapped; Back closes and returns focus to More; all actions (Show Series Info on episode hero, Favorites, Watched, Season Watched, Go to Season, Go to Series) work as before.
 

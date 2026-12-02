@@ -136,7 +136,12 @@ public sealed partial class SkylineModalDialog : UserControl
 
         var visibleButtons = VisibleButtons();
         var buttonWidth = visibleButtons.Length >= 3 ? ThreeButtonWidth : DefaultButtonWidth;
-        foreach (var button in visibleButtons) button.Width = buttonWidth;
+        var gap = (double)Application.Current.Resources["SkylineDialogActionGap"];
+        for (var i = 0; i < visibleButtons.Length; i++)
+        {
+            visibleButtons[i].Width = buttonWidth;
+            visibleButtons[i].Margin = new Thickness(i == 0 ? 0 : gap, 0, 0, 0);
+        }
 
         AutomationProperties.SetName(DialogCard, automationName ?? title);
 

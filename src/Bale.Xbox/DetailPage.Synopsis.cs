@@ -22,7 +22,6 @@ public sealed partial class DetailPage
         if (ReferenceEquals(editorial, _synopsisEditorial)) return;
         if (_synopsisEditorial is { } previous)
         {
-            previous.Overview.IsTextTrimmedChanged -= OnSynopsisTrimmedChanged;
             previous.OverviewButton.Click -= OnSynopsisClick;
             previous.OverviewButton.PreviewKeyDown -= OnSynopsisPreviewKeyDown;
             previous.OverviewButton.IsTabStop = previous.OverviewButton.IsHitTestVisible = false;
@@ -36,7 +35,6 @@ public sealed partial class DetailPage
 
         if (hero is not null) hero.IsHitTestVisible = true;
         editorial.IsHitTestVisible = true;
-        editorial.Overview.IsTextTrimmedChanged += OnSynopsisTrimmedChanged;
         editorial.OverviewButton.Click += OnSynopsisClick;
         editorial.OverviewButton.PreviewKeyDown += OnSynopsisPreviewKeyDown;
     }
@@ -46,19 +44,15 @@ public sealed partial class DetailPage
         var item = routedEpisode ?? detail;
         _synopsisTitle = episode?.Title ?? (item.Type == "episode" ? item.Subtitle ?? item.Title : item.Title);
         _synopsisText = (episode is null ? item.Overview : episode.Overview) ?? string.Empty;
-        // Move focus before compact layout collapses the empty synopsis. For other text the trim event
-        // updates the target when XAML lays out the new lines.
-        if (string.IsNullOrWhiteSpace(_synopsisText)) RefreshSynopsisFocus();
+        // Every synopsis opens in the reader (owner 12-02), cut off or not; only an empty one is skipped.
+        RefreshSynopsisFocus();
     }
-
-    private void OnSynopsisTrimmedChanged(TextBlock sender, IsTextTrimmedChangedEventArgs args) => RefreshSynopsisFocus();
 
     private void RefreshSynopsisFocus()
     {
         if (_synopsisEditorial is not { } editorial) return;
         var button = editorial.OverviewButton;
-        var canRead = editorial.Overview.IsTextTrimmed && button.Visibility == Visibility.Visible
-            && !string.IsNullOrWhiteSpace(_synopsisText);
+        var canRead = !string.IsNullOrWhiteSpace(_synopsisText);
         if (!canRead && button.FocusState != FocusState.Unfocused)
             FocusAction(PlayButton, FocusState.Keyboard);
         button.IsTabStop = button.IsHitTestVisible = canRead;

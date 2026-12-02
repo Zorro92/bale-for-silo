@@ -24,7 +24,9 @@
         <!-- rail-layout: non-card — TVSettingsConfirmationOverlay horizontal dialog actions, with contained focus. -->
         <ItemsControl x:Name="Actions" Style="{StaticResource SkylineDialogActionsStyle}" IsTabStop="False">
           <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="{StaticResource SkylineDialogActionGap}" /></ItemsPanelTemplate>
+            <!-- No Spacing: StackPanel still adds it after collapsed buttons, which pushed a lone button 12 epx off centre.
+                 ShowModal puts SkylineDialogActionGap between the visible buttons instead. -->
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <Button x:Name="PrimaryButton" Content="Cancel" Style="{StaticResource SkylineDialogButtonStyle}" Click="OnPrimaryClick" />
           <Button x:Name="SecondaryButton" Style="{StaticResource SkylineDialogButtonStyle}" Click="OnSecondaryClick" Visibility="Collapsed" />
