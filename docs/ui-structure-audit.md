@@ -463,7 +463,9 @@ to card 1 restores the rest position. Up / Down between shelves and Back to Home
    and verify that Explore all, when present on either row, fills the last slot. Walk left to index 0 and
    confirm the rail returns to offset 0. Check a short row stays at offset 0.
 3. From a nonzero offset, open Detail and press Back. Verify the same card, horizontal offset and vertical
-   row return, including after moving away from a row rebuilt on demand. Start playback and exit back to Home.
+   row return, including after moving away from a row rebuilt on demand, and at a row's end with Explore all in the
+   last slot (the card in the same slot, nothing peeking). The card shows its ring, 1.05 lift and bright caption, and
+   the row does not move after it takes focus. Start playback and exit back to Home.
    Verify the same card and whole-pitch offset when its position is unchanged. If Continue Watching moves
    the title to the front, verify focus follows it and offset returns to 0.
 4. Repeat the geometry, scrolling and Detail return checks in a library's Browse/Recommended landing rows.

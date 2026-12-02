@@ -533,12 +533,15 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         // A Home row still waiting (docs/ui-memory.md, "Virtualized Home return") is built now and entered once laid out.
         RealizeRow(index, "focus");
         QueueRowsAhead();
-        if (TryFocusRow(index)) return;
+        var waits = 0;
+        bool TryFocus() => TryFocusRow(index, settle: waits++ < SlotSettleWaits);
+        if (TryFocus()) return;
         var version = _focusVersion;
-        FocusRetry.Until(Rows, () => version != _focusVersion || index >= _rows.Count || TryFocusRow(index));
+        FocusRetry.Until(Rows, () => version != _focusVersion || index >= _rows.Count || TryFocus());
     }
 
-    private bool TryFocusRow(int index)
+    /// <summary><paramref name="settle"/>: a slot row shows its restored offset before its card takes focus.</summary>
+    private bool TryFocusRow(int index, bool settle)
     {
         if (Rows.ContainerFromIndex(index) is not DependencyObject container || FindChild<ListView>(container) is not { } target
             // A rail built a moment ago has no card containers before its first layout: focus would stop on the bare list.
@@ -546,11 +549,16 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         if (target.Tag is not Rail rail) return target.Focus(FocusState.Keyboard);
         if (rail.SlotLayout is not null && rail.Remembered is { } remembered)
         {
-            if (!TryRestoreRailOffset(_rows[index], target, force: false)) return false;
-            if (rail.FocusItem(remembered, FocusState.Keyboard)) return true;
+            if (!TryRestoreRailOffset(_rows[index], target, force: !settle) || (settle && !rail.SlotSettled(remembered))) return false;
+            if (rail.FocusItem(remembered, FocusState.Keyboard))
+            {
+                rail.ReleaseSlotHold();
+                return true;
+            }
             rail.Reveal(remembered);
             return false;
         }
+        rail.ReleaseSlotHold();
         return rail.Focus(FocusState.Keyboard);
     }
 
@@ -580,13 +588,12 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         {
             if (_updatingRows || _lastCard is not { } last || IsInRows(args.OldFocusedElement) || !IsInRows(args.NewFocusedElement)
                 || Rows.ContainerFromIndex(last.Row) is not DependencyObject rowContainer
-                || FindChild<ListView>(rowContainer)?.ItemsPanelRoot is not { } panel)
+                || FindChild<ListView>(rowContainer) is not { } list)
             {
                 return;
             }
 
-            if (panel.Children.OfType<ContentControl>().FirstOrDefault(c => ReferenceEquals(c.Content, last.Card)) is { } card
-                && !ReferenceEquals(card, args.NewFocusedElement))
+            if (LiveCard(list, last.Card) is { } card && !ReferenceEquals(card, args.NewFocusedElement))
             {
                 args.TrySetNewFocusedElement(card);
             }
@@ -622,6 +629,16 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 
         return false;
     }
+
+    /// <summary>
+    /// <paramref name="card"/>'s live container in <paramref name="list"/>. Never a panel scan by Content: a recycled
+    /// container keeps its last Content (e66e0f58), and focus sent there sits off screen with no focus treatment.
+    /// </summary>
+    private static ContentControl? LiveCard(ListView list, object card) =>
+        list.ContainerFromItem(card) is ContentControl container
+        && list.ItemsPanelRoot?.Children.Cast<DependencyObject>().Contains(container) == true
+            ? container
+            : null;
 
     /// <summary>
     /// Each row is a <see cref="Rail"/>: Left/Right stop at its ends, the focused card pins to the
@@ -857,6 +874,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 #endif
         if (_lastCard is { } target) RealizeRow(target.Row, "focus");
         var version = _focusVersion;
+        var slotWaits = 0;
         FocusRetry.Until(Rows, () =>
         {
             // Don't steal focus if the user has moved again while containers were being laid out.
@@ -866,7 +884,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
             }
 
             if (!_isLoaded || Rows.ContainerFromIndex(last.Row) is not DependencyObject rowContainer
-                || FindChild<ListView>(rowContainer) is not { } row || row.ItemsPanelRoot is not { } panel)
+                || FindChild<ListView>(rowContainer) is not { } row || row.ItemsPanelRoot is null)
             {
                 return false;
             }
@@ -881,17 +899,25 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
                 if (row.Tag is Rail rail)
                 {
                     rail.Remembered = last.Card;
-                    if (rail.SlotLayout is not null && !TryRestoreRailOffset(_rows[last.Row], row, force: false)) return false;
+                    // A slot row shows its saved whole-slot offset before the card takes focus, so focus lands on the card's
+                    // laid-out container and no later scroll moves the row (one that cannot show it gets a few layouts).
+                    if (rail.SlotLayout is not null)
+                    {
+                        var settle = slotWaits++ < SlotSettleWaits;
+                        if (!TryRestoreRailOffset(_rows[last.Row], row, force: !settle) || (settle && !rail.SlotSettled(last.Card)))
+                            return false;
+                    }
                     focused = rail.FocusItem(last.Card, preserveHorizontalOffset: preserveScroll);
+                    if (focused) rail.ReleaseSlotHold();
                     // After playback Continue Watching moves the title to the front, often far off screen from where
                     // the row was scrolled; reveal it so focus follows it there (TvReturnAdapters.kt, BrowseRows.bs followKey).
                     if (!focused) rail.Reveal(last.Card);
                     else if (!preserveScroll || rail.SlotLayout is not null) rail.PinAfterLayout(last.Card);
+                    if (focused && rail.SlotLayout is not null) ShowCardFocusAfterLayout(row, last.Card);
                 }
                 else
                 {
-                    focused = panel.Children.OfType<ContentControl>().FirstOrDefault(c => ReferenceEquals(c.Content, last.Card))
-                        ?.Focus(FocusState.Programmatic) == true;
+                    focused = LiveCard(row, last.Card)?.Focus(FocusState.Programmatic) == true;
                 }
 
                 if (!focused) return false;
@@ -907,6 +933,28 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
                 _returning = returning;
             }
         });
+    }
+
+    /// <summary>
+    /// The restored card shows its focus treatment (ring, 1.05 lift, bright caption) once laid out, however focus reached
+    /// it during the return: focusing a card that already had focus raises no GotFocus, and the treatment lives on
+    /// whatever template root its live container shows now.
+    /// </summary>
+    private void ShowCardFocusAfterLayout(ListView row, BrowseTileView card)
+    {
+        void OnLayout(object? sender, object e)
+        {
+            row.LayoutUpdated -= OnLayout;
+            try
+            {
+                if (LiveCard(row, card) is { } item && Rail.HasFocusWithin(item)) ApplyTileFocus(item, row, focused: true);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Browse card focus", ex);
+            }
+        }
+        row.LayoutUpdated += OnLayout;
     }
 
     /// <summary>Focus has settled on <paramref name="view"/>: fetch the marquee art and details of the two cards either side (HeroFocusPrefetchRadius).</summary>

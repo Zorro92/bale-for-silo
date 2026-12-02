@@ -26,7 +26,7 @@ internal sealed class RailScrollState
 
     public bool IsAnimating { get; private set; }
 
-    /// <summary>The destination of an active scroll, which can be saved even between frames.</summary>
+    /// <summary>The destination of an active or requested scroll, which can be saved even between frames.</summary>
     public double? TargetOffset { get; private set; }
 
     /// <summary>How long one held step takes: the last animated held cycle, else the last animation's length.</summary>
@@ -80,6 +80,18 @@ internal sealed class RailScrollState
         _began = _stepFull ? nowMs ?? -1 : -1;
         _stepAnimated = true;
         return target;
+    }
+
+    /// <summary>
+    /// A view change without animation was asked for (a return's saved offset, a reveal). The ScrollViewer reports the
+    /// new offset only once it has laid out, so the destination stands for the rail's offset until ViewChanged: a focus
+    /// or reveal in between must step from it, not from the offset still reported (0 on a rebuilt Home rail).
+    /// </summary>
+    public void Jump(double target)
+    {
+        IsAnimating = false;
+        TargetOffset = target;
+        _began = -1;
     }
 
     public void ViewChanging(double offset, double finalOffset)

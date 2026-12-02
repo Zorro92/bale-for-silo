@@ -71,6 +71,36 @@ public sealed class HomeRowVirtualizationTests
         Assert.Equal(layout.FrameEnd, layout.FrameStart + layout.VisibleSlots * layout.Pitch + end.Width - offset);
     }
 
+    [Theory]
+    [InlineData(CardShape.Poster)]
+    [InlineData(CardShape.Landscape)]
+    public void AReturnPutsTheRowBackOnItsSavedEndWithExploreAllCounted(CardShape shape)
+    {
+        // 0.2.882: 20 cards and Explore all, focus on card 18 with Explore all in the last slot.
+        var layout = HomeRowVirtualization.SlotLayout(shape);
+        var cards = Enumerable.Range(1, 20).Select(i => Card($"item-{i}")).ToArray();
+        var source = Row("picks", shape, seeAll: true, cards);
+        var saved = layout.MaxOffset(21);
+        // The tree snapshot keeps the rail's offset on its grid, the end tile counted (Rail.CaptureSlotOffset).
+        var left = new RowView(source);
+        Assert.Equal(21, left.Cards.Count);
+        Assert.IsType<ExploreAllView>(left.Cards[^1]);
+        Assert.Equal(saved, layout.SnapOffset(left.Cards.Count, saved));
+
+        // The rebuilt row remembers card 18 and goes back to the saved end, card 18 still showing where it was.
+        var key = BrowseFocus.CardKey(source, cards[17]);
+        var rows = new List<RowView> { new(source) };
+        var view = new BrowseTreeView(new BrowseReturnTarget("picks", key, 0, 17), new Dictionary<string, string> { ["picks"] = key },
+            new Dictionary<string, double> { ["picks"] = saved }, 0, null);
+        Assert.NotNull(BrowseTreeRestore.Restore(rows, view));
+        var row = rows[0];
+        var index = row.Cards.IndexOf(row.LastFocused!);
+        Assert.Equal(17, index);
+        Assert.Equal(saved, layout.RestoreOffset(view.RowOffsets["picks"], index, row.Cards.Count, scrollableWidth: saved));
+        // Counted without the end tile the offset lies a pitch past the row's end: the return waits rather than clamp.
+        Assert.Null(layout.RestoreOffset(saved, index, row.Cards.Count - 1, scrollableWidth: saved - layout.Pitch));
+    }
+
     [Fact]
     public void OnlyRailsTheViewportShowsAreBuiltNowAndTheRowsBeyondThemNext()
     {
@@ -261,6 +291,59 @@ public sealed class HomeRowVirtualizationTests
         Assert.True(navigating.IndexOf("ReferenceEquals(Window.Current?.Content, this)", Ordinal)
             < navigating.IndexOf("DebugHomeReturnTiming.Shared.Begin();", Ordinal));
         Assert.Contains("DebugHomeReturnTiming.Shared.Complete(elapsedMs)", Source("Services/DebugServer.Navigation.cs"));
+    }
+
+    [Fact]
+    public void AReturnShowsTheSavedSlotOffsetBeforeItsCardTakesFocusAndDrawsTheFocusTreatment()
+    {
+        var rail = Source("Services/Rail.cs");
+        // A jump keeps its destination until the ScrollViewer lays it out; slot steps and snapshots start from it.
+        var jump = Section(rail, "private bool TrySetSlotOffset(", "internal static bool HasFocusWithin(");
+        Assert.True(jump.IndexOf("pending is { } destination", Ordinal) < jump.IndexOf(".ChangeView(", Ordinal));
+        Assert.Contains("if (there) _scrollState.Reset();", jump);
+        Assert.Contains("else _scrollState.Jump(offset);", jump);
+        Assert.Contains("_scrollState.TargetOffset ?? scroller.HorizontalOffset;", Section(rail, "private void ScrollToSlot(", "internal double? CaptureSlotOffset("));
+        Assert.Contains("_heldSlotOffset ?? _scrollState.TargetOffset ?? _scroller?.HorizontalOffset ?? _unloadedSlotOffset", rail);
+        // The restore waits for the items and extent it needs (RailSlotLayout.RestoreOffset) and holds the row there.
+        var restore = Section(rail, "internal bool TryRestoreSlotOffset(", "internal bool SlotSettled(");
+        Assert.Contains("layout.RestoreOffset(savedOffset, index, _list.Items.Count, scroller.ScrollableWidth, force)", restore);
+        Assert.Contains("_heldSlotOffset = savedOffset;", restore);
+        // Focus landing in a held row on the way, or a GotFocus a later move overtook, does not scroll a slot row;
+        // other rails pin and centre as before.
+        var gotFocus = Section(rail, "private void OnGotFocus(", "private void OnLostFocus(");
+        Assert.Contains("if (_heldSlotOffset is null && HasFocusWithin(element)) ScrollToSlot(element, slotLayout);", gotFocus);
+        Assert.Contains("else if (Pin) PinToStart(element);", gotFocus);
+        Assert.Contains("else if (Center) CenterOn(element);", gotFocus);
+        // The viewer moving along the row ends the hold.
+        var keys = Section(rail, "private void OnPreviewKeyDown(", "private void OnGettingFocus(");
+        Assert.True(keys.IndexOf("_heldSlotOffset = null;", Ordinal) < keys.IndexOf("_scrollState.ShouldDrop(", Ordinal));
+
+        var browse = Source("BrowsePage.xaml.cs");
+        // The return focuses its card once the row shows the saved offset, then lets the row scroll and draws its focus.
+        var focus = Section(browse, "private void RestoreCardFocus(", "private void ShowCardFocusAfterLayout(");
+        var settled = focus.IndexOf("rail.SlotSettled(last.Card)", Ordinal);
+        Assert.True(settled >= 0 && settled < focus.IndexOf("focused = rail.FocusItem(last.Card", Ordinal));
+        Assert.True(focus.IndexOf("focused = rail.FocusItem(last.Card", Ordinal) < focus.IndexOf("if (focused) rail.ReleaseSlotHold();", Ordinal));
+        Assert.Contains("if (focused && rail.SlotLayout is not null) ShowCardFocusAfterLayout(row, last.Card);", focus);
+        Assert.Contains("focused = LiveCard(row, last.Card)?.Focus(FocusState.Programmatic) == true;", focus);
+        var entry = Section(browse, "private bool TryFocusRow(", "private int? RowIndexOf(");
+        Assert.True(entry.IndexOf("rail.SlotSettled(remembered)", Ordinal) < entry.IndexOf("rail.FocusItem(remembered, FocusState.Keyboard)", Ordinal));
+        Assert.True(entry.IndexOf("rail.FocusItem(remembered, FocusState.Keyboard)", Ordinal) < entry.IndexOf("rail.ReleaseSlotHold();", Ordinal));
+        var sync = Section(browse, "private void ShowCardFocusAfterLayout(", "private void PrefetchAround(");
+        Assert.Contains("row.LayoutUpdated -= OnLayout;", sync);
+        Assert.Contains("if (LiveCard(row, card) is { } item && Rail.HasFocusWithin(item)) ApplyTileFocus(item, row, focused: true);", sync);
+        // A recycled container keeps its last Content (e66e0f58): redirects take the card's live container, never a scan.
+        Assert.Contains("LiveCard(list, last.Card)", Section(browse, "private void OnRowsGettingFocus(", "private bool IsInRows("));
+        Assert.Contains("list.ContainerFromItem(card) is ContentControl container", browse);
+        Assert.DoesNotContain("ReferenceEquals(c.Content, last.Card)", browse);
+
+        var tree = Source("BrowsePage.Tree.cs");
+        // A slot rail is never forced before its extent is measured, and its setup runs until the row shows the offset.
+        Assert.Contains("TryRestoreRailOffset(_rows[i], list, force && _rows[i].SlotLayout is null);", Section(tree,
+            "private void RestoreRailOffsets(", "private bool TryRestoreRailOffset("));
+        Assert.Contains("rail.TryRestoreSlotOffset(scroller, offset, row.LastFocused, force)", tree);
+        Assert.Contains("if (RailSettled(list, row, force: attempts <= 2) || --attempts <= 0) Stop();", tree);
+        Assert.Contains("rail.SlotSettled(row.LastFocused)", Section(tree, "private bool RailSettled(", "private void RealizeVisibleRows("));
     }
 
     private static string Source(string path) =>

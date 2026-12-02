@@ -229,6 +229,73 @@ public sealed class RailSlotLayoutTests
     }
 
     [Theory]
+    [MemberData(nameof(XboxPresets))]
+    public void ReturnKeepsTheSavedEndOffsetWhileTheRememberedCardShowsThere(int slots)
+    {
+        // 0.2.882, Home: 20 cards and Explore all, focus on card 18 with the row at its end (card 14 in slot 1).
+        var layout = RailSlotLayout.XboxPresets.Single(layout => layout.VisibleSlots == slots);
+        const int count = 21;
+        var end = layout.MaxOffset(count);
+        Assert.Equal((count - slots) * layout.Pitch, end);
+        for (var index = count - slots; index < count; index++)
+        {
+            Assert.Equal(end, layout.RestoreOffset(end, index, count, scrollableWidth: end));
+        }
+
+        // A saved offset that shows the card wins over the card's slot: it is never re-derived from it.
+        Assert.Equal(end, layout.RestoreOffset(end, count - 4, count, end));
+        Assert.Equal(end - layout.Pitch, layout.RestoreOffset(end - layout.Pitch, count - 4, count, end));
+        // Only a moved card (Continue Watching after playback) changes it, to the nearest offset that shows it.
+        Assert.Equal(0, layout.RestoreOffset(end, 0, count, end));
+        Assert.Equal(5 * layout.Pitch, layout.RestoreOffset(end, 5, count, end));
+        Assert.Equal(end, layout.RestoreOffset(0, count - 1, count, end));
+        // No remembered card: the saved window as it was.
+        Assert.Equal(end, layout.RestoreOffset(end, -1, count, end));
+        // A capture taken between frames or off by layout rounding still lands on the grid.
+        Assert.Equal(end, layout.RestoreOffset(end - 0.4, count - 4, count, end - 0.5));
+        Assert.Equal(0, layout.RestoreOffset(-3, -1, count, end));
+    }
+
+    [Fact]
+    public void ReturnKeepsItsSavedEndOffsetUntilTheRowHoldsIt()
+    {
+        // 0.2.882 regression: the end card's row came back three pitches short, card 18 in slot 8 with card 19 peeking.
+        var layout = RailSlotLayout.HomePoster;
+        var pitch = layout.Pitch;
+        var saved = 13 * pitch;
+
+        // The stale offset a rebuilt rail reports before its jump is laid out (0) puts card 18 in slot 8...
+        Assert.Equal(10 * pitch, layout.ScrollOffset(17, 21, currentOffset: 0));
+        // ...so a slot step must start from the jump's destination until the ScrollViewer reports it.
+        var state = new RailScrollState();
+        state.Jump(saved);
+        Assert.False(state.IsAnimating);
+        Assert.Equal(saved, state.TargetOffset);
+        Assert.Equal(saved, layout.ScrollOffset(17, 21, state.TargetOffset ?? 0));
+        state.ViewChanging(0, saved); // ScrollViewer starts the jump: same destination.
+        Assert.Equal(saved, state.TargetOffset);
+        state.ViewChanged(isIntermediate: false);
+        Assert.Null(state.TargetOffset);
+        Assert.False(state.IsAnimating);
+
+        // Count known later: without Explore all (20 items) the row cannot hold 13 pitches yet; clamping now loses the end.
+        Assert.Null(layout.RestoreOffset(saved, 17, itemCount: 20, scrollableWidth: 12 * pitch));
+        Assert.Null(layout.RestoreOffset(saved, 17, itemCount: 0, scrollableWidth: 0));
+        // All items there but the extent not measured that far yet: wait too (ChangeView would clamp short).
+        Assert.Null(layout.RestoreOffset(saved, 17, itemCount: 21, scrollableWidth: 0));
+        Assert.Null(layout.RestoreOffset(saved, 17, itemCount: 21, scrollableWidth: 12 * pitch));
+        // Then the exact saved offset, card 18 in slot 5.
+        Assert.Equal(saved, layout.RestoreOffset(saved, 17, itemCount: 21, scrollableWidth: saved));
+        Assert.Equal(saved, layout.RestoreOffset(saved, 17, itemCount: 21, scrollableWidth: saved - 0.5));
+        // A refresh really shortened the row: forced, it ends on the new end with the card still shown.
+        Assert.Equal(10 * pitch, layout.RestoreOffset(saved, 17, itemCount: 18, scrollableWidth: 10 * pitch, force: true));
+        Assert.Equal(10 * pitch, layout.RestoreOffset(saved, -1, itemCount: 18, scrollableWidth: 10 * pitch, force: true));
+        Assert.Equal(0, layout.RestoreOffset(saved, 3, itemCount: 8, scrollableWidth: 0, force: true));
+        // Forced before the extent is measured, the target stands (the rail keeps asking for it until it shows).
+        Assert.Equal(saved, layout.RestoreOffset(saved, 17, itemCount: 21, scrollableWidth: 0, force: true));
+    }
+
+    [Theory]
     [InlineData(144)]
     [InlineData(288)]
     [InlineData(2016)]

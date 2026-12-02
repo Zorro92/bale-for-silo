@@ -22,6 +22,12 @@ public sealed partial class BrowsePage
     /// <summary>A rebuilt Home opens with its focused row pinned under the marquee (off for the re-entry "rail" ablation).</summary>
     private bool _returnPinsRow;
 
+    /// <summary>
+    /// Layout passes a slot row's card waits for the row to show its restored offset (Rail.SlotSettled) before taking focus
+    /// anyway: a row that cannot show it any more, such as one a refresh shortened, is entered where it stands.
+    /// </summary>
+    private const int SlotSettleWaits = 10;
+
     /// <summary>A rebuilt Home's return is being prepared: build only what it shows until its focus has settled.</summary>
     private bool _rowsAheadHeld;
     private bool _rowsAheadQueued;
@@ -224,11 +230,18 @@ public sealed partial class BrowsePage
 #endif
     }
 
-    /// <summary>Puts every built rail back; <paramref name="force"/> also where the extent measured so far looks too short.</summary>
+    /// <summary>
+    /// Puts every built rail back; <paramref name="force"/> also where the extent measured so far looks too short. A slot
+    /// rail is never forced here: clamping before its extent is measured would lose an end position, so it keeps waiting
+    /// in FinishRailSetup (forced only on its last passes).
+    /// </summary>
     private void RestoreRailOffsets(bool force)
     {
         for (var i = 0; i < _rows.Count; i++)
-            if (_rows[i].IsRealized && TreeRailList(i) is { } list) TryRestoreRailOffset(_rows[i], list, force);
+        {
+            if (_rows[i].IsRealized && TreeRailList(i) is { } list)
+                TryRestoreRailOffset(_rows[i], list, force && _rows[i].SlotLayout is null);
+        }
     }
 
     /// <summary>
@@ -242,9 +255,10 @@ public sealed partial class BrowsePage
         var rail = list.Tag as Rail;
         rail?.EnsureScroller();
         if (_pendingRowOffsets is null || !_pendingRowOffsets.TryGetValue(row.Row.Id, out var offset)) return true;
-        if (row.SlotLayout is { } layout)
+        if (row.SlotLayout is not null)
         {
-            if (rail is null || !rail.TryRestoreSlotOffset(scroller, layout, offset, row.LastFocused)) return false;
+            // Asked for once the row can hold it; the rail then holds it (and steps from it) until focus comes back.
+            if (rail is null || !rail.TryRestoreSlotOffset(scroller, offset, row.LastFocused, force)) return false;
         }
         else
         {
@@ -259,14 +273,14 @@ public sealed partial class BrowsePage
     /// <summary>A rail attached before its first layout restores its offset on the layout passes that follow (at most 20).</summary>
     private void FinishRailSetup(ListView list, RowView row)
     {
-        if (TryRestoreRailOffset(row, list, force: false)) return;
+        if (RailSettled(list, row, force: false)) return;
         var attempts = 20;
         void OnLayout(object? sender, object e)
         {
             try
             {
                 // The last passes put the offset back even if the measured extent still looks short (cards removed).
-                if (TryRestoreRailOffset(row, list, force: attempts <= 2) || --attempts <= 0) Stop();
+                if (RailSettled(list, row, force: attempts <= 2) || --attempts <= 0) Stop();
             }
             catch (Exception ex)
             {
@@ -283,6 +297,14 @@ public sealed partial class BrowsePage
         list.LayoutUpdated += OnLayout;
         list.Unloaded += OnUnloaded;
     }
+
+    /// <summary>
+    /// The rail's offset is back. A slot rail must also show it laid out (Rail.SlotSettled, asked for again if something
+    /// moved the row): a row the return does not focus has nothing else to put it back once its extent is measured.
+    /// </summary>
+    private bool RailSettled(ListView list, RowView row, bool force) =>
+        TryRestoreRailOffset(row, list, force)
+        && (row.SlotLayout is null || list.Tag is not Rail rail || rail.SlotSettled(row.LastFocused));
 
     /// <summary>Builds the rows whose rails show at <paramref name="verticalOffset"/> (a scroll's destination) and the focused row.</summary>
     private void RealizeVisibleRows(double? verticalOffset = null)

@@ -23,6 +23,9 @@ public sealed record RailSlotLayout(
     public const double DefaultFocusScale = 1.05;
     public const int PixelScaleAt1080p = 2;
 
+    /// <summary>Layout rounding: scroll offsets and extents this close (epx) are the same position.</summary>
+    public const double OffsetTolerance = 1;
+
     /// <summary>
     /// Calendar day shelf on Xbox (960x540, 48 epx safe sides, 6 slots, 20 epx gap, 10 epx breathing):
     /// 124x186 cards spanning 58..902 epx at rest. Derived by the same rule that yields tvOS's 260 pt
@@ -109,6 +112,27 @@ public sealed record RailSlotLayout(
     /// <summary>Snap a measured or saved offset to the nearest pitch within the row's current extent.</summary>
     public double SnapOffset(int itemCount, double offset) =>
         FirstSlot(itemCount, offset) * Pitch;
+
+    /// <summary>The row's end offset: whole pitches past its visible slots, 0 for a row that fits them.</summary>
+    public double MaxOffset(int itemCount) => Math.Max(0, itemCount - VisibleSlots) * Pitch;
+
+    /// <summary>
+    /// Where a rebuilt row goes back to (Home's return): the saved whole-slot offset, kept exactly when the remembered
+    /// item (<paramref name="itemIndex"/>, -1 for none) is visible there, else the nearest offset that shows it (a card
+    /// that moved, e.g. to the front of Continue Watching after playback). An Explore all tile is one of the
+    /// <paramref name="itemCount"/> items. Null while the row cannot hold the saved offset yet, with fewer items than it
+    /// needs or a measured extent (<paramref name="scrollableWidth"/>) short of the target: clamping then would lose an
+    /// end position for good. <paramref name="force"/> takes the row as it is now (a refresh shortened it).
+    /// </summary>
+    public double? RestoreOffset(double savedOffset, int itemIndex, int itemCount, double scrollableWidth, bool force = false)
+    {
+        var saved = Math.Max(0, Math.Round(savedOffset / Pitch, MidpointRounding.AwayFromZero)) * Pitch;
+        if (!force && saved > MaxOffset(itemCount)) return null;
+        var target = itemIndex >= 0 && itemIndex < itemCount
+            ? ScrollOffset(itemIndex, itemCount, saved)
+            : SnapOffset(itemCount, saved);
+        return force || target <= scrollableWidth + OffsetTolerance ? target : null;
+    }
 
     private int FirstSlot(int itemCount, double offset) =>
         Math.Clamp((int)Math.Round(offset / Pitch, MidpointRounding.AwayFromZero), 0, Math.Max(0, itemCount - VisibleSlots));

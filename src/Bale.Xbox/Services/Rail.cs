@@ -35,6 +35,7 @@ internal sealed class Rail
     private bool _center;
     private RailSlotLayout? _slotLayout;
     private double? _unloadedSlotOffset;
+    private double? _heldSlotOffset;
     private bool _hasFocus;
     private bool _preserveHorizontalOffset;
 
@@ -51,7 +52,7 @@ internal sealed class Rail
         {
             // Home may take its tree snapshot after the child list has unloaded.
             if (_slotLayout is not null && _scroller is { } scroller)
-                _unloadedSlotOffset = _scrollState.TargetOffset ?? scroller.HorizontalOffset;
+                _unloadedSlotOffset = _heldSlotOffset ?? _scrollState.TargetOffset ?? scroller.HorizontalOffset;
             ReleaseScroller();
             _hasFocus = false;
         };
@@ -92,6 +93,7 @@ internal sealed class Rail
             if (_slotLayout == value) return;
             _slotLayout = value;
             _unloadedSlotOffset = null;
+            _heldSlotOffset = null;
             _scrollState.Reset();
             ApplyScrollOwnership();
         }
@@ -189,10 +191,12 @@ internal sealed class Rail
         if (_list.Items.Count == 0) return false;
         var first = _list.Items[0];
         Remembered = first;
-        if (Scroller() is { } scroller && (scroller.HorizontalOffset != 0 || _scrollState.IsAnimating))
+        _heldSlotOffset = null;
+        if (Scroller() is { } scroller)
         {
-            if (_slotLayout is not null) _scrollState.Reset();
-            scroller.ChangeView(0, null, null, disableAnimation: true);
+            // A slot rail can still be on its way to another offset (a jump not laid out yet): 0 replaces it.
+            if (_slotLayout is not null) TrySetSlotOffset(scroller, 0);
+            else if (scroller.HorizontalOffset != 0 || _scrollState.IsAnimating) scroller.ChangeView(0, null, null, disableAnimation: true);
         }
 
         var entry = EntryItem;
@@ -239,6 +243,9 @@ internal sealed class Rail
         {
             return;
         }
+
+        // The viewer moves along the row: a return's held offset no longer decides where it stands.
+        _heldSlotOffset = null;
 
         // Layout.kt / tvRailPinOnFocus gates only horizontal input. WasKeyDown keeps a new
         // press responsive, including on entry from another row; never delay or replay a repeat.
@@ -291,7 +298,13 @@ internal sealed class Rail
             Remembered = item;
             if (!_preserveHorizontalOffset && container is FrameworkElement element)
             {
-                if (_slotLayout is { } slotLayout) ScrollToSlot(element, slotLayout);
+                if (_slotLayout is { } slotLayout)
+                {
+                    // GotFocus is raised after the focus change. A row holding a return's saved offset is not scrolled by
+                    // focus landing in it on the way (Windows' first pick, a redirect), and a focus a later move has already
+                    // overtaken must not take the row to its card.
+                    if (_heldSlotOffset is null && HasFocusWithin(element)) ScrollToSlot(element, slotLayout);
+                }
                 else if (Pin) PinToStart(element);
                 else if (Center) CenterOn(element);
             }
@@ -327,37 +340,83 @@ internal sealed class Rail
             return;
         }
 
+        // A jump not laid out yet (a return's saved offset) still reports the old offset: step from its destination.
         var currentOffset = _scrollState.TargetOffset ?? scroller.HorizontalOffset;
         var target = layout.ScrollOffset(index, _list.Items.Count, currentOffset);
-        if (target == currentOffset || target > scroller.ScrollableWidth) return;
+        if (target == currentOffset || target > scroller.ScrollableWidth + RailSlotLayout.OffsetTolerance) return;
         // A quick reversal can send the current animation back to where the viewport still is.
         if (Math.Abs(target - scroller.HorizontalOffset) < 1) TrySetSlotOffset(scroller, target);
         else ScrollTo(scroller, target);
     }
 
-    /// <summary>Save the slot the row was moving toward if navigation interrupted its animation.</summary>
+    /// <summary>
+    /// Where the row stands for the viewer, on its whole-slot grid: a return's held offset, else the destination of a
+    /// scroll navigation interrupted (or a jump not laid out yet), else its offset.
+    /// </summary>
     internal double? CaptureSlotOffset() =>
-        _slotLayout is { } layout && (_scrollState.TargetOffset ?? _scroller?.HorizontalOffset ?? _unloadedSlotOffset) is { } offset
+        _slotLayout is { } layout
+        && (_heldSlotOffset ?? _scrollState.TargetOffset ?? _scroller?.HorizontalOffset ?? _unloadedSlotOffset) is { } offset
             ? layout.SnapOffset(_list.Items.Count, offset)
             : null;
 
-    /// <summary>Reapply the saved slot after layout, adjusting only if the remembered card moved or the row shortened.</summary>
-    internal bool TryRestoreSlotOffset(ScrollViewer scroller, RailSlotLayout layout, double savedOffset, object? remembered)
+    /// <summary>
+    /// Home's return: puts a rebuilt row back on its saved whole-slot offset, exactly while the remembered card shows there
+    /// (RailSlotLayout.RestoreOffset), and holds it until focus comes back to the row on purpose
+    /// (<see cref="ReleaseSlotHold"/>) or the viewer moves along it, so focus landing in the row on the way does not scroll
+    /// it away. False while the row cannot hold the offset yet (items or measured extent still short), unless forced.
+    /// </summary>
+    internal bool TryRestoreSlotOffset(ScrollViewer scroller, double savedOffset, object? remembered, bool force)
     {
-        var count = _list.Items.Count;
+        if (_slotLayout is not { } layout) return true;
         var index = remembered is null ? -1 : _list.Items.IndexOf(remembered);
-        var offset = index >= 0 ? layout.ScrollOffset(index, count, savedOffset) : layout.SnapOffset(count, savedOffset);
-        return TrySetSlotOffset(scroller, offset);
+        if (layout.RestoreOffset(savedOffset, index, _list.Items.Count, scroller.ScrollableWidth, force) is not { } offset)
+            return false;
+        _heldSlotOffset = savedOffset;
+        return TrySetSlotOffset(scroller, offset) || force;
     }
+
+    /// <summary>
+    /// Whether the row shows the offset a return holds, laid out and still (true when none is held); asks for it again if
+    /// something moved the row meanwhile. The return focuses its card only then, on a container no later scroll moves.
+    /// </summary>
+    internal bool SlotSettled(object? remembered)
+    {
+        if (_heldSlotOffset is not { } saved || _slotLayout is not { } layout || Scroller() is not { } scroller) return true;
+        var index = remembered is null ? -1 : _list.Items.IndexOf(remembered);
+        var offset = layout.RestoreOffset(saved, index, _list.Items.Count, scroller.ScrollableWidth, force: true) ?? 0;
+        if (Math.Abs(scroller.HorizontalOffset - offset) < RailSlotLayout.OffsetTolerance && !_scrollState.IsAnimating) return true;
+        TrySetSlotOffset(scroller, offset);
+        return false;
+    }
+
+    /// <summary>Focus came back to a held row on purpose: from now on its focus moves scroll it as usual.</summary>
+    internal void ReleaseSlotHold() => _heldSlotOffset = null;
 
     private bool TrySetSlotOffset(ScrollViewer scroller, double offset)
     {
         // An unmeasured extent would make ChangeView clamp at an intermediate offset. Try again after layout.
-        if (offset > scroller.ScrollableWidth) return false;
-        if (Math.Abs(scroller.HorizontalOffset - offset) < 0.5 && !_scrollState.IsAnimating) return true;
+        if (offset > scroller.ScrollableWidth + RailSlotLayout.OffsetTolerance) return false;
+        var pending = _scrollState.TargetOffset;
+        if (pending is { } destination && Math.Abs(destination - offset) < RailSlotLayout.OffsetTolerance) return true;
+        var there = Math.Abs(scroller.HorizontalOffset - offset) < RailSlotLayout.OffsetTolerance;
+        if (there && pending is null && !_scrollState.IsAnimating) return true;
         if (!scroller.ChangeView(offset, null, null, disableAnimation: true)) return false;
-        _scrollState.Reset();
+        // ScrollViewer reports a jump only once laid out: until then the destination is where the rail stands, or a focus
+        // in between would step from the old offset (0.2.882: a rebuilt Home rail at 0 sent the end card to slot 8).
+        if (there) _scrollState.Reset();
+        else _scrollState.Jump(offset);
         return true;
+    }
+
+    /// <summary>Focus is on <paramref name="container"/> or inside it now (GotFocus is raised after the change).</summary>
+    internal static bool HasFocusWithin(DependencyObject container)
+    {
+        for (var node = FocusManager.GetFocusedElement() as DependencyObject; node is not null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (ReferenceEquals(node, container)) return true;
+        }
+
+        return false;
     }
 
     private void PinToStart(FrameworkElement container)

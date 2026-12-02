@@ -840,6 +840,13 @@ Home's rebuild (`BrowsePage.Tree.cs`, `Services/HomeRowVirtualization.cs`, `RowV
   `Rail.EnsureScroller` has wired the b57821c start-offset guard (Loaded already happened while it was collapsed). Focus
   entering a rail drops an offset still waiting there (`OnCardFocus`): the rail pins its card itself, as it was pinned
   when Home was left. Shared MediaCards (78ee2ab), dithered washes (09d4909/cf4a2e7) and `RailScrollState` are untouched.
+  A whole-slot row (Home and library landing rows, `Rail.SlotLayout`) instead goes back to its saved whole-pitch offset
+  exactly (`RailSlotLayout.RestoreOffset`: it waits until the row's items, Explore all included, and measured extent can
+  hold it, and moves only if the remembered card no longer shows there) and holds it until focus comes back on purpose:
+  focus landing in the row on the way does not scroll it, the card takes focus only once the row shows the offset
+  (`Rail.SlotSettled`, at most 10 layout passes) and gets its focus treatment again after the next layout. A jump keeps
+  its destination as the rail's offset until the ScrollViewer lays it out (`RailScrollState.Jump`); before that, 0.2.882
+  stepped from the old offset 0 and brought an end card back in slot 8.
 - **Memory:** a return creates one or two rows' cards and containers instead of twelve, and the rest only as scrolling
   reaches them, so Home holds less than the 0.2.849 rebuild until scrolled through, never more. The tree is still
   dropped and recreated, never re-attached, so the ~150 MiB re-attach cost stays avoided. Playback teardown,
