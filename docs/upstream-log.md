@@ -16,9 +16,9 @@ part Bale hasn't built yet; check when building it), **deviation** (Bale differs
 
 | Repo | Commit | Reviewed |
 |---|---|---|
-| silo-android | `be26d2e2e5f0` | 2026-12-01 |
-| silo-apple | `b4da090b80b9` | 2026-11-29 |
-| silo-server | `a292b73f7e1c` | 2026-12-01 |
+| silo-android | `9a443da16dc3` | 2026-12-02 |
+| silo-apple | `199deab110b6` | 2026-12-02 |
+| silo-server | `cf67b46d5d50` | 2026-12-02 |
 | silo-roku | `1b1e31f8e848` | 2026-11-27 |
 
 The first review (2026-11-10) started from the commit each local clone was made at.
@@ -280,6 +280,53 @@ Deferred for now: playback comes first (2026-11-10). Grouped by area, newest rev
   budget (`range_stream.rs` `retryable_status`), and the failure replan's 404 ends in "Playback failed".
 
 ## Reviews
+### 2026-12-02
+
+No act items. Android TV now shrinks ASS scripts above the player controls instead of letting them clip, and tvOS
+replaces the On Deck "Up Next" after a finale or movie with a "You've finished" screen; both noted for later. The
+server lets an account that may not transcode play another version instead of refusing. Only admin paths changed in
+the contract.
+
+#### silo-android (`be26d2e2e5f0..9a443da16dc3`, 3 commits, 2 none)
+
+- `c6add66c0` later: while the controls or the subtitle quick picker are up, the libass layer keeps its full frame
+  and is scaled evenly about its top centre until it ends above the controls, so the whole script shrinks in
+  proportion (dialogue no longer clipped, Top/Lower Third no longer squashed); the quick picker hides the caption
+  layer as the settings HUD does (`TvPlayerScreen.kt`, `LibassBridge.java`). Bale moves the whole subtitle layer
+  up 190 px instead (`PlayerPage.Controls.cs` `UpdateSubtitleLift`), so ASS dialogue stays readable but a sign at
+  the top can move off screen; console check with a top-placed ASS sign before copying the scale.
+
+None for Bale: 2 commits: Library Browse grid prefetch and locale caching (`cf81afafd`, Compose-only) and playback
+speed with Media3 passthrough or tunnelled audio (`9a443da16`; Bale has no speed control and claims no passthrough).
+
+#### silo-apple (`b4da090b80b9..199deab110b6`, 1 commit)
+
+- `199deab1` later: with nothing after the item that ended, the Up Next screen no longer puts the first On Deck
+  title in its hero slot as "Up Next" with Play Next Up and "Auto-play is On"; it reads Finished and "You've
+  finished <series or movie>", only once the end credits (where the server counts it watched) or the end of the
+  file is reached, never for a stream that stops short; On Deck stays in its own row (`PlayerView.swift`,
+  `PlayerViewModel.swift`). Bale's Up Next (`PlayerPage.UpNext.cs`) shows only a next episode and never offers On
+  Deck, so it has nothing to unlearn; a finished screen waits for Android TV.
+
+#### silo-server (`a292b73f7e1c..cf67b46d5d50`, 16 commits, 15 none)
+
+- `cf67b46d5` later: with transcoding off for the server or the account, a version that needs a video transcode
+  (and a Dolby Vision source whose metadata can't be stripped) is refused as `transcoding_disabled`, which now starts
+  the alternate-version fallback when another version plays as it is. Server-side; Bale omits
+  `allow_alternate_versions` except on its client-managed range claim (`PlaybackStartBuilder`), so it gets the
+  fallback by default. Console check with a transcode-off account when one is set up.
+
+None for Bale: 15 commits: transcode deinterlacing on NVENC/QSV/VAAPI (`b61570ff0`) and GPU burn-in of bitmap
+subtitles with its CPU fallback (`510059fb2`, `24d2e5851`), all inside the server's transcode graphs; chapter
+thumbnail tone mapping, the Edit Metadata redesign and its admin listing API, catalog seeding, scoped series sync,
+section preview errors, Connect Apps, telemetry, Jellyfin compatibility, the API bench, tests and web dependencies.
+capabilities_v3, HLS, audio, auth, profiles and session contracts are unchanged. The contract changes add only
+`/api/v2/admin/metadata/items` and admin image-lock fields, which Bale doesn't generate, so no bump.
+
+#### silo-roku
+
+No new commits.
+
 ### 2026-12-01
 
 One act item, from both sides: a session the server lost or ended other than by an administrator now answers 404
