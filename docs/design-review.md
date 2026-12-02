@@ -108,6 +108,14 @@ next launch. Use `layout margin=48` for the new default or `layout reset` to res
   Return from Detail to a scrolled Home rail and check that the remembered card and offsets restore.
   Play and leave an item to check the normal return path.
 
+Console check (0.2.878, 2026-12-01): passed, no crash. For You opens with no page darkening, the spaced
+"FOR YOU" header, icons, Watchlist, Favorites, Recommendations; each row opens its page with A; Up on Watchlist and
+Back return to For You; Down from Recommendations goes to the page's content. Movies (two libraries) shows both
+columns at once; Right then A picks a section of the newly focused library; Up at the first library returns to the
+tab, Down at the last leaves to the content; Down reopens on the saved library. Home after Detail and after a short
+playback restores the scrolled rail's fourth card. Not checked: a single-library tab (none on the test server) and a
+scrolled library list.
+
 ## UI structure (modular layout)
 
 [ui-structure-audit.md](ui-structure-audit.md) (2026-12-01, judged against tvOS) inventories every rail, grid, header, page frame and dialog, proposes shared components and tvOS layout tokens in 7 stages, and lists owner decisions 1–12. The row-by-row check of the Gemini comparison is [tvos-ui-comparison-verified.md](tvos-ui-comparison-verified.md).
