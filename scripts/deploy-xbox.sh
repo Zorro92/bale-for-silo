@@ -108,6 +108,25 @@ CURL=(curl -sSk --cookie-jar "$JAR" --cookie "$JAR")
 # After a console restart the jar can hold two CSRF-Token cookies; send only the newest (two lines break the header).
 CSRF="$(awk '$6 == "CSRF-Token" { token = $7 } END { print token }' "$JAR")"
 
+# Reinstalling the version that is already installed leaves the app running but drops its inbound networking (debug
+# port 8790 times out while Bale logs "listening"); relaunches, more reinstalls and a console restart don't clear it,
+# only installing a different version does (docs/rust-port.md, slice 3). The same version is the same CI build, so
+# skip the install and relaunch it instead. BALE_FORCE_REINSTALL=1 reinstalls anyway.
+installed_packages() {
+  "${CURL[@]}" -f "$BASE/api/app/packagemanager/packages" \
+    | jq -c --arg prefix "${PACKAGE_NAME}_" '[.InstalledPackages[] | select(.PackageFullName | startswith($prefix))]'
+}
+SKIP_INSTALL=0
+if [[ -n "$EXPECTED_VERSION" && "${BALE_FORCE_REINSTALL:-0}" != 1 ]]; then
+  PACKAGE="$(installed_packages | jq -c --arg version "$EXPECTED_VERSION" \
+    'map(select(([.Version.Major, .Version.Minor, .Version.Build, .Version.Revision] | join(".")) == $version)) | first')"
+  if [[ "$PACKAGE" != "null" ]]; then
+    SKIP_INSTALL=1
+    echo "Bale $EXPECTED_VERSION is already installed; relaunching it instead of reinstalling the same version."
+  fi
+fi
+
+if (( SKIP_INSTALL == 0 )); then
 FORM=(-F "package=@$MSIX")
 [[ -n "$CER" ]] && FORM+=(-F "certificate=@$CER")
 for i in "${!DEPS[@]}"; do FORM+=(-F "dependency$i=@${DEPS[$i]}"); done
@@ -132,8 +151,7 @@ done
 # State can report success without installing the build, and the package list can briefly
 # contain both versions. Allow 20 seconds for the exact build to appear before launching it.
 for (( ATTEMPT=0; ATTEMPT<=10; ATTEMPT++ )); do
-  PACKAGES="$("${CURL[@]}" -f "$BASE/api/app/packagemanager/packages" \
-    | jq -c --arg prefix "${PACKAGE_NAME}_" '[.InstalledPackages[] | select(.PackageFullName | startswith($prefix))]')"
+  PACKAGES="$(installed_packages)"
   if [[ -z "$EXPECTED_VERSION" ]]; then
     PACKAGE="$(jq -c 'max_by([.Version.Major, .Version.Minor, .Version.Build, .Version.Revision])' <<<"$PACKAGES")"
     break
@@ -149,12 +167,20 @@ if [[ -n "$EXPECTED_VERSION" && "$PACKAGE" == "null" ]]; then
   echo "Install reported success, but the console still has Bale $VERSIONS, not $EXPECTED_VERSION. Re-run the deploy; if it keeps failing, restart the console." >&2
   exit 1
 fi
+fi
+
 INSTALLED_VERSION="$(jq -r '[.Version.Major, .Version.Minor, .Version.Build, .Version.Revision] | join(".")' <<<"$PACKAGE")"
-echo "Installed Bale $INSTALLED_VERSION."
+(( SKIP_INSTALL )) || echo "Installed Bale $INSTALLED_VERSION."
 
 b64uri() { printf %s "$1" | base64 -w0 | jq -sRr @uri; }
 APPID="$(b64uri "$(jq -r .PackageRelativeId <<<"$PACKAGE")")"
 FULLNAME="$(b64uri "$(jq -r .PackageFullName <<<"$PACKAGE")")"
+
+# A relaunch stops the running copy first; launching a running app only brings it to the front.
+if (( SKIP_INSTALL )); then
+  "${CURL[@]}" -o /dev/null -X DELETE -H "X-CSRF-Token: $CSRF" "$BASE/api/taskmanager/app?package=$FULLNAME" || true
+  sleep 3
+fi
 
 # A restart or a dev-mode update signs the console out, and the launch then fails with HTTP 400 (0x8004090a).
 XBOX_HOST="$XBOX_HOST" "$(dirname "$0")/xbox-signin.sh" || echo "Warning: could not sign the console user in; the launch may fail." >&2
