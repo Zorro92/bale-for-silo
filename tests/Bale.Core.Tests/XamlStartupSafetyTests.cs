@@ -483,6 +483,29 @@ public sealed class XamlStartupSafetyTests
     }
 
     [Fact]
+    public void BothPreviewsUseTheSameTitleAndVideoDetailsControls()
+    {
+        XElement Find(XDocument page, string name) =>
+            page.Descendants().Single(element => (string?)element.Attribute(Xaml + "Name") == name);
+        string Source(params string[] path) => File.ReadAllText(Path.Combine([XboxSrcRoot, .. path]));
+
+        foreach (var page in new[] { "BrowsePage", "DetailPage" })
+        {
+            var xaml = XDocument.Load(Path.Combine(XboxXamlRoot, page + ".xaml"));
+            Assert.Equal("TitleBlock", Find(xaml, "Editorial").Name.LocalName);
+            Assert.Equal("VideoDetailsStrip", Find(xaml, "VideoDetails").Name.LocalName);
+            Assert.Contains("Editorial.UseCompactLayout();", Source(page + ".xaml.cs"));
+        }
+
+        Assert.Contains("VideoDetails.ShowBadges(card.SpecBadges);", Source("BrowsePage.xaml.cs"));
+        Assert.Contains("VideoDetails.ShowPlayback(values);", Source("DetailPage.xaml.cs"));
+        var title = Source("Controls", "TitleBlock.xaml.cs");
+        Assert.Contains("MinHeight = DetailFirstScreenLayout.TitleBlockHeight;", title);
+        Assert.Contains("Synopsis.Height = double.NaN;", title);
+        Assert.Contains("CreditLine.Margin = new Thickness(0, DetailFirstScreenLayout.CreditGap, 0, 0);", title);
+    }
+
+    [Fact]
     public void CompactCastCardsUseTheSlotWidthAndKeepOneLinePerCaption()
     {
         var detail = XDocument.Load(Path.Combine(XboxXamlRoot, "DetailPage.xaml"));

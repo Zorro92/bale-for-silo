@@ -86,18 +86,8 @@
       -->
       <Grid x:Name="MarqueeRegion" Height="{StaticResource SkylineLandingMarqueeHeight}" VerticalAlignment="Top" IsHitTestVisible="False">
         <StackPanel x:Name="Marquee" Margin="{StaticResource SkylineMarqueeInset}" Width="440" HorizontalAlignment="Left" VerticalAlignment="Bottom" Spacing="6">
-          <Grid x:Name="TitleSlot">
-            <TextBlock x:Name="MarqueeTitle" FontSize="{StaticResource SkylineMarqueeTitleSize}" FontWeight="Black"
-                       LineHeight="{StaticResource SkylineMarqueeTitleLine}" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap"
-                       MaxLines="2" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-            <Image x:Name="MarqueeLogo" MaxWidth="440" HorizontalAlignment="Left" Stretch="Uniform" Opacity="0" />
-          </Grid>
-          <StackPanel x:Name="MarqueeFacts" Orientation="Horizontal" Spacing="4" Height="18" />
-          <TextBlock x:Name="MarqueeSynopsis" FontSize="{StaticResource SkylineSynopsisSize}" LineHeight="{StaticResource SkylineSynopsisLine}"
-                     LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" MaxLines="2" TextTrimming="WordEllipsis" MaxWidth="390"
-                     HorizontalAlignment="Left" Foreground="{StaticResource SkylineSecondary}" />
-          <TextBlock x:Name="MarqueeDetailLine" Height="20" FontSize="12" Foreground="#B3EDEDED" TextTrimming="CharacterEllipsis" Margin="0,-4,0,0" />
-          <StackPanel x:Name="Badges" Orientation="Horizontal" Spacing="7" Margin="0,-6,0,0" />
+          <controls:TitleBlock x:Name="Editorial" />
+          <controls:VideoDetailsStrip x:Name="VideoDetails" Margin="0,-6,0,0" />
         </StackPanel>
       </Grid>
 

@@ -82,8 +82,7 @@ public sealed partial class DetailPage
         if (_artworkOwner.IsClosed) return;
         try
         {
-            AttachTitleShadow(TitleText, TitleShadow);
-            AttachTitleShadow(SubtitleText, SubtitleShadow);
+            Editorial.AttachTitleShadows();
             _art ??= new MaskedArt(ArtBox, detail: true);
             if (_detail?.BackdropUrl is { } pending) _art.Show(pending);
         }

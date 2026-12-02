@@ -1,0 +1,28 @@
+<UserControl
+    x:Class="Bale.Xbox.Controls.TitleBlock"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsTabStop="False" IsHitTestVisible="False"
+    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top">
+  <StackPanel x:Name="Editorial">
+    <Grid x:Name="TitleSlot" Height="80" MaxWidth="540" HorizontalAlignment="Left">
+      <StackPanel x:Name="TextTitle" VerticalAlignment="Bottom" Spacing="2">
+        <Grid>
+          <Grid x:Name="TitleShadow" IsHitTestVisible="False" />
+          <TextBlock x:Name="TitleText" Style="{StaticResource SkylineDetailTitleStyle}" />
+        </Grid>
+        <Grid x:Name="SubtitleSlot" Visibility="Collapsed">
+          <Grid x:Name="SubtitleShadow" IsHitTestVisible="False" />
+          <TextBlock x:Name="SubtitleText" Style="{StaticResource SkylineDetailSubtitleStyle}" />
+        </Grid>
+      </StackPanel>
+      <Image x:Name="TitleLogo" MaxHeight="80" MaxWidth="325" HorizontalAlignment="Left" VerticalAlignment="Bottom" Stretch="Uniform" Opacity="0" />
+    </Grid>
+    <StackPanel x:Name="Metadata" Margin="0,7,0,0" Orientation="Horizontal" Spacing="7" Height="18" />
+    <!-- TVHeroSynopsis.swift:4-22: static 3-line synopsis, not focusable (D8). -->
+    <TextBlock x:Name="Synopsis" Margin="0,4,0,0" Height="56" Width="540" HorizontalAlignment="Left"
+               FontSize="11.2" LineHeight="15.1" LineStackingStrategy="BlockLineHeight" Foreground="#EBFFFFFF"
+               TextWrapping="Wrap" MaxLines="3" TextTrimming="WordEllipsis" />
+    <TextBlock x:Name="CreditLine" Margin="0,13,0,0" Height="14" FontSize="10.3" FontWeight="Medium" Foreground="#9EFFFFFF" TextTrimming="CharacterEllipsis" />
+  </StackPanel>
+</UserControl>

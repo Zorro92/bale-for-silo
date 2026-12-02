@@ -287,6 +287,11 @@ internal static class DebugLayoutPreview
             {
                 const double side = RailSlotLayout.XboxSafeInset;
                 const double top = DetailFirstScreenLayout.HeroTop;
+                // The compact landing and Detail share a top anchor. Keep compact geometry
+                // consistent even when a legacy landing offset has been saved.
+                Override("SkylineLandingOffset", new Thickness(0));
+                Override("SkylineLandingMarqueeHeight", DetailFirstScreenLayout.LandingRowsTop);
+                Override("SkylineLandingRowsInset", new Thickness(0, DetailFirstScreenLayout.LandingRowsTop, 0, 0));
                 Override("SkylineDetailHeroInset", new Thickness(side, top, side, 0));
                 Override("SkylineDetailSeriesHeroInset", new Thickness(side, top, side, 0));
                 Override("SkylineDetailSeasonInset", new Thickness(side, 4, side, 4));

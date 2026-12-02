@@ -23,6 +23,11 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     internal string DebugRoute => $"content={_contentId}";
 #endif
 
+    private Image TitleLogo => Editorial.Logo;
+    private StackPanel TextTitle => Editorial.HeadingGroup;
+    private TextBlock Synopsis => Editorial.Overview;
+    private TextBlock CreditLine => Editorial.Credit;
+
     private ListView Episodes => EpisodesSectionRail.List;
     private ListView Cast => CastSection.List;
     private ListView Trailers => TrailersSection.List;
@@ -74,6 +79,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     {
         _pageCancellation = _pageWork.Token;
         InitializeComponent();
+        VideoDetails.UsePlaybackSummary();
         PlaybackMenus.Register(this);
         _cardMenu = new CardMenuHost(this, PageScroller, item =>
         {
@@ -127,15 +133,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             _similarRail.SlotLayout = RailSlotLayout.HomePoster;
             _collectionsRail.SlotLayout = RailSlotLayout.HomePoster;
 
-            TitleSlot.Height = DetailFirstScreenLayout.LogoHeight;
-            TitleSlot.MaxWidth = DetailFirstScreenLayout.TitleWidth;
-            TitleLogo.MaxHeight = DetailFirstScreenLayout.LogoHeight;
-            TitleLogo.MaxWidth = DetailFirstScreenLayout.TitleWidth;
-            Metadata.Margin = new Thickness(0, DetailFirstScreenLayout.EditorialGap, 0, 0);
-            Metadata.Spacing = DetailFirstScreenLayout.MetadataGap;
-            Synopsis.Margin = new Thickness(0, DetailFirstScreenLayout.EditorialGap, 0, 0);
-            Synopsis.Width = DetailFirstScreenLayout.SynopsisWidth;
-            CreditLine.Height = DetailFirstScreenLayout.CreditHeight;
+            Editorial.UseCompactLayout();
             EpisodesSection.Margin = new Thickness(0, DetailFirstScreenLayout.EpisodesTopGap, 0, 0);
         }
 
@@ -324,31 +322,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     private void ShowHero(ItemDetail detail)
     {
         _logoGrace.Stop();
-        var (title, subtitle) = DetailTitle.Split(detail.Title);
-        TitleText.Text = title.ToUpperInvariant();
-        // TvDetailHero.kt's EpisodeHierarchyTitle keeps episode case without tracking;
-        // only HeroTextTitle uppercases its split tail. Use literal colors for Native AOT.
-        if (detail.Subtitle is { } episodeTitle)
-        {
-            SubtitleText.Text = episodeTitle;
-            SubtitleText.Foreground = new SolidColorBrush(Color.FromArgb(0xF0, 0xFF, 0xFF, 0xFF));
-            SubtitleText.CharacterSpacing = 0;
-        }
-        else
-        {
-            SubtitleText.Text = subtitle?.ToUpperInvariant() ?? string.Empty;
-            SubtitleText.ClearValue(TextBlock.ForegroundProperty);
-            SubtitleText.ClearValue(TextBlock.CharacterSpacingProperty);
-        }
-
-        SubtitleSlot.Visibility = SubtitleText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        if (CompactLayout)
-        {
-            // One heading line and up to two subtitle lines fit the stable logo slot.
-            TitleText.MaxLines = SubtitleSlot.Visibility == Visibility.Visible ? 1 : 2;
-            TitleText.TextTrimming = TextTrimming.CharacterEllipsis;
-            SubtitleText.TextTrimming = TextTrimming.CharacterEllipsis;
-        }
+        Editorial.SetTitle(detail.Title, detail.Subtitle);
 
         TitleLogo.Opacity = 0;
         // As on Home: a title with logo art waits briefly for it before showing the text title.
@@ -362,21 +336,14 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         }
 
         var seriesLayout = UsesSeriesLayout(detail);
-        if (CompactLayout)
+        if (!CompactLayout)
         {
-            Synopsis.Height = DetailFirstScreenLayout.SynopsisHeight;
-            CreditLine.Margin = new Thickness(0, DetailFirstScreenLayout.CreditGap, 0, 0);
-            PlaybackSummary.Margin = new Thickness(0, 4, 0, 0);
-            Actions.Margin = new Thickness(0, seriesLayout ? DetailFirstScreenLayout.SeriesActionsGap : 19, 0, 0);
-        }
-        else
-        {
-            // Only a series fixes the slots; a movie's stack follows its synopsis (TvDetailHero.kt).
+            // Only a series fixes the slots in the default layout.
             Synopsis.Height = detail.IsSeries ? 56 : double.NaN;
             CreditLine.Margin = new Thickness(0, detail.IsSeries ? 13 : 6, 0, 0);
-            PlaybackSummary.Margin = new Thickness(0, detail.IsSeries ? 4 : 6, 0, 0);
-            Actions.Margin = new Thickness(0, detail.IsSeries ? 13 : 19, 0, 0);
         }
+        VideoDetails.Margin = new Thickness(0, CompactLayout || seriesLayout ? DetailFirstScreenLayout.StripGap : 6, 0, 0);
+        ActionsRow.Margin = new Thickness(0, seriesLayout ? DetailFirstScreenLayout.SeriesActionsGap : 19, 0, 0);
 
         ShowEditorial(detail, null);
         CreditLine.Text = detail.CreditLine ?? string.Empty;
@@ -403,13 +370,13 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     {
         if (episode is null)
         {
-            ShowMetadata(detail.ContentRating, detail.Facts, detail.Ratings, detail.SourceTokens);
-            Synopsis.Text = detail.Overview ?? string.Empty;
+            Editorial.SetMetadata(detail.ContentRating, detail.Facts, detail.Ratings, detail.SourceTokens);
+            Editorial.SetOverview(detail.Overview);
         }
         else
         {
-            ShowMetadata(detail.ContentRating, episode.HeroFacts, detail.Ratings, episode.HeroTokens);
-            Synopsis.Text = string.IsNullOrWhiteSpace(episode.Overview) ? string.Empty : episode.HeroSynopsis;
+            Editorial.SetMetadata(detail.ContentRating, episode.HeroFacts, detail.Ratings, episode.HeroTokens);
+            Editorial.SetOverview(string.IsNullOrWhiteSpace(episode.Overview) ? null : episode.HeroSynopsis);
         }
     }
 
@@ -487,105 +454,9 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             automaticAudioResolutionKnown: _audioSelectionCapabilities is not null,
             automaticAudioTrackOrdinal: automaticAudio, subtitleAutoContext: _subtitleAutoContext,
             selectedEditionId: selection.EditionId);
-        ShowPlaybackValue(PlaybackVersionSlot, PlaybackVersion, PlaybackVersionSkeleton, values.Version);
-        ShowPlaybackValue(PlaybackAudioSlot, PlaybackAudio, PlaybackAudioSkeleton, values.Audio);
-        ShowPlaybackValue(PlaybackSubtitleSlot, PlaybackSubtitle, PlaybackSubtitleSkeleton, values.Subtitles);
+        VideoDetails.ShowPlayback(values);
         ShowSelectorDescriptions(values);
     }
-
-    private static void ShowPlaybackValue(Grid slot, TextBlock value, Border skeleton, string? text)
-    {
-        value.Text = text ?? string.Empty;
-        value.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
-        skeleton.Visibility = text is null ? Visibility.Visible : Visibility.Collapsed;
-        FitPlaybackValue(slot, value);
-    }
-
-    private void OnPlaybackValueSizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        FitPlaybackValue(PlaybackVersionSlot, PlaybackVersion);
-        FitPlaybackValue(PlaybackAudioSlot, PlaybackAudio);
-        FitPlaybackValue(PlaybackSubtitleSlot, PlaybackSubtitle);
-    }
-
-    /// <summary>TvPlaybackSummaryItem shrinks only the value's font to 0.75 before ellipsizing; line height stays fixed.</summary>
-    private static void FitPlaybackValue(Grid slot, TextBlock value)
-    {
-        if (slot is null || value is null || slot.ActualWidth <= 0 || value.Visibility != Visibility.Visible) return;
-        // Reset to the XAML style's size without reading a resource dictionary under Native AOT.
-        value.ClearValue(TextBlock.FontSizeProperty);
-        var fontSize = value.FontSize;
-        var measure = new TextBlock
-        {
-            Text = value.Text,
-            FontFamily = value.FontFamily,
-            FontSize = fontSize,
-            FontWeight = value.FontWeight,
-            CharacterSpacing = value.CharacterSpacing,
-        };
-        measure.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-        value.FontSize = fontSize * Math.Clamp(slot.ActualWidth / Math.Max(1, measure.DesiredSize.Width), 0.75, 1);
-    }
-
-    /// <summary>
-    /// TvDetailHero.MetadataRow / TvFactsRow: the outlined content-rating chip leads, then facts,
-    /// external ratings and the type and genres, with dots between them. Built in code: resources
-    /// can't be read from code under AOT.
-    /// </summary>
-    private void ShowMetadata(string? contentRating, IReadOnlyList<string> facts, IReadOnlyList<DisplayRating> ratings, IReadOnlyList<string> trailing)
-    {
-        Metadata.Children.Clear();
-        if (contentRating is not null)
-        {
-            Metadata.Children.Add(Chip(contentRating));
-        }
-
-        var tokens = 0;
-        void Add(UIElement token)
-        {
-            if (tokens++ > 0)
-            {
-                Metadata.Children.Add(Text("·", Color.FromArgb(0x73, 0xFF, 0xFF, 0xFF)));
-            }
-
-            Metadata.Children.Add(token);
-        }
-
-        foreach (var fact in facts)
-        {
-            Add(Text(fact, Color.FromArgb(0xE0, 0xFF, 0xFF, 0xFF)));
-        }
-
-        foreach (var rating in ratings)
-        {
-            Add(RatingMark.Build(rating, 12));
-        }
-
-        foreach (var token in trailing)
-        {
-            Add(Text(token, Color.FromArgb(0xE0, 0xFF, 0xFF, 0xFF)));
-        }
-    }
-
-    private static TextBlock Text(string text, Color color) => new()
-    {
-        Text = text,
-        FontSize = 12,
-        FontWeight = Windows.UI.Text.FontWeights.Medium,
-        Foreground = new SolidColorBrush(color),
-        VerticalAlignment = VerticalAlignment.Center,
-    };
-
-    /// <summary>TvDetailHero.RatingChip: 0.75 px white @ 70% outline, 2.5 px corners.</summary>
-    private static Border Chip(string text) => new()
-    {
-        BorderBrush = new SolidColorBrush(Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF)),
-        BorderThickness = new Thickness(0.75),
-        CornerRadius = new CornerRadius(2.5),
-        Padding = new Thickness(6, 1.5, 6, 1.5),
-        VerticalAlignment = VerticalAlignment.Center,
-        Child = new TextBlock { Text = text, FontSize = 9, FontWeight = Windows.UI.Text.FontWeights.Black, CharacterSpacing = 30, Foreground = new SolidColorBrush(Colors.White) },
-    };
 
     private void ShowFlags(ItemFlags flags)
     {
@@ -611,14 +482,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             ? Color.FromArgb(255, Channel(tint.R / 255d), Channel(tint.G / 255d), Channel(tint.B / 255d))
             : Color.FromArgb(255, Channel(0.04), Channel(0.12), Channel(0.14));
         Wash.Fill = new SolidColorBrush(color);
-    }
-
-    private static void AttachTitleShadow(TextBlock text, FrameworkElement host)
-    {
-        // TvDetailHero.kt's heroDisplayHero shadow is in px, not dp: Android TV density 2
-        // halves blur 16 / y 4 to blur 8 / y 2 on Bale's dp-equivalent canvas.
-        // A text alpha mask keeps black @ 0.55 on the glyphs, not a rectangular title slot.
-        UiShadow.Attach(host, text, new UiShadow.Settings(Colors.Black, 0.55f, 8, 2));
     }
 
     private async Task LoadSeasonsAsync(DetailFeed feed, ItemDetail detail, SeriesDetailEntry? entry, bool? seriesOverview = null)

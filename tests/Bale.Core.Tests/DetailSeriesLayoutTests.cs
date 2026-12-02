@@ -16,6 +16,8 @@ public class DetailSeriesLayoutTests
     private static readonly XNamespace Ui = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
     private static readonly XNamespace Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
     private static readonly XDocument Page = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "DetailPage.xaml"));
+    private static readonly XDocument Title = XboxXaml("Controls", "TitleBlock.xaml");
+    private static readonly XDocument Strip = XboxXaml("Controls", "VideoDetailsStrip.xaml");
     private static readonly XDocument Theme = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Skyline.xaml"));
 
     /// <summary>513 epx: Microsoft's 5% title-safe inset above the bottom of Bale's 540 epx layout.</summary>
@@ -74,10 +76,14 @@ public class DetailSeriesLayoutTests
     }
 
     [Theory]
-    [InlineData(false, false, 503.46)]
-    [InlineData(true, false, 502.46)]
-    [InlineData(true, true, 512.46)]
-    public void CompactFirstScreenFitsEveryRow(bool series, bool textFloor, double expectedBottom)
+    [InlineData(false, false, 0, 493.46)]
+    [InlineData(false, false, 1, 493.46)]
+    [InlineData(false, false, 3, 493.46)]
+    [InlineData(true, false, 0, 502.46)]
+    [InlineData(true, false, 1, 502.46)]
+    [InlineData(true, false, 3, 502.46)]
+    [InlineData(true, true, 3, 512.46)]
+    public void CompactFirstScreenFitsEveryRow(bool series, bool textFloor, int synopsisLines, double expectedBottom)
     {
         var y = DetailFirstScreenLayout.HeroTop;
 
@@ -96,10 +102,14 @@ public class DetailSeriesLayoutTests
         Row(Height(Named("Metadata")), DetailFirstScreenLayout.EditorialGap);
         var synopsis = Named("Synopsis");
         Assert.Equal(3, Number(synopsis, "MaxLines"));
-        Assert.True(DetailFirstScreenLayout.SynopsisHeight >= 3 * Number(synopsis, "LineHeight"));
-        Row(DetailFirstScreenLayout.SynopsisHeight, DetailFirstScreenLayout.EditorialGap);
+        if (synopsisLines > 0) Row(synopsisLines * Number(synopsis, "LineHeight"), DetailFirstScreenLayout.EditorialGap);
         Row(DetailFirstScreenLayout.CreditHeight, DetailFirstScreenLayout.CreditGap);
-        Row(Height(Named("PlaybackSummary")), 4);
+
+        var titleBlockBottom = DetailFirstScreenLayout.HeroTop + DetailFirstScreenLayout.TitleBlockHeight;
+        Assert.True(y <= titleBlockBottom);
+        y = titleBlockBottom;
+        Assert.Equal(DetailFirstScreenLayout.VideoDetailsHeight, Height(Named("PlaybackSummary")));
+        Row(DetailFirstScreenLayout.VideoDetailsHeight, DetailFirstScreenLayout.StripGap);
         Row(Height(Named("Actions")), series ? DetailFirstScreenLayout.SeriesActionsGap : 19);
         Row(RowHeight(Named("ActionStatus")));
 
@@ -150,34 +160,27 @@ public class DetailSeriesLayoutTests
     [Fact]
     public void CompactHeroUsesOneShiftFromTheLandingMarquee()
     {
-        var browse = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "xbox-xaml", "BrowsePage.xaml"));
-        XElement Browse(string name) => browse.Descendants().Single(e => (string?)e.Attribute(Xaml + "Name") == name);
-        var code = Source("BrowsePage.xaml.cs");
-        var badgeHeight = 9 * InterLine + 2 * 2.5 + 2 * 0.5;
-        var landingTop = Height(Browse("MarqueeRegion")) - DetailFirstScreenLayout.LogoHeight
-            - Height(Browse("MarqueeFacts")) - Number(Browse("MarqueeSynopsis"), "LineHeight")
-            - RowHeight(Browse("MarqueeDetailLine")) - badgeHeight
-            - 4 * Number(Browse("Marquee"), "Spacing") - Thickness(Attribute(Browse("Badges"), "Margin")).Top;
-
-        Assert.Equal(DetailFirstScreenLayout.LandingTitleTop, Math.Round(landingTop));
+        Assert.Equal(30, DetailFirstScreenLayout.HeroTop);
+        Assert.Equal(95, DetailFirstScreenLayout.LandingTitleTop);
         Assert.Equal(DetailFirstScreenLayout.HeroTop, DetailFirstScreenLayout.LandingTitleTop - DetailFirstScreenLayout.DetailHeroShift);
         Assert.True(DetailFirstScreenLayout.DetailHeroShift >= Metric("SkylineBarTop") + Metric("SkylineBarHeight"));
-        Assert.Contains($"LogoSlotHeight = {DetailFirstScreenLayout.LogoHeight};", code);
-        Assert.Equal(DetailFirstScreenLayout.TitleWidth, Number(Browse("MarqueeLogo"), "MaxWidth"));
-        Assert.Equal(DetailFirstScreenLayout.EditorialGap, Number(Browse("Marquee"), "Spacing"));
-        Assert.Equal(DetailFirstScreenLayout.MetadataGap, Number(Browse("MarqueeFacts"), "Spacing"));
-        Assert.Equal(DetailFirstScreenLayout.SynopsisWidth, Number(Browse("MarqueeSynopsis"), "MaxWidth"));
-        Assert.Equal(DetailFirstScreenLayout.CreditHeight, Height(Browse("MarqueeDetailLine")));
-        Assert.Equal(DetailFirstScreenLayout.CreditGap,
-            Number(Browse("Marquee"), "Spacing") + Thickness(Attribute(Browse("MarqueeDetailLine"), "Margin")).Top);
+
+        var landingStripTop = DetailFirstScreenLayout.LandingTitleTop + DetailFirstScreenLayout.TitleBlockHeight
+            + DetailFirstScreenLayout.StripGap;
+        var detailStripTop = DetailFirstScreenLayout.HeroTop + DetailFirstScreenLayout.TitleBlockHeight
+            + DetailFirstScreenLayout.StripGap;
+        Assert.Equal(DetailFirstScreenLayout.DetailHeroShift, landingStripTop - detailStripTop);
+        Assert.Equal(4, DetailFirstScreenLayout.LandingRowsTop - (landingStripTop + DetailFirstScreenLayout.VideoDetailsHeight));
     }
 
     /// <summary>Content-space bottoms of the episode card's caption and of the rail's resting padding below it.</summary>
     private static (double Caption, double Rail) EpisodeBottoms(double heroTop)
     {
-        var hero = Named("Hero");
-        var rows = hero.Elements().Where(element => !element.Name.LocalName.Contains('.')).ToList();
-        var y = heroTop + rows.Sum(RowHeight) + Number(hero, "Spacing") * (rows.Count - 1);
+        var editorial = Named("CreditLine").Parent!;
+        var y = heroTop + editorial.Elements().Sum(RowHeight)
+            + RowHeight(Named("PlaybackSummary")) + Thickness(Attribute(Named("VideoDetails"), "Margin")).Top
+            + Height(Named("Actions")) + Thickness(Attribute(Named("ActionsRow"), "Margin")).Top
+            + RowHeight(Named("ActionStatus"));
 
         y += Thickness(Attribute(Named("EpisodesSection"), "Margin")).Top;
         // Season tabs: one chip inside the items panel's margin (TvSeasonPicker.kt).
@@ -213,8 +216,12 @@ public class DetailSeriesLayoutTests
         throw new InvalidOperationException($"No height for {element.Name.LocalName}");
     }
 
+    private static XDocument XboxXaml(params string[] path) =>
+        XDocument.Load(Path.Combine([AppContext.BaseDirectory, "xbox-xaml", .. path]));
+
     private static XElement Named(string name) =>
-        Page.Descendants().Single(element => (string?)element.Attribute(Xaml + "Name") == name);
+        Page.Descendants().Concat(Title.Descendants()).Concat(Strip.Descendants())
+            .Single(element => (string?)element.Attribute(Xaml + "Name") == name);
 
     private static string StateSetter(string state, string target) => Attribute(Page.Descendants(Ui + "VisualState")
         .Single(element => (string?)element.Attribute(Xaml + "Name") == state)

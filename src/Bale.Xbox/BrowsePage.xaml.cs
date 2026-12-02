@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Bale.Core.Browse;
+using Bale.Core.Detail;
 using Bale.Xbox.Controls;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
@@ -34,7 +35,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     private static readonly TimeSpan MarqueeSettle = TimeSpan.FromMilliseconds(150);
 
     /// <summary>The logo slot's fixed height, so the block doesn't jump as art loads (TvFocusMarquee).</summary>
-    private const double LogoSlotHeight = 84;
+    private const double LogoSlotHeight = DetailFirstScreenLayout.LogoHeight;
 
     private readonly DispatcherTimer _marqueeTimer = new() { Interval = MarqueeSettle };
 
@@ -62,9 +63,32 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     /// <summary>The last card focused anywhere on the page: where Down from the top bar returns.</summary>
     private (int Row, BrowseTileView Card)? _lastCard;
 
+    private Image MarqueeLogo => Editorial.Logo;
+    private TextBlock MarqueeDetailLine => Editorial.Credit;
+
+    private bool CompactMarquee { get; } =
+#if DEBUG_SERVER
+        DebugLayoutPreview.UseCompactDetail;
+#else
+        false;
+#endif
+
     public BrowsePage()
     {
         InitializeComponent();
+        if (CompactMarquee)
+        {
+            Editorial.UseCompactLayout();
+            Marquee.VerticalAlignment = VerticalAlignment.Top;
+            Marquee.Margin = new Thickness(RailSlotLayout.XboxSafeInset, DetailFirstScreenLayout.LandingTitleTop, 0, 0);
+            Marquee.Spacing = DetailFirstScreenLayout.StripGap;
+            VideoDetails.Margin = new Thickness(0);
+            VideoDetails.Height = DetailFirstScreenLayout.VideoDetailsHeight;
+        }
+        else
+        {
+            Editorial.UseDefaultLandingLayout();
+        }
         DitheredGradient.Attach(HeaderScrim);
         _cardMenu = new CardMenuHost(this, RowsScroller, OpenCard,
             view => _libraryId is null && !_forYou ? _rows.FirstOrDefault(row => row.Cards.Contains(view))?.Row : null);
@@ -95,15 +119,15 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         {
             _logoGrace.Stop();
             MarqueeLogo.Opacity = 1;
-            MarqueeTitle.Opacity = 0;
+            Editorial.HeadingGroup.Opacity = 0;
         };
-        MarqueeLogo.ImageFailed += (_, _) => MarqueeTitle.Opacity = 1;
+        MarqueeLogo.ImageFailed += (_, _) => Editorial.HeadingGroup.Opacity = 1;
         _logoGrace.Tick += (_, _) =>
         {
             _logoGrace.Stop();
             if (MarqueeLogo.Opacity == 0)
             {
-                MarqueeTitle.Opacity = 1;
+                Editorial.HeadingGroup.Opacity = 1;
             }
         };
         _marqueeTimer.Tick += (_, _) =>
@@ -123,6 +147,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         QueueSavedListFallback();
         try
         {
+            if (CompactMarquee) Editorial.AttachTitleShadows();
 #if DEBUG_SERVER
             // Re-entry ablation "tint" (docs/ui-memory.md): a returning Home recreates no wash and samples no tint.
             if (!DebugReentryOff("tint"))
@@ -1012,12 +1037,13 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         _shownMarquee = view;
         PrefetchAround(view);
         var card = view.Card;
-        MarqueeTitle.Text = card.Title;
+        if (CompactMarquee) Editorial.SetTitle(card.Title);
+        else Editorial.Heading.Text = card.Title;
         ShowFacts(card);
-        MarqueeSynopsis.Text = card.Overview ?? string.Empty;
+        Editorial.SetOverview(card.Overview);
         MarqueeDetailLine.Text = string.Empty;
         _ = ShowDetailLineAsync(view.Key, card);
-        ShowBadges(card.SpecBadges);
+        VideoDetails.ShowBadges(card.SpecBadges);
 
         // A title with logo art waits briefly for it (decoded logos are kept in memory, and the
         // neighbours' are prefetched) before falling back to the text title, so moving along a row
@@ -1027,11 +1053,11 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         _logoGrace.Stop();
         MarqueeLogo.Opacity = 0;
         MarqueeLogo.Source = null;
-        MarqueeTitle.Opacity = card.LogoUrl is null ? 1 : 0;
-        TitleSlot.Height = card.LogoUrl is null ? double.NaN : LogoSlotHeight;
+        Editorial.HeadingGroup.Opacity = card.LogoUrl is null ? 1 : 0;
+        if (!CompactMarquee) Editorial.TitleContainer.Height = card.LogoUrl is null ? double.NaN : LogoSlotHeight;
         if (card.LogoUrl is { } logo)
         {
-            MarqueeLogo.Height = LogoSlotHeight;
+            if (!CompactMarquee) MarqueeLogo.Height = LogoSlotHeight;
             var image = Artwork.LoadKept(logo, (int)LogoSlotHeight, out var ready);
             MarqueeLogo.Source = image;
             if (ready)
@@ -1061,63 +1087,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         }
     }
 
-    /// <summary>
-    /// The facts line (TvFactsRow on the marquee): the content-rating chip, then the facts, rating and
-    /// genre with dots between. Built in code: resources can't be read from code under AOT.
-    /// </summary>
-    private void ShowFacts(MediaCard card)
-    {
-        MarqueeFacts.Children.Clear();
-        if (card.ContentRating is { } rating)
-        {
-            MarqueeFacts.Children.Add(new Border
-            {
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF)),
-                BorderThickness = new Thickness(0.75),
-                CornerRadius = new CornerRadius(2.5),
-                Padding = new Thickness(6, 1, 6, 1),
-                Margin = new Thickness(0, 0, 4, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock { Text = rating, FontSize = 9.5, FontWeight = Windows.UI.Text.FontWeights.SemiBold, CharacterSpacing = 30, Foreground = new SolidColorBrush(Colors.White) },
-            });
-        }
-
-        var tokens = 0;
-        void Add(UIElement token)
-        {
-            if (tokens++ > 0)
-            {
-                MarqueeFacts.Children.Add(FactText("·"));
-            }
-
-            MarqueeFacts.Children.Add(token);
-        }
-
-        foreach (var fact in card.MarqueeFacts)
-        {
-            Add(FactText(fact));
-        }
-
-        if (card.Rating is { } score)
-        {
-            Add(RatingMark.Build(score, 12));
-        }
-
-        if (card.Genre is { } genre)
-        {
-            Add(FactText(genre));
-        }
-    }
-
-    private static TextBlock FactText(string text) => new()
-    {
-        Text = text,
-        FontSize = 12,
-        FontWeight = Windows.UI.Text.FontWeights.Medium,
-        Foreground = new SolidColorBrush(Color.FromArgb(0xBF, 0xED, 0xED, 0xED)),
-        VerticalAlignment = VerticalAlignment.Center,
-        TextTrimming = TextTrimming.CharacterEllipsis,
-    };
+    private void ShowFacts(MediaCard card) => Editorial.SetMetadata(card.ContentRating, card.MarqueeFacts,
+        card.Rating is { } score ? [score] : [], card.Genre is { } genre ? [genre] : []);
 
     /// <summary>The cast line arrives with the title's detail, which the card's neighbours already preloaded.</summary>
     private async Task ShowDetailLineAsync(string key, MediaCard card)
@@ -1142,32 +1113,6 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     }
 
     /// <summary>Outlined badges built in code: resources can't be looked up from code under AOT, so colours are literal here.</summary>
-    private void ShowBadges(IReadOnlyList<string> badges)
-    {
-        Badges.Children.Clear();
-        foreach (var badge in badges)
-        {
-            Badges.Children.Add(new Border
-            {
-                Background = new SolidColorBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x3D, 0xFF, 0xFF, 0xFF)),
-                BorderThickness = new Thickness(0.5),
-                CornerRadius = new CornerRadius(3),
-                Padding = new Thickness(6, 2.5, 6, 2.5),
-                Child = new TextBlock
-                {
-                    Text = badge,
-                    FontSize = 9,
-                    FontWeight = Windows.UI.Text.FontWeights.SemiBold,
-                    CharacterSpacing = 60,
-                    Foreground = new SolidColorBrush(Color.FromArgb(0xEB, 0xFF, 0xFF, 0xFF)),
-                },
-            });
-        }
-
-        Badges.Visibility = badges.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-    }
-
     private Task TintFromAsync(CardView view, Uri backdrop)
     {
         // The host's tint recipe outlives dropped card models during playback; capture identity only.
