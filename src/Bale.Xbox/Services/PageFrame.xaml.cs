@@ -97,7 +97,11 @@ public sealed partial class PageFrame : Frame
         _spare = secondSlot;
 #if DEBUG_SERVER
         _chromeOverlay = GetTemplateChild("ChromeOverlay") as Border;
-        if (_chromeOverlay is not null) _chromeOverlay.Child = _chrome;
+        if (_chromeOverlay is not null)
+        {
+            Canvas.SetZIndex(_chromeOverlay, 10);
+            _chromeOverlay.Child = _chrome;
+        }
 #endif
         _current.Child = Content as UIElement;
         SetOpacity(_current, 1);

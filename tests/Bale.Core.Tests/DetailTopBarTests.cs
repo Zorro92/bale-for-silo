@@ -122,5 +122,11 @@ public sealed class DetailTopBarTests
         Assert.Contains("internal void FocusHeroFromTopBar()", requestDetail);
         Assert.Contains("DebugLayoutPreview.UseDimDetailTopBar", detailChrome);
         Assert.Contains("ChromeOverlay", pageFrame);
+
+        // PageFrame.OnNavigated sets Canvas.SetZIndex(incoming, 1); ChromeOverlay must stay strictly above it.
+        var pageFrameDoc = XDocument.Parse(pageFrame);
+        var overlay = pageFrameDoc.Descendants().Single(e => (string?)e.Attribute(Xaml + "Name") == "ChromeOverlay");
+        var zIndex = int.Parse((string)overlay.Attribute("Canvas.ZIndex")!, CultureInfo.InvariantCulture);
+        Assert.True(zIndex > 1, $"ChromeOverlay Canvas.ZIndex ({zIndex}) must exceed PageFrame's incoming slot ZIndex (1).");
     }
 }
