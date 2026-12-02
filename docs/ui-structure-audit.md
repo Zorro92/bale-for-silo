@@ -436,6 +436,12 @@ content, and slot-grid rails rest symmetrically inside them (`Bale.Core.Browse.R
   exact same grid, rows with `≤ n` cards never scroll, and returning to index 0 restores offset 0. Day headers and
   controls remain on the 48 epx line.
 
+Console check (0.2.881, 2026-12-01, a Calendar day with 8 cards, screenshots with the 5 % overlay): passed, no crash.
+At rest the posters span 58..902 epx (116..1804 px), equal on both sides; the focused first card stays inside the
+48 epx line. Focus on cards 2–6 moves without scrolling; card 7 and card 8 each move the shelf by one 144 epx pitch;
+at the end the six visible posters sit on the same 58, 202, 346, 490, 634, 778 epx slots as at rest; walking back
+to card 1 restores the rest position. Up / Down between shelves and Back to Home unchanged.
+
 ---
 
 ## 5. Revised stage plan
