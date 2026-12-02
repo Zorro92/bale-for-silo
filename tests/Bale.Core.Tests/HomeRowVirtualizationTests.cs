@@ -302,11 +302,26 @@ public sealed class HomeRowVirtualizationTests
         Assert.True(jump.IndexOf("pending is { } destination", Ordinal) < jump.IndexOf(".ChangeView(", Ordinal));
         Assert.Contains("if (there) _scrollState.Reset();", jump);
         Assert.Contains("else _scrollState.Jump(offset);", jump);
-        Assert.Contains("_scrollState.TargetOffset ?? scroller.HorizontalOffset;", Section(rail, "private void ScrollToSlot(", "internal double? CaptureSlotOffset("));
-        // The snapshot reads where the row came to rest on screen, not what the list reports once it has unloaded.
-        Assert.Contains("_hold.Saved ?? _scrollState.TargetOffset ?? _restingSlotOffset ?? _scroller?.HorizontalOffset ?? _unloadedSlotOffset", rail);
-        Assert.Contains("if (!e.IsIntermediate && _slotLayout is not null && sender is ScrollViewer scroller && _list.IsLoaded)",
-            Section(rail, "private void OnViewChanged(", "private void ReleaseScroller("));
+        // 0.2.884: the panel moved a row at its end 1404 → 1316 as focus left; a step from there snapped it to 1296.
+        // Steps start from the slot the rail put the row at, and a slot equal to the target puts a moved row back.
+        var step = Section(rail, "private void ScrollToSlot(", "internal double? CaptureSlotOffset(");
+        Assert.Contains("var currentOffset = SlotOffsetNow(scroller);", step);
+        Assert.Contains("_place.Slot ?? _scrollState.TargetOffset ?? scroller.HorizontalOffset;", step);
+        Assert.True(step.IndexOf("if (target == currentOffset)", Ordinal) < step.IndexOf("TrySetSlotOffset(scroller, target);", Ordinal));
+        Assert.Contains("_place.Put(target);", step);
+        Assert.Equal(2, jump.Split("_place.Put(offset);").Length - 1);
+        // The snapshot is the slot the viewer saw: fixed when the page starts leaving, never what the list reports then.
+        var capture = Section(rail, "internal double? CaptureSlotOffset(", "internal bool TryRestoreSlotOffset(");
+        Assert.True(capture.IndexOf("if (_place.Leaving) return _place.Snapshot(_hold.Saved, null);", Ordinal)
+            < capture.IndexOf("_place.Snapshot(_hold.Saved, _scroller?.HorizontalOffset) ?? _unloadedSlotOffset", Ordinal));
+        Assert.Contains("_place.Depart(snapshot);", capture);
+        // A row the panel moved off its slot is put back (unless the page is leaving: RailSlotPlace.Rested).
+        var rested = Section(rail, "private void OnViewChanged(", "private void ReleaseScroller(");
+        Assert.Contains("if (_place.Rested(scroller.HorizontalOffset) && _hold.Saved is null && _place.Slot is { } slot", rested);
+        // A panel that keeps re-estimating is left be after a few repairs, until the viewer or the rail moves the row.
+        Assert.Contains("&& _driftRepairs++ < MaxDriftRepairs)", rested);
+        Assert.Contains("_hold.Hold(slot);", rested);
+        Assert.Contains("_hold.ReturnFocus(shows: false);", rested);
         // The restore waits for the items and extent it needs (RailSlotLayout.RestoreOffset) and holds the row there.
         var restore = Section(rail, "internal bool TryRestoreSlotOffset(", "internal bool SlotSettled(");
         Assert.Contains("layout.RestoreOffset(savedOffset, index, _list.Items.Count, scroller.ScrollableWidth, force)", restore);
@@ -329,13 +344,25 @@ public sealed class HomeRowVirtualizationTests
         // Focus landing in a held row on the way, or a GotFocus a later move overtook, does not scroll a slot row, nor
         // does the pin after a return's focus while the row is still held; other rails pin and centre as before.
         var gotFocus = Section(rail, "private void OnGotFocus(", "private void OnLostFocus(");
-        Assert.Contains("if (_hold.Saved is null && HasFocusWithin(element)) ScrollToSlot(element, slotLayout);", gotFocus);
+        Assert.Contains("if (_hold.Saved is null && !_place.Leaving && HasFocusWithin(element)) ScrollToSlot(element, slotLayout);", gotFocus);
         Assert.Contains("else if (Pin) PinToStart(element);", gotFocus);
         Assert.Contains("else if (Center) CenterOn(element);", gotFocus);
-        Assert.Contains("if (_hold.Saved is null) ScrollToSlot(element, slotLayout);", Section(rail, "public void PinAfterLayout(", "public bool FocusFirst("));
-        // The viewer moving along the row ends the hold.
+        Assert.Contains("if (_hold.Saved is null && !_place.Leaving) ScrollToSlot(element, slotLayout);",
+            Section(rail, "public void PinAfterLayout(", "public bool FocusFirst("));
+        Assert.Contains("if (_place.Leaving || _slotLayout is not { } layout || Scroller() is not { } scroller) return true;", shows);
+        // The viewer moving along the row ends the hold, and input reaching a row means its page is live.
         var keys = Section(rail, "private void OnPreviewKeyDown(", "private void OnGettingFocus(");
         Assert.True(keys.IndexOf("ReleaseHold();", Ordinal) < keys.IndexOf("_scrollState.ShouldDrop(", Ordinal));
+        Assert.True(keys.IndexOf("_place.Back();", Ordinal) < keys.IndexOf("_scrollState.ShouldDrop(", Ordinal));
+        Assert.Contains("_driftRepairs = 0;", keys);
+        Assert.Contains("_place.Back();", Section(rail, "list.Loaded += (_, _) =>", "list.Unloaded += (_, _) =>"));
+        // Every way a Browse page leaves fixes its rows first: card presses, Settings, profile switches and tab changes all
+        // pause through PauseHomeForNavigation (before its Home-only part), the rest when it releases its presentation.
+        var pause = Section(Source("BrowsePage.Home.cs"), "internal void PauseHomeForNavigation(", "private void OnHomeVisibilityChanged(");
+        Assert.True(pause.IndexOf("DepartRails();", Ordinal) < pause.IndexOf("if (!IsHome) return;", Ordinal));
+        Assert.True(Section(Source("BrowsePage.xaml.cs"), "private void ReleaseBrowsePresentation(", "public static string LibraryParameter(")
+            .IndexOf("DepartRails();", Ordinal) >= 0);
+        Assert.Contains("if (TreeRailList(i)?.Tag is Rail rail) rail.Depart();", Source("BrowsePage.Tree.cs"));
         // The return's numbers reach navlog ("rail") in debug-server builds only.
         foreach (var file in new[] { "Services/Rail.cs", "BrowsePage.xaml.cs", "BrowsePage.Tree.cs" })
         {

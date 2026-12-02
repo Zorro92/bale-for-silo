@@ -287,6 +287,8 @@ public sealed partial class BrowsePage
 
     internal void PauseHomeForNavigation()
     {
+        // Every Browse page: its rows keep the offsets the viewer saw, whatever the page does while it goes.
+        DepartRails();
         if (!IsHome) return;
         // TvHomeScreen.kt.onPauseOrDispose: the outgoing page may still be loaded for its fade.
         _homeActive = false;

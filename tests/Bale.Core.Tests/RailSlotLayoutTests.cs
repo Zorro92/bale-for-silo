@@ -295,6 +295,79 @@ public sealed class RailSlotLayoutTests
         Assert.Equal(saved, layout.RestoreOffset(saved, 17, itemCount: 21, scrollableWidth: 0, force: true));
     }
 
+    [Theory]
+    [MemberData(nameof(XboxPresets))]
+    public void ARailsExtentPutsItsLastCardOnTheRestingGridAtTheEndOffset(int slots)
+    {
+        var layout = RailSlotLayout.XboxPresets.Single(layout => layout.VisibleSlots == slots);
+        for (var count = slots; count <= slots + 20; count++)
+        {
+            // Each container carries its trailing gap, so the extent is side inset + a pitch per item + trailing inset...
+            Assert.Equal(layout.SideInset + count * layout.Pitch + layout.TrailingInset, layout.ExtentWidth(count));
+            // ...whose scrollable width is exactly the end offset, where the last card ends on the frame's end (and the
+            // first visible card starts on its start), with the same 58 epx left after it as before the first at rest.
+            var end = layout.MaxOffset(count);
+            Assert.Equal(end, layout.ExtentWidth(count) - layout.CanvasWidth);
+            Assert.Equal(layout.FrameEnd, layout.FrameStart + (count - 1) * layout.Pitch + layout.CardWidth - end);
+            Assert.Equal(layout.FrameStart, layout.FrameStart + (count - slots) * layout.Pitch - end);
+            Assert.Equal(layout.SideInset, layout.CanvasWidth - layout.FrameEnd);
+        }
+
+        // 21 posters (20 cards and Explore all): 58 + 21 × 108 + 38 = 2364 epx, 13 pitches = 1404 to scroll. A sum without
+        // the last container's 20 epx gap (2344) would end the row 20 epx short of the grid.
+        Assert.Equal(2364, RailSlotLayout.HomePoster.ExtentWidth(21));
+        Assert.Equal(13 * RailSlotLayout.HomePoster.Pitch, RailSlotLayout.HomePoster.ExtentWidth(21) - RailSlotLayout.XboxCanvasWidth);
+    }
+
+    [Fact]
+    public void ALeavingRowSavesTheSlotTheViewerSawNotWhereThePanelMovedIt()
+    {
+        // 0.2.884, navlog: a 21-card row at its end (13 pitches = 1404) reported extent 2452 while card 17 had focus; as focus
+        // left for Detail it fell to 2364 and the offset to 1316, a step snapped that to 1296, and Home saved 1296.
+        var layout = RailSlotLayout.HomePoster;
+        var pitch = layout.Pitch;
+        var end = 13 * pitch;
+        var moved = end - layout.CardWidth;
+        var place = new RailSlotPlace();
+        place.Put(end);
+        Assert.False(place.Rested(end));
+
+        // The panel moved the ScrollViewer one card width: a drift the rail puts back (RailSlotHold), never a new slot.
+        Assert.True(place.Rested(moved));
+        Assert.Equal(end, place.Slot);
+        Assert.Equal(moved, place.Resting);
+        Assert.Equal(12 * pitch, layout.ScrollOffset(17, 21, moved)); // the step 0.2.884 took from what it reported
+        Assert.Equal(end, layout.ScrollOffset(17, 21, place.Slot!.Value)); // from the slot: no move
+        var hold = new RailSlotHold();
+        hold.Hold(place.Slot!.Value);
+        hold.ReturnFocus(shows: false);
+        Assert.Equal(end, hold.Target(layout, itemIndex: 17, itemCount: 21));
+
+        // Enter: the page starts leaving, and its snapshot is the slot the viewer saw.
+        var snapshot = place.Snapshot(held: null, reported: moved);
+        Assert.Equal(end, snapshot);
+        place.Depart(layout.SnapOffset(21, snapshot!.Value));
+        Assert.True(place.Leaving);
+        // While it goes the ScrollViewer reports 1316, then 1296: no drift to repair, and the snapshot stays.
+        Assert.False(place.Rested(moved));
+        Assert.False(place.Rested(12 * pitch));
+        Assert.Equal(moved, place.Resting);
+        Assert.Equal(end, place.Snapshot(held: null, reported: 12 * pitch));
+        place.Depart(12 * pitch); // a second departure changes nothing
+        Assert.Equal(end, place.Snapshot(held: null, reported: null));
+        // The rebuilt row goes back to exactly 13 pitches, card 18 in slot 5.
+        Assert.Equal(end, layout.RestoreOffset(place.Snapshot(held: null, reported: null)!.Value, 17, 21, scrollableWidth: end));
+
+        // A cached page back on screen moves with focus again; a new layout forgets the old slot.
+        place.Back();
+        Assert.False(place.Leaving);
+        Assert.Equal(end, place.Snapshot(held: null, reported: 0));
+        Assert.Equal(2 * pitch, place.Snapshot(held: 2 * pitch, reported: 0)); // a return's held offset comes first
+        place.Clear();
+        Assert.Null(place.Slot);
+        Assert.Equal(0, place.Snapshot(held: null, reported: 0));
+    }
+
     [Fact]
     public void AReturnThatComesUpShortOfItsEndKeepsAskingUntilTheRowShowsTheSavedEnd()
     {

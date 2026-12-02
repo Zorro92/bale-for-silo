@@ -162,6 +162,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     private void ReleaseBrowsePresentation()
     {
         if (!_isLoaded) return;
+        // Leaving without a card press (Back, the top bar's screens) fixes the rows' offsets here.
+        DepartRails();
         SuspendLibraryRecommendedLoad();
         DetachHomeLifecycle();
         _isLoaded = false;

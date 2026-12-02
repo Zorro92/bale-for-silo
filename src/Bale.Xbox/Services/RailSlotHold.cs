@@ -2,6 +2,65 @@ using Bale.Core.Browse;
 
 namespace Bale.Xbox.Services;
 
+/// <summary>
+/// Where a whole-slot rail put its row, apart from the offset its ScrollViewer reports. The rail's virtualizing panel
+/// only estimates its extent and moves the offset when the estimate changes: on 0.2.884 a 21-card row at its end
+/// reported 2452 epx (one card width past the 2364 it lays out) while a card had focus, and as focus left for Detail the
+/// extent fell back and the offset moved 1404 → 1316, which was then snapped to 1296 and saved. The slot the rail chose
+/// is what the viewer saw, so it is what a step starts from and what Home saves, fixed when the page starts leaving.
+/// No UWP types, so the sequence is tested on Linux.
+/// </summary>
+internal sealed class RailSlotPlace
+{
+    private double? _departed;
+
+    /// <summary>The whole-slot offset the rail last put the row at; null until it chose one.</summary>
+    public double? Slot { get; private set; }
+
+    /// <summary>Where the ScrollViewer last came to rest while the row was on screen.</summary>
+    public double? Resting { get; private set; }
+
+    /// <summary>The page is leaving: the snapshot is fixed and nothing moves the row until the page is back.</summary>
+    public bool Leaving { get; private set; }
+
+    /// <summary>The rail put the row at <paramref name="offset"/> (a step, a jump or a return's offset).</summary>
+    public void Put(double offset) => Slot = offset;
+
+    /// <summary>A scroll came to rest at <paramref name="offset"/>: true when the panel moved the row off its slot.</summary>
+    public bool Rested(double offset)
+    {
+        if (Leaving) return false;
+        Resting = offset;
+        return Slot is { } slot && Math.Abs(offset - slot) >= RailSlotLayout.OffsetTolerance;
+    }
+
+    /// <summary>The offset to save, before snapping: a return's held offset, else the slot, else where it rested or reports.</summary>
+    public double? Snapshot(double? held, double? reported) => Leaving ? _departed : held ?? Slot ?? Resting ?? reported;
+
+    /// <summary>The page starts leaving: <paramref name="snapshot"/> is what Home saves, whatever happens while it goes.</summary>
+    public void Depart(double? snapshot)
+    {
+        if (Leaving) return;
+        _departed = snapshot;
+        Leaving = true;
+    }
+
+    /// <summary>The page is back on screen (or its departure never happened): the row moves with focus again.</summary>
+    public void Back()
+    {
+        Leaving = false;
+        _departed = null;
+    }
+
+    /// <summary>A new layout for the rail: nothing it chose before applies.</summary>
+    public void Clear()
+    {
+        Back();
+        Slot = null;
+        Resting = null;
+    }
+}
+
 /// <summary>What a layout pass found for a held whole-slot row.</summary>
 internal enum HeldLayout
 {

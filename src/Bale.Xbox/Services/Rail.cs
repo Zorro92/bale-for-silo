@@ -35,10 +35,16 @@ internal sealed class Rail
     private bool _center;
     private RailSlotLayout? _slotLayout;
     private double? _unloadedSlotOffset;
-    private double? _restingSlotOffset;
+
+    /// <summary>Where the rail put a slot row, apart from what its ScrollViewer reports (RailSlotPlace).</summary>
+    private readonly RailSlotPlace _place = new();
     private readonly RailSlotHold _hold = new();
     private bool _watchingHold;
     private int _heldQuietPasses;
+
+    /// <summary>Drift repairs since the viewer or the rail last moved the row: a panel that keeps re-estimating is left be.</summary>
+    private int _driftRepairs;
+    private const int MaxDriftRepairs = 3;
     private bool _hasFocus;
     private bool _preserveHorizontalOffset;
 
@@ -50,12 +56,18 @@ internal sealed class Rail
         list.GotFocus += OnGotFocus;
         list.LostFocus += OnLostFocus;
         list.BringIntoViewRequested += (_, args) => args.Handled = true;
-        list.Loaded += (_, _) => { Scroller(); };
+        list.Loaded += (_, _) =>
+        {
+            // A cached page is back: the row moves with focus again (and is put back on its slot if the panel moved it).
+            _place.Back();
+            _driftRepairs = 0;
+            Scroller();
+        };
         list.Unloaded += (_, _) =>
         {
             // Home may take its tree snapshot after the child list has unloaded.
             if (_slotLayout is not null && _scroller is { } scroller)
-                _unloadedSlotOffset = _hold.Saved ?? _scrollState.TargetOffset ?? _restingSlotOffset ?? scroller.HorizontalOffset;
+                _unloadedSlotOffset = _place.Snapshot(_hold.Saved, scroller.HorizontalOffset);
             StopWatchingHold();
             ReleaseScroller();
             _hasFocus = false;
@@ -97,7 +109,8 @@ internal sealed class Rail
             if (_slotLayout == value) return;
             _slotLayout = value;
             _unloadedSlotOffset = null;
-            _restingSlotOffset = null;
+            _place.Clear();
+            _driftRepairs = 0;
             ReleaseHold();
             _scrollState.Reset();
             ApplyScrollOwnership();
@@ -160,7 +173,7 @@ internal sealed class Rail
 
         if (_slotLayout is { } layout && Scroller() is { } scroller)
         {
-            var currentOffset = _scrollState.TargetOffset ?? scroller.HorizontalOffset;
+            var currentOffset = SlotOffsetNow(scroller);
             TrySetSlotOffset(scroller, layout.ScrollOffset(view.Items.IndexOf(item), view.Items.Count, currentOffset));
         }
         else if (_slotLayout is null)
@@ -181,8 +194,8 @@ internal sealed class Rail
             if (ContainerFor(item) is not FrameworkElement element) return;
             if (_slotLayout is { } slotLayout)
             {
-                // A row still held at a return's offset gets there on its own (WatchHold).
-                if (_hold.Saved is null) ScrollToSlot(element, slotLayout);
+                // A row still held at a return's offset gets there on its own (WatchHold); a leaving page's rows stay put.
+                if (_hold.Saved is null && !_place.Leaving) ScrollToSlot(element, slotLayout);
             }
             else if (Pin) PinToStart(element);
             else if (Center) CenterOn(element);
@@ -253,8 +266,11 @@ internal sealed class Rail
             return;
         }
 
-        // The viewer moves along the row: a return's held offset no longer decides where it stands.
+        // The viewer moves along the row: a return's held offset no longer decides where it stands, and a page whose
+        // departure never happened (input only reaches a page on screen) is live again.
         ReleaseHold();
+        _place.Back();
+        _driftRepairs = 0;
 
         // Layout.kt / tvRailPinOnFocus gates only horizontal input. WasKeyDown keeps a new
         // press responsive, including on entry from another row; never delay or replay a repeat.
@@ -312,7 +328,7 @@ internal sealed class Rail
                     // GotFocus is raised after the focus change. A row holding a return's saved offset is not scrolled by
                     // focus landing in it on the way (Windows' first pick, a redirect), and a focus a later move has already
                     // overtaken must not take the row to its card.
-                    if (_hold.Saved is null && HasFocusWithin(element)) ScrollToSlot(element, slotLayout);
+                    if (_hold.Saved is null && !_place.Leaving && HasFocusWithin(element)) ScrollToSlot(element, slotLayout);
                 }
                 else if (Pin) PinToStart(element);
                 else if (Center) CenterOn(element);
@@ -349,25 +365,58 @@ internal sealed class Rail
             return;
         }
 
-        // A jump not laid out yet (a return's saved offset) still reports the old offset: step from its destination.
-        var currentOffset = _scrollState.TargetOffset ?? scroller.HorizontalOffset;
+        // Step from the slot the rail put the row at, never from what the ScrollViewer reports: a jump not laid out yet
+        // still reports the old offset, and the panel moves the offset when its estimated extent changes.
+        var currentOffset = SlotOffsetNow(scroller);
         var target = layout.ScrollOffset(index, _list.Items.Count, currentOffset);
-        if (target == currentOffset || target > scroller.ScrollableWidth + RailSlotLayout.OffsetTolerance) return;
+        if (target > scroller.ScrollableWidth + RailSlotLayout.OffsetTolerance) return;
+        if (target == currentOffset)
+        {
+            // Already the row's slot: puts it back there if the panel moved it meanwhile.
+            TrySetSlotOffset(scroller, target);
+            return;
+        }
+
+        _place.Put(target);
+        _driftRepairs = 0;
         // A quick reversal can send the current animation back to where the viewport still is.
         if (Math.Abs(target - scroller.HorizontalOffset) < 1) TrySetSlotOffset(scroller, target);
         else ScrollTo(scroller, target);
     }
 
+    /// <summary>The row's slot offset: where the rail put it (RailSlotPlace), else a scroll on its way, else the reported one.</summary>
+    private double SlotOffsetNow(ScrollViewer scroller) => _place.Slot ?? _scrollState.TargetOffset ?? scroller.HorizontalOffset;
+
     /// <summary>
-    /// Where the row stands for the viewer, on its whole-slot grid: a return's held offset, else the destination of a
-    /// scroll navigation interrupted (or a jump not laid out yet), else where it last came to rest on screen (Home's
-    /// snapshot can come after the list unloaded), else its offset.
+    /// Where the row stands for the viewer, on its whole-slot grid: fixed when the page started leaving
+    /// (<see cref="Depart"/>); else a return's held offset, else the slot the rail last put it at (including a scroll
+    /// navigation interrupted, or a jump not laid out yet), else where it last came to rest on screen, else its offset.
     /// </summary>
-    internal double? CaptureSlotOffset() =>
-        _slotLayout is { } layout
-        && (_hold.Saved ?? _scrollState.TargetOffset ?? _restingSlotOffset ?? _scroller?.HorizontalOffset ?? _unloadedSlotOffset) is { } offset
+    internal double? CaptureSlotOffset()
+    {
+        if (_slotLayout is not { } layout) return null;
+        if (_place.Leaving) return _place.Snapshot(_hold.Saved, null);
+        return (_place.Snapshot(_hold.Saved, _scroller?.HorizontalOffset) ?? _unloadedSlotOffset) is { } offset
             ? layout.SnapOffset(_list.Items.Count, offset)
             : null;
+    }
+
+    /// <summary>
+    /// The page starts leaving (Detail, the player, another screen): the row's snapshot is taken now, where the viewer
+    /// last saw it, and nothing moves the row until the page is back (Loaded) or input reaches it again. While the page
+    /// goes, focus leaves the row and the virtualizing panel re-estimates its extent and moves the ScrollViewer: 0.2.884
+    /// saw 1404 → 1316 there, which a focus restore then took to 1296, and saved that.
+    /// </summary>
+    internal void Depart()
+    {
+        if (_slotLayout is null || _place.Leaving) return;
+        var snapshot = CaptureSlotOffset();
+        _place.Depart(snapshot);
+        StopWatchingHold();
+#if DEBUG_SERVER
+        DebugNote("depart", $"saved={Epx(snapshot)}");
+#endif
+    }
 
     /// <summary>
     /// Home's return: puts a rebuilt row back on its saved whole-slot offset, exactly while the remembered card shows there
@@ -414,7 +463,8 @@ internal sealed class Rail
 
     private bool HeldOffsetShows(object? remembered)
     {
-        if (_slotLayout is not { } layout || Scroller() is not { } scroller) return true;
+        // A leaving page's rows stay where the viewer left them.
+        if (_place.Leaving || _slotLayout is not { } layout || Scroller() is not { } scroller) return true;
         var index = remembered is null ? -1 : _list.Items.IndexOf(remembered);
         if (_hold.Target(layout, index, _list.Items.Count) is not { } target) return true;
         if (RailSlotHold.Shows(scroller.HorizontalOffset, target, _scrollState.IsAnimating)) return true;
@@ -479,10 +529,15 @@ internal sealed class Rail
         // An unmeasured extent would make ChangeView clamp at an intermediate offset. Try again after layout.
         if (offset > scroller.ScrollableWidth + RailSlotLayout.OffsetTolerance) return false;
         var pending = _scrollState.TargetOffset;
-        if (pending is { } destination && Math.Abs(destination - offset) < RailSlotLayout.OffsetTolerance) return true;
         var there = Math.Abs(scroller.HorizontalOffset - offset) < RailSlotLayout.OffsetTolerance;
-        if (there && pending is null && !_scrollState.IsAnimating) return true;
+        if ((pending is { } destination && Math.Abs(destination - offset) < RailSlotLayout.OffsetTolerance)
+            || (there && pending is null && !_scrollState.IsAnimating))
+        {
+            _place.Put(offset);
+            return true;
+        }
         if (!scroller.ChangeView(offset, null, null, disableAnimation: true)) return false;
+        _place.Put(offset);
         _heldQuietPasses = 0;
         // ScrollViewer reports a jump only once laid out: until then the destination is where the rail stands, or a focus
         // in between would step from the old offset (0.2.882: a rebuilt Home rail at 0 sent the end card to slot 8).
@@ -584,9 +639,20 @@ internal sealed class Rail
     {
         _heldQuietPasses = 0;
         _scrollState.ViewChanged(e.IsIntermediate, Environment.TickCount64);
-        // Where the row came to rest while on screen, for Home's snapshot (CaptureSlotOffset), whatever it reads later.
-        if (!e.IsIntermediate && _slotLayout is not null && sender is ScrollViewer scroller && _list.IsLoaded)
-            _restingSlotOffset = scroller.HorizontalOffset;
+        if (e.IsIntermediate || _slotLayout is null || sender is not ScrollViewer scroller || !_list.IsLoaded) return;
+        // The panel moved the row off the slot the rail put it at (its estimated extent changed as focus came or went):
+        // put it back once the extent allows, as a return's hold does, so the row stays on its grid. Ignored while the
+        // page leaves (RailSlotPlace.Rested): its snapshot is already taken.
+        if (_place.Rested(scroller.HorizontalOffset) && _hold.Saved is null && _place.Slot is { } slot
+            && _driftRepairs++ < MaxDriftRepairs)
+        {
+#if DEBUG_SERVER
+            DebugNote("drift", $"slot={Epx(slot)}");
+#endif
+            _hold.Hold(slot);
+            _hold.ReturnFocus(shows: false);
+            WatchHold();
+        }
     }
 
     private void ReleaseScroller()
@@ -696,9 +762,51 @@ internal sealed class Rail
     internal string DebugSlotState()
     {
         var scroller = _scroller ?? FindChild<ScrollViewer>(_list);
-        return $"items={_list.Items.Count} offset={Epx(scroller?.HorizontalOffset)} target={Epx(_scrollState.TargetOffset)}"
-            + $" held={Epx(_hold.Saved)} rest={Epx(_restingSlotOffset)} sw={Epx(scroller?.ScrollableWidth)}"
-            + $" extent={Epx(scroller?.ExtentWidth)} viewport={Epx(scroller?.ViewportWidth)}";
+        var count = _list.Items.Count;
+        return $"items={count} offset={Epx(scroller?.HorizontalOffset)} slot={Epx(_place.Slot)} target={Epx(_scrollState.TargetOffset)}"
+            + $" held={Epx(_hold.Saved)} rest={Epx(_place.Resting)} sw={Epx(scroller?.ScrollableWidth)}"
+            + $" extent={Epx(scroller?.ExtentWidth)} expect={Epx(_slotLayout?.ExtentWidth(count))} viewport={Epx(scroller?.ViewportWidth)}"
+            + (_place.Leaving ? " leaving" : string.Empty) + " " + DebugPanelState();
+    }
+
+    /// <summary>
+    /// The items panel as laid out: its width, realized and recycled containers, the first and last realized item with
+    /// their edges, and up to three containers whose slot (width and margins) is not one pitch.
+    /// </summary>
+    private string DebugPanelState()
+    {
+        try
+        {
+            if (_list.ItemsPanelRoot is not Panel panel) return "panel=-";
+            int realized = 0, parked = 0, first = int.MaxValue, last = -1;
+            double firstStart = 0, lastEnd = 0;
+            var odd = new List<string>();
+            foreach (var child in panel.Children)
+            {
+                if (child is not FrameworkElement element) continue;
+                var index = _list.IndexFromContainer(element);
+                if (index < 0)
+                {
+                    parked++;
+                    continue;
+                }
+
+                realized++;
+                var start = element.TransformToVisual(panel).TransformPoint(new Windows.Foundation.Point(0, 0)).X;
+                var slot = element.ActualWidth + element.Margin.Left + element.Margin.Right;
+                if (index < first) (first, firstStart) = (index, start);
+                if (index > last) (last, lastEnd) = (index, start + slot);
+                if (_slotLayout is { } layout && Math.Abs(slot - layout.Pitch) >= 0.5 && odd.Count < 3) odd.Add($"{index}:{Epx(slot)}");
+            }
+
+            var edges = realized == 0 ? "first=- last=-" : $"first={first}@{Epx(firstStart)} last={last}@{Epx(lastEnd)}";
+            return $"panel={Epx(panel.ActualWidth)} realized={realized} parked={parked} {edges}"
+                + (odd.Count > 0 ? " odd=" + string.Join(",", odd) : string.Empty);
+        }
+        catch (Exception ex)
+        {
+            return $"panel=? ({ex.GetType().Name})";
+        }
     }
 
     /// <summary>A Home return step of this slot rail with its numbers (navlog "rail" and the log), once per distinct line.</summary>

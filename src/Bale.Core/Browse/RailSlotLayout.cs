@@ -117,6 +117,14 @@ public sealed record RailSlotLayout(
     public double MaxOffset(int itemCount) => Math.Max(0, itemCount - VisibleSlots) * Pitch;
 
     /// <summary>
+    /// The scroll extent a full-width rail of <paramref name="itemCount"/> items lays out: the side inset, a pitch per
+    /// item (each container carries its trailing <see cref="Gap"/>) and <see cref="TrailingInset"/>. Minus the canvas
+    /// width it is <see cref="MaxOffset"/>, where the last card ends on <see cref="FrameEnd"/>. A virtualizing panel only
+    /// estimates its extent and can report more or less while it realizes or as focus moves.
+    /// </summary>
+    public double ExtentWidth(int itemCount) => SideInset + itemCount * Pitch + TrailingInset;
+
+    /// <summary>
     /// Where a rebuilt row goes back to (Home's return): the saved whole-slot offset, kept exactly when the remembered
     /// item (<paramref name="itemIndex"/>, -1 for none) is visible there, else the nearest offset that shows it (a card
     /// that moved, e.g. to the front of Continue Watching after playback). An Explore all tile is one of the

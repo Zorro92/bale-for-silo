@@ -486,6 +486,16 @@ public sealed partial class BrowsePage
     private ListView? TreeRailList(int index) =>
         Rows.ContainerFromIndex(index) is DependencyObject container ? FindChild<ListView>(container) : null;
 
+    /// <summary>
+    /// The page starts leaving: every slot row's snapshot is the offset the viewer saw (Rail.Depart). As focus leaves a
+    /// row its virtualizing panel can re-estimate the extent and move the ScrollViewer (0.2.884: one card width).
+    /// </summary>
+    private void DepartRails()
+    {
+        for (var i = 0; i < _rows.Count; i++)
+            if (TreeRailList(i)?.Tag is Rail rail) rail.Depart();
+    }
+
 #if DEBUG_SERVER
     /// <summary>Card containers XAML has created across Home's rails (the Home return breakdown's "containers").</summary>
     private int DebugCardContainers()
