@@ -313,5 +313,17 @@ with `press` and `key`. Use `focus` and screenshots to check the focused control
 | 8. Scroll ownership | Up/Down pin the row heading. Moving across a viewport boundary advances one whole slot, and bumpers, triggers and Page Up/Down leave focus and scroll in place. | Up/Down anchor supporting sections. Actions, seasons and episodes stay pinned on the first screen. Horizontal motion stays within a rail and paging keys leave scroll in place. |
 | 9. Top bar | On a plain tab, Down returns to the remembered content. Dwell on a library or For You tab for 250 ms with the router on, then Down to enter its menu. Check Up/Down within the menu, Left/Right between library columns, and Back to the anchor. Compare the original dwell with the router off. | Up from actions never reveals the bar. Check that menus above the page capture the D-pad until dismissed and restore the action or card that opened them. |
 
+Console check (0.2.896 = cbb32c56, 2026-12-02 night, compact layout + router on): no crash. Peek fix confirmed: on movie
+Detail the next section ("Trailers & More") is no longer visible on the first screen. Detail (movie): Up from actions
+stops; Left at Play stops; Right walks the actions (disabled Version skipped); Down → cast (first card), Left at the
+first card stops; Down → trailers; Up → cast, Up → the last-used action (Subtitles); Back pops to Home on the same card.
+Detail (series): Up from Play stops; Down → the selected season; Left/Right walk seasons (selecting); Down → that
+season's first episode; Left at the first episode stops; Down → cast; Up → episodes → season tab → Play (now "Play
+S09E01" for the selected season). Home: Up from the first row → Home tab; Up again stops; Down → remembered card; Down
+through every row and past the last row stops; rows return to their remembered cards. Not verifiable with injected keys:
+Back on Home content with the router on returns "not handled" so the system leaves the app — the debug key isn't a system
+Back, so it stays; check with a controller. Not checked: overlays/dropdown Back order, card menus, item removal, return
+from Person/playback.
+
 Check Library Browse's partial last grid row and Calendar's Back behavior with both switch settings.
 Those pages still use their existing handlers.
