@@ -703,7 +703,7 @@ Favorites" focused, Back returns to More; Person bio static; Subtitles › Reset
 returns to the row); Privacy Policy QR dialog (Done focused, Back returns to the row); no crash. Not opened on purpose
 (account safety): Sign Out, Remove Server, HTTP warning, Delete profile, the 3-button account dialog — for the owner.
 
-### D10 small-text console check (pending)
+### D10 small-text console check
 
 D10 (owner, 2026-12-01) makes tvOS's halved point sizes the defaults everywhere the audit held them at the 12 / 15 epx
 floor. Debug `layout text=floor` restores the old floor for A/B comparison; `default` and `tvos` use the new defaults.
@@ -716,3 +716,18 @@ floor. Debug `layout text=floor` restores the old floor for A/B comparison; `def
 - [ ] **Top-bar menus' eyebrow**: dwell on a Library tab and on For You; confirm the uppercase mono header renders at 7 epx, 0.26 em tracking, 38% white, without clipping.
 - [ ] **Empty state**: open an empty Watchlist/Favorites or a no-match filter on Library Browse; confirm the centred title and body render at 14 / 11 epx cleanly.
 - [ ] **A/B switch**: verify `bale-debug.sh layout text=floor` switches back to the 15/12 epx floor on next launch and `layout text=default` (or `layout reset`) restores the tvOS defaults.
+
+Console check (0.2.879, 2026-12-01): passed, no crash, no clipping. Checked Home captions, the Movies grid, the top-bar
+menu eyebrow (7 epx, readable), series Detail episode captions (title and air date above the 513 epx line), Trailers
+captions, Settings group headers and rail descriptions, and the Profile Selection picker. Not checked: the dialog body,
+the More popover, empty states, the Collections eyebrow and the A/B switch.
+
+### Account dialogs on the public demo server (0.2.879, 2026-12-01)
+
+The server was confirmed as the public demo server in Settings › Server before each step. Remove Server: "Remove
+Silo?", Cancel focused, Left / Right move between the buttons, Back returns to Remove Server; confirming removed the
+server and opened the other saved server's profile picker. Sign Out: Cancel focused; Sign Out kept the server and
+focused "Add an account" on it. Add server (address, Connect) and password sign-in both work. Delete profile could not
+be tested: the demo account has only its main profile (Delete hidden), and the server refuses new profiles ("This
+action is not available in demo mode.", shown under Create Profile). Findings: the Sign Out dialog's third button is
+truncated ("Sign Out & Remove Se…"); Back on the picker opened by Switch Profile quit the app (fixed in ad0065e8).
