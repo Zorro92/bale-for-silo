@@ -91,24 +91,27 @@ public sealed partial class DetailPage
         // episode band (kept for an empty season), so its supporting rows always follow it. A leaf page's sections come
         // in the owner's first-row order (cast, trailers, then the poster rows) and the first visible one hangs from the
         // Detail line; a poster row comes first only without cast and trailers, risen to end on the bottom line.
-        var screen = compact.Screen;
         var leaf = !UsesSeriesLayout(detail);
-        var first = true;
+        var nextGap = leaf ? compact.Screen.Unit
+            : compact.DetailSecondSectionGap(compact.Episodes, compact.EpisodePlacement, _supportingSectionGap);
+        var firstLeafSection = leaf;
         foreach (var child in SupportingSections.Children)
         {
             if (child is not FrameworkElement { Visibility: Visibility.Visible } section) continue;
 
-            var gap = _supportingSectionGap;
-            if (first && leaf)
+            var gap = nextGap;
+            nextGap = _supportingSectionGap;
+            if (firstLeafSection && !ReferenceEquals(section, DetailsSection))
             {
-                gap = ReferenceEquals(section, DetailsSection) ? screen.Unit
-                    : ReferenceEquals(section, CastSection) ? compact.CastPlacement.Gap
-                    : ReferenceEquals(section, TrailersSection) ? compact.TrailersPlacement.Gap
-                    : compact.PosterFallbackPlacement.Gap;
+                var (row, placement) = ReferenceEquals(section, CastSection) ? (compact.Cast, compact.CastPlacement)
+                    : ReferenceEquals(section, TrailersSection) ? (compact.Trailers, compact.TrailersPlacement)
+                    : (compact.Posters, compact.PosterFallbackPlacement);
+                gap = placement.Gap;
+                nextGap = compact.DetailSecondSectionGap(row, placement, _supportingSectionGap);
             }
             var inset = ReferenceEquals(section, DetailsSection) ? _detailFactsInset : default;
             section.Margin = new Thickness(inset.Left, inset.Top + gap, inset.Right, inset.Bottom);
-            first = false;
+            firstLeafSection = false;
         }
     }
 

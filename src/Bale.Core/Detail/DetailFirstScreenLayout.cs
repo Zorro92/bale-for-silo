@@ -127,7 +127,11 @@ public sealed record DetailFirstScreenLayout(
     /// canvas, and the row above ends at or above the rows' viewport.
     /// </summary>
     public double LandingRowGap(IReadOnlyDictionary<DetailFirstRow, DetailRowPlacement> rows) =>
-        Math.Max(LandingHeadingTop - LandingRowsTop, CanvasHeight - rows.Min(row => row.Value.Bottom - row.Key.FocusReserve));
+        Math.Max(LandingHeadingTop - LandingRowsTop, rows.Max(row => GapToNextScreen(row.Key, row.Value)));
+
+    /// <summary>The clearance from a row's resting bottom to the canvas edge.</summary>
+    public double GapToNextScreen(DetailFirstRow row, DetailRowPlacement placement) =>
+        Math.Max(0, CanvasHeight - (placement.Bottom - row.FocusReserve));
 
     public static double FitLine(double fontSize, double extra = 0) =>
         Math.Ceiling((fontSize * InterLineSpacing + extra) * 2) / 2;

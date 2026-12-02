@@ -215,6 +215,10 @@ is 88 epx (90.5 with the text floor), the smallest that keeps the next heading b
 the shortest row (a square cover without a year) is pinned; the first row's lead gap is 26 epx (20.5),
 so the band between the info box and the first heading is 28 epx (22.5). Up/Down, a quiet refresh and
 Home's return pin every row on the landing line and restore the selected card and whole-slot offset.
+The gap after Detail's first row clears the canvas using the row's resting height and keeps at least
+the normal section gap. Cast leaves 58 epx below the row (63 with the text floor), so the next heading
+starts at y=540. Trailer and poster calculations allow for a missing second caption, and the series
+calculation uses the reserved episode band even for an empty season.
 Cast photos decode at 176 px wide on a 1080p canvas. Every full rail rests at x=58..902 epx and section
 headings start at x=48 epx.
 
@@ -247,6 +251,7 @@ episode title leads the synopsis. Episode codes stay on the cards and the Play a
   7 epx under the actions; cast ends at 482 and trailers at 497.5, inside y=513 with the focus ring.
   Collections and More Like This come after them. A movie with neither cast nor trailers opens on its
   poster row at y=310: check how its captions (to 512) and focus ring sit against the bottom safe line.
+  The second heading starts at or below y=540. Down still reveals and anchors it.
 - [ ] Series Detail and an episode opened through its parent: no "Episodes" heading; the season band at
   y=315–349 (tabs 319–345), then four 196 epx episode cards from y=359 with both caption lines ending at
   y=503 and the focus ring inside y=513. Open an empty season: the band and the rail's footprint stay,

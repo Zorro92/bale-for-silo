@@ -558,8 +558,8 @@ public sealed class XamlStartupSafetyTests
         Assert.Contains("_trailersRail.SlotLayout = RailSlotLayout.HomeLandscape;", detail);
         var sections = Source("DetailPage.Sections.cs");
         Assert.Contains("var leaf = !UsesSeriesLayout(detail);", sections);
-        Assert.Contains("if (first && leaf)", sections);
-        Assert.Contains("compact.PosterFallbackPlacement.Gap", sections);
+        Assert.Contains("var firstLeafSection = leaf;", sections);
+        Assert.Contains("gap = placement.Gap;", sections);
         Assert.Contains("RailSlotLayout.HomeLandscape.CardHeight", sections);
         Assert.DoesNotContain("TitleScale", title);
     }

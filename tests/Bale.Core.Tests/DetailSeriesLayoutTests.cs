@@ -198,9 +198,9 @@ public class DetailSeriesLayoutTests
         Assert.Contains("var afterCast = _detail?.IsSeries == true;", Source("DetailPage.Collections.cs"));
         // The first visible section takes its placement: the shared line for cast and trailers, the risen poster row else.
         var gaps = Source("DetailPage.Sections.cs");
-        Assert.Contains("ReferenceEquals(section, CastSection) ? compact.CastPlacement.Gap", gaps);
-        Assert.Contains("ReferenceEquals(section, TrailersSection) ? compact.TrailersPlacement.Gap", gaps);
-        Assert.Contains(": compact.PosterFallbackPlacement.Gap;", gaps);
+        Assert.Contains("ReferenceEquals(section, CastSection) ? (compact.Cast, compact.CastPlacement)", gaps);
+        Assert.Contains("ReferenceEquals(section, TrailersSection) ? (compact.Trailers, compact.TrailersPlacement)", gaps);
+        Assert.Contains(": (compact.Posters, compact.PosterFallbackPlacement);", gaps);
         Assert.Contains("var leaf = !UsesSeriesLayout(detail);", gaps);
     }
 
@@ -290,13 +290,37 @@ public class DetailSeriesLayoutTests
 
         foreach (var (row, placement) in preview.LandingPlacements)
         {
-            Assert.True(placement.Bottom - row.FocusReserve + gap >= screen.CanvasHeight);
+            Assert.True(placement.Bottom - row.FocusReserve + gap >= 540);
             Assert.True(placement.Top - gap <= screen.LandingRowsTop);
         }
 
         // And it is the smallest such gap: the shortest row's next heading starts right at the canvas bottom.
         Assert.Contains(preview.LandingPlacements, pair => pair.Value.Bottom - pair.Key.FocusReserve + gap == screen.CanvasHeight
             || pair.Value.Top - gap == screen.LandingRowsTop);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CompactDetailSecondSectionStartsOffScreenForEveryFirstRow(bool textFloor)
+    {
+        var preview = CompactPreview(textFloor);
+        var sectionGap = Metric("SkylineDetailSectionGap");
+        foreach (var (row, placement, mayLackSecondary) in new[]
+        {
+            (preview.Cast, preview.CastPlacement, false),
+            (preview.Trailers, preview.TrailersPlacement, true),
+            (preview.Episodes, preview.EpisodePlacement, false),
+            (preview.Posters, preview.PosterFallbackPlacement, true),
+        })
+        {
+            var restingBottom = placement.Bottom - row.FocusReserve;
+            if (mayLackSecondary) restingBottom -= row.LineGap + row.Secondary;
+
+            var gap = preview.DetailSecondSectionGap(row, placement, sectionGap);
+            Assert.True(restingBottom + gap >= 540);
+            Assert.Equal(Math.Max(sectionGap, 540 - restingBottom), gap);
+        }
     }
 
     private static MediaRow LandingRow(string kind, bool subtitle)

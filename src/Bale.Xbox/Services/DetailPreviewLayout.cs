@@ -125,6 +125,14 @@ internal sealed class DetailPreviewLayout
     /// <summary>SkylineRowGap: the space below each landing row (<see cref="DetailFirstScreenLayout.LandingRowGap"/>).</summary>
     internal double LandingRowGap { get; }
 
+    // The next section must clear the canvas even when a trailer or poster rail has no secondary captions.
+    // The series band reserves the full episode row height, including in an empty season.
+    internal double DetailSecondSectionGap(DetailFirstRow row, DetailRowPlacement placement, double sectionGap)
+    {
+        var optionalCaptionHeight = row == Trailers || row == Posters ? row.LineGap + row.Secondary : 0;
+        return Math.Max(sectionGap, Screen.GapToNextScreen(row, placement with { Bottom = placement.Bottom - optionalCaptionHeight }));
+    }
+
     /// <summary>A landing row's kind: its tallest art (HomeRowVirtualization.CardHeight, on the half-epx grid) and caption lines.</summary>
     internal DetailFirstRow LandingRow(MediaRow row) =>
         LandingRow(RailSlotLayout.RoundToHalf(HomeRowVirtualization.CardHeight(row, useSlotLayout: true)),
