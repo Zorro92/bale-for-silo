@@ -9,17 +9,10 @@ namespace Bale.Xbox.Views;
 // Item views handed to XAML lists. `partial` lets the CsWinRT AOT generator add the WinRT
 // plumbing XAML needs to hold them (and List<T> of them) in ItemsSource.
 
-/// <summary>A row of cards, sized like Silo's Android TV rails (RowDimens, TvSkylineSectionFeed).</summary>
+/// <summary>A Browse row with dimensions shared by its cards, focus envelope and deferred placeholder.</summary>
 public sealed partial class RowView : INotifyPropertyChanged
 {
-    /// <summary>Dense Home/Browse poster: 88x132 dp.</summary>
-    public const double PosterWidth = 88;
-    public const double PosterHeight = 132;
-
-    /// <summary>TvEpisodeCard.kt: 180dp wide, with an exact 16:9 artwork aspect ratio.</summary>
-    public const double ThumbWidth = 180;
-    public const double ThumbHeight = ThumbWidth * 9 / 16;
-
+    private readonly bool _useSlotLayout;
     private double _placeholderHeight;
     private double _measuredHeight;
 
@@ -27,12 +20,13 @@ public sealed partial class RowView : INotifyPropertyChanged
     /// A row Home's return does not show yet (<paramref name="realize"/> false) has no cards: its rail is collapsed and
     /// it holds <paramref name="placeholderHeight"/> until <see cref="Realize"/> (docs/ui-memory.md, "Virtualized Home return").
     /// </summary>
-    public RowView(MediaRow row, bool realize = true, double placeholderHeight = 0)
+    public RowView(MediaRow row, bool realize = true, double placeholderHeight = 0, bool useSlotLayout = true)
     {
 #if DEBUG_SERVER
         Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.Row);
 #endif
-        _placeholderHeight = placeholderHeight > 0 ? placeholderHeight : Services.HomeRowVirtualization.EstimateInnerRowHeight(row);
+        _useSlotLayout = useSlotLayout;
+        _placeholderHeight = placeholderHeight > 0 ? placeholderHeight : Services.HomeRowVirtualization.EstimateInnerRowHeight(row, _useSlotLayout);
         IsRealized = realize;
         if (realize)
         {
@@ -88,9 +82,9 @@ public sealed partial class RowView : INotifyPropertyChanged
     public string Title => Row.Title;
 
     // The shared rail layout follows the same dimensions as its cards, including quiet refreshes.
-    public double CardWidth => Row.Shape == CardShape.Landscape ? ThumbWidth : PosterWidth;
-    public double CardHeight => Row.Shape == CardShape.Landscape ? ThumbHeight
-        : Row.Cards.Select(card => PosterWidth / card.PosterAspectRatio).DefaultIfEmpty(PosterHeight).Max();
+    internal RailSlotLayout? SlotLayout => _useSlotLayout ? Services.HomeRowVirtualization.SlotLayout(Row.Shape) : null;
+    public double CardWidth => Services.HomeRowVirtualization.CardWidth(Row.Shape, _useSlotLayout);
+    public double CardHeight => Services.HomeRowVirtualization.CardHeight(Row, _useSlotLayout);
 
     /// <summary>Progress rows (Continue Watching, Next Up) get the play glyph before their title.</summary>
     public Visibility IconVisibility => Row.Shape == CardShape.Landscape ? Visibility.Visible : Visibility.Collapsed;
@@ -114,7 +108,7 @@ public sealed partial class RowView : INotifyPropertyChanged
             // A waiting row takes the new data only; a height measured while built stays the better guess.
             if (_measuredHeight <= 0)
             {
-                _placeholderHeight = Services.HomeRowVirtualization.EstimateInnerRowHeight(row);
+                _placeholderHeight = Services.HomeRowVirtualization.EstimateInnerRowHeight(row, _useSlotLayout);
             }
 #if DEBUG_SERVER
             if (Services.DebugReentry.SilentBindings) return;

@@ -21,11 +21,21 @@ internal static class RailSlotTokens
             var resources = getResources();
             var calendar = RailSlotLayout.Calendar;
             var inset = new Thickness(calendar.SideInset, CalendarVerticalInset, calendar.TrailingInset, CalendarVerticalInset);
+            // Browse binds each row's dimensions from its preset, with per-cover heights for square art.
+            var poster = RailSlotLayout.HomePoster;
+            var landscape = RailSlotLayout.HomeLandscape;
+            var browseInset = new Thickness(poster.SideInset, HomeRowVirtualization.RailVerticalInset,
+                poster.TrailingInset, HomeRowVirtualization.RailVerticalInset);
             var overlay = new ResourceDictionary
             {
                 ["SkylineCalendarPosterWidth"] = calendar.CardWidth,
                 ["SkylineCalendarPosterHeight"] = calendar.CardHeight,
                 ["SkylineCalendarRailInset"] = inset,
+                ["SkylineHomePosterWidth"] = poster.CardWidth,
+                ["SkylineHomePosterHeight"] = poster.CardHeight,
+                ["SkylineHomeLandscapeWidth"] = landscape.CardWidth,
+                ["SkylineHomeLandscapeHeight"] = landscape.CardHeight,
+                ["SkylineBrowseSlotRailInset"] = browseInset,
             };
 
             ShadowStyle(resources, overlay, "SkylineCalendarCardRailStyle", typeof(ListView),
@@ -35,6 +45,9 @@ internal static class RailSlotTokens
             ShadowStyle(resources, overlay, "SkylineCalendarPosterStyle", typeof(Grid),
                 (FrameworkElement.WidthProperty, calendar.CardWidth),
                 (FrameworkElement.HeightProperty, calendar.CardHeight));
+
+            ShadowStyle(resources, overlay, "SkylineBrowseSlotRailStyle", typeof(ListView),
+                (RailLayout.ContentInsetProperty, browseInset));
 
             resources.MergedDictionaries.Add(overlay);
         }

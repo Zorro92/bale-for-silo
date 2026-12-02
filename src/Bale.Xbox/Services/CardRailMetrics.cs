@@ -16,6 +16,8 @@ internal static class CardRailMetrics
     public const float ArtScale = 1.05f;
     public const float TrailerScale = 1f;
     public const double GlowOutset = 6;
+    // 196 epx artwork grows 4.9 epx per side at 1.05; the scaled glow must also fit the 10 epx breathing room.
+    public const double HomeLandscapeGlowOutset = 4.5;
     public const double SafetyMargin = 1;
     // A grid card's minimum headroom: Headroom() of the tallest grid card on the 960x540 canvas (130x195 epx and
     // below need 13), so every grid has the same 13 epx above its art and header gaps subtract one known value.

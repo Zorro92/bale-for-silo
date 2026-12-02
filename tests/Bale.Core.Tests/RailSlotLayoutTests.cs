@@ -32,6 +32,35 @@ public sealed class RailSlotLayoutTests
         Assert.Equal(372, calendar.PosterPixelHeight);
     }
 
+    [Theory]
+    [InlineData(false, 8, 88, 132, 108)]
+    [InlineData(true, 4, 196, 109, 216)]
+    public void BrowsePresetsFillTheSameFrame(bool landscape, int slots, double width, double height, double pitch)
+    {
+        var layout = landscape ? RailSlotLayout.HomeLandscape : RailSlotLayout.HomePoster;
+        Assert.Equal(slots, layout.VisibleSlots);
+        Assert.Equal(20, layout.Gap);
+        Assert.Equal(10, layout.Breathing);
+        Assert.Equal(width, layout.CardWidth);
+        Assert.Equal(height, layout.CardHeight);
+        Assert.Equal(pitch, layout.Pitch);
+        Assert.Equal(58, layout.FrameStart);
+        Assert.Equal(902, layout.FrameEnd);
+        Assert.Equal(38, layout.TrailingInset);
+
+        var tokens = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "xbox-xaml", "Themes", "Skyline.xaml"));
+        string Token(string key) => tokens.Root!.Elements().Single(e => (string?)e.Attribute(Xaml + "Key") == key).Value;
+        var prefix = landscape ? "SkylineHomeLandscape" : "SkylineHomePoster";
+        Assert.Equal(width.ToString(CultureInfo.InvariantCulture), Token(prefix + "Width"));
+        Assert.Equal(height.ToString(CultureInfo.InvariantCulture), Token(prefix + "Height"));
+        var inset = HomeRowVirtualization.RailVerticalInset;
+        Assert.Equal(FormattableString.Invariant($"58,{inset},38,{inset}"), Token("SkylineBrowseSlotRailInset"));
+        var (padding, margin) = CardRailMetrics.Layout(width, height, new RailInsets(58, inset, 38, inset));
+        Assert.Equal(58, padding.Left);
+        Assert.Equal(38, padding.Right);
+        Assert.Equal(2 * inset, padding.Top + padding.Bottom + margin.Top + margin.Bottom);
+    }
+
     [Fact]
     public void FloorToHalfKeepsEdgesOnWhole1080pPixelsAndBalancesBreathing()
     {
@@ -59,8 +88,11 @@ public sealed class RailSlotLayoutTests
             Assert.Equal(layout.FrameStart - layout.SafeInset, (layout.CanvasWidth - layout.SafeInset) - layout.FrameEnd, precision: 6);
             Assert.True(layout.FitsWithinSafeLines(CardRailMetrics.ArtScale),
                 $"Rail {layout} exceeds safe lines under {CardRailMetrics.ArtScale}x focus lift.");
-            // Also verify Calendar's 2.5 epx focus ring stays inside the safe lines.
-            Assert.True(layout.FitsWithinSafeLines(CardRailMetrics.ArtScale, ringOutset: 2.5));
+            var focusOutset = layout == RailSlotLayout.Calendar ? 2.5
+                : layout == RailSlotLayout.HomeLandscape ? CardRailMetrics.HomeLandscapeGlowOutset
+                : CardRailMetrics.GlowOutset;
+            Assert.True(layout.FitsWithinSafeLines(CardRailMetrics.ArtScale, focusOutset),
+                $"Rail {layout} exceeds safe lines with its focus ring and glow.");
             Assert.Equal(0, (layout.CardWidth * 2) % 1);
             Assert.Equal(0, (layout.CardHeight * 2) % 1);
         }
@@ -88,25 +120,18 @@ public sealed class RailSlotLayoutTests
     }
 
     [Fact]
-    public void RowOfSixStaysAtRestPositionForEveryCard()
+    public void RowsOfAtMostTheVisibleSlotCountStayAtRest()
     {
-        var layout = RailSlotLayout.Calendar;
-        double offset = 0;
-
-        for (var i = 0; i < 6; i++)
+        foreach (var layout in RailSlotLayout.XboxPresets)
         {
-            offset = layout.ScrollOffset(i, itemCount: 6, offset);
-            Assert.Equal(0, offset);
-        }
+            for (var i = 0; i < layout.VisibleSlots; i++)
+            {
+                Assert.Equal(0, layout.ScrollOffset(i, layout.VisibleSlots, currentOffset: 0));
+            }
 
-        for (var i = 5; i >= 0; i--)
-        {
-            offset = layout.ScrollOffset(i, itemCount: 6, offset);
-            Assert.Equal(0, offset);
+            // A refresh can shorten a previously scrolled rail.
+            Assert.Equal(0, layout.ScrollOffset(2, itemCount: 3, currentOffset: 2 * layout.Pitch));
         }
-
-        // Smaller rows also stay at rest.
-        Assert.Equal(0, layout.ScrollOffset(2, itemCount: 3, currentOffset: 0));
     }
 
     [Fact]
@@ -144,15 +169,19 @@ public sealed class RailSlotLayoutTests
         Assert.Equal(0, offset);
     }
 
-    [Fact]
-    public void RowOfTwentyWalksForwardAndBackInWholePitchStepsAndRestoresZero()
+    public static IEnumerable<object[]> XboxPresets() =>
+        RailSlotLayout.XboxPresets.Select(layout => new object[] { layout.VisibleSlots });
+
+    [Theory]
+    [MemberData(nameof(XboxPresets))]
+    public void RowOfTwentyWalksForwardAndBackInWholePitchStepsAndRestoresZero(int slots)
     {
-        var layout = RailSlotLayout.Calendar;
+        var layout = RailSlotLayout.XboxPresets.Single(layout => layout.VisibleSlots == slots);
         var pitch = layout.Pitch;
         const int count = 20;
         double offset = 0;
 
-        // Forward press by press: 0..5 at 0, then 6..19 step by 1 pitch up to 14 * pitch.
+        // The visible slots stay at rest, then each move advances by a pitch.
         for (var i = 0; i < count; i++)
         {
             offset = layout.ScrollOffset(i, count, offset);
@@ -161,18 +190,42 @@ public sealed class RailSlotLayoutTests
             Assert.Equal(0, offset % pitch);
         }
 
-        Assert.Equal(14 * pitch, offset);
+        var endOffset = (count - slots) * pitch;
+        Assert.Equal(endOffset, offset);
+        Assert.Equal(layout.FrameStart, layout.FrameStart + (count - slots) * pitch - offset);
+        Assert.Equal(layout.FrameEnd, layout.FrameStart + (count - 1) * pitch + layout.CardWidth - offset);
 
-        // Backward press by press: 19..14 stay at 14 * pitch, then 13..0 step down by 1 pitch to 0.
+        // Walk across the end window before scrolling back one pitch per move.
         for (var i = count - 1; i >= 0; i--)
         {
             offset = layout.ScrollOffset(i, count, offset);
-            var expected = i >= count - layout.VisibleSlots ? 14 * pitch : i * pitch;
+            var expected = i >= count - slots ? endOffset : i * pitch;
             Assert.Equal(expected, offset);
             Assert.Equal(0, offset % pitch);
         }
 
         Assert.Equal(0, offset);
+    }
+
+    [Theory]
+    [MemberData(nameof(XboxPresets))]
+    public void ReturnPreservesTheSavedWindowAndRepositionsAMovedCardOnTheGrid(int slots)
+    {
+        var layout = RailSlotLayout.XboxPresets.Single(layout => layout.VisibleSlots == slots);
+        var pitch = layout.Pitch;
+        const int count = 20;
+        var state = new RailScrollState();
+        // Navigate to Detail while the rail is still between the first two slots.
+        Assert.Equal(pitch, state.Begin(0, pitch, (count - slots) * pitch));
+        var saved = layout.SnapOffset(count, state.TargetOffset ?? pitch * 0.25);
+        Assert.Equal(pitch, saved);
+        Assert.Equal(pitch, layout.ScrollOffset(slots, count, saved));
+        Assert.Equal(2 * pitch, layout.ScrollOffset(slots + 1, count, saved));
+        Assert.Equal(0, layout.ScrollOffset(0, count, saved)); // Continue Watching promoted the title.
+        Assert.Equal(pitch, layout.SnapOffset(slots + 1, saved + pitch));
+        Assert.Equal(0, layout.SnapOffset(slots, saved));
+        state.ViewChanged(isIntermediate: false);
+        Assert.Null(state.TargetOffset);
     }
 
     [Theory]

@@ -42,7 +42,7 @@ internal static class CardFocus
         Apply(item, false);
     }
 
-    public static void Apply(ContentControl item, bool focused, float artScale = ArtScale)
+    public static void Apply(ContentControl item, bool focused, float artScale = ArtScale, double? horizontalGlowOutset = null)
     {
         if (!focused && IsRetained(item)) return;
         if (item.ContentTemplateRoot is not FrameworkElement root)
@@ -52,7 +52,17 @@ internal static class CardFocus
 
         SetOpacity(root, "FocusRing", focused ? 1 : 0);
         SetOpacity(root, "EpisodeFocusRing", focused ? 1 : 0);
-        SetOpacity(root, "FocusGlow", focused ? 1 : 0);
+        if (root.FindName("FocusGlow") is FrameworkElement glow)
+        {
+            if (horizontalGlowOutset is { } outset)
+            {
+                var margin = glow.Margin;
+                if (margin.Left != -outset || margin.Right != -outset)
+                    glow.Margin = new Thickness(-outset, margin.Top, -outset, margin.Bottom);
+            }
+
+            glow.Opacity = focused ? 1 : 0;
+        }
         // Legacy overlay caption fallback (if any template still uses FocusCaption).
         SetOpacity(root, "FocusCaption", focused ? 1 : 0);
 

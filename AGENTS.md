@@ -83,12 +83,13 @@ unchanged. Gap analysis and phases: docs/apple-playback-parity.md.
   aligns with the Xbox title-safe edge across screens. Apple TV screenshots show different margins per screen
   (Home rows 40, Detail 50, player controls 80, Library Browse grid 8 epx). Keep intentional right-edge rail
   bleed, such as series episodes. See docs/design-review.md, items 1–2.
-- **Calendar rail slot sizing (owner, 2026-12-01):** Calendar poster cards are 124×186 epx (vs tvOS 130×195 epx),
-  derived from the Xbox 48 epx safe inset by the same symmetric slot-grid rule (`Bale.Core.Browse.RailSlotLayout`)
-  that reproduces tvOS's 260 pt (130 epx) at Apple's 80 pt inset (1920 pt canvas, 40 pt gap, 6 slots). With 10 epx
-  breathing on each side, 6 resting cards span 58..902 epx so 1.05 focus growth stays inside 48..912, and whole-slot
-  scrolling shifts by one pitch (144 epx) so start and end align on the same grid. Day headers and controls stay on
-  the 48 epx line. See docs/ui-structure-audit.md ("Rail sizing rule").
+- **Calendar and landing rail slot sizing (owner, 2026-12-01).** The symmetric slot grid
+  (`Bale.Core.Browse.RailSlotLayout`) uses the Xbox 48 epx safe inset, 10 epx of breathing room on each side
+  and 20 epx gaps. Calendar fits six 124×186 epx posters (tvOS 130×195). Home and library landing rows fit
+  eight 88×132 epx posters or four 196×109 epx thumbnails (tvOS 180×100, with the same 18:10 aspect before
+  half-epx rounding). Full rows span 58..902 epx at rest, with room for 1.05 focus lift and its outline.
+  Scrolling advances by one whole pitch beyond the visible slots. Headers remain on the 48 epx line.
+  See docs/ui-structure-audit.md ("Rail sizing rule").
 - **Landing layout (owner, 2026-12-01):** keep `SkylineLandingOffset` at 0 epx. The shared Home/library layout
   keeps the title of the row after next visible. tvOS applies a 28 epx foreground offset in its layout and
   Android applies 28 dp on Home. The owner first chose 0 for Home on 2026-11-17.

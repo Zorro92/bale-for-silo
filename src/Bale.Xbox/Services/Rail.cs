@@ -34,7 +34,7 @@ internal sealed class Rail
     private bool _pin = true;
     private bool _center;
     private RailSlotLayout? _slotLayout;
-    private double? _slotTargetOffset;
+    private double? _unloadedSlotOffset;
     private bool _hasFocus;
     private bool _preserveHorizontalOffset;
 
@@ -47,7 +47,14 @@ internal sealed class Rail
         list.LostFocus += OnLostFocus;
         list.BringIntoViewRequested += (_, args) => args.Handled = true;
         list.Loaded += (_, _) => { Scroller(); };
-        list.Unloaded += (_, _) => { ReleaseScroller(); _hasFocus = false; };
+        list.Unloaded += (_, _) =>
+        {
+            // Home may take its tree snapshot after the child list has unloaded.
+            if (_slotLayout is not null && _scroller is { } scroller)
+                _unloadedSlotOffset = _scrollState.TargetOffset ?? scroller.HorizontalOffset;
+            ReleaseScroller();
+            _hasFocus = false;
+        };
     }
 
     public static Rail Attach(ItemsControl list) => new(list);
@@ -84,7 +91,8 @@ internal sealed class Rail
         {
             if (_slotLayout == value) return;
             _slotLayout = value;
-            _slotTargetOffset = null;
+            _unloadedSlotOffset = null;
+            _scrollState.Reset();
             ApplyScrollOwnership();
         }
     }
@@ -138,7 +146,17 @@ internal sealed class Rail
     /// </summary>
     public void Reveal(object item)
     {
-        if (ContainerFor(item) is null && _list is ListViewBase view && view.Items.Contains(item))
+        if (ContainerFor(item) is not null || _list is not ListViewBase view || !view.Items.Contains(item))
+        {
+            return;
+        }
+
+        if (_slotLayout is { } layout && Scroller() is { } scroller)
+        {
+            var currentOffset = _scrollState.TargetOffset ?? scroller.HorizontalOffset;
+            TrySetSlotOffset(scroller, layout.ScrollOffset(view.Items.IndexOf(item), view.Items.Count, currentOffset));
+        }
+        else if (_slotLayout is null)
         {
             view.ScrollIntoView(item, ScrollIntoViewAlignment.Leading);
         }
@@ -173,7 +191,7 @@ internal sealed class Rail
         Remembered = first;
         if (Scroller() is { } scroller && (scroller.HorizontalOffset != 0 || _scrollState.IsAnimating))
         {
-            _slotTargetOffset = null;
+            if (_slotLayout is not null) _scrollState.Reset();
             scroller.ChangeView(0, null, null, disableAnimation: true);
         }
 
@@ -309,12 +327,37 @@ internal sealed class Rail
             return;
         }
 
-        var currentOffset = _scrollState.IsAnimating && _slotTargetOffset is { } pending
-            ? pending
-            : scroller.HorizontalOffset;
+        var currentOffset = _scrollState.TargetOffset ?? scroller.HorizontalOffset;
         var target = layout.ScrollOffset(index, _list.Items.Count, currentOffset);
-        _slotTargetOffset = target;
-        ScrollTo(scroller, target);
+        if (target == currentOffset || target > scroller.ScrollableWidth) return;
+        // A quick reversal can send the current animation back to where the viewport still is.
+        if (Math.Abs(target - scroller.HorizontalOffset) < 1) TrySetSlotOffset(scroller, target);
+        else ScrollTo(scroller, target);
+    }
+
+    /// <summary>Save the slot the row was moving toward if navigation interrupted its animation.</summary>
+    internal double? CaptureSlotOffset() =>
+        _slotLayout is { } layout && (_scrollState.TargetOffset ?? _scroller?.HorizontalOffset ?? _unloadedSlotOffset) is { } offset
+            ? layout.SnapOffset(_list.Items.Count, offset)
+            : null;
+
+    /// <summary>Reapply the saved slot after layout, adjusting only if the remembered card moved or the row shortened.</summary>
+    internal bool TryRestoreSlotOffset(ScrollViewer scroller, RailSlotLayout layout, double savedOffset, object? remembered)
+    {
+        var count = _list.Items.Count;
+        var index = remembered is null ? -1 : _list.Items.IndexOf(remembered);
+        var offset = index >= 0 ? layout.ScrollOffset(index, count, savedOffset) : layout.SnapOffset(count, savedOffset);
+        return TrySetSlotOffset(scroller, offset);
+    }
+
+    private bool TrySetSlotOffset(ScrollViewer scroller, double offset)
+    {
+        // An unmeasured extent would make ChangeView clamp at an intermediate offset. Try again after layout.
+        if (offset > scroller.ScrollableWidth) return false;
+        if (Math.Abs(scroller.HorizontalOffset - offset) < 0.5 && !_scrollState.IsAnimating) return true;
+        if (!scroller.ChangeView(offset, null, null, disableAnimation: true)) return false;
+        _scrollState.Reset();
+        return true;
     }
 
     private void PinToStart(FrameworkElement container)
@@ -376,6 +419,7 @@ internal sealed class Rail
         _scroller = scroller;
         if (scroller is not null)
         {
+            _unloadedSlotOffset = null;
             scroller.ViewChanging += OnViewChanging;
             scroller.ViewChanged += OnViewChanged;
             ApplyScrollOwnership();
@@ -396,7 +440,6 @@ internal sealed class Rail
     private void OnViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
     {
         _scrollState.ViewChanged(e.IsIntermediate, Environment.TickCount64);
-        if (!e.IsIntermediate) _slotTargetOffset = null;
     }
 
     private void ReleaseScroller()
@@ -412,7 +455,6 @@ internal sealed class Rail
             scroller.ViewChanged -= OnViewChanged;
         }
         _scroller = null;
-        _slotTargetOffset = null;
         _scrollState.Reset();
     }
 

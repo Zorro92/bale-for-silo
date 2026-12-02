@@ -239,11 +239,19 @@ public sealed partial class BrowsePage
     private bool TryRestoreRailOffset(RowView row, ListView list, bool force)
     {
         if (FindChild<ScrollViewer>(list) is not { } scroller) return false;
-        (list.Tag as Rail)?.EnsureScroller();
+        var rail = list.Tag as Rail;
+        rail?.EnsureScroller();
         if (_pendingRowOffsets is null || !_pendingRowOffsets.TryGetValue(row.Row.Id, out var offset)) return true;
-        // ItemsStackPanel knows the rail's extent only after measuring its cards: an earlier ChangeView would clamp short.
-        if (!force && offset > 0 && scroller.ScrollableWidth < offset - 1) return false;
-        if (Math.Abs(scroller.HorizontalOffset - offset) >= 0.5 && !scroller.ChangeView(offset, null, null, true)) return false;
+        if (row.SlotLayout is { } layout)
+        {
+            if (rail is null || !rail.TryRestoreSlotOffset(scroller, layout, offset, row.LastFocused)) return false;
+        }
+        else
+        {
+            // ItemsStackPanel knows the rail's extent only after measuring its cards: an earlier ChangeView would clamp short.
+            if (!force && offset > 0 && scroller.ScrollableWidth < offset - 1) return false;
+            if (Math.Abs(scroller.HorizontalOffset - offset) >= 0.5 && !scroller.ChangeView(offset, null, null, true)) return false;
+        }
         _pendingRowOffsets.Remove(row.Row.Id);
         return true;
     }
@@ -398,7 +406,11 @@ public sealed partial class BrowsePage
             if ((row.LastFocused?.Key ?? row.PendingFocusKey) is { } remembered) rowFocus[id] = remembered;
             // An offset still waiting (a row not built, or not laid out yet) is where the rail stands for the viewer.
             if (_pendingRowOffsets is not null && _pendingRowOffsets.TryGetValue(id, out var waiting)) offsets[id] = waiting;
-            else if (TreeRailScroller(i) is { } scroller) offsets[id] = scroller.HorizontalOffset;
+            else if (TreeRailList(i) is { } list
+                && ((list.Tag as Rail)?.CaptureSlotOffset() ?? FindChild<ScrollViewer>(list)?.HorizontalOffset) is { } offset)
+            {
+                offsets[id] = offset;
+            }
             if (MeasureRowInnerHeight(i, row) is > 0 and var height) heights[id] = height;
         }
         return new(RememberedTarget(), rowFocus, offsets, RowsScroller.VerticalOffset, _shownMarquee?.Key, heights);
@@ -441,8 +453,6 @@ public sealed partial class BrowsePage
 
     private ListView? TreeRailList(int index) =>
         Rows.ContainerFromIndex(index) is DependencyObject container ? FindChild<ListView>(container) : null;
-
-    private ScrollViewer? TreeRailScroller(int index) => TreeRailList(index) is { } list ? FindChild<ScrollViewer>(list) : null;
 
 #if DEBUG_SERVER
     /// <summary>Card containers XAML has created across Home's rails (the Home return breakdown's "containers").</summary>

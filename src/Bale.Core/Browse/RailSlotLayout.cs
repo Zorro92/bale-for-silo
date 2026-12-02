@@ -35,8 +35,15 @@ public sealed record RailSlotLayout(
         minBreathing: 10,
         heightOverWidth: PosterAspectRatio);
 
+    /// <summary>Home and library landing poster shelves (MediaCard.swift, dense 176 pt poster width).</summary>
+    public static RailSlotLayout HomePoster { get; } = Measure(visibleSlots: 8, gap: 20, minBreathing: 10);
+
+    /// <summary>Home and library landing thumbnail shelves (SiloTheme.swift:154-156, 360x200 pt aspect).</summary>
+    public static RailSlotLayout HomeLandscape { get; } = Measure(
+        visibleSlots: 4, gap: 20, minBreathing: 10, heightOverWidth: 200d / 360d);
+
     /// <summary>Every Xbox rail preset sized by this rule.</summary>
-    public static IReadOnlyList<RailSlotLayout> XboxPresets { get; } = [Calendar];
+    public static IReadOnlyList<RailSlotLayout> XboxPresets { get; } = [Calendar, HomePoster, HomeLandscape];
 
     public double SafeWidth => CanvasWidth - 2 * SafeInset;
     public double FrameWidth => VisibleSlots * CardWidth + (VisibleSlots - 1) * Gap;
@@ -99,6 +106,13 @@ public sealed record RailSlotLayout(
         FocusedStart(focusScale, ringOutset) >= SafeInset
         && FocusedEnd(focusScale, ringOutset) <= CanvasWidth - SafeInset;
 
+    /// <summary>Snap a measured or saved offset to the nearest pitch within the row's current extent.</summary>
+    public double SnapOffset(int itemCount, double offset) =>
+        FirstSlot(itemCount, offset) * Pitch;
+
+    private int FirstSlot(int itemCount, double offset) =>
+        Math.Clamp((int)Math.Round(offset / Pitch, MidpointRounding.AwayFromZero), 0, Math.Max(0, itemCount - VisibleSlots));
+
     /// <summary>
     /// Whole-slot target scroll offset for focusing <paramref name="itemIndex"/> in a row of <paramref name="itemCount"/> items.
     /// Walking across the currently visible slots does not scroll; leaving slot 1 or slot N advances by one <see cref="Pitch"/>.
@@ -113,7 +127,7 @@ public sealed record RailSlotLayout(
 
         var clampedIndex = Math.Clamp(itemIndex, 0, itemCount - 1);
         var maxFirstSlot = itemCount - VisibleSlots;
-        var firstSlot = Math.Clamp((int)Math.Round(currentOffset / Pitch, MidpointRounding.AwayFromZero), 0, maxFirstSlot);
+        var firstSlot = FirstSlot(itemCount, currentOffset);
 
         int targetFirstSlot;
         if (clampedIndex < firstSlot)

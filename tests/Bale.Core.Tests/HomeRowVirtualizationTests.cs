@@ -19,8 +19,8 @@ public sealed class HomeRowVirtualizationTests
             ExploreSource = seeAll ? new SectionBrowseSource(id, "For You") : null,
         };
 
-    // Continue Watching (landscape) on top, then poster rows: 187.75 / 222.5 epx tall, 192.75 / 227.5 apart.
-    private static readonly double[] Heights = Enumerable.Range(0, 12).Select(i => i == 0 ? 187.75 : 222.5).ToArray();
+    // Continue Watching (landscape) on top, then poster rows: 195.5 / 222.5 epx tall, 200.5 / 227.5 apart.
+    private static readonly double[] Heights = Enumerable.Range(0, 12).Select(i => i == 0 ? 195.5 : 222.5).ToArray();
     private static readonly double[] RailTops = Enumerable.Repeat(32d, 12).ToArray();
 
     [Fact]
@@ -36,14 +36,39 @@ public sealed class HomeRowVirtualizationTests
         Assert.Equal(219, HomeRowVirtualization.EstimateInnerRowHeight(poster), 3);
         // StackPanel.Spacing keeps the 2 epx line gap for a collapsed subtitle (AGENTS.md).
         Assert.Equal(206, HomeRowVirtualization.EstimateInnerRowHeight(noSubtitle), 3);
-        // The progress icon fits the shared title line; 101.25 art and a 7 epx caption gap.
-        Assert.Equal(184.25, HomeRowVirtualization.EstimateInnerRowHeight(landscape), 3);
+        // The progress icon fits the shared title line; 109 epx art and a 7 epx caption gap.
+        Assert.Equal(192, HomeRowVirtualization.EstimateInnerRowHeight(landscape), 3);
         // Square audiobook covers are 88 epx.
         Assert.Equal(175, HomeRowVirtualization.EstimateInnerRowHeight(square), 3);
 
         var resolved = HomeRowVirtualization.ResolveInnerRowHeights([landscape, poster, noSubtitle],
             new Dictionary<string, double> { ["continue"] = 199.5, ["recent"] = 0 });
         Assert.Equal([199.5, 219, 206], resolved.Select(height => Math.Round(height, 2)));
+    }
+
+    [Theory]
+    [InlineData(CardShape.Poster, 88, 132)]
+    [InlineData(CardShape.Landscape, 196, 109)]
+    public void ExploreAllOccupiesTheLastSlotAndArtworkDecodesAtCardWidth(CardShape shape, int width, double height)
+    {
+        var layout = HomeRowVirtualization.SlotLayout(shape);
+        var cards = Enumerable.Range(1, layout.VisibleSlots)
+            .Select(i => Card($"item-{i}") with { ImageUrl = new Uri("art", UriKind.Relative) })
+            .ToArray();
+        var row = new RowView(Row("section", shape, seeAll: true, cards));
+        Assert.Equal(layout.VisibleSlots + 1, row.Cards.Count);
+        var card = Assert.IsType<CardView>(row.Cards[0]);
+        Assert.Equal(width, card.Width);
+        Assert.Equal(height, card.Height);
+        Assert.Equal(width, card.Image?.Width);
+
+        var end = Assert.IsType<ExploreAllView>(row.Cards[^1]);
+        Assert.Equal(width, end.Width);
+        Assert.Equal(height, end.Height);
+        Assert.Equal(0, layout.ScrollOffset(layout.VisibleSlots - 1, row.Cards.Count, currentOffset: 0));
+        var offset = layout.ScrollOffset(row.Cards.IndexOf(end), row.Cards.Count, currentOffset: 0);
+        Assert.Equal(layout.Pitch, offset);
+        Assert.Equal(layout.FrameEnd, layout.FrameStart + layout.VisibleSlots * layout.Pitch + end.Width - offset);
     }
 
     [Fact]
@@ -56,7 +81,7 @@ public sealed class HomeRowVirtualizationTests
 
         // Row 3 pinned under the marquee: the next row's shorter header and gap now leave part of its rail visible.
         var row3 = HomeRowVirtualization.EstimateRowTop(Heights, 3);
-        Assert.Equal(192.75 + 2 * 227.5, row3, 3);
+        Assert.Equal(200.5 + 2 * 227.5, row3, 3);
         Assert.Equal(new RowRealizationWindow(3, 4), HomeRowVirtualization.VisibleRails(Heights, RailTops, row3, 270));
         Assert.Equal([3, 4], HomeRowVirtualization.RowsToBuild(Heights, RailTops, row3, 270, 3, buffer: 0));
         // Then one beyond the visible rails, ordered by distance from the focused row.

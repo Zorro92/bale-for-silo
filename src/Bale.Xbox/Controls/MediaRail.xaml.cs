@@ -57,6 +57,7 @@ public sealed partial class MediaRail : UserControl
     public UIElement? LeadingContent { get => Leading.Child; set => Leading.Child = value; }
     public UIElement? EmptyContent { get => Empty.Child; set => Empty.Child = value; }
     public Style ListStyle { get => Cards.Style; set => Cards.Style = value; }
+    public Style? SlotListStyle { get; set; }
     public DataTemplate ItemTemplate { get => Cards.ItemTemplate; set => Cards.ItemTemplate = value; }
     public DataTemplateSelector ItemTemplateSelector { get => Cards.ItemTemplateSelector; set => Cards.ItemTemplateSelector = value; }
     public object? ItemsSource { get => Cards.ItemsSource; set => Cards.ItemsSource = value; }

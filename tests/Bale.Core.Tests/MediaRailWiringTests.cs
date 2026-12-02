@@ -48,6 +48,7 @@ public sealed class MediaRailWiringTests
         Assert.Equal("{x:Bind PlaceholderHeight, Mode=OneWay}", (string?)home.Attribute("MinHeight"));
         Assert.Equal("{x:Bind RailVisibility, Mode=OneWay}", (string?)home.Attribute("CardsVisibility"));
         Assert.Equal(Resource("SkylineRowHeaderGap"), (string?)home.Attribute("HeaderGap"));
+        Assert.Equal(Resource("SkylineBrowseSlotRailStyle"), (string?)home.Attribute("SlotListStyle"));
         var theme = Document("Themes/Skyline.xaml");
         Assert.Equal(HomeRowVirtualization.HeaderToRailGap.ToString(System.Globalization.CultureInfo.InvariantCulture),
             Token(theme, "SkylineRowHeaderGap").Value);
@@ -57,6 +58,7 @@ public sealed class MediaRailWiringTests
 
         Assert.Contains("AttachRail(shelf, row);", Source("BrowsePage.xaml.cs"));
         Assert.Contains("AttachRail(shelf, row);", Source("BrowsePage.Tree.cs"));
+        Assert.Contains("rail.SlotLayout = row.SlotLayout;", Source("BrowsePage.xaml.cs"));
         Assert.Contains("FinishRailSetup(shelf.List, row);", Source("BrowsePage.xaml.cs"));
         Assert.Contains("if (_navigation is { } navigation) return navigation;", Source("Controls/MediaRail.xaml.cs"));
         Assert.Contains("EnsureScroller();", Source("BrowsePage.Tree.cs"));

@@ -19,8 +19,8 @@ internal static class HomeRowVirtualization
     /// <summary>SkylineRowHeaderGap: MediaRail.HeaderGap on Browse rows.</summary>
     internal const double HeaderToRailGap = 10.0;
 
-    /// <summary>SkylineBrowseRailInset top + bottom (7 + 7); RailLayout keeps that net sum around the focus envelope.</summary>
-    internal const double RailVerticalInset = 14.0;
+    /// <summary>SkylineBrowseSlotRailInset top and bottom; RailLayout keeps that net sum around the focus envelope.</summary>
+    internal const double RailVerticalInset = 7.0;
 
     /// <summary>SkylineSectionHeaderStyle's LineHeight (BlockLineHeight), taller than the 16 epx progress icon.</summary>
     internal const double HeaderTitleLineHeight = 22.0;
@@ -34,9 +34,27 @@ internal static class HomeRowVirtualization
     /// <summary>SkylineCaptionSubtitleLineHeight.</summary>
     internal const double CaptionSubtitleLineHeight = 13.0;
 
-    internal const double PosterWidth = 88.0;
-    internal const double PosterHeight = 132.0;
-    internal const double ThumbHeight = 180.0 * 9.0 / 16.0;
+    // The standalone For You feed keeps the original Browse geometry (TvEpisodeCard.kt: 180dp at 16:9).
+    private const double ForYouThumbWidth = 180;
+    private const double ForYouThumbHeight = ForYouThumbWidth * 9 / 16;
+
+    internal static RailSlotLayout SlotLayout(CardShape shape) =>
+        shape == CardShape.Landscape ? RailSlotLayout.HomeLandscape : RailSlotLayout.HomePoster;
+
+    internal static double CardWidth(CardShape shape, bool useSlotLayout) =>
+        !useSlotLayout && shape == CardShape.Landscape ? ForYouThumbWidth : SlotLayout(shape).CardWidth;
+
+    internal static double CardHeight(MediaRow row, bool useSlotLayout)
+    {
+        if (row.Shape == CardShape.Landscape)
+        {
+            return useSlotLayout ? RailSlotLayout.HomeLandscape.CardHeight : ForYouThumbHeight;
+        }
+
+        // Audiobook and album covers remain square within the same horizontal slots.
+        var poster = RailSlotLayout.HomePoster;
+        return row.Cards.Count > 0 ? row.Cards.Max(card => poster.CardWidth / card.PosterAspectRatio) : poster.CardHeight;
+    }
 
     /// <summary>MediaCardKind.HomePoster / HomeLandscape caption spacing (CardView.CaptionSpacing).</summary>
     internal const double PosterCaptionSpacing = 11.0;
@@ -49,16 +67,13 @@ internal static class HomeRowVirtualization
     /// A built row's height without its bottom margin, from Skyline.xaml and MediaCards.xaml (BrowsePage's RowTemplate).
     /// Only for rows never measured: a measured height (BrowseTreeView.RowHeights) always wins.
     /// </summary>
-    internal static double EstimateInnerRowHeight(MediaRow row)
+    internal static double EstimateInnerRowHeight(MediaRow row, bool useSlotLayout = true)
     {
-        var landscape = row.Shape == CardShape.Landscape;
-        var art = landscape
-            ? ThumbHeight
-            : row.Cards.Count > 0 ? row.Cards.Max(card => PosterWidth / card.PosterAspectRatio) : PosterHeight;
-        var captionSpacing = landscape ? LandscapeCaptionSpacing : PosterCaptionSpacing;
+        var art = CardHeight(row, useSlotLayout);
+        var captionSpacing = row.Shape == CardShape.Landscape ? LandscapeCaptionSpacing : PosterCaptionSpacing;
         var caption = CaptionTitleLineHeight + CaptionLineGap
             + (row.Cards.Any(card => !string.IsNullOrEmpty(card.Subtitle)) ? CaptionSubtitleLineHeight : 0);
-        return EstimateRailTop + RailVerticalInset + art + captionSpacing + caption;
+        return EstimateRailTop + 2 * RailVerticalInset + art + captionSpacing + caption;
     }
 
     /// <summary>Each row's height: the one measured when Home was left, else the estimate.</summary>

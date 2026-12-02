@@ -320,7 +320,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
                 var existing = _rows.Skip(index).FirstOrDefault(view => view.Row.Id == row.Id);
                 if (existing is null)
                 {
-                    _rows.Insert(index, new RowView(row, realize: !deferNew));
+                    _rows.Insert(index, new RowView(row, realize: !deferNew, useSlotLayout: !_forYou));
                 }
                 else
                 {
@@ -371,6 +371,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
                 if (Rows.ContainerFromIndex(i) is DependencyObject container && FindChild<ListView>(container)?.Tag is Rail rail)
                 {
                     rail.Remembered = _rows[i].LastFocused;
+                    rail.SlotLayout = _rows[i].SlotLayout;
                 }
             }
         }
@@ -442,9 +443,13 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     {
         if (e.OriginalSource is ContentControl { Content: BrowseTileView view } item)
         {
-            ApplyTileFocus(item, view, focused: true);
+            ApplyTileFocus(item, sender, focused: true);
             // Focus positions this rail itself: an offset still waiting for the row's first layout must not pull it away.
-            if (sender is ListView { DataContext: RowView focusedRow }) _pendingRowOffsets?.Remove(focusedRow.Row.Id);
+            if (sender is ListView { DataContext: RowView focusedRow }
+                && (focusedRow.SlotLayout is null || (!_updatingRows && !_returning)))
+            {
+                _pendingRowOffsets?.Remove(focusedRow.Row.Id);
+            }
             if (_updatingRows || _returning)
             {
                 return;
@@ -538,7 +543,15 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         if (Rows.ContainerFromIndex(index) is not DependencyObject container || FindChild<ListView>(container) is not { } target
             // A rail built a moment ago has no card containers before its first layout: focus would stop on the bare list.
             || target.ItemsPanelRoot is not { Children.Count: > 0 }) return false;
-        return target.Tag is Rail rail ? rail.Focus(FocusState.Keyboard) : target.Focus(FocusState.Keyboard);
+        if (target.Tag is not Rail rail) return target.Focus(FocusState.Keyboard);
+        if (rail.SlotLayout is not null && rail.Remembered is { } remembered)
+        {
+            if (!TryRestoreRailOffset(_rows[index], target, force: false)) return false;
+            if (rail.FocusItem(remembered, FocusState.Keyboard)) return true;
+            rail.Reveal(remembered);
+            return false;
+        }
+        return rail.Focus(FocusState.Keyboard);
     }
 
     /// <summary>The index of the row holding <paramref name="element"/>.</summary>
@@ -631,7 +644,12 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         // A Browse row's rail is attached once per built ListView: more on a return means the rows were rebuilt.
         DebugUiMemory.State.Count(DebugUiCounter.RailAttach);
 #endif
+        if (row.SlotLayout is not null && shelf.SlotListStyle is { } slotStyle)
+        {
+            shelf.ListStyle = slotStyle;
+        }
         var rail = shelf.Attach();
+        rail.SlotLayout = row.SlotLayout;
         rail.Remembered = row.LastFocused;
         rail.ItemFocused += (_, item) =>
         {
@@ -655,15 +673,18 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 
     private void OnCardBlur(object sender, RoutedEventArgs e)
     {
-        if (e.OriginalSource is ContentControl { Content: BrowseTileView view } item)
+        if (e.OriginalSource is ContentControl { Content: BrowseTileView } item)
         {
-            ApplyTileFocus(item, view, focused: false);
+            ApplyTileFocus(item, sender, focused: false);
         }
     }
 
-    private static void ApplyTileFocus(ContentControl item, BrowseTileView view, bool focused)
+    private static void ApplyTileFocus(ContentControl item, object rail, bool focused)
     {
-        CardFocus.Apply(item, focused);
+        double? glowOutset = rail is ListView { DataContext: RowView { SlotLayout: { } layout } }
+            ? layout == RailSlotLayout.HomeLandscape ? CardRailMetrics.HomeLandscapeGlowOutset : CardRailMetrics.GlowOutset
+            : null;
+        CardFocus.Apply(item, focused, horizontalGlowOutset: glowOutset);
         if (item.ContentTemplateRoot is FrameworkElement root && root.FindName("ExploreAll") is Control surface)
         {
             VisualStateManager.GoToState(surface, focused ? "Focused" : "Resting", false);
@@ -860,11 +881,12 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
                 if (row.Tag is Rail rail)
                 {
                     rail.Remembered = last.Card;
+                    if (rail.SlotLayout is not null && !TryRestoreRailOffset(_rows[last.Row], row, force: false)) return false;
                     focused = rail.FocusItem(last.Card, preserveHorizontalOffset: preserveScroll);
                     // After playback Continue Watching moves the title to the front, often far off screen from where
                     // the row was scrolled; reveal it so focus follows it there (TvReturnAdapters.kt, BrowseRows.bs followKey).
                     if (!focused) rail.Reveal(last.Card);
-                    else if (!preserveScroll) rail.PinAfterLayout(last.Card);
+                    else if (!preserveScroll || rail.SlotLayout is not null) rail.PinAfterLayout(last.Card);
                 }
                 else
                 {

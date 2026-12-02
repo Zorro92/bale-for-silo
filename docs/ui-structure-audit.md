@@ -426,21 +426,50 @@ content, and slot-grid rails rest symmetrically inside them (`Bale.Core.Browse.R
   whole physical pixels at 1080p); `cardHeight` follows the card aspect (2:3 for posters).
 - `breathing = (safeWidth − n·cardWidth − (n−1)·gap) / 2` on both sides, so resting cards span
   `48 + breathing .. 912 − breathing` and stay inside 48..912 even at 1.05 focus scale.
-- Calendar is the first rail built this way: `n = 6`, `gap = 20`, `minBreathing = 10` → `124 × 186` epx,
-  `breathing = 10`, resting span `58..902` epx (`SkylineCalendarRailInset = 58,12,38,12`, subtracting the 20 epx
-  trailing `SkylineCardItemGap` on the right). The same rule with Apple's 80 pt inset on a 1920 pt canvas
-  (`n = 6`, `gap = 40`, `minBreathing = 0`) reproduces tvOS's 260 pt (130 epx) cards (`CalendarEventCard.swift:38-42`,
-  `CalendarDayShelf.swift:80,135`); Android TV uses `124 × 186` dp with an 18 dp gap (`TvCalendarScreen.kt:1409-1411`).
-- Whole-slot scrolling (`Rail.SlotLayout`): focus walks across the `n` visible slots without scrolling; leaving
-  slot `n` (right) or slot 1 (left) shifts by one pitch (`cardWidth + gap`, 144 epx) so start and end align on the
-  exact same grid, rows with `≤ n` cards never scroll, and returning to index 0 restores offset 0. Day headers and
-  controls remain on the 48 epx line.
+- A full row advances one pitch (`cardWidth + gap`) when focus leaves the visible slots. The end aligns
+  with the same resting grid, rows with `≤ n` cards stay at offset 0, and walking back to index 0 restores
+  offset 0. An Explore all tile takes one slot at the end, at the same width as the row's artwork.
+- Day headers and Home/library row headers align at 48 epx. Peeking cards can extend beyond the safe line.
+
+| Preset | Slots | Gap | Breathing per side | Resting art (epx) | Pitch (epx) | Resting span (epx) |
+|---|---:|---:|---:|---:|---:|---:|
+| Calendar | 6 | 20 | 10 | 124 × 186 | 144 | 58..902 |
+| Home/library poster | 8 | 20 | 10 | 88 × 132 | 108 | 58..902 |
+| Home/library landscape | 4 | 20 | 10 | 196 × 109 | 216 | 58..902 |
+
+The 38 epx right inset subtracts the final 20 epx `SkylineCardItemGap` from the 58 epx
+resting margin. The same rule with Apple's 80 pt inset on a 1920 pt canvas (`n = 6`, `gap = 40`,
+`minBreathing = 0`) gives Calendar's tvOS 260 pt (130 epx) cards (`CalendarEventCard.swift:38-42`,
+`CalendarDayShelf.swift:80,135`). Android TV uses 124 × 186 dp with an 18 dp gap (`TvCalendarScreen.kt:1409-1411`).
+The previous Browse thumbnail was 180 × 101.25 epx (16:9). The 196 epx card follows tvOS's 360 × 200 pt
+thumbnail (`SiloTheme.swift:154-156`), rounding 108.89 epx to 109. Detail retains its own 180 × 101 epx sizing.
+Square covers use the poster slot width and keep their square aspect. At 1080p, Browse requests artwork
+decodes at 176 px for posters and 392 px for thumbnails. The landscape artwork glow has a 4.5 epx
+horizontal outset so it fits inside 48..912 epx at 1.05 scale.
 
 Console check (0.2.881, 2026-12-01, a Calendar day with 8 cards, screenshots with the 5 % overlay): passed, no crash.
 At rest the posters span 58..902 epx (116..1804 px), equal on both sides; the focused first card stays inside the
 48 epx line. Focus on cards 2–6 moves without scrolling; card 7 and card 8 each move the shelf by one 144 epx pitch;
 at the end the six visible posters sit on the same 58, 202, 346, 490, 634, 778 epx slots as at rest; walking back
 to card 1 restores the rest position. Up / Down between shelves and Back to Home unchanged.
+
+#### Home and library landing console checks
+
+1. On Home at 960×540 effective pixels, capture a poster row with more than eight tiles and Continue Watching
+   with more than four. Check the 58..902 epx resting span, 48 epx header alignment, and focus lift and artwork
+   glow at both edges. Check the wider thumbnail's progress bar, badges and captions.
+2. Walk right with the D-pad. Entering slot 8 on the poster row and slot 4 on Continue Watching keeps the
+   rail at rest. The next press advances one 108 or 216 epx pitch. At the end, confirm the same resting grid
+   and verify that Explore all, when present on either row, fills the last slot. Walk left to index 0 and
+   confirm the rail returns to offset 0. Check a short row stays at offset 0.
+3. From a nonzero offset, open Detail and press Back. Verify the same card, horizontal offset and vertical
+   row return, including after moving away from a row rebuilt on demand. Start playback and exit back to Home.
+   Verify the same card and whole-pitch offset when its position is unchanged. If Continue Watching moves
+   the title to the front, verify focus follows it and offset returns to 0.
+4. Repeat the geometry, scrolling and Detail return checks in a library's Browse/Recommended landing rows.
+5. Compare `scripts/bale-debug.sh mem` on Home before and after the change, on the same profile and rows,
+   at the same interval after input. Record app usage and the decoded-art estimate both on fresh Home and
+   after the same Detail/Back and playback return sequence.
 
 ---
 
