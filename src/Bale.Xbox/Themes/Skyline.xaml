@@ -150,7 +150,8 @@
   <Thickness x:Key="SkylineRequestToastInset">48,0,48,20</Thickness>
   <Thickness x:Key="SkylineRailCircleGap">0,0,30,0</Thickness>
   <Thickness x:Key="SkylineDetailCastInset">48,6,48,6</Thickness>
-  <Thickness x:Key="SkylinePersonPagePadding">48,24,28,36</Thickness>
+  <!-- MediaGrid presets share the rails' 58..902 art frame. Padding ends at 38 because the last slot includes its gap. -->
+  <Thickness x:Key="SkylinePersonPagePadding">58,24,38,36</Thickness>
   <!-- MediaGrid (Stage 4): each container's trailing 20 epx column gap (TVCatalogGrid.swift:41). The 30 epx row gap
        (TVCatalogGrid.swift:42) and the 13 epx focus headroom above each card's art live in the card (MediaGridLayout),
        so a header above a grid sets its gap less that headroom (CardRailMetrics.GridTopInset). -->
@@ -159,9 +160,9 @@
   <!-- RailSlotLayout.Calendar: 48 safe + 10 breathing = 58 left; right subtracts SkylineCardItemGap (20). -->
   <Thickness x:Key="SkylineCalendarRailInset">58,12,38,12</Thickness>
   <Thickness x:Key="SkylineCalendarEmptyMessageInset">48,32,48,0</Thickness>
-  <Thickness x:Key="SkylineLibraryBrowseGridPadding">48,108,28,40</Thickness>
-  <Thickness x:Key="SkylineLibraryCollectionsInset">48,125,28,40</Thickness>
-  <Thickness x:Key="SkylinePersonalInlineGridPadding">48,12,28,24</Thickness>
+  <Thickness x:Key="SkylineLibraryBrowseGridPadding">58,108,38,40</Thickness>
+  <Thickness x:Key="SkylineLibraryCollectionsInset">58,125,38,40</Thickness>
+  <Thickness x:Key="SkylinePersonalInlineGridPadding">58,12,38,24</Thickness>
   <Thickness x:Key="SkylinePersonalFallbackCaptionInset">48,94,48,0</Thickness>
   <Thickness x:Key="SkylineSettingsLayoutInset">48,40,48,40</Thickness>
   <Thickness x:Key="SkylineProfilesPickerInset">48,30,48,30</Thickness>
@@ -179,9 +180,9 @@
   <Thickness x:Key="SkylinePersonalHeaderInset">48,94,48,8</Thickness>
   <Thickness x:Key="SkylineLibraryRefillWarningInset">48,16,48,16</Thickness>
   <!-- Search’s final container contributes the 20 epx column gap; the People section cancels both grid paddings. -->
-  <Thickness x:Key="SkylineSearchResultsPadding">48,2,28,40</Thickness>
+  <Thickness x:Key="SkylineSearchResultsPadding">58,2,38,40</Thickness>
   <Thickness x:Key="SkylineSearchPeopleRailInset">48,6,48,6</Thickness>
-  <Thickness x:Key="SkylineSearchPeopleSectionMargin">-48,12,-28,0</Thickness>
+  <Thickness x:Key="SkylineSearchPeopleSectionMargin">-58,12,-38,0</Thickness>
   <Thickness x:Key="SkylineDialogInset">24,21,24,21</Thickness>
   <Thickness x:Key="SkylinePickerHeaderInset">18,16,14,12</Thickness>
   <CornerRadius x:Key="SkylineCardRadius">6</CornerRadius>
@@ -3595,7 +3596,8 @@
   <!-- TvSectionBrowseScreen.kt: safe-area sides, 30dp top, 40dp bottom. A pushed page's title or controls sit 24 epx above
        its grid (SiloTheme.padding 48 pt: SectionCatalogView.swift:75, HistoryView.swift:44, CollectionsView.swift:839), less
        the cards' 13 epx headroom; Library Browse's controls sit 16 epx above (VStack 32 pt, TVLibraryGridView.swift:166). -->
-  <Thickness x:Key="SkylineCatalogPagePadding">48,30,28,40</Thickness>
+  <Thickness x:Key="SkylineCatalogPagePadding">58,30,38,40</Thickness>
+  <Thickness x:Key="SkylineCatalogUnavailablePadding">48,30,28,40</Thickness>
   <Thickness x:Key="SkylineCatalogHeaderMargin">0,0,20,11</Thickness>
   <Thickness x:Key="SkylineLibraryBrowseControlsMargin">0,0,20,3</Thickness>
   <!-- screens/library/TvLibraryDetailScreen.kt Browse inset; TvLibraryCollectionDetailScreen.kt
@@ -3699,7 +3701,7 @@
   <!-- TvPersonalScreens.kt: fixed YOUR LIBRARY header, then the saved-list or history MediaGrid 24 epx below it (as a
        pushed catalog, SkylineCatalogHeaderMargin). The saved lists' controls sit 20 epx (40 pt) above the grid
        (WatchlistView.swift:193, FavoritesView.swift:533); both less the cards' 13 epx headroom. -->
-  <Thickness x:Key="SkylinePersonalGridPadding">48,11,28,40</Thickness>
+  <Thickness x:Key="SkylinePersonalGridPadding">58,11,38,40</Thickness>
   <Thickness x:Key="SkylinePersonalControlsMargin">0,0,20,7</Thickness>
   <!-- The saved lists' empty state: 20 epx under the controls (VStack 40 pt; FavoritesView.swift:533,602-616), centred. -->
   <Thickness x:Key="SkylinePersonalInlineStateMargin">0,13,20,16</Thickness>
@@ -3889,8 +3891,9 @@
       </Setter.Value>
     </Setter>
   </Style>
-  <!-- TvAlphabetRail.kt: 18/96dp width, margins outside the viewport, 180ms FastOutSlowIn tween in the overlay. -->
-  <x:Double x:Key="SkylineLibraryAlphabetCollapsedWidth">18</x:Double>
+  <!-- TvAlphabetRail.kt: 96dp expanded width and 180ms FastOutSlowIn tween. The collapsed 8 epx dot targets
+       use the resting grid's 10 epx gutter. -->
+  <x:Double x:Key="SkylineLibraryAlphabetCollapsedWidth">8</x:Double>
   <x:Double x:Key="SkylineLibraryAlphabetExpandedWidth">96</x:Double>
   <Thickness x:Key="SkylineLibraryAlphabetCollapsedMargin">0,72,48,48</Thickness>
   <Thickness x:Key="SkylineLibraryAlphabetExpandedMargin">0,110,48,80</Thickness>

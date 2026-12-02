@@ -213,37 +213,28 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
     public MediaCardKind Kind { get; private set; }
 
     public CardView(MediaCard card, string rowTitle, double width, double height, bool landscape)
-        : this(card, rowTitle, width, height, landscape ? MediaCardKind.HomeLandscape : MediaCardKind.HomePoster, 0, null) { }
+        : this(card, rowTitle, width, height, landscape ? MediaCardKind.HomeLandscape : MediaCardKind.HomePoster, null) { }
 
-    /// <summary>A rail card, or a grid card in a column of <paramref name="columnWidth"/> (Services.MediaGrid).</summary>
-    public CardView(MediaCard card, string rowTitle, double width, double height, MediaCardKind kind, double columnWidth = 0)
-        : this(card, rowTitle, width, height, kind, columnWidth, null) { }
+    public CardView(MediaCard card, string rowTitle, double width, double height, MediaCardKind kind)
+        : this(card, rowTitle, width, height, kind, null) { }
 
     internal CardView(MediaCard card, string rowTitle, double width, double height, MediaCardKind kind, Services.UiResourceOwner? owner)
-        : this(card, rowTitle, width, height, kind, 0, owner) { }
-
-    private CardView(MediaCard card, string rowTitle, double width, double height, MediaCardKind kind, double columnWidth,
-        Services.UiResourceOwner? owner)
     {
         _artworkOwner = owner;
 #if DEBUG_SERVER
         Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.Card);
         if (owner is not null) Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.DetailModel);
 #endif
-        Update(card, rowTitle, width, height, kind, columnWidth);
+        Update(card, rowTitle, width, height, kind);
     }
 
     public void Update(MediaCard card, string rowTitle, double width, double height, bool landscape)
         => Update(card, rowTitle, width, height, landscape ? MediaCardKind.HomeLandscape : MediaCardKind.HomePoster);
 
     public void Update(MediaCard card, string rowTitle, double width, double height, MediaCardKind kind)
-        => Update(card, rowTitle, width, height, kind, ColumnWidth);
-
-    public void Update(MediaCard card, string rowTitle, double width, double height, MediaCardKind kind, double columnWidth)
     {
         var landscape = kind == MediaCardKind.HomeLandscape;
         Kind = kind;
-        ColumnWidth = IsGridKind(kind) ? columnWidth : 0;
         // A quiet refresh re-signs unchanged art (ArtworkIdentity): keep the decoded bitmap, update only its URL.
         var sameImage = Services.ArtworkIdentity.SameSource(Card?.ImageUrl, card.ImageUrl);
 #if DEBUG_SERVER
@@ -271,8 +262,8 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
             : TextAlignment.Left;
         if (IsGridKind(kind))
         {
-            var margin = Services.MediaGridLayout.CardMargin(width, height, ColumnWidth);
-            CardMargin = new Thickness(margin.Left, margin.Top, margin.Right, margin.Bottom);
+            var headroom = Services.MediaGridLayout.Headroom(height);
+            CardMargin = new Thickness(0, headroom, 0, Math.Max(0, Services.MediaGridLayout.RowGap - headroom));
         }
         else
         {
@@ -319,7 +310,7 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>A personal-state write keeps the view/container, artwork and rail position intact.</summary>
-    public void UpdateCard(MediaCard card) => Update(card, RowTitle, Width, Height, Kind, ColumnWidth);
+    public void UpdateCard(MediaCard card) => Update(card, RowTitle, Width, Height, Kind);
 
     private static bool IsGridKind(MediaCardKind kind) => kind is MediaCardKind.GridPoster or MediaCardKind.GridHomePoster;
 
@@ -355,14 +346,10 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
     public bool HasCardMenu { get; init; } = true;
 
     /// <summary>
-    /// On a media grid (Services.MediaGridLayout.CardMargin): the focus headroom above the art, the rest of the 30 epx
-    /// row gap below the caption, and a fixed card's spare column space on both sides. 0 on rails, where RailLayout
-    /// provides the focus envelope.
+    /// On a media grid (Services.MediaGridLayout): the focus headroom above the art, the rest of the 30 epx
+    /// row gap below the caption. On rails, RailLayout provides the focus envelope.
     /// </summary>
     public Thickness CardMargin { get; private set; }
-
-    /// <summary>The grid column a grid card is centred in (MediaGridSlot.ColumnWidth); 0 on rails.</summary>
-    public double ColumnWidth { get; private set; }
 
     /// <summary>Gap between the art and its caption: 11 Home cards (rails and grids), 7 Home landscape, 8 grid posters and Detail rails.</summary>
     public double CaptionSpacing { get; private set; }

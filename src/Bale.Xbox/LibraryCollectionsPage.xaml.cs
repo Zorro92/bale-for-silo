@@ -96,15 +96,15 @@ public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
 
     // TVLibraryCollectionsView.swift:93-104: the MediaGrid's six grid-poster columns (LibraryCollectionsGrid.Columns) in the
     // scroller's padding; every group row is a SkylineMediaGridRowStyle GridView with the same slots.
-    private MediaGridSlot Measure() => MediaGridLayout.Measure(
+    private RailSlotLayout Measure() => MediaGridLayout.Measure(
         (Root.ActualWidth > 0 ? Root.ActualWidth : Window.Current.Bounds.Width) - Scroller.Padding.Left - Scroller.Padding.Right,
         MediaGridSpec.Posters);
 
-    private static void Size(CardView card, MediaGridSlot slot)
+    private static void Size(CardView card, RailSlotLayout slot)
     {
-        if (card.Width == slot.CardWidth && card.ColumnWidth == slot.ColumnWidth) return;
+        if (card.Width == slot.CardWidth) return;
         card.Update(card.Card, string.Empty, slot.CardWidth, MediaGridLayout.CardHeight(slot.CardWidth, card.Card.PosterAspectRatio),
-            MediaGridSpec.Posters.Kind, slot.ColumnWidth);
+            MediaGridSpec.Posters.Kind);
     }
 
     private void BuildRows()
@@ -120,7 +120,7 @@ public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
             var item = new MediaCard(collection.Id, "collection", collection.Title, null, collection.Poster,
                 null, null, null, null, null, null, null, null, [], null, null, null);
             var card = new CardView(item, string.Empty, slot.CardWidth, MediaGridLayout.CardHeight(slot.CardWidth, item.PosterAspectRatio),
-                MediaGridSpec.Posters.Kind, slot.ColumnWidth);
+                MediaGridSpec.Posters.Kind);
             _cards.Add(card);
             _cells[card] = cell;
         }

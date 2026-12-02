@@ -19,8 +19,6 @@ public sealed partial class SearchPage : Page, IRestoresFocus
     // TvSearchViewModel.kt searches any non-blank query after a 300ms pause.
     private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(300);
 
-    // Search lays out under the shell's top bar at the console's 960 epx width (SearchLayoutTests).
-    private const double LayoutWidth = 960;
     private ListView People => PeopleSection.List;
     // Keep TvArtworkDimens.GridPosterWidth (138 dp at Android’s insets) as the artwork request width.
     private static readonly ArtworkWidths SearchArtwork = ArtworkWidths.Tv1080 with { Poster = 276 };
@@ -51,9 +49,9 @@ public sealed partial class SearchPage : Page, IRestoresFocus
     public SearchPage()
     {
         InitializeComponent();
-        // D5, SearchView.swift:281-291: tvOS's 110 epx posters, as many columns as fit (MediaGridSpec.Search).
         _results = MediaGrid.Attach(Results, _cards, MediaGridSpec.Search);
-        _results.Measure(LayoutWidth);
+        _results.Measure(RailSlotLayout.XboxCanvasWidth);
+        Results.SizeChanged += (_, e) => _results.Measure(e.NewSize.Width);
         _cardMenu = new CardMenuHost(this, Results, OpenResult);
         _cardMenu.Changed += item => { if (item is CardView view) _state.UpdateCard(view.Card); };
         _results.Paused = () => _cardMenu.IsOpen;

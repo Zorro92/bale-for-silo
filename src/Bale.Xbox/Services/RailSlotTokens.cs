@@ -26,6 +26,10 @@ internal static class RailSlotTokens
             var landscape = RailSlotLayout.HomeLandscape;
             var browseInset = new Thickness(poster.SideInset, HomeRowVirtualization.RailVerticalInset,
                 poster.TrailingInset, HomeRowVirtualization.RailVerticalInset);
+            // Every MediaGrid preset has the same side insets. Keep each page's vertical rhythm.
+            var grid = MediaGridSpec.Posters.Frame;
+            Thickness GridPadding(double top, double bottom) => new(grid.SideInset, top, grid.TrailingInset, bottom);
+            var collectionsInset = GridPadding(125, 40);
             var overlay = new ResourceDictionary
             {
                 ["SkylineCalendarPosterWidth"] = calendar.CardWidth,
@@ -36,6 +40,15 @@ internal static class RailSlotTokens
                 ["SkylineHomeLandscapeWidth"] = landscape.CardWidth,
                 ["SkylineHomeLandscapeHeight"] = landscape.CardHeight,
                 ["SkylineBrowseSlotRailInset"] = browseInset,
+                ["SkylinePersonPagePadding"] = GridPadding(24, 36),
+                ["SkylineLibraryBrowseGridPadding"] = GridPadding(108, 40),
+                ["SkylineLibraryCollectionsInset"] = collectionsInset,
+                ["SkylinePersonalInlineGridPadding"] = GridPadding(12, 24),
+                ["SkylinePersonalGridPadding"] = GridPadding(11, 40),
+                ["SkylineCatalogPagePadding"] = GridPadding(30, 40),
+                ["SkylineSearchResultsPadding"] = GridPadding(2, 40),
+                ["SkylineSearchPeopleSectionMargin"] = new Thickness(-grid.SideInset, 12, -grid.TrailingInset, 0),
+                ["SkylineLibraryAlphabetCollapsedWidth"] = MediaGridLayout.AlphabetCollapsedWidth,
             };
 
             ShadowStyle(resources, overlay, "SkylineCalendarCardRailStyle", typeof(ListView),
@@ -49,11 +62,14 @@ internal static class RailSlotTokens
             ShadowStyle(resources, overlay, "SkylineBrowseSlotRailStyle", typeof(ListView),
                 (RailLayout.ContentInsetProperty, browseInset));
 
+            ShadowStyle(resources, overlay, "SkylineCollectionsScrollerStyle", typeof(ScrollViewer),
+                (Control.PaddingProperty, collectionsInset));
+
             resources.MergedDictionaries.Add(overlay);
         }
         catch (Exception ex)
         {
-            Log.Error("Rail slot tokens", ex);
+            Log.Error("Slot layout tokens", ex);
         }
     }
 
@@ -66,7 +82,7 @@ internal static class RailSlotTokens
     {
         if (resources[styleKey] is not Style basedOn)
         {
-            throw new InvalidOperationException($"Skyline rail style is missing: {styleKey}");
+            throw new InvalidOperationException($"Skyline slot style is missing: {styleKey}");
         }
 
         var style = new Style(targetType) { BasedOn = basedOn };

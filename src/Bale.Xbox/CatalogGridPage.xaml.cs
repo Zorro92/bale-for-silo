@@ -38,7 +38,7 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
     private bool _active;
     private bool _pagingCheckQueued;
     private int _lastFocusedIndex;
-    private MediaGridSlot _skeletonSlot;
+    private RailSlotLayout? _skeletonSlot;
 
     public CatalogGridPage()
     {

@@ -3,57 +3,27 @@ using Bale.Xbox.Views;
 
 namespace Bale.Xbox.Services;
 
-/// <summary>
-/// One page's media grid (Stage 4, docs/ui-structure-audit.md): its column count, card family and, where tvOS draws
-/// fixed-size cards in flexible columns, the card width. Pages pick a preset and pass its insets through their padding;
-/// the geometry comes from <see cref="MediaGridLayout"/>, never from page-local widths or margins.
-/// </summary>
-internal readonly record struct MediaGridSpec(int Columns, MediaCardKind Kind, double FixedCardWidth = 0, bool FitColumns = false)
+/// <summary>The column frame and card family for a MediaGrid (docs/ui-structure-audit.md, Stage 4).</summary>
+internal sealed record MediaGridSpec(MediaCardKind Kind, RailSlotLayout Frame)
 {
-    /// <summary>
-    /// Library Browse, Library Collections and Person's filmography: six columns of grid posters, captions centred
-    /// (TVCatalogGrid.swift:24,41-42,115; TVLibraryGridView.swift:220-235; TVLibraryCollectionsView.swift:93-104;
-    /// PersonDetailView.swift:425-437). tvOS draws 130 epx posters; at the 48 epx sides they fill their column.
-    /// </summary>
-    public static MediaGridSpec Posters { get; } = new(6, MediaCardKind.GridPoster);
+    // TVCatalogGrid.swift:24,41-42,115: Library Browse, Library Collections and Person use centred captions.
+    public static MediaGridSpec Posters { get; } = new(MediaCardKind.GridPoster, MediaGridLayout.Frame(6));
 
-    /// <summary>
-    /// History, Section catalog and Collection detail: CatalogGrid's six columns of Home cards, captions left
-    /// (CatalogGrid.swift:35-44,255-277; HistoryView.swift:49; SectionCatalogView.swift:82; CollectionsView.swift:864).
-    /// </summary>
-    public static MediaGridSpec Catalog { get; } = new(6, MediaCardKind.GridHomePoster);
+    // CatalogGrid.swift:35-44,255-277: the pushed catalogs render portrait Home cards with left captions.
+    public static MediaGridSpec Catalog { get; } = new(MediaCardKind.GridHomePoster, MediaGridLayout.Frame(8));
 
-    /// <summary>
-    /// Watchlist and Favorites (D6): eight columns of dense 88 epx Home cards (WatchlistView.swift:38-43,201,249-252;
-    /// FavoritesView.swift:331-336,547-550; SiloTheme.swift:356 densePosterCardWidth 176 pt).
-    /// </summary>
-    public static MediaGridSpec SavedList { get; } = new(8, MediaCardKind.GridHomePoster, FixedCardWidth: 88);
+    // WatchlistView.swift:38-43,201,249-252; FavoritesView.swift:331-336: dense Home posters.
+    public static MediaGridSpec SavedList { get; } = new(MediaCardKind.GridHomePoster, MediaGridLayout.Frame(8));
 
-    /// <summary>
-    /// Search (D5): 110 epx posters, as many columns as fit, at most six (SearchView.swift:281-291 cardWidth 220 pt;
-    /// TVCatalogGrid.swift:50-61 with AdaptiveLayout.swift widthFittedPosters). Six fit inside the 48 epx sides;
-    /// tvOS's narrower full-screen column fits five.
-    /// </summary>
-    public static MediaGridSpec Search { get; } = new(6, MediaCardKind.GridPoster, FixedCardWidth: 110, FitColumns: true);
+    // SearchView.swift:281-291: centred-caption posters. Bale aligns six to the Calendar frame.
+    public static MediaGridSpec Search { get; } = new(MediaCardKind.GridPoster, MediaGridLayout.Frame(6));
 }
-
-/// <summary>
-/// A measured grid: the columns laid out, each wrap-grid slot (its card column plus the trailing column gap) and the
-/// card drawn in it. A fixed card narrower than its column is centred in it, as tvOS centres fixed-width cards in
-/// flexible columns (TVCatalogGrid.swift:140, WatchlistView.swift:229).
-/// </summary>
-internal readonly record struct MediaGridSlot(int Columns, double ItemWidth, double CardWidth)
-{
-    public double ColumnWidth => ItemWidth - MediaGridLayout.ColumnGap;
-}
-
-/// <summary>A grid card's own margin inside its container (no XAML types, so the Linux tests can use it).</summary>
-internal readonly record struct MediaGridCardMargin(double Left, double Top, double Right, double Bottom);
 
 internal static class MediaGridLayout
 {
     /// <summary>TVCatalogGrid.swift:41 (40 pt): every container's trailing margin (SkylineMediaGridItemMargin).</summary>
     public const double ColumnGap = 20;
+    private const double MinBreathing = 10;
 
     /// <summary>TVCatalogGrid.swift:42 (60 pt): from a caption's bottom to the next row's art, focus headroom included.</summary>
     public const double RowGap = 30;
@@ -61,47 +31,38 @@ internal static class MediaGridLayout
     /// <summary>TVLibraryGridView.swift:193-207: Library Browse's first load shows two rows of placeholders.</summary>
     public const int SkeletonRows = 2;
 
-    /// <summary>
-    /// Slots for <paramref name="available"/>: the grid's width inside its padding. The right padding is the side inset
-    /// less <see cref="ColumnGap"/>, since the last slot's trailing gap is part of it (CatalogGridLayout rounds whole
-    /// slots down so the last column never wraps).
-    /// </summary>
-    public static MediaGridSlot Measure(double available, MediaGridSpec spec)
-    {
-        if (spec.Columns <= 0) throw new ArgumentOutOfRangeException(nameof(spec));
-        var columns = spec.Columns;
-        if (spec.FitColumns && spec.FixedCardWidth > 0)
-        {
-            // AdaptiveColumns.widthFittedPosters: as many fixed cards and gaps as fit, at least one column.
-            columns = Math.Clamp((int)Math.Floor(Math.Max(0, available) / (spec.FixedCardWidth + ColumnGap)), 1, spec.Columns);
-        }
+    public const double AlphabetCollapsedWidth = 8;
+    private const double AlphabetClearance = 2;
 
-        var layout = CatalogGridLayout.Measure(available, columns, ColumnGap);
-        var card = spec.FixedCardWidth > 0 ? Math.Min(spec.FixedCardWidth, layout.CardWidth) : layout.CardWidth;
-        return new MediaGridSlot(columns, layout.ItemWidth, card);
+    public static RailSlotLayout Frame(int columns) => RailSlotLayout.Measure(columns, ColumnGap, MinBreathing);
+
+    /// <summary>
+    /// Fits the preset into the grid's padded viewport. Keep all columns when a narrower viewport (such as Library
+    /// Browse's expanded alphabet rail) needs smaller cards, and leave whole 960 epx presets at their resting size.
+    /// </summary>
+    public static RailSlotLayout Measure(double available, MediaGridSpec spec)
+    {
+        var frame = spec.Frame;
+        var slotWidth = available / frame.VisibleSlots;
+        if (slotWidth >= frame.Pitch) return frame;
+
+        // During resizing, allow for panels that round each container to whole epx. The last column must still fit.
+        var contentWidth = Math.Max(frame.Gap + 1, Math.Floor(slotWidth)) * frame.VisibleSlots;
+        var canvas = contentWidth + frame.SideInset + frame.TrailingInset;
+        return RailSlotLayout.Measure(frame.VisibleSlots, frame.Gap, frame.MinBreathing, canvasWidth: canvas);
     }
 
+    /// <summary>Keep the rail's collapsed dot targets in the grid's resting gutter. Reserve its extra width as it opens.</summary>
+    public static double AlphabetReserve(double railWidth, double trailingPadding) =>
+        Math.Max(0, railWidth + AlphabetClearance - (trailingPadding + ColumnGap));
+
     /// <summary>Card art height: 2:3 posters, square audiobook covers (MediaCard.PosterAspectRatio).</summary>
-    public static double CardHeight(double cardWidth, double posterAspectRatio) => cardWidth / posterAspectRatio;
+    public static double CardHeight(double cardWidth, double posterAspectRatio) =>
+        RailSlotLayout.RoundToHalf(cardWidth / posterAspectRatio);
 
     /// <summary>
     /// The focus envelope above a grid card's art (its ring, glow and 1.05 lift; TVCardFocusStyle.swift:5,71), kept
-    /// inside each item so bring-into-view includes it. On the 960×540 canvas every grid card is under 228 epx tall,
-    /// so this is <see cref="CardRailMetrics.GridTopInset"/> on every grid and header gaps can subtract it.
+    /// inside each item so bring-into-view includes it. Header gaps subtract the 13 epx headroom on the Xbox canvas.
     /// </summary>
     public static double Headroom(double cardHeight) => Math.Max(CardRailMetrics.GridTopInset, CardRailMetrics.Headroom(cardHeight));
-
-    /// <summary>
-    /// A grid card's margin: the headroom above its art, the rest of <see cref="RowGap"/> below its caption, and any
-    /// column space a fixed card leaves split on both sides, so the container is exactly one column wide.
-    /// </summary>
-    public static MediaGridCardMargin CardMargin(double cardWidth, double cardHeight, double columnWidth)
-    {
-        var top = Headroom(cardHeight);
-        var side = columnWidth > cardWidth ? (columnWidth - cardWidth) / 2 : 0;
-        return new MediaGridCardMargin(side, top, side, Math.Max(0, RowGap - top));
-    }
-
-    /// <summary>Placeholder cards for a first load: whole rows of the measured grid.</summary>
-    public static int SkeletonCount(MediaGridSlot slot) => slot.Columns * SkeletonRows;
 }

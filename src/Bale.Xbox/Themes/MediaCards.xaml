@@ -106,11 +106,9 @@
   <!--
     Stage 4 MediaGrid: the one vertical media grid (TVCatalogGrid.swift, CatalogGrid.swift). Library Browse, Section
     catalog, Collection detail, Watchlist, Favorites, History, Search and Person use SkylineMediaGridStyle; Library
-    Collections' group rows use SkylineMediaGridRowStyle. Pages attach Services/MediaGrid with a MediaGridSpec (columns,
-    card kind, fixed card width) and set only their padding; Services/MediaGridLayout sizes the slots and cards.
-    Each container adds the 20 epx column gap (TVCatalogGrid.swift:41). The card itself carries its focus headroom and
-    the rest of the 30 epx row gap (TVCatalogGrid.swift:42), and a fixed-width card the spare column space, centring it
-    as tvOS centres fixed cards in flexible columns (TVCatalogGrid.swift:110,140: rows top-aligned).
+    Collections' group rows use SkylineMediaGridRowStyle. MediaGridLayout derives the column widths from RailSlotLayout;
+    each container adds the 20 epx column gap (TVCatalogGrid.swift:41). The card itself carries its focus headroom and
+    the rest of the 30 epx row gap (TVCatalogGrid.swift:42) so artwork stays top-aligned in every row.
   -->
   <Style x:Key="SkylineMediaGridItemStyle" TargetType="GridViewItem" BasedOn="{StaticResource SkylineGridItemStyle}">
     <Setter Property="Margin" Value="{StaticResource SkylineMediaGridItemMargin}" />

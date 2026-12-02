@@ -14,7 +14,7 @@ namespace Bale.Xbox.Services;
 /// <c>SkylineMediaGridStyle</c> (Themes/MediaCards.xaml: the shared MediaCard template, the 20 epx column gap, a
 /// wrap-grid panel) and attaches this with its <see cref="MediaGridSpec"/>. It owns what each grid page used to rebuild:
 /// <list type="bullet">
-/// <item>slot measurement (<see cref="MediaGridLayout"/> over CatalogGridLayout) and every card's size, headroom and row gap;</item>
+/// <item>slot measurement (<see cref="MediaGridLayout"/> over RailSlotLayout) and every card's size, headroom and row gap;</item>
 /// <item>the shared card focus (CardFocus: 1.05 lift, ring, caption brightening; TVCardFocusStyle.swift);</item>
 /// <item>exact column steps (CatalogGridNavigation): Left/Right stop at row ends and Up/Down never slide sideways, so a
 /// vertical key at a grid edge stays put unless the page hands it on (AGENTS.md, "Grids");</item>
@@ -38,7 +38,7 @@ internal sealed class MediaGrid
         _view = view;
         _items = items;
         Spec = spec;
-        Slot = MediaGridLayout.Measure(0, spec);
+        Slot = spec.Frame;
         view.ItemsSource = items;
         view.GotFocus += OnGotFocus;
         view.LostFocus += OnLostFocus;
@@ -54,9 +54,9 @@ internal sealed class MediaGrid
     public MediaGridSpec Spec { get; set; }
 
     /// <summary>The last measurement: columns, slot and card width.</summary>
-    public MediaGridSlot Slot { get; private set; }
+    private RailSlotLayout Slot { get; set; }
 
-    public int Columns => Slot.Columns;
+    public int Columns => Slot.VisibleSlots;
 
     /// <summary>Up from the first row (the page's header, chips or tab bar); true when the page took the move.</summary>
     public Func<int, bool>? UpFromTop { get; set; }
@@ -97,10 +97,10 @@ internal sealed class MediaGrid
 
     /// <summary>
     /// Measures the slots for a grid <paramref name="width"/> wide (its own padding is subtracted) and resizes every card.
-    /// Whole-pixel slots and column-wide cards also fit when CsWinRT projects the panel only as its base type and it
+    /// Whole-epx slots and column-wide cards also fit when CsWinRT projects the panel only as its base type and it
     /// sizes every slot from its first container.
     /// </summary>
-    public MediaGridSlot Measure(double width)
+    public RailSlotLayout Measure(double width)
     {
         Slot = MediaGridLayout.Measure(width - _view.Padding.Left - _view.Padding.Right, Spec);
         ApplyPanel();
@@ -108,9 +108,9 @@ internal sealed class MediaGrid
         return Slot;
     }
 
-    /// <summary>A card for <paramref name="card"/> at the measured size, centred in its column.</summary>
+    /// <summary>A card for <paramref name="card"/> at the measured slot width.</summary>
     public CardView Card(MediaCard card, string rowTitle) =>
-        new(card, rowTitle, Slot.CardWidth, CardHeight(card), Spec.Kind, Slot.ColumnWidth);
+        new(card, rowTitle, Slot.CardWidth, CardHeight(card), Spec.Kind);
 
     public IEnumerable<ContentControl> Containers() =>
         _view.ItemsPanelRoot?.Children.OfType<ContentControl>().Where(item => item.Content is CardView) ?? [];
@@ -160,18 +160,17 @@ internal sealed class MediaGrid
 
     private void Resize(CardView view)
     {
-        if (view.Width == Slot.CardWidth && view.ColumnWidth == Slot.ColumnWidth && view.Kind == Spec.Kind) return;
-        view.Update(view.Card, view.RowTitle, Slot.CardWidth, CardHeight(view.Card), Spec.Kind, Slot.ColumnWidth);
+        if (view.Width == Slot.CardWidth && view.Kind == Spec.Kind) return;
+        view.Update(view.Card, view.RowTitle, Slot.CardWidth, CardHeight(view.Card), Spec.Kind);
     }
 
     private void ApplyPanel()
     {
-        if (Slot.ItemWidth <= MediaGridLayout.ColumnGap + 1) return; // Not measured yet.
         var root = _view.ItemsPanelRoot;
         if (root is ItemsWrapGrid panel)
         {
-            if (panel.MaximumRowsOrColumns != Slot.Columns) panel.MaximumRowsOrColumns = Slot.Columns;
-            if (panel.ItemWidth != Slot.ItemWidth) panel.ItemWidth = Slot.ItemWidth;
+            if (panel.MaximumRowsOrColumns != Slot.VisibleSlots) panel.MaximumRowsOrColumns = Slot.VisibleSlots;
+            if (panel.ItemWidth != Slot.Pitch) panel.ItemWidth = Slot.Pitch;
         }
         else if (root is not null && !_loggedPanelFallback)
         {
@@ -198,8 +197,8 @@ internal sealed class MediaGrid
             e.Handled = true;
             // A direction belongs to the viewer, not an earlier deferred focus request.
             CancelFocus();
-            if (direction == GridDirection.Up && index < Slot.Columns && UpFromTop?.Invoke(index) == true) return;
-            var target = CatalogGridNavigation.Move(index, _items.Count, Slot.Columns, direction);
+            if (direction == GridDirection.Up && index < Slot.VisibleSlots && UpFromTop?.Invoke(index) == true) return;
+            var target = CatalogGridNavigation.Move(index, _items.Count, Slot.VisibleSlots, direction);
             if (target != index) FocusAt(target);
             else if (direction == GridDirection.Right) RightFromEnd?.Invoke(index);
             else if (direction == GridDirection.Down) DownFromEnd?.Invoke(index);

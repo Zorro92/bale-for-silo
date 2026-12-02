@@ -44,7 +44,9 @@ public sealed partial class LibraryBrowseOverlay : UserControl
     public event Action? AlphabetWidthChanged;
     public bool IsOpen => Modal.Visibility == Visibility.Visible;
     public bool AlphabetHasFocus => _expanded;
-    public double AlphabetWidth => (AlphabetScroller.ActualWidth > 0 ? AlphabetScroller.ActualWidth : AlphabetScroller.Width) + AlphabetScroller.Margin.Right;
+    public double AlphabetWidth => AlphabetScroller.Visibility == Visibility.Visible
+        ? (AlphabetScroller.ActualWidth > 0 ? AlphabetScroller.ActualWidth : AlphabetScroller.Width) + AlphabetScroller.Margin.Right
+        : 0;
 
     public void Configure(LibraryCatalogSource source, bool preserve)
     {

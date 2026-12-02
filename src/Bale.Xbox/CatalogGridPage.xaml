@@ -149,7 +149,7 @@
         <Button x:Name="ErrorClearFiltersButton" Content="Clear filters" Style="{StaticResource SkylineLibraryErrorClearStyle}" Visibility="Collapsed" Click="OnErrorClearFiltersClick" />
       </StackPanel>
       <!-- SectionCatalogView.swift:24-29: the row's title stays; EmptyState shows "Row unavailable" centred. -->
-      <StackPanel x:Name="UnavailablePanel" Padding="{StaticResource SkylineCatalogPagePadding}" Visibility="Collapsed">
+      <StackPanel x:Name="UnavailablePanel" Padding="{StaticResource SkylineCatalogUnavailablePadding}" Visibility="Collapsed">
         <TextBlock x:Name="UnavailableTitle" Style="{StaticResource SkylineCatalogTitleStyle}" />
       </StackPanel>
     </Grid>

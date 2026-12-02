@@ -408,7 +408,7 @@ show tvOS targets. A † marks a value subject to an owner decision.
 | `SkylineRequestHeaderStyle` | 15 SemiBold + 8.5 Bold eyebrow (1.6 pt tracking, 55%) | `RequestCardRail.swift:68-76,103-124` | H1 (Requests), Request Detail (D10 implemented) |
 | `SkylineMonoEyebrowStyle` | 11 mono caps, 0.26 em, 38% | `TVLibraryCollectionsView.swift:83-89` | H4; the dropdown variant 7 (D9, D10 implemented) |
 | `SkylinePageTitleStyle` | 32 Bold | `WatchlistView.swift:197` | H7 on root personal pages |
-| Card sizes | poster 88×132; thumb 180×100(101); grid 130×195; Detail poster 110×165; trailer 235×132; cast 100; Calendar 124×186 (58..902 epx via `RailSlotLayout.Calendar`, vs tvOS 130×195); Request rec 110×165; Search 132×198 (design-review #3) | see §3 & Rail sizing rule | `CardRailMetrics`, `RailSlotLayout`, `RailLayout` styles |
+| Card sizes | Home poster 88×132, thumb 196×109; grid poster and Search 124×186; pushed catalog and saved list 88×132; Detail poster 110×165; trailer 235×132; cast 100; Calendar 124×186; Request rec 110×165 | see §3 & Rail sizing rule | `CardRailMetrics`, `RailSlotLayout`, `RailLayout` styles |
 | Dialog | scrim 62%, radius 15, padding 24 / 21, title 19 SemiBold, body 11, buttons 130 × row style, gap 8 | `TVSettingsComponents.swift:488-560` | `SkylineModalDialog` |
 | Picker | 380 wide, 195-380 high, radius 15, padding 15, scrim 88% | `TVSettingsComponents.swift:683-801` | `SettingsPickerSheet` |
 
@@ -419,14 +419,14 @@ The series episode rail keeps its trailing bleed.
 ### Rail sizing rule
 
 Owner decision (2026-12-01): the title-safe sides (48 epx on 960×540, `safeWidth = 864`) bound critical resting
-content, and slot-grid rails rest symmetrically inside them (`Bale.Core.Browse.RailSlotLayout`, Apple HIG
+content, and slot-grid rails and MediaGrids rest symmetrically inside them (`Bale.Core.Browse.RailSlotLayout`, Apple HIG
 "Make partially hidden content look symmetrical"):
 
 - `cardWidth = floorToHalf((safeWidth − 2·minBreathing − (n−1)·gap) / n)` (half-epx rounding keeps every edge on
   whole physical pixels at 1080p); `cardHeight` follows the card aspect (2:3 for posters).
 - `breathing = (safeWidth − n·cardWidth − (n−1)·gap) / 2` on both sides, so resting cards span
   `48 + breathing .. 912 − breathing` and stay inside 48..912 even at 1.05 focus scale.
-- A full row advances one pitch (`cardWidth + gap`) when focus leaves the visible slots. The end aligns
+- A horizontal rail advances one pitch (`cardWidth + gap`) when focus leaves the visible slots. The end aligns
   with the same resting grid, rows with `≤ n` cards stay at offset 0, and walking back to index 0 restores
   offset 0. An Explore all tile takes one slot at the end, at the same width as the row's artwork.
 - Day headers and Home/library row headers align at 48 epx. Peeking cards can extend beyond the safe line.
@@ -436,9 +436,13 @@ content, and slot-grid rails rest symmetrically inside them (`Bale.Core.Browse.R
 | Calendar | 6 | 20 | 10 | 124 × 186 | 144 | 58..902 |
 | Home/library poster | 8 | 20 | 10 | 88 × 132 | 108 | 58..902 |
 | Home/library landscape | 4 | 20 | 10 | 196 × 109 | 216 | 58..902 |
+| MediaGrid Posters (Library Browse, Library Collections, Person) | 6 | 20 | 10 | 124 × 186 | 144 | 58..902 |
+| MediaGrid Catalog (History, Section catalog, Collection detail) | 8 | 20 | 10 | 88 × 132 | 108 | 58..902 |
+| MediaGrid SavedList (Watchlist, Favorites) | 8 | 20 | 10 | 88 × 132 | 108 | 58..902 |
+| MediaGrid Search | 6 | 20 | 10 | 124 × 186 | 144 | 58..902 |
 
-The 38 epx right inset subtracts the final 20 epx `SkylineCardItemGap` from the 58 epx
-resting margin. The same rule with Apple's 80 pt inset on a 1920 pt canvas (`n = 6`, `gap = 40`,
+The 38 epx right inset subtracts the final 20 epx container margin (`SkylineCardItemGap` for rails or
+`SkylineMediaGridItemMargin` for grids) from the 58 epx resting margin. The same rule with Apple's 80 pt inset on a 1920 pt canvas (`n = 6`, `gap = 40`,
 `minBreathing = 0`) gives Calendar's tvOS 260 pt (130 epx) cards (`CalendarEventCard.swift:38-42`,
 `CalendarDayShelf.swift:80,135`). Android TV uses 124 × 186 dp with an 18 dp gap (`TvCalendarScreen.kt:1409-1411`).
 The previous Browse thumbnail was 180 × 101.25 epx (16:9). The 196 epx card follows tvOS's 360 × 200 pt
@@ -446,6 +450,12 @@ thumbnail (`SiloTheme.swift:154-156`), rounding 108.89 epx to 109. Detail retain
 Square covers use the poster slot width and keep their square aspect. At 1080p, Browse requests artwork
 decodes at 176 px for posters and 392 px for thumbnails. The landscape artwork glow has a 4.5 epx
 horizontal outset so it fits inside 48..912 epx at 1.05 scale.
+
+MediaGrid uses the same measure and publishes its padding tokens in `OnLaunched`. A full row of 124 epx
+posters uses Calendar's column positions, and a full row of 88 epx Home posters uses the landing poster
+positions. Library Browse's collapsed 8 epx A–Z dot rail occupies x = 904..912. When the 96 epx rail opens,
+the six-column grid yields the rail's extra width throughout its existing 180 ms transition. The grid
+restores the full frame as it closes.
 
 Console check (0.2.881, 2026-12-01, a Calendar day with 8 cards, screenshots with the 5 % overlay): passed, no crash.
 At rest the posters span 58..902 epx (116..1804 px), equal on both sides; the focused first card stays inside the
@@ -496,7 +506,7 @@ UWP. Each stage is still verified on the console with before/after screenshots. 
 | **1. Tokens + clear tvOS drifts** | Add the §4 token block with **today's values**, so the block itself changes nothing. Then apply the drifts that need no owner decision. **Drop** the audit's Episodes `0→50` and Trailers-gap changes (both already match tvOS). **Keep** the Cast’s trailing inset and Person’s 20→30 vertical gap. Their sides follow D1. Catalog / Collections / **Explore-All** lift → 1.05; **Episode 1.04→1.05; Trailer 1.05→1.0; Calendar 1.06→1.05.** Personal row gap 32→30. Side margins for Requests and Profiles follow D1. **Profile editor top 60→30.** Fold `RequestDetailPage` onto the shared `DetailFocusScroll` helper (value per D7). | §3A Person, Requests, Profile editor, Profiles; §3E lifts; §3C Cast R |
 | **2. Settings picker + rows + shells** | As in the audit (migrate the 5 inline pickers, add `SettingsValueRow`), **built with tvOS shell values**: picker max height 380 and padding 15, option row metrics, group header spacing. **Implemented 2026-12-01; console check pending.** Every Settings picker is `Controls/SettingsPickerSheet` with a Bale.Core `SettingsPickerModel`. Every value and action row of Settings and Accounts is `Controls/SettingsValueRow`. | §3K picker, §3L |
 | **3. MediaCard** | As in the audit, plus: **radius 8→6; three caption gaps (11 / 7 / 8); one caption focus treatment everywhere (dim 45/32 → 100/92 + glow + drop); centred captions for the grid / Detail-poster family (D3)**; caption type per D10. Badges unified. Check the Home re-entry memory as the audit says. | §3E, §3F |
-| **4. MediaGrid** | As in the audit (Person, then Search, then CatalogGrid), plus: **grid row gap 30 everywhere; Person header rhythm 24 / 10 / 14; Watchlist / Favorites column model (D6); pushed-page sides (D4); Library Collections top 130, group header eyebrow + gaps 10 / 22 (D9).** Search gets tvOS's cards and gaps (D5). **Implemented 2026-12-01; console check pending** (below). | §3H, §3A Collections / Personal |
+| **4. MediaGrid** | As in the audit (Person, then Search, then CatalogGrid), plus: **grid row gap 30 everywhere; Person header rhythm 24 / 10 / 14; Watchlist / Favorites column model (D6); pushed-page sides (D4); Library Collections top 130, group header eyebrow + gaps 10 / 22 (D9).** Search uses tvOS's gaps and the shared poster frame (D5 as revised by the owner). **Implemented 2026-12-01; console check pending** (below). | §3H, §3A Collections / Personal |
 | **5. MediaRail** | As in the audit, plus header variants **Section 18 / Request 15 + eyebrow** (drop Detail 18.1 and Calendar 18.92 as separate sizes). **Detail Similar / Collections 110×165, gap 22, header 7, padding 6; Cast gap 30, header 7, padding 6; Search People = the Cast rail values; Calendar 130×195, gap 20, padding 12, header gap 10, shelf bottom-align; Request Detail recs 110, gap 16, header 15 / 10; Home header gap 10, row gap 5, header 18.** The Episodes rail top 6 needs `DetailSeriesLayoutTests` updated in the same change. | §3B, §3C, §3D, §3G, §3J |
 | **6. Dialogs + readers** | `SkylineModalDialog` **with tvOS overlay values** (scrim 62%, radius 15, content width, 130 epx row-style buttons, gap 8). **Implemented 2026-12-01; console check pending** (below). D8 follows tvOS: Synopsis and Bio reader modals removed (static 3-line synopsis, 7-line bio), and Detail's More (`…`) actions open as a side-anchored popover (`Controls/DetailActionPopover`). | §3K |
 | **7. Global margins** | **Implemented.** Apply 48 epx side insets, including pushed catalogs and Requests (D1), and keep the landing offset at 0 (D2). | §3A |
@@ -516,19 +526,17 @@ separately built grids:
   `SkylineMediaGridItemStyle` with the 20 epx column gap, rows top-aligned) and `SkylineMediaGridRowStyle` for Library
   Collections' non-scrolling group rows. `Services/MediaGrid.cs` attaches the shared behaviour (slot measurement, card
   sizing, CardFocus, exact column steps, container lookup, paging visibility); `Services/MediaGridLayout.cs` holds the
-  layout math over `CatalogGridLayout` and the presets (`MediaGridSpec`). Pages set only their padding and a preset.
+  presets (`MediaGridSpec`) and fits their columns using `RailSlotLayout`. Pages set their padding and select a preset.
 - **Pages.** CatalogGridPage (Library Browse, Section catalog, Collection detail, History, Watchlist and Favorites both
   inline and pushed), PersonPage's filmography, SearchPage's results and LibraryCollectionsPage's rows.
-- **Presets** (tvOS sources in `MediaGridLayout.cs`): grid posters, six columns, centred captions (Library Browse,
-  Collections, Person; `TVCatalogGrid.swift:24,41-42,115`); CatalogGrid's Home cards, six columns, left captions, 11 epx
-  caption gap (History, Section catalog, Collection detail; `CatalogGrid.swift:35-44,255-277`, `MediaCard.swift:566,663`;
-  Stage 3 had given these 8); Watchlist / Favorites eight dense 88 epx Home cards (D6; `WatchlistView.swift:38-43,249-252`,
-  `FavoritesView.swift:331-336`); Search 110 epx posters, as many columns as fit (D5; `SearchView.swift:289-290`,
-  `TVCatalogGrid.swift:50-61`).
-- **Gaps.** 20 epx columns and 30 epx rows everywhere (`TVCatalogGrid.swift:41-42`). The row gap now runs from a caption to
-  the next art: the card carries its 13 epx focus headroom (`CardRailMetrics.GridTopInset`, enough for every grid card
-  on the 960×540 canvas) and the rest of the gap below its caption. Before, 12–13 epx of headroom came on top of the 30
-  (and Search had 14 / 8). Fixed-width cards are centred in their column, as tvOS centres fixed cards in flexible columns.
+- **Presets.** The owner aligned every MediaGrid to the shared 58..902 epx resting frame on 2026-12-01. Library Browse,
+  Library Collections and Person use six 124×186 grid posters with centred captions (`TVCatalogGrid.swift:24,41-42,115`).
+  Search uses the same size and caption family (tvOS uses 110×165). History, Section catalog and Collection detail
+  use portrait Home cards, now eight 88×132 cards per row, with left captions and the 11 epx caption gap
+  (`CatalogGrid.swift:35-44,255-277`, `MediaCard.swift:566,663`). Watchlist and Favorites share this dense preset
+  geometry (D6; `WatchlistView.swift:38-43,249-252`, `FavoritesView.swift:331-336`).
+- **Gaps.** 20 epx columns and 30 epx rows everywhere (`TVCatalogGrid.swift:41-42`). The card carries 13 epx of focus
+  headroom above its art (`CardRailMetrics.GridTopInset`) and the other 17 epx below its caption.
 - **Header gaps** subtract that headroom: Person 24 / 10 / 14 (`PersonDetailView.swift:403,408,493`); Library Browse
   controls → grid 16 (`TVLibraryGridView.swift:166`); a pushed page's title or controls → grid 24 (SiloTheme.padding:
   `SectionCatalogView.swift:75`, `HistoryView.swift:44`, `CollectionsView.swift:839`); saved lists' controls → grid 20
@@ -546,9 +554,9 @@ separately built grids:
   pill (`TVLibraryGridView.swift:264-299`): Down from the controls reaches it, Up returns, Right enters the A–Z rail, and
   pressing it clears the facets and letter, keeps the sort and focuses Sort. A row that is no longer available shows
   "Row unavailable" under the row's title. Title and body are 14 / 11 epx per D10 (`layout text=floor` previews 15.48 / 12.04).
-- **Search (D5), grid part only.** The results use the MediaGrid with tvOS's 110 epx cards and 20 / 30 epx gaps; inside
-  the 48 epx sides tvOS's own fitting rule gives six columns (tvOS shows five because its full-screen column is 752 epx).
-  The full-screen layout is a separate change: see "Search follow-up" below.
+- **Search (D5), grid part only.** The results use six 124 epx posters with 20 / 30 epx gaps. Grid padding is
+  58 left / 38 right. The People section cancels those two insets to span the viewport. See "Search follow-up" below
+  for the full-screen layout.
 
 **Search follow-up (D5, not in Stage 4).** Not self-contained: it changes shell navigation, Back and focus restore.
 Remaining: open Search on the outer frame without the top bar, like Detail (`TVMainTabView.swift:1775`
@@ -663,31 +671,31 @@ Language scrolls inside the card. Rows show label, value and chevron. Accounts (
 
 ### Stage 4 console check (pending)
 
-On the debug build of the Stage 4 commit, with the 5 % title-safe overlay (`scripts/xbox-screenshot.sh`):
+With the 5% title-safe overlay at 960×540 (`scripts/xbox-screenshot.sh`), check a full row on Library Browse,
+Library Collections, Person filmography, History, Section catalog, Collection detail, Watchlist, Favorites and Search.
+On each screen, verify the first art starts at x = 58 and the last ends at x = 902 (116 and 1804 px at 1080p).
+Confirm the 1.05 lift, outline and glow stay inside 48..912 when the first and last cards take focus.
 
-1. **Library Browse** (Movies): six posters per row, first art at x = 48 epx (96 px), last ending at the 48 epx line; 30
-   epx from a caption to the next row's art; controls 16 epx above the first art. Change Sort or Filter: two rows of
-   quiet placeholders under the controls, then the cards; no spinner. Pick a filter that matches nothing: the filter
-   icon, "No titles match your filters" and a centred Clear filters below the controls; Down from Sort reaches Clear,
-   Up returns, Right enters the A–Z rail; press Clear: cards return and Sort has focus. Right from a row's last card
-   still enters the A–Z rail at All; Left returns to the card.
-2. **Grid edges** on every grid: Left/Right stop at row ends; Down above a short last row stays put; Up from the first
-   row goes to the controls / filters / people / tab bar as before, never sideways. Press A on a card (gamepad, for the
-   tilt) and hold for the card menu: no crash, the lift and ring as before.
-3. **Watchlist and Favorites** (For You and the profile menu): eight 88 epx Home cards per row, captions left, 20 epx
-   below the controls; Movies / TV Shows 7 epx apart; empty lists show the bookmark / heart state.
-4. **History, a Section catalog ("Explore all"), a Collection detail**: six columns, captions left with the 11 epx gap;
-   the title 24 epx above the first art; empty and unavailable states centred.
-5. **Library Collections**: group names as spaced monospaced caps at 38 %, 10 epx above their posters, groups 22 epx
-   apart, the first group's name at y = 130 epx; Up from the first row reaches the tab bar; scrolling and return focus as
-   before.
-6. **Person**: portrait block → Filmography 24, title → filters 10, filters → first art 14 epx; six columns; a filter with
-   no titles shows the film icon state; Back from a title restores the card.
-7. **Search**: type a query: six 110 epx posters per row, centred captions, 20 / 30 epx gaps, the count 24 epx above the
-   first art; Up from the first row reaches People (else the chips); paging still loads more; Back from a title restores
-   the result.
-8. **Memory**: Home → Library Browse → Detail → Back and Search → Detail → Back round trips with `bale-debug.sh mem`;
-   no growth beyond the Stage 3 readings (docs/ui-memory.md). Playback from a grid card and Back as before.
+1. **Grid edges, paging and Back.** On each grid, check Up and Down move one row in the same column, stay on the
+   current card when no card is in that column, and reach the existing controls or Retry where applicable.
+   Check Left and Right stop at row ends with Library Browse's A–Z handoff. Scroll into later rows, verify more
+   results load on paged screens, and open a card with A. Press Back and verify the same card and scroll position
+   return. Verify rendering and focus while the next page loads.
+2. **Library Browse.** Check six posters, the 30 epx row gap and controls 16 epx above the art. While a query loads,
+   verify two placeholder rows align with the cards. Check the collapsed A–Z dots inside the right safe line.
+   Right from the last card enters at All, all six columns stay visible during expansion, and Left returns to the
+   card and restores the 58..902 frame. With no matches, verify Down from the controls reaches Clear filters, Up
+   returns, and Right reaches A–Z. Activate Clear filters and verify the cards return, sort is preserved and Sort
+   takes focus.
+3. **Library Collections and Person.** Check six posters and centred captions. Verify group eyebrows at y = 130
+   for the first group, 10 epx above the art and 22 epx between groups. Verify the Person header gaps of 24 / 10 / 14
+   epx and the no-titles state.
+4. **History, Section catalog and Collection detail.** Check eight 88 epx Home posters, left captions with an
+   11 epx gap, 24 epx from title or controls to art, and the centred empty or unavailable states.
+5. **Watchlist and Favorites.** Check inline and pushed routes with eight 88 epx Home posters, left captions,
+   20 epx below the controls, Movies / TV Shows 7 epx apart, and the empty bookmark / heart states.
+6. **Search.** Check six 124 epx posters, centred captions, 20 / 30 epx gaps and the result count 24 epx above the
+   first art. Verify the People rail still spans the page and Up from the first row reaches People or the filters.
 
 ### Stage 3 console check (0.2.868, 2026-12-01)
 

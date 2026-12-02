@@ -370,7 +370,7 @@ public sealed class XamlStartupSafetyTests
         var catalog = File.ReadAllText(Path.Combine(XboxSrcRoot, "CatalogGridPage.xaml.cs"));
         Assert.Contains("Skeleton.ItemsSource = MediaGridSkeletonView.Rows(slot);", catalog);
         var skeleton = File.ReadAllText(Path.Combine(XboxSrcRoot, "Views", "MediaGridViews.cs"));
-        Assert.Contains("internal static List<MediaGridSkeletonView> Rows(MediaGridSlot slot)", skeleton);
+        Assert.Contains("internal static List<MediaGridSkeletonView> Rows(RailSlotLayout slot)", skeleton);
         Assert.Matches(@"public sealed partial class MediaGridSkeletonView\b", skeleton);
     }
 

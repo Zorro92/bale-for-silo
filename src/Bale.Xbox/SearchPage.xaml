@@ -36,8 +36,8 @@
     The grid spans the page so a focused poster's lift and ring are never clipped.
   -->
   <Grid>
-    <!-- The Stage 4 MediaGrid with tvOS's Search cards (D5): 110 epx posters, 20 / 30 epx gaps, as many columns as fit inside
-         the 48 epx sides (six; MediaGridSpec.Search). The right padding excludes the last container's 20 epx gap. -->
+    <!-- Search shares the Calendar frame: six 124 epx posters, with 20 epx columns and 30 epx rows.
+         The right padding excludes the last container's 20 epx gap. -->
     <GridView x:Name="Results" Style="{StaticResource SkylineMediaGridStyle}" Padding="{StaticResource SkylineSearchResultsPadding}"
               ItemClick="OnResultClick">
       <GridView.Header>

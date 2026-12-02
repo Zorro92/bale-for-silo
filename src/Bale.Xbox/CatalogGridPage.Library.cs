@@ -83,8 +83,8 @@ public sealed partial class CatalogGridPage : IBackHandler
     private void UpdateLibraryGridWidth()
     {
         if (_librarySource is null) return;
-        // TvAlphabetRail.kt: yield the rail's measured width throughout its 180ms tween in the SAME six-column grid.
-        var reserved = _librarySource.ShowsAlphabet ? _libraryOverlay?.AlphabetWidth ?? 0 : 0;
+        // TvAlphabetRail.kt: keep all six columns as the grid yields to the rail's 180ms expansion.
+        var reserved = MediaGridLayout.AlphabetReserve(_libraryOverlay?.AlphabetWidth ?? 0, Cards.Padding.Right);
         Cards.Margin = new Thickness(0, 0, reserved, 0);
         SyncCards();
     }

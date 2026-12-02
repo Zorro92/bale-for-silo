@@ -90,6 +90,10 @@ unchanged. Gap analysis and phases: docs/apple-playback-parity.md.
   half-epx rounding). Full rows span 58..902 epx at rest, with room for 1.05 focus lift and its outline.
   Scrolling advances by one whole pitch beyond the visible slots. Headers remain on the 48 epx line.
   See docs/ui-structure-audit.md ("Rail sizing rule").
+- **MediaGrid slots (owner, 2026-12-01):** use the same 58–902 epx resting frame as the rails. Library Browse,
+  Library Collections and Person use six 124×186 epx posters (tvOS 130×195). Search uses six 124×186 epx
+  posters (tvOS 110×165). Pushed catalogs and saved lists use eight 88×132 epx Home posters. Library Browse's
+  collapsed A–Z dots fit in the right gutter. The grid keeps six columns as the rail expands and yields space.
 - **Landing layout (owner, 2026-12-01):** keep `SkylineLandingOffset` at 0 epx. The shared Home/library layout
   keeps the title of the row after next visible. tvOS applies a 28 epx foreground offset in its layout and
   Android applies 28 dp on Home. The owner first chose 0 for Home on 2026-11-17.
