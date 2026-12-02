@@ -842,11 +842,15 @@ Home's rebuild (`BrowsePage.Tree.cs`, `Services/HomeRowVirtualization.cs`, `RowV
   when Home was left. Shared MediaCards (78ee2ab), dithered washes (09d4909/cf4a2e7) and `RailScrollState` are untouched.
   A whole-slot row (Home and library landing rows, `Rail.SlotLayout`) instead goes back to its saved whole-pitch offset
   exactly (`RailSlotLayout.RestoreOffset`: it waits until the row's items, Explore all included, and measured extent can
-  hold it, and moves only if the remembered card no longer shows there) and holds it until focus comes back on purpose:
-  focus landing in the row on the way does not scroll it, the card takes focus only once the row shows the offset
-  (`Rail.SlotSettled`, at most 10 layout passes) and gets its focus treatment again after the next layout. A jump keeps
-  its destination as the rail's offset until the ScrollViewer lays it out (`RailScrollState.Jump`); before that, 0.2.882
-  stepped from the old offset 0 and brought an end card back in slot 8.
+  hold it, and moves only if the remembered card no longer shows there) and holds it (`RailSlotHold`) until the row shows
+  it and focus has come back on purpose: focus landing in the row on the way does not scroll it, the card takes focus
+  once the row shows the offset (`Rail.SlotSettled`; after 10 layout passes it takes focus where the row stands) and gets
+  its focus treatment again after the next layout, and every layout until the row shows the offset asks for it again,
+  also after the card took focus (0.2.883 let go at the focus and an end row stayed a pitch short). A jump keeps its
+  destination as the rail's offset until the ScrollViewer lays it out (`RailScrollState.Jump`); before that, 0.2.882
+  stepped from the old offset 0 and brought an end card back in slot 8. Debug-server builds record each slot row's
+  return in `bale-debug.sh navlog` as `rail` lines (capture, restore, held, focus, shown) with its item count, offset,
+  destination, held offset, resting offset, scrollable width, extent and viewport in epx.
 - **Memory:** a return creates one or two rows' cards and containers instead of twelve, and the rest only as scrolling
   reaches them, so Home holds less than the 0.2.849 rebuild until scrolled through, never more. The tree is still
   dropped and recreated, never re-attached, so the ~150 MiB re-attach cost stays avoided. Playback teardown,

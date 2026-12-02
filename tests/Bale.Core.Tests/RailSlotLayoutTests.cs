@@ -295,6 +295,64 @@ public sealed class RailSlotLayoutTests
         Assert.Equal(saved, layout.RestoreOffset(saved, 17, itemCount: 21, scrollableWidth: 0, force: true));
     }
 
+    [Fact]
+    public void AReturnThatComesUpShortOfItsEndKeepsAskingUntilTheRowShowsTheSavedEnd()
+    {
+        // 0.2.883: 20 cards and Explore all left at the end (13 pitches, card 18 in slot 5) came back at 12 pitches, card 18
+        // in slot 6 with Explore all peeking: the row let go of its offset when the card took focus, shown or not.
+        var layout = RailSlotLayout.HomePoster;
+        var pitch = layout.Pitch;
+        var end = 13 * pitch;
+        var hold = new RailSlotHold();
+        hold.Hold(end);
+        Assert.Equal(end, hold.Target(layout, itemIndex: 17, itemCount: 21));
+
+        // The row stands a pitch short (a jump clamped while its extent was short): not shown, so the row asks again.
+        Assert.False(RailSlotHold.Shows(12 * pitch, end, animating: false));
+        Assert.Equal(HeldLayout.Waiting, hold.Layout(shows: false));
+        // The card takes focus where it stands (slot 6): the row stays held, so no focus move scrolls it from there.
+        hold.ReturnFocus(shows: false);
+        Assert.Equal(end, hold.Saved);
+        Assert.True(hold.FocusReturned);
+        Assert.Equal(HeldLayout.Waiting, hold.Layout(shows: false));
+        // Still on its way: not shown until the jump is laid out and still.
+        Assert.False(RailSlotHold.Shows(end, end, animating: true));
+        Assert.Equal(HeldLayout.Waiting, hold.Layout(RailSlotHold.Shows(end, end, animating: true)));
+        // The extent reaches the end: the row shows the saved end exactly, and only now does the hold end.
+        Assert.Equal(HeldLayout.Released, hold.Layout(RailSlotHold.Shows(end - 0.5, end, animating: false)));
+        Assert.Null(hold.Saved);
+        Assert.False(hold.FocusReturned);
+    }
+
+    [Fact]
+    public void AHeldRowWaitsForItsFocusOnceShownAndIsEnteredWhereItStandsAfterItsBudget()
+    {
+        var layout = RailSlotLayout.HomePoster;
+        var saved = 5 * layout.Pitch;
+        var hold = new RailSlotHold();
+
+        // Shown before the return's card takes focus: still held (focus landing on the way must not scroll it).
+        hold.Hold(saved);
+        Assert.Equal(HeldLayout.Settled, hold.Layout(shows: true));
+        Assert.Equal(saved, hold.Saved);
+        hold.ReturnFocus(shows: true);
+        Assert.Null(hold.Saved);
+
+        // A card that moved (to the front of Continue Watching after playback) moves the target, never the saved offset.
+        hold.Hold(saved);
+        Assert.Equal(0, hold.Target(layout, itemIndex: 0, itemCount: 21));
+        Assert.Equal(saved, hold.Target(layout, itemIndex: 8, itemCount: 21));
+        Assert.Equal(saved, hold.Saved);
+
+        // A row that never shows it (shortened for good) is entered where it stands once its budget is spent.
+        for (var pass = 1; pass < RailSlotHold.LayoutBudget; pass++)
+            Assert.Equal(HeldLayout.Waiting, hold.Layout(shows: false));
+        Assert.Equal(HeldLayout.GaveUp, hold.Layout(shows: false));
+        Assert.Null(hold.Saved);
+        Assert.Null(hold.Target(layout, itemIndex: 0, itemCount: 21));
+        Assert.Equal(HeldLayout.Released, hold.Layout(shows: false));
+    }
+
     [Theory]
     [InlineData(144)]
     [InlineData(288)]

@@ -433,6 +433,16 @@ public sealed partial class BrowsePage
             {
                 offsets[id] = offset;
             }
+#if DEBUG_SERVER
+            // navlog "rail": what a scrolled (or the focused) slot row is saved at, with the numbers it was read from.
+            if (row.SlotLayout is not null && offsets.TryGetValue(id, out var saved) && (saved > 0 || i == _lastCard?.Row))
+            {
+                if (_pendingRowOffsets?.ContainsKey(id) != true && TreeRailList(i)?.Tag is Rail captured)
+                    captured.DebugNote("capture", $"saved={Rail.Epx(saved)}");
+                else
+                    DebugNavigationHistory.Shared.Add("rail", $"row{i + 1} capture waiting saved={Rail.Epx(saved)}");
+            }
+#endif
             if (MeasureRowInnerHeight(i, row) is > 0 and var height) heights[id] = height;
         }
         return new(RememberedTarget(), rowFocus, offsets, RowsScroller.VerticalOffset, _shownMarquee?.Key, heights);

@@ -31,6 +31,7 @@
     <Compile Include="../../src/Bale.Xbox/Views/MediaGridViews.cs" Link="MediaGridViews.cs" />
     <Compile Include="../../src/Bale.Xbox/Services/CardMenuPlacement.cs" Link="CardMenuPlacement.cs" />
     <Compile Include="../../src/Bale.Xbox/Services/RailScrollState.cs" Link="RailScrollState.cs" />
+    <Compile Include="../../src/Bale.Xbox/Services/RailSlotHold.cs" Link="RailSlotHold.cs" />
     <Compile Include="../../src/Bale.Xbox/Services/UiResidencyState.cs" Link="UiResidencyState.cs" />
     <Compile Include="../../src/Bale.Xbox/Services/PlaybackMenuState.cs" Link="PlaybackMenuState.cs" />
     <Compile Include="../../src/Bale.Xbox/Services/BrowseTreeView.cs" Link="BrowseTreeView.cs" />

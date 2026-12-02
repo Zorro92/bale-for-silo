@@ -666,6 +666,9 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
             shelf.ListStyle = slotStyle;
         }
         var rail = shelf.Attach();
+#if DEBUG_SERVER
+        rail.DebugName = "row" + (_rows.IndexOf(row) + 1);
+#endif
         rail.SlotLayout = row.SlotLayout;
         rail.Remembered = row.LastFocused;
         rail.ItemFocused += (_, item) =>
@@ -908,6 +911,9 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
                             return false;
                     }
                     focused = rail.FocusItem(last.Card, preserveHorizontalOffset: preserveScroll);
+#if DEBUG_SERVER
+                    if (focused && rail.SlotLayout is not null) rail.DebugNote("focus", $"card={row.Items.IndexOf(last.Card)} waits={slotWaits}");
+#endif
                     if (focused) rail.ReleaseSlotHold();
                     // After playback Continue Watching moves the title to the front, often far off screen from where
                     // the row was scrolled; reveal it so focus follows it there (TvReturnAdapters.kt, BrowseRows.bs followKey).
@@ -948,6 +954,9 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
             try
             {
                 if (LiveCard(row, card) is { } item && Rail.HasFocusWithin(item)) ApplyTileFocus(item, row, focused: true);
+#if DEBUG_SERVER
+                (row.Tag as Rail)?.DebugNote("shown", $"card={row.Items.IndexOf(card)}");
+#endif
             }
             catch (Exception ex)
             {

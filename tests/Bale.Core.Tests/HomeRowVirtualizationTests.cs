@@ -303,20 +303,46 @@ public sealed class HomeRowVirtualizationTests
         Assert.Contains("if (there) _scrollState.Reset();", jump);
         Assert.Contains("else _scrollState.Jump(offset);", jump);
         Assert.Contains("_scrollState.TargetOffset ?? scroller.HorizontalOffset;", Section(rail, "private void ScrollToSlot(", "internal double? CaptureSlotOffset("));
-        Assert.Contains("_heldSlotOffset ?? _scrollState.TargetOffset ?? _scroller?.HorizontalOffset ?? _unloadedSlotOffset", rail);
+        // The snapshot reads where the row came to rest on screen, not what the list reports once it has unloaded.
+        Assert.Contains("_hold.Saved ?? _scrollState.TargetOffset ?? _restingSlotOffset ?? _scroller?.HorizontalOffset ?? _unloadedSlotOffset", rail);
+        Assert.Contains("if (!e.IsIntermediate && _slotLayout is not null && sender is ScrollViewer scroller && _list.IsLoaded)",
+            Section(rail, "private void OnViewChanged(", "private void ReleaseScroller("));
         // The restore waits for the items and extent it needs (RailSlotLayout.RestoreOffset) and holds the row there.
         var restore = Section(rail, "internal bool TryRestoreSlotOffset(", "internal bool SlotSettled(");
         Assert.Contains("layout.RestoreOffset(savedOffset, index, _list.Items.Count, scroller.ScrollableWidth, force)", restore);
-        Assert.Contains("_heldSlotOffset = savedOffset;", restore);
-        // Focus landing in a held row on the way, or a GotFocus a later move overtook, does not scroll a slot row;
-        // other rails pin and centre as before.
+        Assert.Contains("if (_hold.Saved != savedOffset) _hold.Hold(savedOffset);", restore);
+        Assert.Contains("WatchHold();", restore);
+        // 0.2.883: the card's focus let go of a row a pitch short of its end. It now lets go only once the row shows it,
+        // and each layout asks for the offset again until then.
+        var release = Section(rail, "internal void ReleaseSlotHold(", "private bool HeldOffsetShows(");
+        Assert.Contains("_hold.ReturnFocus(HeldOffsetShows(Remembered));", release);
+        Assert.Contains("else WatchHold();", release);
+        var held = Section(rail, "private void OnHeldLayout(", "private void PinToStart(");
+        Assert.Contains("_hold.Layout(_hold.Saved is not null && HeldOffsetShows(Remembered))", held);
+        Assert.Contains("if (step != HeldLayout.Waiting) StopWatchingHold();", held);
+        var shows = Section(rail, "private bool HeldOffsetShows(", "private void WatchHold(");
+        Assert.Contains("TrySetSlotOffset(scroller, target);", shows);
+        // A jump clamped to the offset the row already had raises no ViewChanged: asked again after a few quiet passes.
+        Assert.Contains("if (_heldQuietPasses >= RailSlotHold.QuietPasses && !_scrollState.IsAnimating)", shows);
+        Assert.Contains("_heldQuietPasses++;", held);
+        Assert.Equal(2, Section(rail, "private void OnViewChanging(", "private void ReleaseScroller(").Split("_heldQuietPasses = 0;").Length - 1);
+        // Focus landing in a held row on the way, or a GotFocus a later move overtook, does not scroll a slot row, nor
+        // does the pin after a return's focus while the row is still held; other rails pin and centre as before.
         var gotFocus = Section(rail, "private void OnGotFocus(", "private void OnLostFocus(");
-        Assert.Contains("if (_heldSlotOffset is null && HasFocusWithin(element)) ScrollToSlot(element, slotLayout);", gotFocus);
+        Assert.Contains("if (_hold.Saved is null && HasFocusWithin(element)) ScrollToSlot(element, slotLayout);", gotFocus);
         Assert.Contains("else if (Pin) PinToStart(element);", gotFocus);
         Assert.Contains("else if (Center) CenterOn(element);", gotFocus);
+        Assert.Contains("if (_hold.Saved is null) ScrollToSlot(element, slotLayout);", Section(rail, "public void PinAfterLayout(", "public bool FocusFirst("));
         // The viewer moving along the row ends the hold.
         var keys = Section(rail, "private void OnPreviewKeyDown(", "private void OnGettingFocus(");
-        Assert.True(keys.IndexOf("_heldSlotOffset = null;", Ordinal) < keys.IndexOf("_scrollState.ShouldDrop(", Ordinal));
+        Assert.True(keys.IndexOf("ReleaseHold();", Ordinal) < keys.IndexOf("_scrollState.ShouldDrop(", Ordinal));
+        // The return's numbers reach navlog ("rail") in debug-server builds only.
+        foreach (var file in new[] { "Services/Rail.cs", "BrowsePage.xaml.cs", "BrowsePage.Tree.cs" })
+        {
+            Assert.Contains("DebugNote(", Source(file));
+            Assert.DoesNotContain("DebugNote(", DebugShellCacheTests.ReleaseView(Source(file)));
+        }
+        Assert.Contains("DebugNavigationHistory.Shared.Add(\"rail\", line);", rail);
 
         var browse = Source("BrowsePage.xaml.cs");
         // The return focuses its card once the row shows the saved offset, then lets the row scroll and draws its focus.
