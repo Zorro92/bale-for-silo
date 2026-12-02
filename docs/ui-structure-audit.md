@@ -408,13 +408,33 @@ show tvOS targets. A † marks a value subject to an owner decision.
 | `SkylineRequestHeaderStyle` | 15 SemiBold + 8.5 Bold eyebrow (1.6 pt tracking, 55%) | `RequestCardRail.swift:68-76,103-124` | H1 (Requests), Request Detail (D10 implemented) |
 | `SkylineMonoEyebrowStyle` | 11 mono caps, 0.26 em, 38% | `TVLibraryCollectionsView.swift:83-89` | H4; the dropdown variant 7 (D9, D10 implemented) |
 | `SkylinePageTitleStyle` | 32 Bold | `WatchlistView.swift:197` | H7 on root personal pages |
-| Card sizes | poster 88×132; thumb 180×100(101); grid 130×195; Detail poster 110×165; trailer 235×132; cast 100; Calendar 130×195; Request rec 110×165; Search 132×198 (design-review #3) | see §3 | `CardRailMetrics`, `RailLayout` styles |
+| Card sizes | poster 88×132; thumb 180×100(101); grid 130×195; Detail poster 110×165; trailer 235×132; cast 100; Calendar 124×186 (58..902 epx via `RailSlotLayout.Calendar`, vs tvOS 130×195); Request rec 110×165; Search 132×198 (design-review #3) | see §3 & Rail sizing rule | `CardRailMetrics`, `RailSlotLayout`, `RailLayout` styles |
 | Dialog | scrim 62%, radius 15, padding 24 / 21, title 19 SemiBold, body 11, buttons 130 × row style, gap 8 | `TVSettingsComponents.swift:488-560` | `SkylineModalDialog` |
 | Picker | 380 wide, 195-380 high, radius 15, padding 15, scrim 88% | `TVSettingsComponents.swift:683-801` | `SettingsPickerSheet` |
 
 Chrome, content, detail, auth and pushed pages share the 48 epx Xbox margin (D1). Thickness variants
 preserve each surface’s vertical values and subtract the final item gap where the grid container supplies it.
 The series episode rail keeps its trailing bleed.
+
+### Rail sizing rule
+
+Owner decision (2026-12-01): the title-safe sides (48 epx on 960×540, `safeWidth = 864`) bound critical resting
+content, and slot-grid rails rest symmetrically inside them (`Bale.Core.Browse.RailSlotLayout`, Apple HIG
+"Make partially hidden content look symmetrical"):
+
+- `cardWidth = floorToHalf((safeWidth − 2·minBreathing − (n−1)·gap) / n)` (half-epx rounding keeps every edge on
+  whole physical pixels at 1080p); `cardHeight` follows the card aspect (2:3 for posters).
+- `breathing = (safeWidth − n·cardWidth − (n−1)·gap) / 2` on both sides, so resting cards span
+  `48 + breathing .. 912 − breathing` and stay inside 48..912 even at 1.05 focus scale.
+- Calendar is the first rail built this way: `n = 6`, `gap = 20`, `minBreathing = 10` → `124 × 186` epx,
+  `breathing = 10`, resting span `58..902` epx (`SkylineCalendarRailInset = 58,12,38,12`, subtracting the 20 epx
+  trailing `SkylineCardItemGap` on the right). The same rule with Apple's 80 pt inset on a 1920 pt canvas
+  (`n = 6`, `gap = 40`, `minBreathing = 0`) reproduces tvOS's 260 pt (130 epx) cards (`CalendarEventCard.swift:38-42`,
+  `CalendarDayShelf.swift:80,135`); Android TV uses `124 × 186` dp with an 18 dp gap (`TvCalendarScreen.kt:1409-1411`).
+- Whole-slot scrolling (`Rail.SlotLayout`): focus walks across the `n` visible slots without scrolling; leaving
+  slot `n` (right) or slot 1 (left) shifts by one pitch (`cardWidth + gap`, 144 epx) so start and end align on the
+  exact same grid, rows with `≤ n` cards never scroll, and returning to index 0 restores offset 0. Day headers and
+  controls remain on the 48 epx line.
 
 ---
 
@@ -650,7 +670,7 @@ Explore-All end card. The Home header is passive (`MediaRow.swift:399-404`).
 | Home and library landings | Header gap 10, progress icon 16 + gap 7, card gap 20 (`MediaRow.swift:756-785`); row gap 5 and card padding 7 (`SiloTheme.swift:347-351`). |
 | Detail | Similar and Collections 110×165, card gap 22, header gap 7 and padding 6 (`TVSimilarRail.swift:33-36,59-63,70-85`, `TVItemCollectionsRow.swift:24-27,69-76`, `TVDetailHero.swift:17`). Cast uses 100 epx circles, gap 30, padding 6 (`TVDetailCastRail.swift:15-16,34`); its header gap is 7 (`TVMovieDetailView.swift:473-475`). Trailers retain 235×132, gap 24, header gap 7 and padding 6 (`TVTrailersRail.swift:24-26,49-51,75-77`). Episodes use 6 top and bottom with a right-edge bleed (`TVEpisodeRail.swift:386-403`, `TVSeriesDetailView.swift:929-941`). The series hero top moves from 33 to 37 to use that reclaimed space above the episodes while keeping both caption lines in the title-safe area. |
 | Search People | Same geometry as Cast (`SearchView.swift:254-263`). |
-| Calendar | 130×195 (`CalendarEventCard.swift:38-42`, `SiloTheme.swift:150-152`), gap 20, padding 12 and header gap 10 (`CalendarDayShelf.swift:125-147`). D-pad shelf-to-shelf moves align the bottom. Selecting a day still aligns the top (`CalendarView.swift:350-357,398-417`). |
+| Calendar | 124×186 via `RailSlotLayout.Calendar` (vs tvOS 130×195, `CalendarEventCard.swift:38-42`, `SiloTheme.swift:150-152`; Android TV 124×186 / 18 gap, `TvCalendarScreen.kt:1409-1411`), gap 20, padding 12 and header gap 10 (`CalendarDayShelf.swift:125-147`), resting cards `58..902` epx with whole-slot scrolling (pitch 144 epx). Day headers and controls stay on 48 epx. D-pad shelf-to-shelf moves align the bottom; selecting a day aligns the top (`CalendarView.swift:350-357,398-417`). |
 | Requests | Hub header gap 2, card gap 20, card padding 13 (`TVRequestsPage.swift:284-296`, `SiloTheme.swift:351`). Recommendations are 110×165, gap 16, header gap 10 and net vertical padding 0 (`RequestCardRail.swift:9-14,31-52`, `RequestDetailView.swift:499-508`). |
 
 Resting side insets use 48 epx, per D1 and D12. Movie Detail follows Cast, Trailers, Collections, Similar
@@ -673,6 +693,15 @@ Bale currently has no Box Set section. Series retains Episodes, Cast, Collection
 order Cast → Trailers → (Collections/Similar) → Details; series Episodes captions above the bottom safe line;
 Calendar shelves; a 1080p play at 504 MiB; no crash. To check: Detail's "Details" panel background starts ~20 epx
 left of the 48 epx line (its text is on the line) — compare with tvOS's facts table.
+
+### Calendar slot-grid console check (pending)
+
+- [ ] Open Calendar on a day with 8+ cards: confirm the 6 resting cards span 58..902 epx (day header and controls remain on 48 epx).
+- [ ] Step Right from card 1 through card 6: confirm no horizontal jump occurs when focus reaches card 6.
+- [ ] Step Right to cards 7 and 8 (end of shelf): confirm each step shifts by one pitch (144 epx) and the end position spans 58..902 epx, identical to the start, with peeking cards outside the safe lines.
+- [ ] Check focused card 1 and focused card 6 (and focused last card at end): confirm the 1.05 focus lift and ring stay inside the 48..912 epx title-safe lines.
+- [ ] Walk Left back to card 1: confirm focus walks across visible slots, steps left by one pitch on leaving slot 1, and returns cleanly to offset 0 (58..902 epx); confirm a row of ≤ 6 cards never scrolls.
+- [ ] Verify Back, Up/Down between shelves and week strip, Detail open/return, and returning to Home after Calendar are unchanged.
 
 ### Stage 6 console check (pending)
 

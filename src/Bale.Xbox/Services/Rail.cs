@@ -1,3 +1,4 @@
+using Bale.Core.Browse;
 using Windows.System;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -32,6 +33,8 @@ internal sealed class Rail
     private UIElement? _scrollContent;
     private bool _pin = true;
     private bool _center;
+    private RailSlotLayout? _slotLayout;
+    private double? _slotTargetOffset;
     private bool _hasFocus;
     private bool _preserveHorizontalOffset;
 
@@ -69,6 +72,19 @@ internal sealed class Rail
         {
             if (_center == value) return;
             _center = value;
+            ApplyScrollOwnership();
+        }
+    }
+
+    /// <summary>Opt-in whole-slot scrolling: walks across visible slots, then shifts by one pitch so start and end align.</summary>
+    public RailSlotLayout? SlotLayout
+    {
+        get => _slotLayout;
+        set
+        {
+            if (_slotLayout == value) return;
+            _slotLayout = value;
+            _slotTargetOffset = null;
             ApplyScrollOwnership();
         }
     }
@@ -138,7 +154,8 @@ internal sealed class Rail
         {
             _list.LayoutUpdated -= OnLayout;
             if (ContainerFor(item) is not FrameworkElement element) return;
-            if (Pin) PinToStart(element);
+            if (_slotLayout is { } slotLayout) ScrollToSlot(element, slotLayout);
+            else if (Pin) PinToStart(element);
             else if (Center) CenterOn(element);
         }
         _list.LayoutUpdated += OnLayout;
@@ -156,6 +173,7 @@ internal sealed class Rail
         Remembered = first;
         if (Scroller() is { } scroller && (scroller.HorizontalOffset != 0 || _scrollState.IsAnimating))
         {
+            _slotTargetOffset = null;
             scroller.ChangeView(0, null, null, disableAnimation: true);
         }
 
@@ -255,7 +273,8 @@ internal sealed class Rail
             Remembered = item;
             if (!_preserveHorizontalOffset && container is FrameworkElement element)
             {
-                if (Pin) PinToStart(element);
+                if (_slotLayout is { } slotLayout) ScrollToSlot(element, slotLayout);
+                else if (Pin) PinToStart(element);
                 else if (Center) CenterOn(element);
             }
 
@@ -275,6 +294,27 @@ internal sealed class Rail
     {
         // LostFocus also fires when focus moves between items; only leaving the rail counts.
         _hasFocus = IsInside(FocusManager.GetFocusedElement() as DependencyObject);
+    }
+
+    private void ScrollToSlot(FrameworkElement container, RailSlotLayout layout)
+    {
+        if (Scroller() is not { } scroller)
+        {
+            return;
+        }
+
+        var index = _list.IndexFromContainer(container);
+        if (index < 0)
+        {
+            return;
+        }
+
+        var currentOffset = _scrollState.IsAnimating && _slotTargetOffset is { } pending
+            ? pending
+            : scroller.HorizontalOffset;
+        var target = layout.ScrollOffset(index, _list.Items.Count, currentOffset);
+        _slotTargetOffset = target;
+        ScrollTo(scroller, target);
     }
 
     private void PinToStart(FrameworkElement container)
@@ -307,7 +347,7 @@ internal sealed class Rail
         if (!scroller.ChangeView(target, null, null)) _scrollState.Reset();
     }
 
-    private bool OwnsHorizontalScroll => _pin || _center;
+    private bool OwnsHorizontalScroll => _pin || _center || _slotLayout is not null;
 
     private void ApplyScrollOwnership()
     {
@@ -353,8 +393,11 @@ internal sealed class Rail
         if (sender is ScrollViewer scroller) _scrollState.ViewChanging(scroller.HorizontalOffset, e.FinalView.HorizontalOffset);
     }
 
-    private void OnViewChanged(object? sender, ScrollViewerViewChangedEventArgs e) =>
+    private void OnViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
+    {
         _scrollState.ViewChanged(e.IsIntermediate, Environment.TickCount64);
+        if (!e.IsIntermediate) _slotTargetOffset = null;
+    }
 
     private void ReleaseScroller()
     {
@@ -369,6 +412,7 @@ internal sealed class Rail
             scroller.ViewChanged -= OnViewChanged;
         }
         _scroller = null;
+        _slotTargetOffset = null;
         _scrollState.Reset();
     }
 

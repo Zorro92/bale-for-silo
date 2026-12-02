@@ -138,7 +138,10 @@ public sealed partial class CalendarCardView : INotifyPropertyChanged
         Item = item;
         if (changedImage)
         {
-            Image = item.PosterUrl is { } poster ? Services.Artwork.Load(poster) : null;
+            // DecodePixelType.Logical multiplies by 2 at 1080p, keeping the decode at the card's 2x pixel size.
+            Image = item.PosterUrl is { } poster
+                ? Services.Artwork.Load(poster, width: (int)Math.Ceiling(RailSlotLayout.Calendar.CardWidth))
+                : null;
         }
 
         Badges = item.Badges.Select(label => new CalendarBadgeView(label)).ToArray();

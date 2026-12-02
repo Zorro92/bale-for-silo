@@ -548,6 +548,7 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
         if (sender is MediaRail { List.Tag: null, DataContext: CalendarDayView day } shelf)
         {
             var rail = shelf.Attach();
+            rail.SlotLayout = RailSlotLayout.Calendar;
             rail.Remembered = day.LastFocused;
             rail.ItemFocused += (_, item) =>
             {

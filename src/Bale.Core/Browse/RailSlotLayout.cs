@@ -1,0 +1,134 @@
+namespace Bale.Core.Browse;
+
+/// <summary>
+/// Symmetric slot-grid sizing and whole-slot horizontal scrolling for TV card rails.
+/// Keeps all <see cref="VisibleSlots"/> resting cards plus their focus lift inside the title-safe lines
+/// (owner decision 2026-12-01; Apple TV HIG "Make partially hidden content look symmetrical"),
+/// and advances by whole pitches (<see cref="Pitch"/>) so start and end positions sit on the same grid.
+/// </summary>
+public sealed record RailSlotLayout(
+    double CanvasWidth,
+    double SafeInset,
+    int VisibleSlots,
+    double Gap,
+    double MinBreathing,
+    double CardWidth,
+    double CardHeight,
+    double Breathing)
+{
+    public const double XboxCanvasWidth = 960;
+    public const double XboxSafeInset = 48;
+    public const double XboxSafeWidth = XboxCanvasWidth - 2 * XboxSafeInset;
+    public const double PosterAspectRatio = 1.5;
+    public const double DefaultFocusScale = 1.05;
+    public const int PixelScaleAt1080p = 2;
+
+    /// <summary>
+    /// Calendar day shelf on Xbox (960x540, 48 epx safe sides, 6 slots, 20 epx gap, 10 epx breathing):
+    /// 124x186 cards spanning 58..902 epx at rest. Derived by the same rule that yields tvOS's 260 pt
+    /// (130 epx) cards at Apple's 80 pt inset (CalendarEventCard.swift:38-42, CalendarDayShelf.swift:80,135);
+    /// Android TV uses 124x186 dp with an 18 dp gap (TvCalendarScreen.kt:1409-1411).
+    /// </summary>
+    public static RailSlotLayout Calendar { get; } = Measure(
+        visibleSlots: 6,
+        gap: 20,
+        minBreathing: 10,
+        heightOverWidth: PosterAspectRatio);
+
+    /// <summary>Every Xbox rail preset sized by this rule.</summary>
+    public static IReadOnlyList<RailSlotLayout> XboxPresets { get; } = [Calendar];
+
+    public double SafeWidth => CanvasWidth - 2 * SafeInset;
+    public double FrameWidth => VisibleSlots * CardWidth + (VisibleSlots - 1) * Gap;
+    public double SideInset => SafeInset + Breathing;
+
+    /// <summary>
+    /// Right padding on a ListView whose item containers already carry a trailing <see cref="Gap"/> margin
+    /// (SkylineCardItemGap), so ScrollableWidth equals (itemCount - VisibleSlots) * Pitch exactly.
+    /// </summary>
+    public double TrailingInset => Math.Max(0, SideInset - Gap);
+
+    public double FrameStart => SideInset;
+    public double FrameEnd => SideInset + FrameWidth;
+    public double Pitch => CardWidth + Gap;
+    public int PosterPixelWidth => (int)Math.Ceiling(CardWidth * PixelScaleAt1080p);
+    public int PosterPixelHeight => (int)Math.Ceiling(CardHeight * PixelScaleAt1080p);
+
+    /// <summary>Floor to the nearest 0.5 epx so every edge lands on a whole physical pixel at 1080p (2x).</summary>
+    public static double FloorToHalf(double value) => Math.Floor(value * 2d) / 2d;
+
+    /// <summary>Round to the nearest 0.5 epx so derived heights also land on whole physical pixels at 1080p (2x).</summary>
+    public static double RoundToHalf(double value) => Math.Round(value * 2d, MidpointRounding.AwayFromZero) / 2d;
+
+    public static RailSlotLayout Measure(
+        int visibleSlots,
+        double gap,
+        double minBreathing,
+        double heightOverWidth = PosterAspectRatio,
+        double canvasWidth = XboxCanvasWidth,
+        double safeInset = XboxSafeInset)
+    {
+        if (visibleSlots <= 0) throw new ArgumentOutOfRangeException(nameof(visibleSlots));
+        if (gap < 0) throw new ArgumentOutOfRangeException(nameof(gap));
+        if (minBreathing < 0) throw new ArgumentOutOfRangeException(nameof(minBreathing));
+        if (heightOverWidth <= 0) throw new ArgumentOutOfRangeException(nameof(heightOverWidth));
+        if (canvasWidth <= 0) throw new ArgumentOutOfRangeException(nameof(canvasWidth));
+        if (safeInset < 0 || 2 * safeInset >= canvasWidth) throw new ArgumentOutOfRangeException(nameof(safeInset));
+
+        var safeWidth = canvasWidth - 2 * safeInset;
+        var rawWidth = (safeWidth - 2 * minBreathing - (visibleSlots - 1) * gap) / visibleSlots;
+        var cardWidth = FloorToHalf(rawWidth);
+        if (cardWidth <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(visibleSlots), "Slots, gap, and breathing do not fit inside the safe width.");
+        }
+
+        var cardHeight = RoundToHalf(cardWidth * heightOverWidth);
+        var frameWidth = visibleSlots * cardWidth + (visibleSlots - 1) * gap;
+        var breathing = (safeWidth - frameWidth) / 2d;
+        return new RailSlotLayout(canvasWidth, safeInset, visibleSlots, gap, minBreathing, cardWidth, cardHeight, breathing);
+    }
+
+    public double FocusedStart(double focusScale = DefaultFocusScale, double ringOutset = 0) =>
+        FrameStart - CardWidth * (focusScale - 1d) / 2d - ringOutset * focusScale;
+
+    public double FocusedEnd(double focusScale = DefaultFocusScale, double ringOutset = 0) =>
+        FrameEnd + CardWidth * (focusScale - 1d) / 2d + ringOutset * focusScale;
+
+    public bool FitsWithinSafeLines(double focusScale = DefaultFocusScale, double ringOutset = 0) =>
+        FocusedStart(focusScale, ringOutset) >= SafeInset
+        && FocusedEnd(focusScale, ringOutset) <= CanvasWidth - SafeInset;
+
+    /// <summary>
+    /// Whole-slot target scroll offset for focusing <paramref name="itemIndex"/> in a row of <paramref name="itemCount"/> items.
+    /// Walking across the currently visible slots does not scroll; leaving slot 1 or slot N advances by one <see cref="Pitch"/>.
+    /// Rows of at most <see cref="VisibleSlots"/> items stay at 0, and returning to index 0 always restores offset 0.
+    /// </summary>
+    public double ScrollOffset(int itemIndex, int itemCount, double currentOffset)
+    {
+        if (itemCount <= VisibleSlots || itemIndex <= 0)
+        {
+            return 0;
+        }
+
+        var clampedIndex = Math.Clamp(itemIndex, 0, itemCount - 1);
+        var maxFirstSlot = itemCount - VisibleSlots;
+        var firstSlot = Math.Clamp((int)Math.Round(currentOffset / Pitch, MidpointRounding.AwayFromZero), 0, maxFirstSlot);
+
+        int targetFirstSlot;
+        if (clampedIndex < firstSlot)
+        {
+            targetFirstSlot = clampedIndex;
+        }
+        else if (clampedIndex >= firstSlot + VisibleSlots)
+        {
+            targetFirstSlot = clampedIndex - VisibleSlots + 1;
+        }
+        else
+        {
+            targetFirstSlot = firstSlot;
+        }
+
+        return Math.Clamp(targetFirstSlot, 0, maxFirstSlot) * Pitch;
+    }
+}

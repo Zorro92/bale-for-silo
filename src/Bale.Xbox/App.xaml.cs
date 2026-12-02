@@ -113,8 +113,9 @@ public sealed partial class App : Application
                 // Draw edge to edge so artwork reaches the TV's edges; pages keep text inside the safe area themselves.
                 ApplicationView.GetForCurrentView().SetDesiredBoundsMode(ApplicationViewBoundsMode.UseCoreWindow);
             }
-#if DEBUG_SERVER
             // After App.xaml loads and before the first page opens; accessing Resources in App() throws E_UNEXPECTED.
+            RailSlotTokens.Apply(() => Resources);
+#if DEBUG_SERVER
             DebugLayoutPreview.ApplySaved(() => Resources);
 #endif
 

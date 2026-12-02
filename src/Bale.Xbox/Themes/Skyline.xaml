@@ -150,7 +150,8 @@
        so a header above a grid sets its gap less that headroom (CardRailMetrics.GridTopInset). -->
   <Thickness x:Key="SkylineMediaGridItemMargin">0,0,20,0</Thickness>
   <Thickness x:Key="SkylineCalendarSafeInset">48,0,48,0</Thickness>
-  <Thickness x:Key="SkylineCalendarRailInset">48,12,48,12</Thickness>
+  <!-- RailSlotLayout.Calendar: 48 safe + 10 breathing = 58 left; right subtracts SkylineCardItemGap (20). -->
+  <Thickness x:Key="SkylineCalendarRailInset">58,12,38,12</Thickness>
   <Thickness x:Key="SkylineCalendarEmptyMessageInset">48,32,48,0</Thickness>
   <Thickness x:Key="SkylineLibraryBrowseGridPadding">48,108,28,40</Thickness>
   <Thickness x:Key="SkylineLibraryCollectionsInset">48,125,28,40</Thickness>
@@ -2941,8 +2942,9 @@
   <x:Double x:Key="SkylineCalendarBadgeGap">4</x:Double>
   <x:Double x:Key="SkylineCalendarActionGap">16</x:Double>
   <x:Double x:Key="SkylineCalendarMessageGap">10</x:Double>
-  <x:Double x:Key="SkylineCalendarPosterWidth">130</x:Double>
-  <x:Double x:Key="SkylineCalendarPosterHeight">195</x:Double>
+  <!-- RailSlotLayout.Calendar: 6 slots, 20 gap, 10 min breathing on 960x540 with 48 safe sides (2:3 poster). -->
+  <x:Double x:Key="SkylineCalendarPosterWidth">124</x:Double>
+  <x:Double x:Key="SkylineCalendarPosterHeight">186</x:Double>
   <x:Double x:Key="SkylineCalendarDayWidth">52</x:Double>
   <x:Double x:Key="SkylineCalendarDayHeight">60</x:Double>
 
