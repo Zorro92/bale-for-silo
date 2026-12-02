@@ -18,11 +18,42 @@ pub struct Gradient {
     count: usize,
 }
 
-struct Ramp<'a> {
-    // Projection onto the gradient axis in relative bounding-box coordinates.
-    axis: [f32; 2],
-    origin: f32,
-    stops: &'a [Stop],
+fn valid_stops(stops: &[Stop]) -> bool {
+    !stops
+        .windows(2)
+        .any(|pair| pair[0].offset >= pair[1].offset)
+        && stops.iter().all(|s| {
+            (0.0..=1.0).contains(&s.offset) && s.bgra.iter().all(|c| (0.0..=255.0).contains(c))
+        })
+}
+
+fn sample_stops(stops: &[Stop], t: f32) -> [f32; 4] {
+    let mut left = &stops[0];
+    for right in &stops[1..] {
+        if t <= right.offset {
+            let fraction = ((t - left.offset) / (right.offset - left.offset)).max(0.0);
+            return std::array::from_fn(|c| {
+                left.bgra[c] + fraction * (right.bgra[c] - left.bgra[c])
+            });
+        }
+        left = right;
+    }
+    left.bgra
+}
+
+enum Ramp<'a> {
+    Linear {
+        // Projection onto the gradient axis in relative bounding-box coordinates.
+        axis: [f32; 2],
+        origin: f32,
+        stops: &'a [Stop],
+    },
+    Radial {
+        // Elliptical distance from center (start) scaled by positive semi-axes (end).
+        center: [f32; 2],
+        radius: [f32; 2],
+        stops: &'a [Stop],
+    },
 }
 
 impl<'a> Ramp<'a> {
@@ -30,40 +61,53 @@ impl<'a> Ramp<'a> {
         let dx = end[0] - start[0];
         let dy = end[1] - start[1];
         let length_squared = dx * dx + dy * dy;
-        if !length_squared.is_finite()
-            || length_squared <= 0.0
-            || stops
-                .windows(2)
-                .any(|pair| pair[0].offset >= pair[1].offset)
-            || stops.iter().any(|s| {
-                !(0.0..=1.0).contains(&s.offset)
-                    || s.bgra.iter().any(|c| !(0.0..=255.0).contains(c))
-            })
-        {
+        if !length_squared.is_finite() || length_squared <= 0.0 || !valid_stops(stops) {
             return None;
         }
         let axis = [dx / length_squared, dy / length_squared];
         let origin = -(start[0] * axis[0] + start[1] * axis[1]);
-        Some(Self {
+        Some(Self::Linear {
             axis,
             origin,
             stops,
         })
     }
 
-    fn sample(&self, x: f32, y: f32) -> [f32; 4] {
-        let t = self.origin + self.axis[0] * x + self.axis[1] * y;
-        let mut left = &self.stops[0];
-        for right in &self.stops[1..] {
-            if t <= right.offset {
-                let fraction = ((t - left.offset) / (right.offset - left.offset)).max(0.0);
-                return std::array::from_fn(|c| {
-                    left.bgra[c] + fraction * (right.bgra[c] - left.bgra[c])
-                });
-            }
-            left = right;
+    fn new_radial(center: [f32; 2], radius: [f32; 2], stops: &'a [Stop]) -> Option<Self> {
+        if !center[0].is_finite()
+            || !center[1].is_finite()
+            || !radius[0].is_finite()
+            || !radius[1].is_finite()
+            || radius[0] <= 0.0
+            || radius[1] <= 0.0
+            || !valid_stops(stops)
+        {
+            return None;
         }
-        left.bgra
+        Some(Self::Radial {
+            center,
+            radius,
+            stops,
+        })
+    }
+
+    fn sample(&self, x: f32, y: f32) -> [f32; 4] {
+        match *self {
+            Self::Linear {
+                axis,
+                origin,
+                stops,
+            } => sample_stops(stops, origin + axis[0] * x + axis[1] * y),
+            Self::Radial {
+                center,
+                radius,
+                stops,
+            } => {
+                let dx = (x - center[0]) / radius[0];
+                let dy = (y - center[1]) / radius[1];
+                sample_stops(stops, dx.hypot(dy))
+            }
+        }
     }
 }
 
@@ -99,8 +143,10 @@ impl Output {
 }
 
 /// Render straight BGRA8 into a tightly packed caller buffer. The mode is 0 for a single
-/// gradient, 1 for a wash over an optional second gradient and black, or 2 for an alpha
-/// mask made from the product of two fades. Returns 1 on success and 0 for invalid input.
+/// gradient, 1 for a wash over an optional second gradient and black, 2 for an alpha
+/// mask made from the product of two linear fades, or 3 for an alpha mask made from an
+/// elliptical radial fade (`top.start` = center, `top.end` = semi-axes) multiplied by an
+/// optional linear fade (`under`). Returns 1 on success and 0 for invalid input.
 ///
 /// # Safety
 /// `top` and non-null `under`, including their stop arrays, must be valid for reads.
@@ -122,24 +168,31 @@ pub unsafe extern "C" fn bale_ui_gradient_render(
     {
         return 0;
     }
-    let mode = match mode {
-        0 => Output::Gradient,
-        1 => Output::Opaque,
-        2 => Output::Mask,
+    let (mode, radial_top) = match mode {
+        0 => (Output::Gradient, false),
+        1 => (Output::Opaque, false),
+        2 => (Output::Mask, false),
+        3 => (Output::Mask, true),
         _ => return 0,
     };
-    let read = |raw: &'_ Gradient| {
+    let read = |raw: &'_ Gradient, radial: bool| {
         if raw.stops.is_null() || !(1..=16).contains(&raw.count) {
             return None;
         }
         let stops = unsafe { std::slice::from_raw_parts(raw.stops, raw.count) };
-        Ramp::new(raw.start, raw.end, stops)
+        if radial {
+            Ramp::new_radial(raw.start, raw.end, stops)
+        } else {
+            Ramp::new(raw.start, raw.end, stops)
+        }
     };
-    let Some(top) = (unsafe { top.as_ref() }).and_then(read) else {
+    let Some(top) = (unsafe { top.as_ref() }).and_then(|raw| read(raw, radial_top)) else {
         return 0;
     };
     let under = if let Some(raw) = unsafe { under.as_ref() } {
-        let Some(under) = read(raw) else { return 0 };
+        let Some(under) = read(raw, false) else {
+            return 0;
+        };
         Some(under)
     } else {
         None
@@ -241,5 +294,95 @@ mod tests {
                 assert!((sum / f64::from(width * height)).abs() < 0.003);
             }
         }
+    }
+
+    #[test]
+    fn radial_mask_samples_ellipse_and_multiplies_linear_bottom_fade() {
+        let ellipse = [
+            stop(0.0, [255., 255., 255., 0.]),
+            stop(0.5, [255., 255., 255., 127.5]),
+            stop(1.0, [255., 255., 255., 255.]),
+        ];
+        let bottom = [
+            stop(0.0, [255., 255., 255., 255.]),
+            stop(1.0, [255., 255., 255., 0.]),
+        ];
+        let radial = Ramp::new_radial([0.25, 0.40], [0.50, 0.25], &ellipse).unwrap();
+        let vertical = Ramp::new([0., 0.], [0., 1.], &bottom).unwrap();
+
+        // Center of ellipse is fully transparent (full Wash behind hero text).
+        assert_eq!(
+            Output::Mask.sample(&radial, Some(&vertical), 0.25, 0.40)[3],
+            0.0
+        );
+        // Halfway along +x semi-axis (t = 0.5, y = 0.4 -> bottom = 0.6): 127.5 * 0.6 = 76.5.
+        assert!((Output::Mask.sample(&radial, Some(&vertical), 0.50, 0.40)[3] - 76.5).abs() < 1e-4);
+        // Outside ellipse (t > 1) at top edge (y = 0 -> bottom = 1): full artwork (255).
+        assert_eq!(
+            Output::Mask.sample(&radial, Some(&vertical), 0.90, 0.0)[3],
+            255.0
+        );
+        // Invalid non-positive or non-finite radii are rejected.
+        assert!(Ramp::new_radial([0.2, 0.4], [0.0, 0.4], &ellipse).is_none());
+        assert!(Ramp::new_radial([0.2, 0.4], [0.4, -0.1], &ellipse).is_none());
+        assert!(Ramp::new_radial([f32::NAN, 0.4], [0.4, 0.4], &ellipse).is_none());
+    }
+
+    #[test]
+    fn radial_mask_c_api_dithers_within_one_level() {
+        let ellipse = [
+            stop(0.0, [255., 255., 255., 0.]),
+            stop(0.45, [255., 255., 255., 15.]),
+            stop(0.68, [255., 255., 255., 61.]),
+            stop(0.86, [255., 255., 255., 166.]),
+            stop(1.0, [255., 255., 255., 255.]),
+        ];
+        let bottom = [
+            stop(0.266, [255., 255., 255., 255.]),
+            stop(0.364, [255., 255., 255., 224.]),
+            stop(0.476, [255., 255., 255., 148.]),
+            stop(0.630, [255., 255., 255., 0.]),
+        ];
+        let top_raw = Gradient {
+            start: [0.24, 0.39],
+            end: [0.62, 0.39],
+            stops: ellipse.as_ptr(),
+            count: ellipse.len(),
+        };
+        let under_raw = Gradient {
+            start: [0.0, 0.0],
+            end: [0.0, 1.0],
+            stops: bottom.as_ptr(),
+            count: bottom.len(),
+        };
+        let width = 320;
+        let height = 180;
+        let mut pixels = vec![0u8; (width * height * 4) as usize];
+        let ok = unsafe {
+            bale_ui_gradient_render(
+                width,
+                height,
+                3,
+                &top_raw,
+                &under_raw,
+                pixels.as_mut_ptr(),
+                pixels.len(),
+            )
+        };
+        assert_eq!(ok, 1);
+
+        let radial = Ramp::new_radial(top_raw.start, top_raw.end, &ellipse).unwrap();
+        let vertical = Ramp::new(under_raw.start, under_raw.end, &bottom).unwrap();
+        let mut alpha_err_sum = 0.0f64;
+        for (i, sample) in pixels.as_chunks::<4>().0.iter().enumerate() {
+            assert_eq!(&sample[..3], &[255, 255, 255]);
+            let x = ((i % width as usize) as f32 + 0.5) / width as f32;
+            let y = ((i / width as usize) as f32 + 0.5) / height as f32;
+            let exact = Output::Mask.sample(&radial, Some(&vertical), x, y)[3];
+            let err = f32::from(sample[3]) - exact;
+            assert!(err.abs() <= 1.0, "pixel {i}: {err}");
+            alpha_err_sum += f64::from(err);
+        }
+        assert!((alpha_err_sum / f64::from(width * height)).abs() < 0.003);
     }
 }

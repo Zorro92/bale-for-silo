@@ -120,6 +120,18 @@ scrolled library list.
 
 [ui-structure-audit.md](ui-structure-audit.md) (2026-12-01, judged against tvOS) inventories every rail, grid, header, page frame and dialog, proposes shared components and tvOS layout tokens in 7 stages, and lists owner decisions 1–12. The row-by-row check of the Gemini comparison is [tvos-ui-comparison-verified.md](tvos-ui-comparison-verified.md).
 
+## Detail top band (owner 2026-12-01)
+
+On movie Detail, series Detail and Request Detail, the top band above the hero title (58 epx on movie/request, 37 epx on series) sits over a full-screen page with no top bar; the default `614 × 378` top-right `ArtBox` with its linear left fade leaves the top-left as a dark slab.
+
+- **Debug preview switch (default unchanged):**
+  - `scripts/bale-debug.sh layout detail-scrim=art` (applied on next launch): expands `SkylineDetailArtBoxStyle` to `960 × 540` and switches `MaskedArt` (`detail: true`) to an R2-dithered elliptical mask (`GradientBitmap.Mode.RadialMask`, `bale_ui_gradient_render` mode 3) anchored behind the hero text block, multiplied by the existing bottom fade into the rails.
+  - `scripts/bale-debug.sh layout detail-scrim=default` or `scripts/bale-debug.sh layout reset` restores the default on next launch.
+  - Person page and the Requests hub marquee are unaffected.
+- **What to compare on console screenshots:**
+  - Bright-sky and dark backdrops on movie Detail, series Detail and Request Detail: artwork visible edge-to-edge across the top band and upper right without a hard oval edge or 8-bit banding.
+  - Text legibility behind every hero line (2-line title/logo, metadata, 3-line synopsis, credit line, `VERSION` / `AUDIO` / `SUBTITLES`, action buttons) and solid tinted `Wash` behind rail headers.
+
 ## Related open decisions
 
 - Text below Microsoft's minimum sizes (`docs/store-readiness.md`, "Decisions for the owner").

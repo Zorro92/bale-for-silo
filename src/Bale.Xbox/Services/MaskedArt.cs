@@ -37,10 +37,29 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
     private static readonly GradientBitmap.Ramp DetailFade = new(Vector2.Zero, Vector2.UnitY,
         [Alpha(0.38f, 255), Alpha(0.52f, 224), Alpha(0.68f, 148), Alpha(0.90f, 0)]);
 
+#if DEBUG_SERVER
+    // Debug preview ("detail-scrim=art", owner 2026-12-01): full-bleed 960x540 Detail art with an
+    // elliptical scrim anchored behind the hero text block (center 0.24, 0.39 ≈ 230x211 epx;
+    // semi-axes 0.62, 0.39 ≈ 595x211 epx) multiplied by the existing bottom fade into the rails.
+    // Lower mask alpha reveals more of the dark tinted Wash:
+    // - Top band (y = 0..30) and upper-right: 73-100% artwork (eliminates the top-left dark slab).
+    // - Hero text core (title mid, metadata, synopsis, credit, VERSION/AUDIO/SUBTITLES, actions):
+    //   3-15% artwork (keeps >= 7:1 contrast on pure white sky; >= 4.6:1 at top of 2-line title,
+    //   which also carries UiShadow). Dark backdrops keep atmospheric upper-frame detail intact.
+    // - Bottom fade: same screen-Y stops as DetailFade on 378 epx (144, 197, 257, 340 epx / 540),
+    //   reaching 0% artwork before the rails start.
+    private static readonly GradientBitmap.Ramp DetailArtEllipse = new(new Vector2(0.24f, 0.39f), new Vector2(0.62f, 0.39f),
+        [Alpha(0.00f, 0), Alpha(0.45f, 15), Alpha(0.68f, 61), Alpha(0.86f, 166), Alpha(1.00f, 255)]);
+    private static readonly GradientBitmap.Ramp DetailArtBottomFade = new(Vector2.Zero, Vector2.UnitY,
+        [Alpha(0.266f, 255), Alpha(0.364f, 224), Alpha(0.476f, 148), Alpha(0.630f, 0)]);
+#endif
+
     private static GradientBitmap.Stop Alpha(float offset, byte alpha) =>
         new(offset, Color.FromArgb(alpha, 255, 255, 255));
 
     private readonly Uri _maskUri;
+    private readonly GradientBitmap.Mode _maskMode;
+    private readonly GradientBitmap.Ramp _primaryFade;
     private readonly GradientBitmap.Ramp _verticalFade;
     private readonly XamlRoot? _xamlRoot;
     private CancellationTokenSource? _maskLoading;
@@ -63,7 +82,20 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
         _host = host;
         _compositor = ElementCompositionPreview.GetElementVisual(host).Compositor;
         _maskUri = new Uri(detail ? "ms-appx:///Assets/ArtMaskDetail.png" : "ms-appx:///Assets/ArtMask.png");
-        _verticalFade = detail ? DetailFade : MarqueeFade;
+#if DEBUG_SERVER
+        if (detail && DebugLayoutPreview.UseArtDetailScrim)
+        {
+            _maskMode = GradientBitmap.Mode.RadialMask;
+            _primaryFade = DetailArtEllipse;
+            _verticalFade = DetailArtBottomFade;
+        }
+        else
+#endif
+        {
+            _maskMode = GradientBitmap.Mode.Mask;
+            _primaryFade = LeftFade;
+            _verticalFade = detail ? DetailFade : MarqueeFade;
+        }
         UiResidency.Register(host, this);
         host.SizeChanged += OnSizeChanged;
         _xamlRoot = host.XamlRoot;
@@ -115,8 +147,8 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
         LoadedImageSurface? surface = null;
         try
         {
-            surface = await GradientBitmap.LoadAsync(size.Width, size.Height, GradientBitmap.Mode.Mask,
-                LeftFade, _verticalFade, pending.Token);
+            surface = await GradientBitmap.LoadAsync(size.Width, size.Height, _maskMode,
+                _primaryFade, _verticalFade, pending.Token);
             if (surface is null || pending.IsCancellationRequested || UiResidency.IsSuppressed
                 || _mask is not { } mask || size != GradientBitmap.PixelSize(_host)) return;
 

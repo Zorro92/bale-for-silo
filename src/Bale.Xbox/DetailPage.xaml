@@ -80,7 +80,7 @@
     </VisualStateManager.VisualStateGroups>
     <!-- TvItemDetailScreen.kt composites one sampled tint over black into an opaque page surface. -->
     <Rectangle x:Name="Wash" Fill="#FF040D0F" IsHitTestVisible="False" />
-    <Grid x:Name="ArtBox" Width="614" Height="378" HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False" />
+    <Grid x:Name="ArtBox" Style="{StaticResource SkylineDetailArtBoxStyle}" />
 
     <ScrollViewer x:Name="PageScroller" VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled" IsTabStop="False">
       <StackPanel x:Name="PageContent" Padding="0,0,0,70">

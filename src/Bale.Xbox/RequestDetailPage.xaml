@@ -9,7 +9,7 @@
   <Grid x:Name="Root">
     <!-- TvRequestDetailScreen.kt reuses TvDetailHero and the normal opaque sampled detail tint. -->
     <Rectangle x:Name="Wash" Fill="{StaticResource SkylineRequestDetailSurface}" IsHitTestVisible="False" />
-    <Grid x:Name="ArtBox" Style="{StaticResource SkylineRequestArtBoxStyle}" />
+    <Grid x:Name="ArtBox" Style="{StaticResource SkylineDetailArtBoxStyle}" />
     <ScrollViewer x:Name="PageScroller" VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled" IsTabStop="False" Visibility="Collapsed">
       <StackPanel x:Name="PageContent" Style="{StaticResource SkylineRequestDetailContentStyle}">
         <StackPanel Style="{StaticResource SkylineRequestHeroStyle}">

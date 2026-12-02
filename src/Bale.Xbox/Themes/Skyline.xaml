@@ -3198,6 +3198,16 @@
   </Style>
   <!-- TvDetailHero.kt HERO_TOP_INSET 58 (tvOS TVDetailLayout.heroTopInset 116pt) inside the Xbox title-safe side inset. -->
   <Thickness x:Key="SkylineDetailHeroInset">48,58,48,0</Thickness>
+  <!-- Detail and Request Detail backdrop host (default 614x378 top-right; debug detail-scrim=art expands to 960x540). -->
+  <x:Double x:Key="SkylineDetailArtBoxWidth">614</x:Double>
+  <x:Double x:Key="SkylineDetailArtBoxHeight">378</x:Double>
+  <Style x:Key="SkylineDetailArtBoxStyle" TargetType="Grid">
+    <Setter Property="Width" Value="{StaticResource SkylineDetailArtBoxWidth}" />
+    <Setter Property="Height" Value="{StaticResource SkylineDetailArtBoxHeight}" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
   <!-- The series page's primary viewport stays pinned at the hero (TVSeriesDetailView enterPrimary, Android's fixed first
        viewport). Where that first screen would cut the episode caption, the series hero gives up top inset and the season
        row and rail move up with it (TvDetailHero.kt seriesLift, TVDetailLayout.seriesHeroLift: 16 epx at the Large card

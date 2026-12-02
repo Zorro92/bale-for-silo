@@ -10,7 +10,7 @@ namespace Bale.Xbox.Services;
 
 internal static partial class GradientBitmap
 {
-    internal enum Mode : uint { Gradient, Opaque, Mask }
+    internal enum Mode : uint { Gradient, Opaque, Mask, RadialMask }
 
     [StructLayout(LayoutKind.Sequential)]
     internal readonly struct Stop(float offset, Color color)
