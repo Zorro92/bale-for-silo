@@ -87,40 +87,29 @@ public sealed partial class DetailPage
     {
         if (CompactDetail is not { } compact || _detail is not { } detail) return;
 
-        // StackPanel.Spacing counts collapsed sections. Apply it only between visible rows.
+        // StackPanel.Spacing counts collapsed sections. Apply it only between visible rows. A series page opens on its
+        // episode band (kept for an empty season), so its supporting rows always follow it. A leaf page's sections come
+        // in the owner's first-row order (cast, trailers, then the poster rows) and the first visible one hangs from the
+        // Detail line; a poster row comes first only without cast and trailers, risen to end on the bottom line.
         var screen = compact.Screen;
-        var series = UsesSeriesLayout(detail);
-        var hasEpisodeRail = series && EpisodeRailBand.Visibility == Visibility.Visible;
-        // On a series the flexible gap sits above the season band, which stays one season gap above the row it heads:
-        // the episodes, or an empty season's first supporting row. With no card row the band follows the actions.
-        var seasonBandGap = hasEpisodeRail ? compact.EpisodePlacement.Gap : screen.Unit;
+        var leaf = !UsesSeriesLayout(detail);
         var first = true;
         foreach (var child in SupportingSections.Children)
         {
             if (child is not FrameworkElement { Visibility: Visibility.Visible } section) continue;
 
             var gap = _supportingSectionGap;
-            if (first && !hasEpisodeRail)
+            if (first && leaf)
             {
-                if (ReferenceEquals(section, DetailsSection))
-                {
-                    gap = screen.Unit;
-                }
-                else
-                {
-                    var row = ReferenceEquals(section, CastSection) ? compact.Cast
-                        : ReferenceEquals(section, TrailersSection) ? compact.Trailers : compact.Posters;
-                    var placement = screen.PlaceFirstRow(row, series);
-                    gap = series ? screen.SeasonGap : placement.Gap;
-                    if (series) seasonBandGap = placement.Gap;
-                }
+                gap = ReferenceEquals(section, DetailsSection) ? screen.Unit
+                    : ReferenceEquals(section, CastSection) ? compact.CastPlacement.Gap
+                    : ReferenceEquals(section, TrailersSection) ? compact.TrailersPlacement.Gap
+                    : compact.PosterFallbackPlacement.Gap;
             }
             var inset = ReferenceEquals(section, DetailsSection) ? _detailFactsInset : default;
             section.Margin = new Thickness(inset.Left, inset.Top + gap, inset.Right, inset.Bottom);
             first = false;
         }
-
-        if (series) EpisodesSection.Margin = new Thickness(0, seasonBandGap, 0, 0);
     }
 
     private void OnDetailsFocus(object sender, RoutedEventArgs e) => AnchorSection(DetailsSection);

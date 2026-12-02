@@ -289,15 +289,20 @@ internal static class DebugLayoutPreview
             {
                 compact = new DetailPreviewLayout(key => (double)(preview.TryGetValue(key, out var value) ? value : resources[key]));
                 var screen = compact.Screen;
+                // Detail first rows that run past the bottom line with this type ramp (docs/design-review.md, "Detail first screen").
+                var past = compact.Shortfalls.Where(pair => pair.Value > 0)
+                    .Select(pair => FormattableString.Invariant($"{pair.Key} {pair.Value} epx")).ToList();
+                if (past.Count > 0)
+                    Log.Info(FormattableString.Invariant($"Compact Detail runs past y={screen.FirstRowBottom}: ") + string.Join(", ", past));
                 const double side = RailSlotLayout.XboxSafeInset;
                 // Compact geometry takes precedence over the optional legacy landing offset.
                 Override("SkylineLandingOffset", new Thickness(0));
                 Override("SkylineLandingMarqueeHeight", screen.LandingRowsTop);
                 Override("SkylineLandingRowsInset", new Thickness(0, screen.LandingRowsTop, 0, 0));
-                // One complete landing row per screen: neighbours stay off it while a row is bottom-anchored.
+                // One complete landing row per screen: neighbours stay off it while a row is heading-aligned.
                 Override("SkylineRowGap", new Thickness(0, 0, 0, compact.LandingRowGap));
-                Override("SkylineDetailHeroInset", new Thickness(side, screen.HeroTop, side, 0));
-                Override("SkylineDetailSeriesHeroInset", new Thickness(side, screen.HeroTop, side, 0));
+                Override("SkylineDetailHeroInset", new Thickness(side, screen.ActionsTop, side, 0));
+                Override("SkylineDetailSeriesHeroInset", new Thickness(side, screen.ActionsTop, side, 0));
                 Override("SkylineDetailLeafBodyInset", new Thickness(0));
                 Override("SkylineDetailSeriesBodyInset", new Thickness(0));
                 Override("SkylineDetailSeasonInset", new Thickness(side, screen.SeasonInset, side, screen.SeasonInset));

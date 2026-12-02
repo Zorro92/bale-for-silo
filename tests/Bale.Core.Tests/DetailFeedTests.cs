@@ -102,27 +102,34 @@ public class DetailFeedTests
     }
 
     [Fact]
-    public void CompactEpisodeMetadataPreservesLeafAndFocusedEpisodeVariants()
+    public void CompactEpisodeMetadataUsesAirDateAndSeriesGenres()
     {
         var episode = new CatalogItem
         {
             Type = "episode", Year = 2026, DurationSeconds = 1320, SeasonNumber = 0, EpisodeNumber = 2,
-            Genres = ["Comedy", "Drama"], RatingTmdb = 7.5,
+            ReleaseDate = new Microsoft.Kiota.Abstractions.Date(2026, 3, 12), Genres = ["Comedy", "Drama"], RatingTmdb = 7.5,
         };
         var leaf = Feed().ToDetail(new CatalogItemDetail
         {
             Type = "episode", Year = episode.Year, Runtime = 22, SeasonNumber = 0, EpisodeNumber = 2,
-            Genres = episode.Genres, RatingTmdb = episode.RatingTmdb,
+            AirDate = episode.ReleaseDate, Genres = episode.Genres, RatingTmdb = episode.RatingTmdb,
         });
         Assert.Equal(new DisplayRating("tmdb", "TMDB", "7.5"), HeroMetadata.FromCard(episode).Tmdb);
-        Assert.Equal("2026 · 22 min · TMDB 7.5 · Specials · Episode 2 · Comedy", HeroMetadata.FromCard(episode).Text);
+        Assert.Equal("Mar 12, 2026 · 22 min · TMDB 7.5 · TV Show · Comedy · Drama", HeroMetadata.FromCard(episode).Text);
         Assert.Equal(HeroMetadata.FromCard(episode), HeroMetadata.FromDetail(leaf));
         Assert.Null(leaf.CreditLine);
 
-        var parent = leaf with { Type = "series", ContentRating = "TV-14" };
-        var focused = new EpisodeCard("e", 0, 2, "", null, null, new DateOnly(2026, 3, 12), 22, null, false);
-        Assert.Equal(new HeroMetadata("TV-14", ["Mar 12, 2026", "22 min"], new DisplayRating("tmdb", "TMDB", "7.5"), ["Specials", "Episode 2"]),
-            HeroMetadata.FromDetail(parent, focused));
+        var parent = Feed().ToDetail(new CatalogItemDetail
+        {
+            Type = "series", ContentRating = "TV-14", RatingTmdb = 7.5, Genres = ["Drama", "", "Mystery", "Comedy"],
+        });
+        var focused = new EpisodeCard("e", 0, 2, "Episode title", null, null, new DateOnly(2026, 3, 12), 22, null, false);
+        var expected = new HeroMetadata("TV-14", ["Mar 12, 2026", "22 min"],
+            new DisplayRating("tmdb", "TMDB", "7.5"), ["TV Show", "Drama", "Mystery"]);
+        Assert.Equal(expected, HeroMetadata.FromDetail(parent, focused));
+        Assert.Equal(expected, HeroMetadata.FromEpisode(leaf, parent));
+        Assert.Equal("Episode title", focused.HeroSynopsis);
+        Assert.Equal(["Specials", "Episode 2"], focused.HeroTokens); // Default preview keeps the existing tokens.
     }
 
     [Fact]

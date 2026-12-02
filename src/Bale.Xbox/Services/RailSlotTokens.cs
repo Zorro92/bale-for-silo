@@ -90,7 +90,7 @@ internal static class RailSlotTokens
         SlotStyle("SkylineDetailEpisodeRailStyle", landscape, landscape.CardHeight);
         SlotStyle("SkylineDetailExtraRailStyle", landscape, landscape.CardHeight);
         SlotStyle("SkylineDetailRelatedRailStyle", poster, poster.CardHeight);
-        preview["SkylineDetailEpisodeRailHeight"] = layout.Screen.RailHeight(layout.Episodes);
+        preview["SkylineDetailEpisodeRailHeight"] = layout.Screen.RailHeight(layout.Episodes, vertical);
 
         ShadowStyle(resources, preview, "SkylineDetailEpisodeCardStyle", typeof(StackPanel),
             (FrameworkElement.WidthProperty, landscape.CardWidth),

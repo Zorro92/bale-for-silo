@@ -62,7 +62,7 @@ public sealed partial class BrowsePage
             if (playback && !existing.Playback)
             {
                 _detachedTree = existing with { Playback = true };
-                MarqueeLogo.Source = null;
+                MarqueeLogo?.Source = null;
             }
             return;
         }
@@ -82,7 +82,7 @@ public sealed partial class BrowsePage
             _marqueeTimer.Stop();
             _logoGrace.Stop();
             var released = ReleaseTreeRows();
-            if (playback) MarqueeLogo.Source = null;
+            if (playback) MarqueeLogo?.Source = null;
 #if DEBUG_SERVER
             DebugUiMemory.State.Count(playback ? DebugUiCounter.PlaybackBrowseDetached : DebugUiCounter.HomeTreeDetached);
 #endif
@@ -181,7 +181,7 @@ public sealed partial class BrowsePage
         // Re-entry ablation "rail" (docs/ui-memory.md): nothing re-pins, so the page stays at the offset it was left at.
         _returnPinsRow = !DebugReentryOff("rail");
 #endif
-        // The compact preview's first screen: the first row's lead gap tops the stack and every row pins bottom-anchored.
+        // The compact preview's first screen: the first row's lead gap tops the stack and every row pins on the landing line.
         var rowBottomMargin = CompactRowBottomMargin;
         var topPadding = CompactRowLeadGap(shown[0]);
         var focusedLeadGap = focused is { } index && index >= 0 && index < shown.Count ? CompactRowLeadGap(shown[index]) : 0;
@@ -419,7 +419,7 @@ public sealed partial class BrowsePage
     private double CompactRowBottomMargin => CompactDetail?.LandingRowGap ?? HomeRowVirtualization.RowBottomMargin;
 
     /// <summary>
-    /// The compact preview's gap from the rows' viewport top to a bottom-anchored row (DetailPreviewLayout.LandingLeadGap);
+    /// The compact preview's gap from the rows' viewport top to a row on the landing line (DetailPreviewLayout.LandingLeadGap);
     /// 0 in the default layout, where a pinned row sits at the viewport top.
     /// </summary>
     private double CompactRowLeadGap(MediaRow row) => CompactDetail?.LandingLeadGap(row) ?? 0;
@@ -427,7 +427,7 @@ public sealed partial class BrowsePage
     private double CompactRowLeadGap(int index) =>
         index >= 0 && index < _rows.Count ? CompactRowLeadGap(_rows[index].Row) : 0;
 
-    /// <summary>The compact first screen: the first row's lead gap above the stack bottom-anchors it at the page's top.</summary>
+    /// <summary>The compact first screen: the first row's lead gap above the stack puts its heading on the landing line.</summary>
     private void UpdateCompactLandingPadding()
     {
         if (CompactDetail is null) return;
@@ -435,7 +435,7 @@ public sealed partial class BrowsePage
         Rows.Padding = new Thickness(padding.Left, CompactRowLeadGap(0), padding.Right, padding.Bottom);
     }
 
-    /// <summary>Where PinRow scrolls: the row's top, less its lead gap in the compact preview (bottom-anchored).</summary>
+    /// <summary>Where PinRow scrolls: the row's top, less its lead gap in the compact preview (heading on the landing line).</summary>
     private double? RowPinOffset(int index) =>
         RowTop(index) is { } top ? Math.Max(0, top - CompactRowLeadGap(index)) : null;
 

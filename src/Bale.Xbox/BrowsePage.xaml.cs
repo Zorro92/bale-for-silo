@@ -63,7 +63,10 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     /// <summary>The last card focused anywhere on the page: where Down from the top bar returns.</summary>
     private (int Row, BrowseTileView Card)? _lastCard;
 
-    private Image MarqueeLogo => Editorial.Logo;
+    private readonly TitleBlock? _defaultEditorial;
+    private readonly VideoDetailsStrip? _defaultVideoDetails;
+    private TitleBlock Editorial => _defaultEditorial!;
+    private Image? MarqueeLogo => _defaultEditorial?.Logo;
 
     private DetailPreviewLayout? CompactDetail { get; } =
 #if DEBUG_SERVER
@@ -79,20 +82,22 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     public BrowsePage()
     {
         InitializeComponent();
-        if (CompactMarqueeLayout is { } layout)
+        if (CompactMarquee)
         {
-            Editorial.UseCompactLayout(layout);
-            Marquee.VerticalAlignment = VerticalAlignment.Top;
-            Marquee.Margin = new Thickness(RailSlotLayout.XboxSafeInset, layout.LandingTitleTop, 0, 0);
-            Marquee.Spacing = layout.Unit;
-            VideoDetails.Margin = new Thickness(0);
-            VideoDetails.Height = layout.Type.VideoDetails;
+            Background = null;
+            Marquee.Visibility = Visibility.Collapsed;
+            HeaderScrim.Visibility = Visibility.Collapsed;
         }
         else
         {
-            Editorial.UseDefaultLandingLayout();
+            _defaultEditorial = new TitleBlock();
+            _defaultVideoDetails = new VideoDetailsStrip { Margin = new Thickness(0, -6, 0, 0) };
+            Marquee.Children.Add(_defaultEditorial);
+            Marquee.Children.Add(_defaultVideoDetails);
+            _defaultEditorial.UseDefaultLandingLayout();
+            InitializeDefaultMarqueeLogo(_defaultEditorial.Logo);
+            DitheredGradient.Attach(HeaderScrim);
         }
-        DitheredGradient.Attach(HeaderScrim);
         _cardMenu = new CardMenuHost(this, RowsScroller, OpenCard,
             view => _libraryId is null && !_forYou ? _rows.FirstOrDefault(row => row.Cards.Contains(view))?.Row : null);
         _cardMenu.Changed += OnCardChanged;
@@ -118,25 +123,29 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         ErrorPanel.PreviewKeyDown += OnStateKeyDown;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
-        MarqueeLogo.ImageOpened += (_, _) =>
-        {
-            _logoGrace.Stop();
-            MarqueeLogo.Opacity = 1;
-            Editorial.HeadingGroup.Opacity = 0;
-        };
-        MarqueeLogo.ImageFailed += (_, _) => Editorial.HeadingGroup.Opacity = 1;
-        _logoGrace.Tick += (_, _) =>
-        {
-            _logoGrace.Stop();
-            if (MarqueeLogo.Opacity == 0)
-            {
-                Editorial.HeadingGroup.Opacity = 1;
-            }
-        };
         _marqueeTimer.Tick += (_, _) =>
         {
             _marqueeTimer.Stop();
             ShowMarquee(_pendingMarquee);
+        };
+    }
+
+    private void InitializeDefaultMarqueeLogo(Image logo)
+    {
+        logo.ImageOpened += (_, _) =>
+        {
+            _logoGrace.Stop();
+            logo.Opacity = 1;
+            Editorial.HeadingGroup.Opacity = 0;
+        };
+        logo.ImageFailed += (_, _) => Editorial.HeadingGroup.Opacity = 1;
+        _logoGrace.Tick += (_, _) =>
+        {
+            _logoGrace.Stop();
+            if (logo.Opacity == 0)
+            {
+                Editorial.HeadingGroup.Opacity = 1;
+            }
         };
     }
 
@@ -148,9 +157,15 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         PlaybackMenus.Restore(ReattachTree);
         _isLoaded = true;
         QueueSavedListFallback();
+        if (CompactMarquee)
+        {
+            EnsureLandingHero();
+            ResumeLibraryRecommendedLoad();
+            AttachHomeLifecycle();
+            return;
+        }
         try
         {
-            if (CompactMarquee) Editorial.AttachTitleShadows();
 #if DEBUG_SERVER
             // Re-entry ablation "tint" (docs/ui-memory.md): a returning Home recreates no wash and samples no tint.
             if (!DebugReentryOff("tint"))
@@ -716,7 +731,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 #endif
     }
 
-    /// <summary>The focused row moves up to sit right under the marquee (bottom-anchored in the compact preview).</summary>
+    /// <summary>The focused row moves up to sit right under the marquee (heading-aligned in the compact preview).</summary>
     private void PinRow(ListView row)
     {
         if (RowIndexOf(row) is { } index && RowPinOffset(index) is { } top)
@@ -766,7 +781,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         else if (item is CardView { Card: var card })
         {
             PauseHomeForNavigation();
-            ShellPage.Current?.OpenDetail(card.ContentId);
+            if (CompactMarquee) ShellPage.Current?.OpenLandingDetail(card.ContentId);
+            else ShellPage.Current?.OpenDetail(card.ContentId);
         }
     }
 
@@ -843,6 +859,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     /// <summary>TvHomeScreen.kt defers its resume refresh until the shell has restored return focus.</summary>
     public void RestoreFocus()
     {
+        if (CompactMarquee) EnsureLandingHero();
         if (IsHome)
         {
             _ = RestoreHomeFocusAsync();
@@ -1042,13 +1059,18 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         _shownMarquee = view;
         PrefetchAround(view);
         var card = view.Card;
-        if (CompactMarquee) Editorial.SetTitle(card.Title, card.EpisodeTitle);
-        else Editorial.Heading.Text = card.Title;
+        if (CompactMarquee)
+        {
+            LandingHero(create: true)?.ShowLanding(card);
+            _ = ShowDetailLineAsync(view.Key, card);
+            return;
+        }
+        Editorial.Heading.Text = card.Title;
         ShowFacts(card);
         Editorial.SetOverview(card.Overview);
         Editorial.SetCredit(null);
         _ = ShowDetailLineAsync(view.Key, card);
-        VideoDetails.ShowBadges(card.SpecBadges);
+        _defaultVideoDetails!.ShowBadges(card.SpecBadges);
 
         // A title with logo art waits briefly for it (decoded logos are kept in memory, and the
         // neighbours' are prefetched) before falling back to the text title, so moving along a row
@@ -1056,19 +1078,20 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         // leaves the slot blank: the text appears after the grace period and the logo replaces it
         // whenever it lands.
         _logoGrace.Stop();
-        MarqueeLogo.Opacity = 0;
-        MarqueeLogo.Source = null;
+        var logoImage = Editorial.Logo;
+        logoImage.Opacity = 0;
+        logoImage.Source = null;
         Editorial.HeadingGroup.Opacity = card.LogoUrl is null ? 1 : 0;
-        var logoHeight = CompactMarqueeLayout?.TitleHeight ?? DefaultLogoSlotHeight;
-        if (!CompactMarquee) Editorial.TitleContainer.Height = card.LogoUrl is null ? double.NaN : logoHeight;
+        const double logoHeight = DefaultLogoSlotHeight;
+        Editorial.TitleContainer.Height = card.LogoUrl is null ? double.NaN : logoHeight;
         if (card.LogoUrl is { } logo)
         {
-            if (!CompactMarquee) MarqueeLogo.Height = logoHeight;
+            logoImage.Height = logoHeight;
             var image = Artwork.LoadKept(logo, (int)Math.Ceiling(logoHeight), out var ready);
-            MarqueeLogo.Source = image;
+            logoImage.Source = image;
             if (ready)
             {
-                MarqueeLogo.Opacity = 1;
+                logoImage.Opacity = 1;
             }
             else
             {
@@ -1096,7 +1119,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     private void ShowFacts(MediaCard card)
     {
         if (CompactMarquee)
-            Editorial.SetMetadata(card.CompactMetadata);
+            LandingHero()?.ShowLanding(card);
         else
             Editorial.SetMetadata(card.ContentRating, card.MarqueeFacts,
                 card.Rating is { } score ? [score] : [], card.Genre is { } genre ? [genre] : []);
@@ -1113,15 +1136,20 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         try
         {
             var detail = await client.Detail.GetAsync(card.ContentId);
-            if (_shownMarquee?.Key != key) return;
-            Editorial.SetCredit(CompactMarquee ? detail.CreditLine : detail.MarqueeLine);
-            if (CompactMarquee && detail.SeriesEntry is { } entry)
+            if (_shownMarquee?.Key != key || !ReferenceEquals(client, Session.Client)) return;
+            if (!CompactMarquee)
             {
-                // An episode or season can open its parent Detail page. Use that same credit
-                // when the parent exists, keeping the leaf credit during the lookup.
+                Editorial.SetCredit(detail.MarqueeLine);
+                return;
+            }
+
+            var episode = detail.Type == "episode";
+            LandingHero()?.EnrichLanding(card.ContentId, episode ? HeroMetadata.FromEpisode(detail, null) : null, detail.CreditLine);
+            if (detail.SeriesEntry is { } entry)
+            {
                 var parent = await client.Detail.GetAsync(entry.SeriesId);
-                if (_shownMarquee?.Key == key && parent.IsSeries)
-                    Editorial.SetCredit(parent.CreditLine);
+                if (_shownMarquee?.Key == key && ReferenceEquals(client, Session.Client) && parent.IsSeries)
+                    LandingHero()?.EnrichLanding(card.ContentId, episode ? HeroMetadata.FromEpisode(detail, parent) : null, parent.CreditLine);
             }
         }
         catch (Exception)
@@ -1144,8 +1172,20 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         return Task.CompletedTask;
     }
 
+    private CompactHeroLayer? LandingHero(bool create = false) =>
+        (ShellPage.Current?.Frame as PageFrame)?.GetLandingHero(this, create);
+
+    private void EnsureLandingHero()
+    {
+        if (_shownMarquee is not { } shown || LandingHero() is not null) return;
+        if (LandingHero(create: true) is not { } hero) return;
+        hero.ShowLanding(shown.Card);
+        _ = ShowDetailLineAsync(shown.Key, shown.Card);
+    }
+
     private void ClearMarquee()
     {
+        if (CompactMarquee) (ShellPage.Current?.Frame as PageFrame)?.ClearLandingHero(this);
         _focusFirstRow = false;
         Rows.LayoutUpdated -= OnRowsLayoutUpdated;
         _marqueeTimer.Stop();

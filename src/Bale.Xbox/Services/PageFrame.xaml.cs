@@ -33,9 +33,6 @@ public sealed partial class PageFrame : Frame
 #if DEBUG_SERVER
     // Re-entry ablation "fade" for the newest navigation (docs/ui-memory.md): cut to the returning shell once prepared.
     private bool _debugCut;
-    private Border? _landingSlot;
-    private Visual? _landingVisual;
-    private bool _landingReturning;
     // When navigation began, for shell/Detail return timing in navlog (docs/ui-memory.md).
     private long _debugNavigatingAt;
 #endif
@@ -85,6 +82,14 @@ public sealed partial class PageFrame : Frame
             _current = null;
             _spare = null;
             return;
+        }
+
+        var oldHost = _heroHost;
+        _heroHost = GetTemplateChild("HeroLayerHost") as Border;
+        if (!ReferenceEquals(oldHost, _heroHost) && _heroLayer is { } hero)
+        {
+            if (oldHost is not null) oldHost.Child = null;
+            if (_heroHost is not null) _heroHost.Child = hero;
         }
 
         _current = firstSlot;
@@ -138,6 +143,7 @@ public sealed partial class PageFrame : Frame
 #endif
         UiResidency.NavigationChanged(this, e.Content);
         ApplyTemplate();
+        PrepareCompactHero(e);
         if (_current is null || _spare is null || ReferenceEquals(_current.Child, e.Content))
         {
             // The initial destination has no outgoing page, as with a NavHost's start destination.
@@ -157,17 +163,6 @@ public sealed partial class PageFrame : Frame
         var reentry = e.Content is ShellPage shell && shell.DebugNoteNavigation(e.NavigationMode);
         if (reentry && !DebugReentry.Switches.Enabled("overlap")) _spare.Child = null;
         _debugCut = reentry && !DebugReentry.Switches.Enabled("fade");
-        if (DebugLayoutPreview.UseCompactDetail && ReferenceEquals(Window.Current?.Content, this))
-        {
-            if (_spare.Child is ShellPage { HasLandingMarquee: true } && e.Content is DetailPage)
-                _landingSlot = _spare;
-            else if (_spare.Child is DetailPage && e.Content is ShellPage { HasLandingMarquee: true }
-                && e.NavigationMode == NavigationMode.Back)
-            {
-                _landingSlot = incoming;
-                _landingReturning = true;
-            }
-        }
 #endif
         incoming.Child = e.Content as UIElement;
 
@@ -262,10 +257,7 @@ public sealed partial class PageFrame : Frame
         using var enter = compositor.CreateScalarKeyFrameAnimation();
         enter.InsertKeyFrame(0, 0);
         enter.InsertKeyFrame(1, 1, easing);
-        var duration = Fade;
-#if DEBUG_SERVER
-        if (_landingSlot is not null) duration = TimeSpan.FromMilliseconds(240);
-#endif
+        var duration = _compactFade ? TimeSpan.FromMilliseconds(240) : Fade;
         enter.Duration = duration;
         using var exit = compositor.CreateScalarKeyFrameAnimation();
         exit.InsertKeyFrame(0, 1);
@@ -280,21 +272,6 @@ public sealed partial class PageFrame : Frame
         };
         incoming.StartAnimation(nameof(Visual.Opacity), enter);
         outgoing.StartAnimation(nameof(Visual.Opacity), exit);
-#if DEBUG_SERVER
-        if (_landingSlot is { } slot && DebugLayoutPreview.CompactDetail is { } layout)
-        {
-            var raised = new Vector3(0, -(float)layout.Screen.HeroShift, 0);
-            ElementCompositionPreview.SetIsTranslationEnabled(slot, true);
-            var landing = ElementCompositionPreview.GetElementVisual(slot);
-            landing.Properties.InsertVector3("Translation", Vector3.Zero);
-            _landingVisual = landing;
-            using var shift = compositor.CreateVector3KeyFrameAnimation();
-            shift.InsertKeyFrame(0, _landingReturning ? raised : Vector3.Zero);
-            shift.InsertKeyFrame(1, _landingReturning ? Vector3.Zero : raised, easing);
-            shift.Duration = duration;
-            landing.StartAnimation("Translation", shift);
-        }
-#endif
         _batch.End();
     }
 
@@ -306,16 +283,8 @@ public sealed partial class PageFrame : Frame
         _preparing = null;
         _batch?.Dispose();
         _batch = null;
-#if DEBUG_SERVER
-        if (_landingVisual is { } landing)
-        {
-            landing.StopAnimation("Translation");
-            landing.Properties.InsertVector3("Translation", Vector3.Zero);
-            _landingVisual = null;
-        }
-        _landingSlot = null;
-        _landingReturning = false;
-#endif
+        _compactFade = false;
+        if (_releaseHeroAfterFade) ReleaseCompactHero();
         if (_current is not null) SetOpacity(_current, 1);
         if (_spare is not null)
         {

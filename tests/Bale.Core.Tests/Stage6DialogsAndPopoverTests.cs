@@ -95,7 +95,7 @@ public sealed class Stage6DialogsAndPopoverTests
     {
         var detail = LoadXaml("DetailPage.xaml");
         Assert.DoesNotContain(detail.Descendants(), e => (string?)e.Attribute(Xaml + "Name") is "SynopsisButton" or "SynopsisPanel" or "FullSynopsis");
-        Assert.Equal("TitleBlock", Named(detail, "Editorial").Name.LocalName);
+        Assert.Equal("TitleBlock", Named(LoadXaml("Controls/CompactHeroLayer.xaml"), "Editorial").Name.LocalName);
         var titleBlock = LoadXaml("Controls/TitleBlock.xaml");
         Assert.DoesNotContain(titleBlock.Descendants(), e => (string?)e.Attribute(Xaml + "Name") is "SynopsisButton" or "SynopsisPanel" or "FullSynopsis");
         var detailSynopsis = Named(titleBlock, "Synopsis");

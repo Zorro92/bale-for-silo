@@ -458,7 +458,7 @@ public sealed class XamlStartupSafetyTests
     }
 
     [Fact]
-    public void CompactDetailPreviewPublishesBeforePagesAndOnlySlidesTheLandingShell()
+    public void CompactDetailPreviewPublishesBeforePagesAndFadesWithoutSliding()
     {
         string Source(params string[] path) => File.ReadAllText(Path.Combine([XboxSrcRoot, .. path]));
         var app = Source("App.xaml.cs");
@@ -472,14 +472,24 @@ public sealed class XamlStartupSafetyTests
         Assert.Contains("detail-layout=(default|compact)", File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "bale-debug.sh")));
 
         var frame = Source("Services", "PageFrame.xaml.cs");
-        Assert.Contains("DebugLayoutPreview.UseCompactDetail && ReferenceEquals(Window.Current?.Content, this)", frame);
-        Assert.Contains("_spare.Child is ShellPage { HasLandingMarquee: true } && e.Content is DetailPage", frame);
-        Assert.Contains("_spare.Child is DetailPage && e.Content is ShellPage { HasLandingMarquee: true }", frame);
+        Assert.Contains("PrepareCompactHero(e);", frame);
         Assert.Contains("TimeSpan.FromMilliseconds(240)", frame);
-        Assert.Contains("StartAnimation(\"Translation\", shift);", frame);
-        Assert.Contains("landing.Properties.InsertVector3(\"Translation\", Vector3.Zero);", frame);
-        Assert.Contains("HasLandingMarquee => ContentFrame.Content is BrowsePage", Source("ShellPage.xaml.cs"));
+        Assert.DoesNotContain("StartAnimation(\"Translation\"", frame);
         Assert.DoesNotContain("ChromeOverlay", frame);
+
+        var frameXaml = XDocument.Load(Path.Combine(XboxXamlRoot, "Services", "PageFrame.xaml"));
+        var host = frameXaml.Descendants().Single(element => (string?)element.Attribute(Xaml + "Name") == "HeroLayerHost");
+        Assert.Equal("False", (string?)host.Attribute("IsHitTestVisible"));
+        Assert.Equal("FirstPresenter", (string?)host.ElementsAfterSelf().First().Attribute(Xaml + "Name"));
+        var handoff = Source("Services", "PageFrame.CompactHero.cs");
+        Assert.Contains("ReferenceEquals(Window.Current?.Content, this)", handoff);
+        Assert.Contains("navigation.Parameter is LandingDetailEntry entry", handoff);
+        Assert.Contains("HeroLayerHandoff.CanReuse(_heroLayer?.ContentId, entry.ContentId", handoff);
+        Assert.Contains("returning.HasLandingPage(origin)", handoff);
+        Assert.Contains("hero.ReturnToLanding();", handoff);
+        Assert.Contains("if (_releaseHeroAfterFade) ReleaseCompactHero();", frame);
+        Assert.Contains("_heroLayer?.Release();", handoff);
+        Assert.Contains("DebugUiCounter.HeroLayerReuse", handoff);
     }
 
     [Fact]
@@ -489,20 +499,26 @@ public sealed class XamlStartupSafetyTests
             page.Descendants().Single(element => (string?)element.Attribute(Xaml + "Name") == name);
         string Source(params string[] path) => File.ReadAllText(Path.Combine([XboxSrcRoot, .. path]));
 
-        foreach (var page in new[] { "BrowsePage", "DetailPage" })
-        {
-            var xaml = XDocument.Load(Path.Combine(XboxXamlRoot, page + ".xaml"));
-            Assert.Equal("TitleBlock", Find(xaml, "Editorial").Name.LocalName);
-            Assert.Equal("VideoDetailsStrip", Find(xaml, "VideoDetails").Name.LocalName);
-            Assert.Contains("Editorial.UseCompactLayout(", Source(page + ".xaml.cs"));
-        }
+        var layer = XDocument.Load(Path.Combine(XboxXamlRoot, "Controls", "CompactHeroLayer.xaml"));
+        Assert.Equal("TitleBlock", Find(layer, "Editorial").Name.LocalName);
+        Assert.Equal("VideoDetailsStrip", Find(layer, "VideoDetails").Name.LocalName);
+        Assert.Equal("Grid", Find(layer, "ArtBox").Name.LocalName);
 
-        Assert.Contains("VideoDetails.ShowBadges(card.SpecBadges);", Source("BrowsePage.xaml.cs"));
-        Assert.Contains("VideoDetails.ShowPlayback(values);", Source("DetailPage.xaml.cs"));
+        var hero = Source("Controls", "CompactHeroLayer.xaml.cs");
+        Assert.Contains("layout.HeroTop", hero);
+        Assert.Contains("Info.Spacing = layout.SectionGap;", hero);
+        Assert.Contains("VideoDetails.ShowBadges(card.SpecBadges);", hero);
+        Assert.Contains("VideoDetails.ShowPlayback(values);", hero);
+        Assert.Contains("if (!keepLandingArt)\n            SetArtwork(", hero);
+        Assert.Contains("if (_metadata == metadata) return;", hero);
+        Assert.Contains("DebugUiCounter.HeroLayerRebuild", hero);
+        Assert.Contains("UiResidency.RetirePage(this);", hero);
         var title = Source("Controls", "TitleBlock.xaml.cs");
         Assert.Contains("Height = layout.TitleBlockHeight;", title);
         Assert.Contains("TitleSlot.Height = layout.TitleHeight;", title);
         Assert.Contains("TitleText.LineHeight = layout.Type.TitleLine;", title);
+        Assert.Contains("TitleText.MaxLines = SubtitleSlot.Visibility == Visibility.Visible ? 1 : 2;", title);
+        Assert.Contains("MetadataRow.Margin = TopGap(layout.SectionGap);", title);
         Assert.Contains("Synopsis.MaxHeight = layout.SynopsisHeight;", title);
         Assert.Contains("CreditLine.Margin = TopGap(layout.Unit);", title);
         // The shared metadata line keeps the outlined rating badge and the TMDB mark (not plain "TMDB 6.5" text), with
@@ -521,23 +537,31 @@ public sealed class XamlStartupSafetyTests
         Assert.Equal("1", (string?)Find(titleXaml, "MetadataTail").Attribute("Grid.Column"));
 
         var landing = Source("BrowsePage.xaml.cs");
-        Assert.Contains("Editorial.SetMetadata(card.CompactMetadata);", landing);
-        Assert.Contains("Editorial.SetCredit(CompactMarquee ? detail.CreditLine : detail.MarqueeLine);", landing);
+        Assert.Contains("LandingHero(create: true)?.ShowLanding(card);", landing);
+        Assert.Contains("OpenLandingDetail(card.ContentId);", landing);
         Assert.Contains("useSlotLayout: !_forYou || CompactMarquee", landing);
         Assert.Contains("RowPinOffset(index)", landing);
         var detail = Source("DetailPage.xaml.cs");
-        Assert.Contains("Editorial.SetMetadata(HeroMetadata.FromDetail(detail, episode));", detail);
-        Assert.Contains("Editorial.SetCredit(detail.CreditLine);", detail);
-        Assert.Contains("PlaybackBlock.Height = screen.Type.VideoDetails;", detail);
-        // Series: the flexible gap above the season tabs, the tabs one season gap above the episode rail.
+        Assert.Contains("SharedHero()?.ShowPlayback(values);", detail);
+        Assert.Contains("keepLandingArt: (Frame as PageFrame)?.KeepsLandingArt(this) == true", detail);
         Assert.Contains("EpisodesSection.Margin = new Thickness(0, compact.EpisodePlacement.Gap, 0, 0);", detail);
-        Assert.Contains("EpisodeRailBand.Margin = new Thickness(0, screen.SeasonGap, 0, 0);", detail);
+        Assert.Contains("EpisodeRailBand.Margin = new Thickness(0, screen.HeaderGap, 0, 0);", detail);
         Assert.Contains("SupportingSections.Spacing = 0;", detail);
+        // The season band heads the episode row (no "Episodes" text). An empty season keeps the band, its message inside
+        // (TvItemDetailScreen.kt), so a series page's supporting rows always follow it and only a leaf page's first row
+        // takes the Detail line.
+        Assert.DoesNotContain("EpisodeHeading", detail);
+        Assert.DoesNotContain(XDocument.Load(Path.Combine(XboxXamlRoot, "DetailPage.xaml")).Descendants(),
+            element => (string?)element.Attribute(Xaml + "Name") == "EpisodeHeading");
+        Assert.DoesNotContain("SeasonBand.Children.Add(NoEpisodes);", detail);
+        Assert.Contains("_episodesRail.SlotLayout = RailSlotLayout.HomeLandscape;", detail);
+        Assert.Contains("_trailersRail.SlotLayout = RailSlotLayout.HomeLandscape;", detail);
         var sections = Source("DetailPage.Sections.cs");
-        Assert.Contains("Visibility: Visibility.Visible", sections);
-        Assert.Contains("var seasonBandGap = hasEpisodeRail ? compact.EpisodePlacement.Gap : screen.Unit;", sections);
-        Assert.Contains("gap = series ? screen.SeasonGap : placement.Gap;", sections);
-        Assert.Contains("if (series) EpisodesSection.Margin = new Thickness(0, seasonBandGap, 0, 0);", sections);
+        Assert.Contains("var leaf = !UsesSeriesLayout(detail);", sections);
+        Assert.Contains("if (first && leaf)", sections);
+        Assert.Contains("compact.PosterFallbackPlacement.Gap", sections);
+        Assert.Contains("RailSlotLayout.HomeLandscape.CardHeight", sections);
+        Assert.DoesNotContain("TitleScale", title);
     }
 
     [Fact]

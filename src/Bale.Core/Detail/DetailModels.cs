@@ -38,6 +38,10 @@ public sealed record ItemDetail(
     ItemFlags Flags,
     IReadOnlyList<DisplayRating> Ratings)
 {
+    internal IReadOnlyList<string>? CompactEpisodeFacts { get; init; }
+
+    internal IReadOnlyList<string> Genres { get; init; } = [];
+
     public bool IsSeries => Type == "series";
 
     public bool PlaysEpisodes => Type is "series" or "season";
@@ -189,7 +193,7 @@ public sealed record EpisodeCard(
     public IReadOnlyList<string> HeroTokens => HeroMetadata.EpisodeTokens(SeasonNumber, EpisodeNumber);
 
     /// <summary>"Pilot · While the boys…": the hero synopsis names the episode first.</summary>
-    public string HeroSynopsis => string.Join(" · ", new[] { Title, Overview }.Where(part => !string.IsNullOrWhiteSpace(part)));
+    public string HeroSynopsis => HeroMetadata.EpisodeSynopsis(Title, Overview);
 
     private string? Date => AirDate?.ToString("MMM d, yyyy", English);
 

@@ -1,6 +1,7 @@
 using System.Numerics;
 using Bale.Core.Browse;
 using Bale.Core.Detail;
+using Bale.Xbox.Controls;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
 using Microsoft.Kiota.Abstractions;
@@ -23,6 +24,9 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     internal string DebugRoute => $"content={_contentId}";
 #endif
 
+    private readonly TitleBlock? _defaultEditorial;
+    private readonly VideoDetailsStrip? _defaultVideoDetails;
+    private TitleBlock Editorial => _defaultEditorial!;
     private Image TitleLogo => Editorial.Logo;
     private StackPanel TextTitle => Editorial.HeadingGroup;
     private TextBlock Synopsis => Editorial.Overview;
@@ -39,6 +43,11 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
 #else
         null;
 #endif
+
+    private ItemDetail? _routedEpisode;
+    private PlaybackSummaryValues _compactPlayback = PlaybackSummaryValues.Empty;
+
+    private CompactHeroLayer? SharedHero(bool create = false) => (Frame as PageFrame)?.GetDetailHero(this, create);
 
     private bool CompactLayout => CompactDetail is not null;
 
@@ -81,7 +90,17 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     {
         _pageCancellation = _pageWork.Token;
         InitializeComponent();
-        VideoDetails.UsePlaybackSummary();
+        if (!CompactLayout)
+        {
+            _defaultEditorial = new TitleBlock { HorizontalAlignment = HorizontalAlignment.Left };
+            _defaultVideoDetails = new VideoDetailsStrip();
+            Hero.Children.Insert(0, _defaultEditorial);
+            PlaybackBlock.Children.Add(_defaultVideoDetails);
+            _defaultVideoDetails.UsePlaybackSummary();
+            TitleLogo.ImageOpened += OnLogoOpened;
+            TitleLogo.ImageFailed += OnLogoFailed;
+            _logoGrace.Tick += OnLogoGrace;
+        }
         PlaybackMenus.Register(this);
         _cardMenu = new CardMenuHost(this, PageScroller, item =>
         {
@@ -90,10 +109,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             else OpenSimilar(item);
         });
         _cardMenu.Changed += OnMenuCardChanged;
-        // Listen on the page-owned Image, not the bitmap in Artwork's shared logo cache.
-        TitleLogo.ImageOpened += OnLogoOpened;
-        TitleLogo.ImageFailed += OnLogoFailed;
-        _logoGrace.Tick += OnLogoGrace;
         Loaded += OnDetailLoaded;
         Unloaded += OnDetailUnloaded;
 
@@ -136,33 +151,30 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             _collectionsRail.SlotLayout = RailSlotLayout.HomePoster;
 
             var screen = compact.Screen;
-            Editorial.UseCompactLayout(screen);
+            Background = null;
+            Wash.Visibility = ArtBox.Visibility = Visibility.Collapsed;
             Hero.HorizontalAlignment = HorizontalAlignment.Stretch;
-            PlaybackBlock.Margin = new Thickness(0, screen.Unit, 0, 0);
-            PlaybackBlock.Height = screen.Type.VideoDetails;
-            ActionsRow.Margin = new Thickness(0, screen.Unit, 0, 0);
+            PlaybackBlock.Height = 0;
+            PlaybackBlock.Margin = new Thickness(0);
+            ActionsRow.Margin = new Thickness(0);
             Actions.Height = screen.Type.Actions;
-            // The status shares the strip, so an error never changes the first-row budget.
+            // The status uses the free space beside the shared strip. Reserve no height in the stack.
             ActionsRow.Children.Remove(ActionStatus);
-            ActionStatus.Margin = new Thickness(screen.Unit, 0, 0, 0);
-            ActionStatus.VerticalAlignment = VerticalAlignment.Center;
+            ActionStatus.Margin = new Thickness(0, screen.StripTop, RailSlotLayout.XboxSafeInset, 0);
+            ActionStatus.Height = screen.Type.VideoDetails;
+            ActionStatus.VerticalAlignment = VerticalAlignment.Top;
             ActionStatus.HorizontalAlignment = HorizontalAlignment.Right;
             ActionStatus.TextTrimming = TextTrimming.CharacterEllipsis;
-            Grid.SetColumn(ActionStatus, 1);
-            PlaybackBlock.Children.Add(ActionStatus);
+            ActionStatus.IsHitTestVisible = false;
+            Root.Children.Insert(Root.Children.IndexOf(PageScroller) + 1, ActionStatus);
+            PageScroller.ViewChanged += (_, _) => UpdateCompactHeroScroll();
 
-            // The flexible gap goes above the season tabs, which sit one season gap above the episode rail.
+            // The season band heads the episode row on the Detail line; the rail follows it by the heading gap.
             EpisodesSection.Margin = new Thickness(0, compact.EpisodePlacement.Gap, 0, 0);
             SeasonBand.Height = screen.SeasonBandHeight;
-            EpisodeRailBand.Margin = new Thickness(0, screen.SeasonGap, 0, 0);
-            // Keep the tabs on the first screen even for an empty season. The empty message shares that band, and the
-            // first supporting row takes the episode cards' place under it (UpdateCompactSupportingGaps).
-            EpisodeRailBand.Children.Remove(NoEpisodes);
-            NoEpisodes.Padding = new Thickness(0);
-            NoEpisodes.Margin = new Thickness(screen.Unit, 0, RailSlotLayout.XboxSafeInset, 0);
-            NoEpisodes.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(NoEpisodes, 1);
-            SeasonBand.Children.Add(NoEpisodes);
+            EpisodeRailBand.Margin = new Thickness(0, screen.HeaderGap, 0, 0);
+            // An empty season keeps the heading and the band with its message inside, as TvItemDetailScreen.kt keeps the
+            // rail footprint and tabs mounted on empty or failed loads: the first screen never changes with the season.
             _supportingSectionGap = SupportingSections.Spacing;
             _detailFactsInset = DetailsSection.Margin;
             SupportingSections.Spacing = 0;
@@ -254,7 +266,8 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         _heroAction = null;
         _routeEntry = e.Parameter as SeriesDetailEntry;
         _openedFromRelated = e.Parameter is RelatedDetailEntry;
-        _contentId = _routeEntry?.SeriesId ?? (e.Parameter as RelatedDetailEntry)?.ContentId ?? e.Parameter as string ?? string.Empty;
+        _contentId = _routeEntry?.SeriesId ?? (e.Parameter as RelatedDetailEntry)?.ContentId
+            ?? (e.Parameter as LandingDetailEntry)?.ContentId ?? e.Parameter as string ?? string.Empty;
         Log.Info("Detail: navigated to " + _contentId);
         await LoadAsync();
     }
@@ -278,6 +291,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         _nextUpPlaybackLoading = false;
         _playbackLoadVersion++;
         _shownSeason = null;
+        _routedEpisode = null;
         _episodeLoadVersion++;
         try
         {
@@ -296,6 +310,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
                     if (!_active) return;
                     if (parent.IsSeries)
                     {
+                        if (CompactLayout && detail.Type == "episode") _routedEpisode = detail;
                         detail = parent;
                         entry = redirect;
                     }
@@ -352,43 +367,66 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
 
     private void ShowHero(ItemDetail detail)
     {
-        _logoGrace.Stop();
-        Editorial.SetTitle(detail.Title, detail.Subtitle);
-
-        TitleLogo.Opacity = 0;
-        // As on Home: a title with logo art waits briefly for it before showing the text title.
-        TextTitle.Opacity = detail.LogoUrl is null ? 1 : 0;
-        if (detail.LogoUrl is { } logo)
+        if (CompactLayout)
         {
-            // The shared marquee logo cache must never own an outgoing Detail's decoded art.
-            var image = Artwork.Load(logo, width: (int)TitleLogo.MaxWidth, height: (int)TitleLogo.MaxHeight, priority: true, owner: _artworkOwner);
-            TitleLogo.Source = image;
-            _logoGrace.Start();
+            PublishCompactHero(detail);
         }
-
-        if (!CompactLayout)
+        else
         {
+            _logoGrace.Stop();
+            Editorial.SetTitle(detail.Title, detail.Subtitle);
+            TitleLogo.Opacity = 0;
+            TextTitle.Opacity = detail.LogoUrl is null ? 1 : 0;
+            if (detail.LogoUrl is { } logo)
+            {
+                TitleLogo.Source = Artwork.Load(logo, width: (int)TitleLogo.MaxWidth, height: (int)TitleLogo.MaxHeight,
+                    priority: true, owner: _artworkOwner);
+                _logoGrace.Start();
+            }
+
             // Only a series fixes the slots in the default layout.
             Synopsis.Height = detail.IsSeries ? 56 : double.NaN;
             CreditLine.Margin = new Thickness(0, detail.IsSeries ? 13 : 6, 0, 0);
             PlaybackBlock.Margin = new Thickness(0, detail.IsSeries ? 4 : 6, 0, 0);
             ActionsRow.Margin = new Thickness(0, detail.IsSeries ? 13 : 19, 0, 0);
+            ShowEditorial(detail, null);
+            Editorial.SetCredit(detail.CreditLine);
+            SetPageTint(null);
+            if (detail.BackdropUrl is { } backdrop)
+            {
+                _art?.Show(backdrop);
+                _ = TintFromAsync(backdrop);
+            }
         }
-
-        ShowEditorial(detail, null);
-        Editorial.SetCredit(detail.CreditLine);
 
         ShowPlayback();
         // TvItemDetailScreen.kt reserves 170dp so episode labels never shift the round actions.
         PlayButton.Width = detail.IsSeries ? 170 : double.NaN;
         ShowFlags(detail.Flags);
-        SetPageTint(null);
+    }
 
-        if (detail.BackdropUrl is { } backdrop)
-        {
-            _art?.Show(backdrop);
-            _ = TintFromAsync(backdrop);
-        }
+    internal void OnCompactHeroReady()
+    {
+        if (ErrorPanel.Visibility == Visibility.Visible) (Frame as PageFrame)?.ClearDetailHero(this);
+        else if (_detail is { } detail) PublishCompactHero(detail);
+    }
+
+    private void PublishCompactHero(ItemDetail detail)
+    {
+        // OnNavigatedTo may already have data before PageFrame installs its incoming slot.
+        if (!IsLoaded || SharedHero(create: true) is not { } hero) return;
+        hero.ShowDetail(detail, ShowingSeriesOverview || _playEpisode is null ? _routedEpisode : null,
+            keepLandingArt: (Frame as PageFrame)?.KeepsLandingArt(this) == true);
+        if (!ShowingSeriesOverview && _playEpisode is { } episode) hero.ShowEditorial(detail, episode, null);
+        hero.ShowPlayback(_compactPlayback);
+        UpdateCompactHeroScroll();
+    }
+
+    private void UpdateCompactHeroScroll()
+    {
+        if (!_active) return;
+        SharedHero()?.SetScrollOffset(PageScroller.VerticalOffset);
+        ActionStatus.Opacity = PageScroller.VerticalOffset == 0 ? 1 : 0;
     }
 
     /// <summary>
@@ -399,10 +437,11 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     private void ShowEditorial(ItemDetail detail, EpisodeCard? episode)
     {
         if (CompactLayout)
-            Editorial.SetMetadata(HeroMetadata.FromDetail(detail, episode));
-        else
-            Editorial.SetMetadata(detail.ContentRating, episode?.HeroFacts ?? detail.Facts, detail.Ratings, episode?.HeroTokens ?? detail.SourceTokens);
-
+        {
+            SharedHero()?.ShowEditorial(detail, episode, episode is null ? _routedEpisode : null);
+            return;
+        }
+        Editorial.SetMetadata(detail.ContentRating, episode?.HeroFacts ?? detail.Facts, detail.Ratings, episode?.HeroTokens ?? detail.SourceTokens);
         Editorial.SetOverview(episode is null ? detail.Overview
             : string.IsNullOrWhiteSpace(episode.Overview) ? null : episode.HeroSynopsis);
     }
@@ -481,7 +520,12 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             automaticAudioResolutionKnown: _audioSelectionCapabilities is not null,
             automaticAudioTrackOrdinal: automaticAudio, subtitleAutoContext: _subtitleAutoContext,
             selectedEditionId: selection.EditionId);
-        VideoDetails.ShowPlayback(values);
+        if (CompactLayout)
+        {
+            _compactPlayback = values;
+            SharedHero()?.ShowPlayback(values);
+        }
+        else _defaultVideoDetails!.ShowPlayback(values);
         ShowSelectorDescriptions(values);
     }
 
@@ -662,6 +706,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         if (CompactLayout) _episodesRail.ResetSlotPosition();
         _episodesRail.Remembered = target;
         SetPlayEpisode(target?.Episode);
+        _routedEpisode = null;
         ShowEditorial(_detail ?? detail, ShowingSeriesOverview ? null : _playEpisode);
         SetEpisodesLoading(false);
         _swapping = false;
@@ -686,11 +731,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         var empty = Episodes.Items.Count == 0;
         EpisodesLoading.Visibility = pending && empty ? Visibility.Visible : Visibility.Collapsed;
         NoEpisodes.Visibility = !pending && empty ? Visibility.Visible : Visibility.Collapsed;
-        if (CompactLayout)
-        {
-            EpisodeRailBand.Visibility = !pending && empty ? Visibility.Collapsed : Visibility.Visible;
-            UpdateCompactSupportingGaps();
-        }
         ShowPlaybackSummary();
     }
 
@@ -1228,6 +1268,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
 
     private void ShowError(string message)
     {
+        if (CompactLayout) (Frame as PageFrame)?.ClearDetailHero(this);
         ErrorText.Text = message;
         PageScroller.Visibility = Visibility.Collapsed;
         ErrorPanel.Visibility = Visibility.Visible;

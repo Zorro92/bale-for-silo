@@ -64,7 +64,7 @@ public sealed partial class BrowsePage
     {
         _detachedTree = null;
         _pendingTreeOffsets = null;
-        MarqueeLogo.Source = null;
+        MarqueeLogo?.Source = null;
         return _rows.Count == 0 ? 0 : ReleaseTreeRows();
     }
 }

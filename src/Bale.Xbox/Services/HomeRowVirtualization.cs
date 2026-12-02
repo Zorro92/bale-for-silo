@@ -111,7 +111,7 @@ internal static class HomeRowVirtualization
     /// rebuilt stack. Rows above it are placeholders of exactly these heights, so this is where layout puts the row even
     /// when a refresh moved it; Home was left with that row pinned, so unchanged rows give the saved offset back. The
     /// re-entry "rail" ablation keeps the saved offset as it was. In the compact preview a pinned row sits its own lead gap
-    /// (<paramref name="focusedLeadGap"/>) below the viewport top, bottom-anchored.
+    /// (<paramref name="focusedLeadGap"/>) below the viewport top, its heading on the landing line.
     /// </summary>
     internal static double ReturnVerticalOffset(IReadOnlyList<double> innerHeights, int? focusedRow, double savedOffset,
         bool keepSavedOffset = false, double rowBottomMargin = RowBottomMargin, double topPadding = 0, double focusedLeadGap = 0)

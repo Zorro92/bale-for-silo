@@ -1,0 +1,19 @@
+<UserControl
+    x:Class="Bale.Xbox.Controls.CompactHeroLayer"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Bale.Xbox.Controls"
+    IsTabStop="False" IsHitTestVisible="False"
+    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+  <Grid x:Name="Surface" Opacity="0">
+    <Grid.OpacityTransition>
+      <ScalarTransition Duration="0:0:0.24" />
+    </Grid.OpacityTransition>
+    <Rectangle x:Name="Wash" Fill="{StaticResource SkylineBackground}" />
+    <Grid x:Name="ArtBox" Style="{StaticResource SkylineDetailArtBoxStyle}" />
+    <StackPanel x:Name="Info" VerticalAlignment="Top" HorizontalAlignment="Left">
+      <controls:TitleBlock x:Name="Editorial" HorizontalAlignment="Left" />
+      <controls:VideoDetailsStrip x:Name="VideoDetails" HorizontalAlignment="Left" />
+    </StackPanel>
+  </Grid>
+</UserControl>

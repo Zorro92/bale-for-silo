@@ -86,13 +86,11 @@
       <StackPanel x:Name="PageContent" Padding="0,0,0,70">
         <!-- TvDetailHero.kt reserves stable editorial slots for series episode focus changes. -->
         <StackPanel x:Name="Hero" Margin="{StaticResource SkylineDetailHeroInset}" HorizontalAlignment="Left">
-          <controls:TitleBlock x:Name="Editorial" HorizontalAlignment="Left" />
           <Grid x:Name="PlaybackBlock" Margin="0,4,0,0">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="Auto" />
               <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <controls:VideoDetailsStrip x:Name="VideoDetails" />
           </Grid>
 
           <StackPanel x:Name="ActionsRow" Margin="0,13,0,0">

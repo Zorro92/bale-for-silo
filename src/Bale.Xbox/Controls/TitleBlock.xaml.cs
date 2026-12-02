@@ -32,12 +32,13 @@ public sealed partial class TitleBlock : UserControl
         Editorial.VerticalAlignment = VerticalAlignment.Top;
         TitleSlot.Height = layout.TitleHeight;
         TitleSlot.MaxWidth = CompactTitleWidth;
+        // Two title lines at the Detail title size, or one with a subtitle line (SetTitle); a logo fills the same slot.
         TitleText.LineHeight = layout.Type.TitleLine;
         SubtitleText.MaxLines = 1;
         TitleLogo.MaxHeight = layout.TitleHeight;
         TitleLogo.MaxWidth = CompactTitleWidth;
         MetadataRow.Height = layout.Type.Metadata;
-        MetadataRow.Margin = TopGap(layout.Unit);
+        MetadataRow.Margin = TopGap(layout.SectionGap);
         Metadata.Visibility = Visibility.Collapsed;
         CompactMetadata.Visibility = Visibility.Visible;
         MetadataLead.Spacing = 2 * layout.Unit;
@@ -92,14 +93,14 @@ public sealed partial class TitleBlock : UserControl
 
     internal void SetOverview(string? overview)
     {
-        Synopsis.Text = overview ?? string.Empty;
+        if (Synopsis.Text != (overview ?? string.Empty)) Synopsis.Text = overview ?? string.Empty;
         if (_compact is not null)
             Synopsis.Visibility = string.IsNullOrWhiteSpace(overview) ? Visibility.Collapsed : Visibility.Visible;
     }
 
     internal void SetCredit(string? credit)
     {
-        CreditLine.Text = credit ?? string.Empty;
+        if (CreditLine.Text != (credit ?? string.Empty)) CreditLine.Text = credit ?? string.Empty;
         if (_compact is not null)
             CreditLine.Visibility = string.IsNullOrWhiteSpace(credit) ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -141,17 +142,20 @@ public sealed partial class TitleBlock : UserControl
 
     internal void SetTitle(string title, string? episodeTitle = null)
     {
+        // Only changed text is set, so a hero handed from landing to Detail keeps its title steady.
         var (heading, subtitle) = DetailTitle.Split(title);
-        TitleText.Text = heading.ToUpperInvariant();
+        var headingText = heading.ToUpperInvariant();
+        if (TitleText.Text != headingText) TitleText.Text = headingText;
         if (episodeTitle is not null)
         {
-            SubtitleText.Text = episodeTitle;
+            if (SubtitleText.Text != episodeTitle) SubtitleText.Text = episodeTitle;
             SubtitleText.Foreground = new SolidColorBrush(Color.FromArgb(0xF0, 0xFF, 0xFF, 0xFF));
             SubtitleText.CharacterSpacing = 0;
         }
         else
         {
-            SubtitleText.Text = subtitle?.ToUpperInvariant() ?? string.Empty;
+            var subtitleText = subtitle?.ToUpperInvariant() ?? string.Empty;
+            if (SubtitleText.Text != subtitleText) SubtitleText.Text = subtitleText;
             SubtitleText.ClearValue(TextBlock.ForegroundProperty);
             SubtitleText.ClearValue(TextBlock.CharacterSpacingProperty);
         }
@@ -159,6 +163,7 @@ public sealed partial class TitleBlock : UserControl
         SubtitleSlot.Visibility = SubtitleText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (_compact is not null)
         {
+            // The compact slot holds two title lines: one, then the subtitle line, when the title has one.
             TitleText.MaxLines = SubtitleSlot.Visibility == Visibility.Visible ? 1 : 2;
             TitleText.TextTrimming = TextTrimming.CharacterEllipsis;
             SubtitleText.TextTrimming = TextTrimming.CharacterEllipsis;

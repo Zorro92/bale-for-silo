@@ -19,6 +19,7 @@ public sealed partial class VideoDetailsStrip : UserControl
 
     internal void ShowPlayback(PlaybackSummaryValues values)
     {
+        UsePlaybackSummary();
         ShowPlaybackValue(PlaybackVersionSlot, PlaybackVersion, PlaybackVersionSkeleton, values.Version);
         ShowPlaybackValue(PlaybackAudioSlot, PlaybackAudio, PlaybackAudioSkeleton, values.Audio);
         ShowPlaybackValue(PlaybackSubtitleSlot, PlaybackSubtitle, PlaybackSubtitleSkeleton, values.Subtitles);
@@ -26,6 +27,7 @@ public sealed partial class VideoDetailsStrip : UserControl
 
     internal void ShowBadges(IReadOnlyList<string> badges)
     {
+        PlaybackSummary.Visibility = Visibility.Collapsed;
         Badges.Children.Clear();
         foreach (var badge in badges)
         {

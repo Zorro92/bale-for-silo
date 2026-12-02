@@ -86,8 +86,6 @@
       -->
       <Grid x:Name="MarqueeRegion" Height="{StaticResource SkylineLandingMarqueeHeight}" VerticalAlignment="Top" IsHitTestVisible="False">
         <StackPanel x:Name="Marquee" Margin="{StaticResource SkylineMarqueeInset}" Width="440" HorizontalAlignment="Left" VerticalAlignment="Bottom" Spacing="6">
-          <controls:TitleBlock x:Name="Editorial" />
-          <controls:VideoDetailsStrip x:Name="VideoDetails" Margin="0,-6,0,0" />
         </StackPanel>
       </Grid>
 

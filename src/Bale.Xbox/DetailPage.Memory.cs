@@ -80,6 +80,11 @@ public sealed partial class DetailPage
     private void OnDetailLoaded(object sender, RoutedEventArgs args)
     {
         if (_artworkOwner.IsClosed) return;
+        if (CompactLayout)
+        {
+            if (_detail is { } detail) PublishCompactHero(detail);
+            return;
+        }
         try
         {
             Editorial.AttachTitleShadows();
@@ -126,11 +131,14 @@ public sealed partial class DetailPage
         if (_artworkOwner.IsClosed) return;
         var released = _artworkOwner.Close() + UiResidency.RetirePage(this);
         _art = null;
-        _logoGrace.Stop();
-        _logoGrace.Tick -= OnLogoGrace;
-        TitleLogo.ImageOpened -= OnLogoOpened;
-        TitleLogo.ImageFailed -= OnLogoFailed;
-        TitleLogo.Source = null;
+        if (!CompactLayout)
+        {
+            _logoGrace.Stop();
+            _logoGrace.Tick -= OnLogoGrace;
+            TitleLogo.ImageOpened -= OnLogoOpened;
+            TitleLogo.ImageFailed -= OnLogoFailed;
+            TitleLogo.Source = null;
+        }
 
         // Drop realized containers and their one-time x:Bind models as well as unrealized items.
         // Browse's cached tree and all journal snapshots, focus returns and scroll memories stay intact.

@@ -21,7 +21,9 @@
 # Cache: ${BALE_CSWINRT_CACHE:-$HOME/.cache/bale-cswinrt-check} (keep it off exFAT; ~100 MB + NuGet cache)
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
-cache=${BALE_CSWINRT_CACHE:-$HOME/.cache/bale-cswinrt-check}
+# The real path: MSBuild resolves the copy's ..\Bale.Core reference through symlinks, so with a symlinked cache (one moved
+# to another disk) NuGet drops Bale.Core from Bale.Xbox's restore and the compile stops at the Kiota usings, unanalysed.
+cache=$(realpath -m "${BALE_CSWINRT_CACHE:-$HOME/.cache/bale-cswinrt-check}")
 copy=$cache/src
 feed=$cache/feed
 show_all=0 self_test=0 debug_server=true

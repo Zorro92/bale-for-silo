@@ -142,10 +142,10 @@ public sealed class HomeRowVirtualizationTests
     }
 
     [Fact]
-    public void CompactLandingShowsOneCompleteBottomAnchoredRowAtEveryPinAndReturn()
+    public void CompactLandingAlignsEveryHeadingAndKeepsNeighboursOutAtEveryPinAndReturn()
     {
         // The compact preview's landing page (docs/design-review.md, "Detail first screen"): every pinned row, the first
-        // screen's included, ends on Detail's first-row line with its neighbours off screen, and Home's lazy return builds
+        // screen's included, puts its heading on the landing line with its neighbours off screen. Home's lazy return builds
         // just that row first. Heights are the Skyline estimates the return falls back to.
         var preview = DetailSeriesLayoutTests.CompactPreview();
         var screen = preview.Screen;
@@ -163,9 +163,7 @@ public sealed class HomeRowVirtualizationTests
         var railTops = Enumerable.Repeat(HomeRowVirtualization.EstimateRailTop, rows.Length).ToArray();
         var gap = preview.LandingRowGap;
         var viewport = screen.CanvasHeight - screen.LandingRowsTop;
-        Assert.Equal(263, viewport);
-        Assert.Equal(70, gap);
-        Assert.Equal(new double[] { 40, 13, 57, 26, 53, 13 }, leads);
+        Assert.All(leads, lead => Assert.Equal(screen.LandingHeadingTop - screen.LandingRowsTop, lead));
 
         for (var i = 0; i < rows.Length; i++)
         {
@@ -173,9 +171,8 @@ public sealed class HomeRowVirtualizationTests
                 gap, leads[0], leads[i]);
             double ScreenTop(int row) => screen.LandingRowsTop + HomeRowVirtualization.EstimateRowTop(heights, row, gap, leads[0]) - offset;
 
-            // Bottom-anchored on Detail's first-row line, the rail on the row's computed placement.
-            Assert.Equal(preview.LandingPlacement(rows[i]).Top, ScreenTop(i));
-            Assert.Equal(screen.FirstRowBottom, ScreenTop(i) + heights[i]);
+            Assert.Equal(screen.LandingHeadingTop, ScreenTop(i));
+            Assert.True(ScreenTop(i) + heights[i] <= screen.FirstRowBottom);
             // The next row's heading stays below the canvas; the row above ends at the viewport's top or above it.
             if (i + 1 < rows.Length) Assert.True(ScreenTop(i + 1) >= screen.CanvasHeight);
             if (i > 0) Assert.True(ScreenTop(i - 1) + heights[i - 1] <= screen.LandingRowsTop);
@@ -325,7 +322,7 @@ public sealed class HomeRowVirtualizationTests
         Assert.Contains("_pendingVerticalOffset, RowsViewportHeight, focused, buffer: 0, rowBottomMargin, topPadding);", rebuild);
         Assert.Contains("_rowsAheadHeld = true;", rebuild);
         // The compact preview plans with its own row gap and the first row's lead gap, and every pin keeps a row
-        // bottom-anchored: Up/Down (PinRow), a return's re-read of the laid-out row and the reopening offset alike.
+        // heading-aligned: Up/Down (PinRow), a return's re-read of the laid-out row and the reopening offset alike.
         Assert.Contains("!_returnPinsRow, rowBottomMargin, topPadding, focusedLeadGap);", rebuild);
         Assert.Contains("UpdateCompactLandingPadding();", rebuild);
         Assert.Contains("CompactRowBottomMargin, CompactRowLeadGap(0));", Section(tree, "private IReadOnlyList<int> PlanRows(", "\n    }\n"));

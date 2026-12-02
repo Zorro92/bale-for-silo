@@ -197,6 +197,9 @@ public sealed partial class DetailFeed
             Ratings(item))
         {
             MarqueeLine = MarqueeLine(item),
+            Genres = (item.Genres ?? []).Where(genre => !string.IsNullOrWhiteSpace(genre)).ToList(),
+            CompactEpisodeFacts = isEpisode
+                ? HeroMetadata.Facts(type, item.Year, item.Runtime, airDate: item.AirDate ?? item.ReleaseDate) : null,
             SeriesTitle = string.IsNullOrWhiteSpace(item.SeriesTitle) ? null : item.SeriesTitle.Trim(),
             SeasonNumber = item.SeasonNumber,
             EpisodeNumber = item.EpisodeNumber,
@@ -261,7 +264,10 @@ public sealed partial class DetailFeed
             : null;
 
     internal static IReadOnlyList<string> SourceTokens(CatalogItemDetail item) =>
-        HeroMetadata.SourceTokens(item.Type, item.Genres, item.SeasonNumber, item.EpisodeNumber);
+        item.Type == "episode"
+            ? HeroMetadata.EpisodeTokens(item.SeasonNumber, item.EpisodeNumber,
+                item.Genres?.FirstOrDefault(genre => !string.IsNullOrWhiteSpace(genre)))
+            : HeroMetadata.SourceTokens(item.Type, item.Genres);
 
     internal static IReadOnlyList<string> Facts(CatalogItemDetail item) =>
         HeroMetadata.Facts(item.Type, item.Year, item.Runtime, item.SeasonCount);

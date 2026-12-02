@@ -40,6 +40,18 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
     public ShellPage()
     {
         InitializeComponent();
+#if DEBUG_SERVER
+        if (DebugLayoutPreview.UseCompactDetail)
+        {
+            Background = null;
+            ContentFrame.Navigated += (_, _) =>
+            {
+                if (_compactLanding is { } old && !HasLandingPage(old))
+                    (Frame as PageFrame)?.ClearLandingHero(old);
+                _compactLanding = ContentFrame.Content as BrowsePage;
+            };
+        }
+#endif
         _libraryMenu = new TopMenuPanelMotion(LibraryMenu, LibraryPanel, LibrarySectionPanel);
         _forYouMenu = new TopMenuPanelMotion(ForYouPanel, ForYouPanel);
         _dwell.Tick += (_, _) =>
@@ -334,8 +346,10 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
 #endif
     }
 
+    internal bool HasLandingPage(BrowsePage browse) => ReferenceEquals(ContentFrame.Content, browse);
+
 #if DEBUG_SERVER
-    internal bool HasLandingMarquee => ContentFrame.Content is BrowsePage;
+    private BrowsePage? _compactLanding;
     internal Page? DebugContentPage => ContentFrame.Content as Page;
     internal string DebugTab => _searchSelected ? "Search" : _selected?.Title ?? "none";
 #endif
@@ -596,6 +610,12 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
     {
         ClosePanels();
         Frame.Navigate(typeof(DetailPage), contentId);
+    }
+
+    internal void OpenLandingDetail(string contentId)
+    {
+        ClosePanels();
+        Frame.Navigate(typeof(DetailPage), new LandingDetailEntry(contentId));
     }
 
     /// <summary>TvCalendarScreen carries an exact episode selection into the combined Series page.</summary>

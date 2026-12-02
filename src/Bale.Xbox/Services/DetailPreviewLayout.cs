@@ -31,9 +31,11 @@ internal sealed class DetailPreviewLayout
             metric("SkylineDetailActionHeight"),
             metric("SkylineChipHeight"));
         Screen = new DetailFirstScreenLayout(DetailFocusScroll.TitleSafeInset, 540 - DetailFocusScroll.TitleSafeInset,
-            2 * Unit, Unit, metric("SkylineBarTop") + metric("SkylineBarHeight"), type);
+            2 * Unit, Unit, metric("SkylineBarTop") + metric("SkylineBarHeight"), type,
+            LandingHeadingTop: 0, DetailHeadingTop: 0);
 
         var heading = metric("SkylineSectionHeaderLineHeight");
+        // One thumbnail size everywhere (owner, 2026-12-02): Detail's episodes and trailers use the landing shelves' four slots.
         var landscape = RailSlotLayout.HomeLandscape.CardHeight;
         var poster = RailSlotLayout.HomePoster;
         var castLine = metric("SkylineDetailCastLineHeight");
@@ -42,8 +44,9 @@ internal sealed class DetailPreviewLayout
             3 * Unit, DetailFirstScreenLayout.FitLine(metric("SkylineDetailTrailerSecondarySize")), 0), RailFocusVisual.Trailer);
         Posters = WithFocus(new(heading, poster.CardHeight, 4 * Unit, metric("SkylineCaptionTitleLineHeight"), Unit,
             metric("SkylineCaptionSubtitleLineHeight"), 0), RailFocusVisual.Card);
-        Episodes = WithFocus(new(0, landscape, 4 * Unit, metric("SkylineDetailEpisodeTitleLineHeight"), 2 * Unit,
-            metric("SkylineDetailEpisodeMetadataLineHeight"), 0), RailFocusVisual.Episode);
+        // A series heads its episode row with the season band, not a text heading (owner, 2026-12-02).
+        Episodes = WithFocus(new(Screen.SeasonBandHeight, landscape, 4 * Unit, metric("SkylineDetailEpisodeTitleLineHeight"),
+            2 * Unit, metric("SkylineDetailEpisodeMetadataLineHeight"), 0), RailFocusVisual.Episode);
 
         // Landing rows (BrowsePage's RowTemplate) keep Browse's header gap, slot rail inset and Home card captions.
         _landingHeading = heading;
@@ -54,24 +57,36 @@ internal sealed class DetailPreviewLayout
         _landingCaptionSubtitle = metric("SkylineCaptionSubtitleLineHeight");
         LandingHeaderGap = metric("SkylineRowHeaderGap");
 
-        // Check every Detail hero shape and landing row kind before publishing an overlay.
-        // A future type ramp that exceeds the safe band leaves the default layout available.
-        EpisodePlacement = Screen.PlaceFirstRow(Episodes, series: true);
-        foreach (var row in new[] { Cast, Trailers, Posters })
+        // Each page family's heading line fits its tallest focused row kind that can come first. A landing row's art is a
+        // poster, a square cover (audiobooks) or a thumbnail, with or without the second caption line
+        // (CardView.SubtitleVisibility); StackPanel.Spacing keeps the line gap either way (AGENTS.md). Detail opens on cast,
+        // else trailers, or on a series (and an episode routed to it) on its episode band, which an empty season keeps.
+        // Poster rows come after them (owner, 2026-12-02).
+        var landingArt = new[] { (poster.CardHeight, false), (poster.CardWidth, false), (landscape, true) };
+        var landingKinds = (from kind in landingArt
+                            from subtitle in new[] { true, false }
+                            select LandingRow(kind.Item1, kind.Item2, subtitle)).ToArray();
+        FirstRowKinds = [Cast, Trailers, Episodes];
+        Screen = Screen with
         {
-            Screen.PlaceFirstRow(row, series: false);
-            Screen.PlaceFirstRow(row, series: true);
-        }
+            LandingHeadingTop = Screen.HeadingLine(landingKinds, LandingHeaderGap, LandingRailInset),
+            DetailHeadingTop = Screen.DetailLine(FirstRowKinds),
+        };
 
-        // A landing row's art is a poster, a square cover (audiobooks) or a thumbnail, with or without the second caption
-        // line (CardView.SubtitleVisibility); StackPanel.Spacing keeps the line gap either way (AGENTS.md).
-        foreach (var (art, thumb) in new[] { (poster.CardHeight, false), (poster.CardWidth, false), (landscape, true) })
-        foreach (var subtitle in new[] { true, false })
+        // Detail rows that cannot end on the bottom line run past it and report by how much (owner, 2026-12-02: keep the
+        // sizes). Landing rows must fit: a type ramp that cannot fit them leaves the default layout.
+        CastPlacement = Screen.PlaceFirstRow(Cast, series: false);
+        TrailersPlacement = Screen.PlaceFirstRow(Trailers, series: false);
+        EpisodePlacement = Screen.PlaceFirstRow(Episodes, series: true);
+        PosterFallbackPlacement = Screen.PlaceFallbackFirstRow(Posters);
+        Shortfalls = new Dictionary<string, double>
         {
-            var row = LandingRow(art, thumb, subtitle);
-            _landingPlacements[row] = Screen.PlaceLandingRow(row, LandingHeaderGap, LandingRailInset);
-        }
-        LandingRowGap = Screen.LandingRowGap(_landingPlacements.Keys, LandingHeaderGap, LandingRailInset);
+            ["movie"] = Math.Max(Screen.Shortfall(CastPlacement), Screen.Shortfall(TrailersPlacement)),
+            ["series"] = Screen.Shortfall(EpisodePlacement),
+            ["poster-first movie"] = Screen.Shortfall(PosterFallbackPlacement),
+        };
+        foreach (var row in landingKinds) _landingPlacements[row] = Screen.PlaceLandingRow(row, LandingHeaderGap, LandingRailInset);
+        LandingRowGap = Screen.LandingRowGap(_landingPlacements);
     }
 
     internal DetailFirstScreenLayout Screen { get; }
@@ -79,7 +94,24 @@ internal sealed class DetailPreviewLayout
     internal DetailFirstRow Trailers { get; }
     internal DetailFirstRow Posters { get; }
     internal DetailFirstRow Episodes { get; }
+
+    /// <summary>The row kinds Detail's first row can be: cast, else trailers, or a series page's episodes.</summary>
+    internal IReadOnlyList<DetailFirstRow> FirstRowKinds { get; }
+
+    internal DetailRowPlacement CastPlacement { get; }
+    internal DetailRowPlacement TrailersPlacement { get; }
+
+    /// <summary>Series Detail's first row: the episode band under the season tabs.</summary>
     internal DetailRowPlacement EpisodePlacement { get; }
+
+    /// <summary>A leaf page with neither cast nor trailers: its first poster row (Collections or More Like This).</summary>
+    internal DetailRowPlacement PosterFallbackPlacement { get; }
+
+    /// <summary>
+    /// How far each Detail page type's first row runs past the bottom line: a movie opening on cast or trailers, a series
+    /// or routed episode, a movie opening on posters. 0 where it fits.
+    /// </summary>
+    internal IReadOnlyDictionary<string, double> Shortfalls { get; }
 
     /// <summary>SkylineRowHeaderGap: MediaRail.HeaderGap on landing rows.</summary>
     internal double LandingHeaderGap { get; }
@@ -87,7 +119,7 @@ internal sealed class DetailPreviewLayout
     /// <summary>SkylineBrowseSlotRailInset's top and bottom.</summary>
     internal double LandingRailInset => HomeRowVirtualization.RailVerticalInset;
 
-    /// <summary>Every landing row kind, bottom-anchored on the first screen.</summary>
+    /// <summary>Every landing row kind, heading-aligned on the first screen.</summary>
     internal IReadOnlyDictionary<DetailFirstRow, DetailRowPlacement> LandingPlacements => _landingPlacements;
 
     /// <summary>SkylineRowGap: the space below each landing row (<see cref="DetailFirstScreenLayout.LandingRowGap"/>).</summary>
@@ -101,7 +133,7 @@ internal sealed class DetailPreviewLayout
     internal DetailRowPlacement LandingPlacement(MediaRow row) => _landingPlacements[LandingRow(row)];
 
     /// <summary>
-    /// From the top of the rows' viewport to the row, when the row is bottom-anchored: the first row's top padding and
+    /// From the top of the rows' viewport to the row, when the row is heading-aligned: the first row's top padding and
     /// the scroll position every row pins to. 0 for a row kind the constructor did not place.
     /// </summary>
     internal double LandingLeadGap(MediaRow row) =>
