@@ -183,6 +183,12 @@ public sealed partial class DetailPage
         {
             stops[next].Focus();
         }
+#if DEBUG_SERVER
+        else if (index == 0 && direction == FocusNavigationDirection.Up)
+        {
+            ShellPage.TryFocusDetailTopBar(modalOpen: SelectorMenu.IsOpen || MorePopover.IsOpen);
+        }
+#endif
     }
 
     // TVMovieDetailView.swift:465 and TVSeriesDetailView.swift:1474 use 1.0 for trailers.

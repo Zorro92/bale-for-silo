@@ -31,6 +31,15 @@ public sealed partial class PageFrame : Frame
     private int _generation;
     private TaskCompletionSource<bool>? _transitionFinished;
 #if DEBUG_SERVER
+    private Border? _chromeOverlay;
+    private UIElement? _chrome;
+    internal event Action<object?>? PageChanged;
+    internal void SetChromeOverlay(UIElement? element)
+    {
+        _chrome = element;
+        if (_chromeOverlay is not null) _chromeOverlay.Child = element;
+    }
+
     // Re-entry ablation "fade" for the newest navigation (docs/ui-memory.md): cut to the returning shell once prepared.
     private bool _debugCut;
     // When navigation began, for shell/Detail return timing in navlog (docs/ui-memory.md).
@@ -86,6 +95,10 @@ public sealed partial class PageFrame : Frame
 
         _current = firstSlot;
         _spare = secondSlot;
+#if DEBUG_SERVER
+        _chromeOverlay = GetTemplateChild("ChromeOverlay") as Border;
+        if (_chromeOverlay is not null) _chromeOverlay.Child = _chrome;
+#endif
         _current.Child = Content as UIElement;
         SetOpacity(_current, 1);
         SetOpacity(_spare, 0);
@@ -134,6 +147,9 @@ public sealed partial class PageFrame : Frame
         });
 #endif
         UiResidency.NavigationChanged(this, e.Content);
+#if DEBUG_SERVER
+        PageChanged?.Invoke(e.Content);
+#endif
         ApplyTemplate();
         if (_current is null || _spare is null || ReferenceEquals(_current.Child, e.Content))
         {

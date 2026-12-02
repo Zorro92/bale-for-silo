@@ -90,6 +90,9 @@ public sealed partial class ShellPage
         var scope = LibraryMediaScope(tab);
         if (ContentFrame.Content is LibraryCollectionsPage existing && existing.ShowsLibrary(library.Id!, scope))
         {
+#if DEBUG_SERVER
+            if (LeaveDetailForShellContent(() => existing.FocusContent())) return;
+#endif
             existing.FocusContent();
             return;
         }
@@ -155,8 +158,8 @@ public sealed partial class ShellPage
     private (double Left, double CenterX) CascadePlacement(Control tab, double width)
     {
         const double safe = 48;
-        var tabCenter = tab.TransformToVisual(Root).TransformPoint(new Windows.Foundation.Point(tab.ActualWidth / 2, 0)).X;
-        var left = Math.Clamp(tabCenter - LibraryPanel.Width / 2, safe, Math.Max(safe, Root.ActualWidth - safe - width));
+        var tabCenter = tab.TransformToVisual(ChromeLayer).TransformPoint(new Windows.Foundation.Point(tab.ActualWidth / 2, 0)).X;
+        var left = Math.Clamp(tabCenter - LibraryPanel.Width / 2, safe, Math.Max(safe, ChromeLayer.ActualWidth - safe - width));
         return (left, Math.Clamp(tabCenter - left, 0, LibraryPanel.Width));
     }
 
@@ -226,6 +229,9 @@ public sealed partial class ShellPage
         }
         if (ContentFrame.Content is CatalogGridPage existing && existing.ShowsLibrary(library.Id!, scope))
         {
+#if DEBUG_SERVER
+            if (LeaveDetailForShellContent(() => existing.FocusLibraryContent())) return;
+#endif
             existing.FocusLibraryContent();
             return;
         }

@@ -44,6 +44,7 @@
   <Grid x:Name="Root">
     <services:PageFrame x:Name="ContentFrame" />
 
+    <Grid x:Name="ChromeLayer">
     <Grid x:Name="TopBar" Margin="{StaticResource SkylineTopBarInset}" Height="{StaticResource SkylineBarHeight}" VerticalAlignment="Top">
       <Grid.OpacityTransition>
         <ScalarTransition Duration="0:0:0.2" />
@@ -199,5 +200,6 @@
 
     <!-- TvMainShell.kt closes the dropdown before opening the shared TvSignOutDialog.kt modal. -->
     <controls:SignOutDialog x:Name="SignOutPrompt" />
+    </Grid>
   </Grid>
 </Page>

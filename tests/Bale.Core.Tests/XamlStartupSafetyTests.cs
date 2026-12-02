@@ -75,7 +75,7 @@ public sealed class XamlStartupSafetyTests
         Assert.StartsWith("#if DEBUG_SERVER", previewSource.TrimStart());
         Assert.EndsWith("#endif", previewSource.TrimEnd());
         Assert.Matches(@"#if DEBUG_SERVER\s*(?://[^\r\n]*\s*)?DebugLayoutPreview\.ApplySaved\(\(\) => Resources\);\s*#endif", onLaunched);
-        Assert.Matches(@"if \(margin != ""tvos"" && offset != ""28"" && text != ""floor"" && detailScrim != ""art""\)\s*return;\s*try\s*\{\s*(?://[^\r\n]*\s*)*var resources = getResources\(\);", previewSource);
+        Assert.Matches(@"if \(margin != ""tvos"" && offset != ""28"" && text != ""floor"" && detailScrim != ""art"" && detailTopBar != ""dim""\)\s*return;\s*try\s*\{\s*(?://[^\r\n]*\s*)*var resources = getResources\(\);", previewSource);
     }
 
     [Fact]

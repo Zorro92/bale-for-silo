@@ -132,6 +132,20 @@ On movie Detail, series Detail and Request Detail, the top band above the hero t
   - Bright-sky and dark backdrops on movie Detail, series Detail and Request Detail: artwork visible edge-to-edge across the top band and upper right without a hard oval edge or 8-bit banding.
   - Text legibility behind every hero line (2-line title/logo, metadata, 3-line synopsis, credit line, `VERSION` / `AUDIO` / `SUBTITLES`, action buttons) and solid tinted `Wash` behind rail headers.
 
+### Dimmed ShellPage top bar on Detail (owner 2026-12-02)
+
+- **Debug preview switch (default unchanged):**
+  - `scripts/bale-debug.sh layout detail-topbar=dim` (applied on next launch; default `off`, cleared by `layout reset`): hosts `ShellPage`'s top bar and dropdown overlays in the root `PageFrame`'s `ChromeOverlay` over `DetailPage` (movie, series, episode) and `RequestDetailPage`, dimmed to `0.5` opacity while focus is in Detail content and rising to `1.0` on focus. `PlayerPage` and non-detail pushed pages hide it; Home rebuild-on-return and playback teardown are unchanged.
+  - **Layout clearance (960 × 540 epx):** Top bar sits at `y = 28..60` (`SkylineBarTop` 28 + `SkylineBarHeight` 32). Under `detail-topbar=dim`, Movie/Request Detail hero top shifts `58 → 68` epx (8 epx clearance; `TitleSlot` stays 80 epx at `y = 68..148`). Series Detail hero top shifts `37 → 64` epx (4 epx clearance), `TitleSlot`/`TitleLogo` max height `80 → 61` epx (`y = 64..125`, fitting 1-line title + 1-line episode subtitle `60.5` epx), and `Synopsis` height `56 → 48` epx (3 lines = `45.3` epx), keeping net delta `0` epx so the pinned episode rail stays above `y = 513` epx.
+- **Console check list (`layout detail-topbar=dim`, relaunch):**
+  - [ ] Open a movie Detail (tall logo and 2-line text title), a series Detail (logo and focused episode title/subtitle), an episode Detail and a Request Detail. Confirm the top bar is visible and dimmed (~50%), the selected tab pill matches the tab Detail was opened from, the avatar is dimmed too, and the bar does not overlap the hero title/logo or metadata.
+  - [ ] On series Detail with an episode focused, confirm the episode title and air-date lines remain above `y = 513` epx (1026 px at 1080p) and moving between hero, season tabs and episodes does not scroll the page.
+  - [ ] Press Up from the Detail hero action row (and from Request Detail actions): confirm focus moves into the top bar at the selected tab (or avatar from Requests), the bar rises to full opacity with normal focus visuals, and Down returns to the remembered hero action (`DetailHeroFocus`).
+  - [ ] With focus in the Detail top bar, test dwell menus (library cascade, For You dropdown, profile menu): confirm Down/Up/Left/Right/Back work identically to landing pages, and Back from the bar returns focus to the Detail hero without popping Detail.
+  - [ ] From Detail's top bar, select another tab, Search, a library section, a For You item, History, Requests and Settings: confirm each leaves Detail cleanly and Back from the new screen does not return to stale Detail pages.
+  - [ ] Start playback from Detail (Play and episode click): confirm `PlayerPage` never shows the top bar, and Back from playback restores Detail with the dimmed bar intact.
+  - [ ] Leave Detail with Back from the hero to return to Home: confirm Home rebuilds with its remembered card and scroll offsets, and `layout detail-topbar=off` / `layout reset` restores the default empty top band on next launch.
+
 ## Related open decisions
 
 - Text below Microsoft's minimum sizes (`docs/store-readiness.md`, "Decisions for the owner").

@@ -896,6 +896,15 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         // TvCastCrewSection.kt caps the rail at 24 people, preserving the server's cast order.
         Cast.ItemsSource = detail.Cast.Take(24).Select(member => new CastView(member, _artworkOwner)).ToList();
         VisualStateManager.GoToState(this, detail.IsSeries ? "SeriesBody" : "LeafBody", useTransitions: false);
+#if DEBUG_SERVER
+        if (DebugLayoutPreview.UseDimDetailTopBar)
+        {
+            var series = detail.IsSeries;
+            TitleSlot.Height = series ? DetailTopBarPolicy.SeriesTitleSlotHeight : 80;
+            TitleLogo.MaxHeight = series ? DetailTopBarPolicy.SeriesTitleSlotHeight : 80;
+            Synopsis.Height = series ? DetailTopBarPolicy.SeriesSynopsisHeight : 56;
+        }
+#endif
     }
 
     private async void OnSeasonFocus(object sender, RoutedEventArgs e)
@@ -1141,6 +1150,14 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     }
 
     public void RestoreFocus() => RestoreSectionFocus();
+
+#if DEBUG_SERVER
+    internal void FocusHeroFromTopBar()
+    {
+        ScrollTo(0);
+        FocusAction(HeroEntry(), FocusState.Keyboard);
+    }
+#endif
 
     private async void OnWatchlistClick(object sender, RoutedEventArgs e) =>
         await ToggleAsync(flags => flags with { InWatchlist = !flags.InWatchlist }, (feed, id, flags) => feed.SetWatchlistAsync(id, flags.InWatchlist));

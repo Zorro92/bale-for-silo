@@ -29,7 +29,12 @@ public sealed partial class ShellPage
     /// </summary>
     public static void OpenPersonalList(string kind)
     {
-        if (Current is not { } shell || Session.Client is not { } client) return;
+#if DEBUG_SERVER
+        var shell = Current ?? _detailChromeOwner;
+#else
+        var shell = Current;
+#endif
+        if (shell is null || Session.Client is not { } client) return;
         ICatalogGridSource source = kind switch
         {
             "watchlist" or "favorites" => shell.PersonalSource(kind, client),
@@ -38,6 +43,12 @@ public sealed partial class ShellPage
         };
         shell._personalReturnToProfile = IsWithin(FocusManager.GetFocusedElement() as DependencyObject, shell.ProfilePanel);
         shell.ClosePanels();
+#if DEBUG_SERVER
+        var fromDetail = shell.IsOnDetailPage;
+        if (shell.ActiveRootFrame is { } rootFrame && rootFrame.Navigate(typeof(CatalogGridPage), new CatalogGridEntry(source, client)) && fromDetail)
+            TrimDetailEntriesAboveShell(rootFrame);
+#else
         shell.Frame.Navigate(typeof(CatalogGridPage), new CatalogGridEntry(source, client));
+#endif
     }
 }

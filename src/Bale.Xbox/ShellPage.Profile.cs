@@ -183,7 +183,11 @@ public sealed partial class ShellPage
     private void OnSignOutDismissed()
     {
         // TvMainShell.kt's dismissProfileMenu restores the avatar, not the old Sign Out row.
+#if DEBUG_SERVER
+        if (IsActiveChromeOwner && !_signingOut) DismissProfileMenu();
+#else
         if (Current == this && !_signingOut) DismissProfileMenu();
+#endif
     }
 
     private void OnChangeAccountClick(object sender, RoutedEventArgs e)
@@ -192,7 +196,13 @@ public sealed partial class ShellPage
         // TvAppNavigation.kt pushes Change Account over the shell without destroying the signed-in session.
         ClosePanels();
         _personalReturnToProfile = true;
+#if DEBUG_SERVER
+        var fromDetail = IsOnDetailPage;
+        if (ActiveRootFrame is { } rootFrame && rootFrame.Navigate(typeof(ChangeAccountPage)) && fromDetail)
+            TrimDetailEntriesAboveShell(rootFrame);
+#else
         Frame.Navigate(typeof(ChangeAccountPage));
+#endif
     }
 
     private void OnSettingsClick(object sender, RoutedEventArgs e) => OpenSettings();

@@ -259,7 +259,11 @@ public sealed partial class App : Application
             return true;
         }
 
-        if (CardMenuHost.CloseActive() || frame.Content is IBackHandler page && page.OnBack())
+        if (CardMenuHost.CloseActive()
+#if DEBUG_SERVER
+            || ShellPage.TryHandleDetailChromeBack(frame.Content)
+#endif
+            || frame.Content is IBackHandler page && page.OnBack())
         {
             return true;
         }
