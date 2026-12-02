@@ -473,6 +473,16 @@ to card 1 restores the rest position. Up / Down between shelves and Back to Home
    at the same interval after input. Record app usage and the decoded-art estimate both on fresh Home and
    after the same Detail/Back and playback return sequence.
 
+Console check (0.2.885 = d7cb2f76, 2026-12-01): checks 1–3 passed, no crash. Continue Watching rests on 58, 274, 490,
+706 epx (196 wide), the poster row on 58 + n × 108 to 902; walking right stays put to slot 4 / slot 8, then moves one
+pitch; the end shows the same grid with Explore all in the last slot. From the poster row's end (card 18 of 21, offset
+1404), Detail → Back and Detail → Play → Back → Back both return the same card in the same slot with ring, lift and
+bright caption (navlog: depart / capture / restore 1404). The list panel's extent estimate briefly overshoots by 88 epx
+and the drift repair puts the row back on its slot. Continue Watching (card 7) returns on the same slot. Calendar's
+rest and end grids unchanged. Took fbef9305 + b267ce6f + e202707f + d7cb2f76 (offset lost at departure, focus
+visual on a recycled container, restore not held until shown). Not yet checked: library landing rows (4), the memory
+comparison (5; before on 0.2.881: app 349.6 MiB on fresh Home), Continue Watching reordering after playback.
+
 ---
 
 ## 5. Revised stage plan
