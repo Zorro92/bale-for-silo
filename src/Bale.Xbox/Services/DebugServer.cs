@@ -76,6 +76,8 @@ namespace Bale.Xbox.Services;
 ///                         grain=dav1d|d3d11|off|on|default (production default=GPU, on/dav1d=dav1d; off=export-only; wrapper 2.1.0-bale.10+)
 ///   GET  /layout          active and saved layout previews
 ///   POST /layout?margin=tvos|48&landing-offset=0|28&text=tvos|floor|default&detail-scrim=default|art&detail-layout=default|compact  save any combination for next launch; reset=1 restores defaults
+///   GET  /focus-router    show whether the shared landing and Detail focus router is enabled
+///   POST /focus-router?mode=on|off  switch live and save for the next launch
 ///   GET  /reentry         Home re-entry memory ablations, each on|off (docs/ui-memory.md, "Home re-entry bisect")
 ///   POST /reentry?read=off&fade=on…  change any of them (memory only; all on after a restart); reset=1 turns all on
 ///   GET  /mem?gc=1        managed GC heap vs app memory (with its level), held pressure, memory events; gc=1 first forces a full collection + finalizers
@@ -292,7 +294,7 @@ internal sealed partial class DebugServer
         var target = new Uri("http://bale" + parts[1]);
         var path = target.AbsolutePath.TrimEnd('/');
         var query = ParseQuery(target.Query, out var duplicateQueryKeys);
-        if (duplicateQueryKeys && path is ("/layout" or "/reentry" or "/open" or "/play" or "/play-url" or "/home" or "/navlog" or "/playtest-ffmpeg" or "/ffmpeg-tune" or "/delivery" or "/stats-rows" or "/frame-trace" or "/display-match" or "/gc" or "/frame-delivery" or "/frame-log" or "/stream-adapter" or "/player-backend" or "/start-budget" or "/seek-watchdog" or "/media-fault" or "/captions" or "/engine-target" or "/output-depth" or "/av1-decoder" or "/rav1g-tune" or "/av1-claim" or "/memprobe" or "/mem-pressure" or "/idle-test" or "/gpu-timing" or "/audio-out-test" or "/webview-test"))
+        if (duplicateQueryKeys && path is ("/layout" or "/focus-router" or "/reentry" or "/open" or "/play" or "/play-url" or "/home" or "/navlog" or "/playtest-ffmpeg" or "/ffmpeg-tune" or "/delivery" or "/stats-rows" or "/frame-trace" or "/display-match" or "/gc" or "/frame-delivery" or "/frame-log" or "/stream-adapter" or "/player-backend" or "/start-budget" or "/seek-watchdog" or "/media-fault" or "/captions" or "/engine-target" or "/output-depth" or "/av1-decoder" or "/rav1g-tune" or "/av1-claim" or "/memprobe" or "/mem-pressure" or "/idle-test" or "/gpu-timing" or "/audio-out-test" or "/webview-test"))
             return ("400 Bad Request", "query keys must appear at most once\n");
 
         switch (method, path)
@@ -463,6 +465,19 @@ internal sealed partial class DebugServer
                 const string layoutUsage = "usage: POST /layout?margin=tvos|48&landing-offset=0|28&text=tvos|floor|default&detail-scrim=default|art&detail-layout=default|compact (any combination) or reset=1\n";
                 var layout = await OnUiAsync(() => DebugLayoutPreview.TrySet(query) ? DebugLayoutPreview.Describe() : layoutUsage);
                 return (layout == layoutUsage ? "400 Bad Request" : "200 OK", layout);
+
+            case ("GET", "/focus-router"):
+                if (query.Count != 0) return ("400 Bad Request", "usage: GET /focus-router\n");
+                return ("200 OK", await OnUiAsync(XamlFocusRouter.Describe));
+
+            case ("POST", "/focus-router"):
+                if (query.Count != 1 || query.GetValueOrDefault("mode") is not ("on" or "off"))
+                    return ("400 Bad Request", "usage: POST /focus-router?mode=on|off\n");
+                return ("200 OK", await OnUiAsync(() =>
+                {
+                    XamlFocusRouter.SetEnabled(query["mode"] == "on");
+                    return XamlFocusRouter.Describe();
+                }));
 
             case ("GET", "/reentry"):
                 if (query.Count != 0) return ("400 Bad Request", "usage: GET /reentry\n");

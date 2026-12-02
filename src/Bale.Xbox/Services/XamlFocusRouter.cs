@@ -1,0 +1,204 @@
+#if DEBUG_SERVER
+using Bale.Core.Browse;
+using Windows.Storage;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Input;
+using Windows.UI.Xaml.Media;
+
+namespace Bale.Xbox.Services;
+
+/// <summary>Connects the Core map to XAML focus. Rails and page entry/return retain their scroll ownership.</summary>
+internal static class XamlFocusRouter
+{
+    private const string SettingsKey = "DebugFocusRouter";
+    private static bool? _enabled;
+    private static int _inputGeneration;
+
+    internal static bool Enabled => _enabled ??=
+        ApplicationData.Current.LocalSettings.Values.TryGetValue(SettingsKey, out var value) && value is true;
+
+    internal static string Describe() => $"focus-router={(Enabled ? "on" : "off")} (live, saved for next launch)\n";
+
+    internal static void SetEnabled(bool enabled)
+    {
+        ApplicationData.Current.LocalSettings.Values[SettingsKey] = enabled;
+        _enabled = enabled;
+        _inputGeneration++;
+    }
+
+    internal static bool Applies(Frame frame) => Enabled &&
+        (frame.Content is DetailPage || frame.Content is ShellPage { RoutesLandingFocus: true });
+
+    internal static bool TryDirection(Frame frame, KeyRoutedEventArgs e)
+    {
+        if (MediaGrid.Direction(e.Key) is not { } direction || !Applies(frame)) return false;
+        var input = direction switch
+        {
+            GridDirection.Left => FocusInput.Left,
+            GridDirection.Right => FocusInput.Right,
+            GridDirection.Up => FocusInput.Up,
+            _ => FocusInput.Down,
+        };
+        try
+        {
+            return Route(frame, e.OriginalSource as DependencyObject, input, e.KeyStatus.WasKeyDown) is not null;
+        }
+        catch (Exception error)
+        {
+            Log.Error("Focus router", error);
+            return true;
+        }
+    }
+
+    internal static FocusRouteKind? TryBack(Frame frame)
+    {
+        if (!Applies(frame)) return null;
+        try
+        {
+            return Route(frame, FocusManager.GetFocusedElement() as DependencyObject, FocusInput.Back, repeat: false)?.Kind;
+        }
+        catch (Exception error)
+        {
+            Log.Error("Focus router Back", error);
+            return FocusRouteKind.Stop;
+        }
+    }
+
+    private static FocusRoute? Route(Frame frame, DependencyObject? source, FocusInput input, bool repeat)
+    {
+        var request = new Input(input, repeat, ++_inputGeneration);
+        return frame.Content switch
+        {
+            DetailPage detail => detail.RouteFocus(source, request),
+            ShellPage shell => shell.RouteLandingFocus(source, request),
+            _ => null,
+        };
+    }
+
+    internal readonly record struct Input(FocusInput Key, bool Repeat, int Generation)
+    {
+        internal bool StillCurrent => Enabled && Generation == _inputGeneration;
+        internal bool Horizontal => Key is FocusInput.Left or FocusInput.Right;
+    }
+
+    internal sealed record Binding(FocusZone Zone, Func<DependencyObject?, int?> Locate, Action<int, bool, Input> Move)
+    {
+        internal FocusAddress? Address(DependencyObject? source) =>
+            Locate(source) is { } index ? new FocusAddress(Zone.Id, index) : null;
+    }
+
+    internal static Binding Controls(string id, IEnumerable<Control> candidates, Control? remembered = null,
+        Control? selected = null, Control? named = null, FocusZoneLayout layout = FocusZoneLayout.Horizontal,
+        Action<Control>? focus = null)
+    {
+        var controls = candidates.Where(IsFocusable).ToArray();
+        var zone = new FocusZone(id, controls.Length, Layout: layout)
+        {
+            Remembered = Index(Array.IndexOf(controls, remembered)),
+            Selected = Index(Array.IndexOf(controls, selected)),
+            NamedItem = Index(Array.IndexOf(controls, named)),
+        };
+        return new Binding(zone, source => Index(Array.FindIndex(controls, control => Within(source, control))),
+            (index, _, _) =>
+            {
+                if (focus is null) controls[index].Focus(FocusState.Keyboard);
+                else focus(controls[index]);
+            });
+    }
+
+    internal static bool IsFocusable(Control control) =>
+        control is { Visibility: Visibility.Visible, IsEnabled: true, IsTabStop: true };
+
+    internal static Binding RailZone(string id, Rail rail, object? selected = null, object? named = null)
+    {
+        var items = rail.List.Items;
+        var zone = new FocusZone(id, items.Count, FocusEntryRule.Remembered)
+        {
+            Remembered = ItemIndex(rail, rail.Remembered),
+            Selected = ItemIndex(rail, selected),
+            NamedItem = ItemIndex(rail, named),
+        };
+        return new Binding(zone, source => ItemIndex(rail, rail.ItemAtSource(source)),
+            (index, sameZone, input) => FocusRail(rail, index, sameZone, input));
+    }
+
+    internal static Binding GridZone(string id, GridView view, MediaGrid grid, int? remembered)
+    {
+        var zone = new FocusZone(id, view.Items.Count, FocusEntryRule.Remembered, FocusZoneLayout.Grid, grid.Columns)
+        {
+            Remembered = remembered,
+        };
+        return new Binding(zone, source => Ancestor<ContentControl>(source, view) is { } item ? Index(view.IndexFromContainer(item)) : null,
+            (index, _, input) => grid.FocusAt(index, () => input.StillCurrent));
+    }
+
+    internal static void FocusRail(Rail rail, int index, bool sameZone, Input input)
+    {
+        if (index < 0 || index >= rail.List.Items.Count) return;
+        if (sameZone && input.Horizontal &&
+            !rail.PrepareHorizontalStep(input.Key == FocusInput.Left ? -1 : 1, input.Repeat)) return;
+
+        var item = rail.List.Items[index];
+        var origin = FocusManager.GetFocusedElement();
+        bool FocusItem() => !input.StillCurrent || !ReferenceEquals(origin, FocusManager.GetFocusedElement())
+            || !rail.List.Items.Contains(item) || rail.FocusRoutedItem(item);
+        if (FocusItem()) return;
+        rail.Reveal(item);
+        FocusRetry.Until(rail.List, FocusItem);
+    }
+
+    internal static FocusRoute? Apply(FocusMap map, IReadOnlyList<Binding> bindings, DependencyObject? source, Input input,
+        Binding? overlay = null, Action? closeOverlay = null, Action? enterMenu = null, Action? onDirection = null,
+        Action<string>? namedEdge = null)
+    {
+        var current = overlay?.Address(source);
+        for (var index = 0; current is null && index < bindings.Count; index++)
+            current = bindings[index].Address(source);
+        if (input.Key != FocusInput.Back)
+        {
+            if (current is null && map.Overlay?.CapturesDirections != true) return null;
+            onDirection?.Invoke();
+        }
+
+        var route = FocusRouter.Route(map, current, input.Key);
+        switch (route.Kind)
+        {
+            case FocusRouteKind.Move when route.Target is { } target:
+                var binding = overlay?.Zone.Id == target.ZoneId
+                    ? overlay
+                    : bindings.FirstOrDefault(zone => zone.Zone.Id == target.ZoneId);
+                binding?.Move(target.Item, current?.ZoneId == target.ZoneId, input);
+                break;
+            case FocusRouteKind.CloseOverlay:
+                closeOverlay?.Invoke();
+                break;
+            case FocusRouteKind.NamedEdge when route.EdgeName is { } edge:
+                namedEdge?.Invoke(edge);
+                break;
+            case FocusRouteKind.EnterMenu:
+                enterMenu?.Invoke();
+                break;
+        }
+        return route;
+    }
+
+    internal static int? ItemIndex(Rail rail, object? item) => item is null ? null : Index(rail.List.Items.IndexOf(item));
+    internal static int? Index(int index) => index < 0 ? null : index;
+
+    internal static bool Within(DependencyObject? source, DependencyObject region)
+    {
+        for (var node = source; node is not null; node = VisualTreeHelper.GetParent(node))
+            if (ReferenceEquals(node, region)) return true;
+        return false;
+    }
+
+    private static T? Ancestor<T>(DependencyObject? source, ItemsControl region) where T : DependencyObject
+    {
+        for (var node = source; node is not null && !ReferenceEquals(node, region); node = VisualTreeHelper.GetParent(node))
+            if (node is T match && ReferenceEquals(VisualTreeHelper.GetParent(match), region.ItemsPanelRoot))
+                return match;
+        return null;
+    }
+}
+#endif

@@ -113,6 +113,10 @@ public sealed partial class CardActionMenu : UserControl
         }
     }
 
+#if DEBUG_SERVER
+    internal IEnumerable<Button> RouterRows() => IsOpen ? VisibleRows() : [];
+#endif
+
     private IEnumerable<Button> VisibleRows() => Options.Children.OfType<Button>().Where(row => row.Visibility == Visibility.Visible);
 
     private bool PositionMenu()

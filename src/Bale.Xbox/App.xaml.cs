@@ -1,5 +1,8 @@
 using Bale.Xbox.Services;
 using Bale.Core.Playback;
+#if DEBUG_SERVER
+using Bale.Core.Browse;
+#endif
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.Activation;
 using Windows.System;
@@ -188,6 +191,8 @@ public sealed partial class App : Application
             or VirtualKey.PageUp or VirtualKey.PageDown)
             e.Handled = true;
 #if DEBUG_SERVER
+        else if (sender is Frame frame && XamlFocusRouter.TryDirection(frame, e))
+            e.Handled = true;
         else if (sender is Frame { Content: PlayerPage player } && e.Key is VirtualKey.GamepadView or VirtualKey.I)
         {
             // Consume on the tunnelling pass so View/I cannot also activate a player control.
@@ -236,6 +241,13 @@ public sealed partial class App : Application
                 return;
             }
 
+#if DEBUG_SERVER
+            if (args.KeyStatus.WasKeyDown && XamlFocusRouter.Applies(frame))
+            {
+                args.Handled = true;
+                return;
+            }
+#endif
             Log.Info($"back: key={args.Key} original={args.OriginalKey}");
             args.Handled = GoBack(frame);
             if (args.Key == VirtualKey.Escape && !args.Handled)
@@ -259,9 +271,15 @@ public sealed partial class App : Application
             return true;
         }
 
-        if (CardMenuHost.CloseActive() || frame.Content is IBackHandler page && page.OnBack())
+#if DEBUG_SERVER
+        var route = XamlFocusRouter.TryBack(frame);
+        if (route == FocusRouteKind.Exit) return false;
+        if (route is not (null or FocusRouteKind.Pop)) return true;
+        if (route is null)
+#endif
         {
-            return true;
+            if (CardMenuHost.CloseActive() || frame.Content is IBackHandler page && page.OnBack())
+                return true;
         }
 
         // Never Back into sign-in: once signed in, Back from Home leaves the app (Skyline §7).

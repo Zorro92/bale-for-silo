@@ -251,12 +251,7 @@ public sealed partial class ShellPage
             e.Handled = true;
             if (!single && !inFlyout && FocusManager.GetFocusedElement() is Control row)
             {
-                _cascadeFollow.Stop();
-                AnchorLibraryFlyout(row);
-                var tab = _panelTab;
-                FocusRetry.Until(LibrarySectionRows, () => !_libraryMenu.IsOpen || !ReferenceEquals(tab, _panelTab) ||
-                    !ReferenceEquals(row, FocusManager.GetFocusedElement()) ||
-                    CascadeButtons(LibrarySectionRows).FirstOrDefault()?.Focus(FocusState.Programmatic) == true);
+                EnterLibraryFlyout(row);
             }
             return;
         }
@@ -287,6 +282,16 @@ public sealed partial class ShellPage
             buttons[target].Focus(FocusState.Programmatic);
             buttons[target].StartBringIntoView();
         }
+    }
+
+    private void EnterLibraryFlyout(Control row)
+    {
+        _cascadeFollow.Stop();
+        AnchorLibraryFlyout(row);
+        var tab = _panelTab;
+        FocusRetry.Until(LibrarySectionRows, () => !_libraryMenu.IsOpen || !ReferenceEquals(tab, _panelTab) ||
+            !ReferenceEquals(row, FocusManager.GetFocusedElement()) ||
+            CascadeButtons(LibrarySectionRows).FirstOrDefault()?.Focus(FocusState.Programmatic) == true);
     }
 
     private static IEnumerable<Control> CascadeButtons(ItemsControl list) => list.ItemsPanelRoot?.Children.OfType<FrameworkElement>()

@@ -178,6 +178,14 @@ public sealed partial class SkylineModalDialog : UserControl
         _ => PrimaryButton,
     };
 
+#if DEBUG_SERVER
+    internal XamlFocusRouter.Binding RouterActions()
+    {
+        var binding = XamlFocusRouter.Controls("dialog", VisibleButtons(), named: FocusFallback());
+        return binding with { Zone = binding.Zone with { EntryRule = Bale.Core.Browse.FocusEntryRule.Named } };
+    }
+#endif
+
     private Button[] VisibleButtons() =>
     [
         .. new[] { PrimaryButton, SecondaryButton, DestructiveButton, AdditionalDestructiveButton }

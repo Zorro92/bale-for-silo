@@ -104,21 +104,7 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
         if (down)
         {
             // TvTopMenuBar.kt: Down enters the avatar/library panel, otherwise remembered content.
-            if (ReferenceEquals(e.OriginalSource, AvatarButton))
-            {
-                OpenProfilePanel();
-            }
-            else if (e.OriginalSource is Control { DataContext: TabView { LibraryTab.Libraries.Count: > 0 } or TabView { Page: "foryou" } } tab)
-            {
-                _dwell.Stop();
-                OpenLibraryPanel(tab);
-                if (_forYouMenu.IsOpen) FocusForYouCascadeEntry();
-                else FocusLibraryCascadeEntry();
-            }
-            else if (!FocusShellContent())
-            {
-                return;
-            }
+            if (!OpenTopBarMenu(e.OriginalSource as Control) && !FocusShellContent()) return;
 
             e.Handled = true;
             return;
@@ -128,6 +114,23 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
         {
             e.Handled = true;
         }
+    }
+
+    private bool OpenTopBarMenu(Control? anchor)
+    {
+        if (ReferenceEquals(anchor, AvatarButton))
+        {
+            OpenProfilePanel();
+            return true;
+        }
+        if (anchor is not { DataContext: TabView { LibraryTab.Libraries.Count: > 0 } or TabView { Page: "foryou" } })
+            return false;
+
+        _dwell.Stop();
+        OpenLibraryPanel(anchor);
+        if (_forYouMenu.IsOpen) FocusForYouCascadeEntry();
+        else FocusLibraryCascadeEntry();
+        return true;
     }
 
     private bool FocusShellContent()
@@ -441,6 +444,10 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
             // TvTopMenuBar.kt samples openPanel on focus; retain the old preview until this delay ends.
             var delay = TopMenuPreviewTiming.Delay(
                 hasOpenPanel: _libraryMenu.IsOpen || _forYouMenu.IsOpen);
+#if DEBUG_SERVER
+            if (XamlFocusRouter.Enabled && RoutesLandingFocus)
+                delay = Bale.Core.Browse.FocusRouter.TopBarMenuDwell;
+#endif
             _dwellTab = button;
             if (delay <= TimeSpan.Zero)
             {

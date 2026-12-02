@@ -574,7 +574,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         FocusRow(targetIndex);
     }
 
-    private void FocusRow(int index)
+    private void FocusRow(int index, Func<bool>? stillCurrent = null)
     {
         if (index < 0 || index >= _rows.Count) return;
         // A Home row still waiting (docs/ui-memory.md, "Virtualized Home return") is built now and entered once laid out.
@@ -584,7 +584,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         bool TryFocus() => TryFocusRow(index, settle: waits++ < SlotSettleWaits);
         if (TryFocus()) return;
         var version = _focusVersion;
-        FocusRetry.Until(Rows, () => version != _focusVersion || index >= _rows.Count || TryFocus());
+        FocusRetry.Until(Rows, () => stillCurrent?.Invoke() == false || version != _focusVersion || index >= _rows.Count || TryFocus());
     }
 
     /// <summary><paramref name="settle"/>: a slot row shows its restored offset before its card takes focus.</summary>

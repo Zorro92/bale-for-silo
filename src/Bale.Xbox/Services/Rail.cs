@@ -271,6 +271,22 @@ internal sealed class Rail
             return;
         }
 
+        if (!PrepareHorizontalStep(step, e.KeyStatus.WasKeyDown))
+        {
+            e.Handled = true;
+            return;
+        }
+
+        var index = _list.IndexFromContainer(container);
+        if ((step < 0 && index == 0) || (step > 0 && index == _list.Items.Count - 1))
+        {
+            e.Handled = true;
+            EdgeReached?.Invoke(step);
+        }
+    }
+
+    internal bool PrepareHorizontalStep(int step, bool wasKeyDown)
+    {
         // The viewer moves along the row: a return's held offset no longer decides where it stands, and a page whose
         // departure never happened (input only reaches a page on screen) is live again.
         ReleaseHold();
@@ -280,20 +296,24 @@ internal sealed class Rail
         // Layout.kt / tvRailPinOnFocus gates only horizontal input. WasKeyDown keeps a new
         // press responsive, including on entry from another row; never delay or replay a repeat.
         var now = Environment.TickCount64;
-        if (_scrollState.ShouldDrop(step, e.KeyStatus.WasKeyDown, now))
-        {
-            e.Handled = true;
-            return;
-        }
-        _scrollState.Stepped(now, e.KeyStatus.WasKeyDown);
-
-        var index = _list.IndexFromContainer(container);
-        if ((step < 0 && index == 0) || (step > 0 && index == _list.Items.Count - 1))
-        {
-            e.Handled = true;
-            EdgeReached?.Invoke(step);
-        }
+        if (_scrollState.ShouldDrop(step, wasKeyDown, now)) return false;
+        _scrollState.Stepped(now, wasKeyDown);
+        return true;
     }
+
+#if DEBUG_SERVER
+    internal object? ItemAtSource(DependencyObject? source) =>
+        ContainerOf(source) is { } container ? ItemOf(container) : null;
+
+    internal bool FocusRoutedItem(object item)
+    {
+        // The map has already resolved the entry rule. Its exact target also wins in GettingFocus.
+        var previous = EntryItem;
+        EntryItem = () => item;
+        try { return FocusItem(item, FocusState.Keyboard); }
+        finally { EntryItem = previous; }
+    }
+#endif
 
     private void OnGettingFocus(UIElement sender, GettingFocusEventArgs args)
     {

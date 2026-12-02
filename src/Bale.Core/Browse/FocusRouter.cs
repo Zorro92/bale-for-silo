@@ -1,0 +1,154 @@
+namespace Bale.Core.Browse;
+
+public enum FocusInput
+{
+    Left, Right, Up, Down, Back, Open, Restore, ItemRemoved, None,
+    LeftShoulder, RightShoulder, LeftTrigger, RightTrigger, PageUp, PageDown,
+}
+
+public enum FocusRouteKind { Stop, Move, CloseOverlay, EnterMenu, NamedEdge, Pop, Home, Exit }
+
+public readonly record struct FocusRoute(FocusRouteKind Kind, FocusAddress? Target = null, string? EdgeName = null)
+{
+    internal static FocusRoute Move(string zoneId, int index) => new(FocusRouteKind.Move, new(zoneId, index));
+}
+
+/// <summary>Computes a focus decision. The view owns focus realization, scrolling and restoration of its offsets.</summary>
+public static class FocusRouter
+{
+    public static TimeSpan TopBarMenuDwell { get; } = TimeSpan.FromMilliseconds(250);
+
+    public static FocusRoute Route(FocusMap map, FocusAddress? current, FocusInput input)
+    {
+        if (input == FocusInput.Back) return Back(map, current);
+        if (map.Overlay is { CapturesDirections: true, Zone: var overlay })
+        {
+            if (input is FocusInput.Open or FocusInput.Restore || current is not { } address || address.ZoneId != overlay.Id)
+                return IsFocusInput(input) ? Enter(overlay) : default;
+            var move = InZone(overlay, address.Item, input);
+            return move.Kind == FocusRouteKind.Stop && EdgeOf(overlay, input) is { Kind: FocusEdgeKind.Named } overlayEdge
+                ? new(FocusRouteKind.NamedEdge, EdgeName: overlayEdge.ZoneId)
+                : move;
+        }
+
+        var zoneIndex = IndexOf(map.Zones, current?.ZoneId);
+        if (input is FocusInput.Open or FocusInput.Restore) return EnterContent(map);
+        if (zoneIndex < 0) return input == FocusInput.ItemRemoved ? EnterContent(map) : default;
+
+        var zone = map.Zones[zoneIndex];
+        var item = current!.Value.Item;
+        if (input == FocusInput.ItemRemoved)
+        {
+            if (zone.Count > 0) return FocusRoute.Move(zone.Id, Math.Clamp(item, 0, zone.Count - 1));
+            var next = Neighbor(map, zoneIndex, 1);
+            return next.Kind != FocusRouteKind.Stop ? next : Neighbor(map, zoneIndex, -1);
+        }
+
+        if (zone.Id == FocusMap.TopBar && input == FocusInput.Down)
+            return map.MenuAnchorItem == item ? new(FocusRouteKind.EnterMenu) : EnterContent(map, includeBar: false);
+
+        var inside = InZone(zone, item, input);
+        if (inside.Kind != FocusRouteKind.Stop) return inside;
+        var edge = EdgeOf(zone, input);
+        return edge.Kind switch
+        {
+            FocusEdgeKind.NextZone when input is FocusInput.Up or FocusInput.Down =>
+                Neighbor(map, zoneIndex, input == FocusInput.Up ? -1 : 1),
+            FocusEdgeKind.Named when IndexOf(map.Zones, edge.ZoneId) is var named && named >= 0 => Enter(map.Zones[named]),
+            _ => default,
+        };
+    }
+
+    private static FocusEdge EdgeOf(FocusZone zone, FocusInput input) => input switch
+    {
+        FocusInput.Left => zone.Left,
+        FocusInput.Right => zone.Right,
+        FocusInput.Up => zone.Up,
+        // A missing lower grid cell is a stop even when some cells exist in that row.
+        FocusInput.Down when zone.Layout != FocusZoneLayout.Grid => zone.Down,
+        _ => default,
+    };
+
+    private static bool IsFocusInput(FocusInput input) => input is FocusInput.Left or FocusInput.Right or FocusInput.Up
+        or FocusInput.Down or FocusInput.Open or FocusInput.Restore or FocusInput.ItemRemoved;
+
+    private static FocusRoute InZone(FocusZone zone, int item, FocusInput input)
+    {
+        if (input == FocusInput.ItemRemoved)
+            return zone.Count > 0 ? FocusRoute.Move(zone.Id, Math.Clamp(item, 0, zone.Count - 1)) : default;
+        if (item < 0 || item >= zone.Count) return default;
+        var target = zone.Layout switch
+        {
+            FocusZoneLayout.Grid when input is FocusInput.Left or FocusInput.Right or FocusInput.Up or FocusInput.Down =>
+                CatalogGridNavigation.Move(item, zone.Count, zone.Columns, GridDirectionOf(input)),
+            FocusZoneLayout.Horizontal when input == FocusInput.Left => item - 1,
+            FocusZoneLayout.Horizontal when input == FocusInput.Right => item + 1,
+            FocusZoneLayout.Vertical when input == FocusInput.Up => item - 1,
+            FocusZoneLayout.Vertical when input == FocusInput.Down => item + 1,
+            _ => item,
+        };
+        return target != item && target >= 0 && target < zone.Count ? FocusRoute.Move(zone.Id, target) : default;
+    }
+
+    private static GridDirection GridDirectionOf(FocusInput input) => input switch
+    {
+        FocusInput.Left => GridDirection.Left,
+        FocusInput.Right => GridDirection.Right,
+        FocusInput.Up => GridDirection.Up,
+        _ => GridDirection.Down,
+    };
+
+    private static FocusRoute Back(FocusMap map, FocusAddress? current)
+    {
+        if (map.Overlay is not null) return new(FocusRouteKind.CloseOverlay);
+        if (current?.ZoneId == FocusMap.TopBar && EnterContent(map, includeBar: false) is { Kind: FocusRouteKind.Move } content)
+            return content;
+        return new(map.Back switch
+        {
+            FocusBackDestination.Pop => FocusRouteKind.Pop,
+            FocusBackDestination.Home => FocusRouteKind.Home,
+            _ => FocusRouteKind.Exit,
+        });
+    }
+
+    private static FocusRoute EnterContent(FocusMap map, bool includeBar = true)
+    {
+        var remembered = IndexOf(map.Zones, map.RememberedContent?.ZoneId);
+        if (remembered >= 0 && map.RememberedContent is { } address && map.Zones[remembered] is { Count: > 0 } zone)
+            return address.Item >= 0 && address.Item < zone.Count ? new(FocusRouteKind.Move, address) : Enter(zone);
+
+        var first = map.Zones.FirstOrDefault(zone => zone.Count > 0 && zone.Id != FocusMap.TopBar);
+        return first is not null ? Enter(first)
+            : includeBar && map.Zones.FirstOrDefault(zone => zone.Id == FocusMap.TopBar) is { } bar ? Enter(bar) : default;
+    }
+
+    private static FocusRoute Enter(FocusZone zone)
+    {
+        if (zone.Count <= 0) return default;
+        var preferred = zone.EntryRule switch
+        {
+            FocusEntryRule.Remembered => zone.Remembered,
+            FocusEntryRule.Selected => zone.Selected,
+            FocusEntryRule.Named => zone.NamedItem,
+            _ => null,
+        };
+        if (zone.EntryRule == FocusEntryRule.Remembered && !Contains(zone, preferred)) preferred = zone.NamedItem;
+        return FocusRoute.Move(zone.Id, Contains(zone, preferred) ? preferred!.Value : 0);
+    }
+
+    private static bool Contains(FocusZone zone, int? index) => index >= 0 && index < zone.Count;
+
+    private static FocusRoute Neighbor(FocusMap map, int zoneIndex, int step)
+    {
+        for (var next = zoneIndex + step; next >= 0 && next < map.Zones.Count; next += step)
+            if (map.Zones[next].Count > 0) return Enter(map.Zones[next]);
+        return default;
+    }
+
+    private static int IndexOf(IReadOnlyList<FocusZone> zones, string? id)
+    {
+        for (var index = 0; index < zones.Count; index++)
+            if (zones[index].Id == id) return index;
+        return -1;
+    }
+}

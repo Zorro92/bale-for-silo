@@ -561,6 +561,9 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         // fails. Only the title request owns the full-page error panel. The route's entry (a
         // season or an episode) takes the hero once; otherwise a series opens on its overview.
         _seriesOverview = seriesOverview ?? entry is null;
+#if DEBUG_SERVER
+        var openingFocusGeneration = _focusGeneration;
+#endif
         _tabs = [];
         Seasons.ItemsSource = _tabs;
         EpisodesSection.Visibility = Visibility.Visible;
@@ -589,7 +592,11 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         var selected = _tabs.FirstOrDefault(tab => tab.Season?.Number == entrySeason) ?? PlaySeasonTab();
         if (selected is not null)
         {
-            await SelectTabAsync(selected, preferredEpisodeId: entry?.EpisodeId, focusEntry: entry?.EpisodeId is not null);
+            var focusEntry = entry?.EpisodeId is not null;
+#if DEBUG_SERVER
+            focusEntry &= !XamlFocusRouter.Enabled || openingFocusGeneration == _focusGeneration;
+#endif
+            await SelectTabAsync(selected, preferredEpisodeId: entry?.EpisodeId, focusEntry: focusEntry);
         }
         else
         {
@@ -656,6 +663,9 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         // TvItemDetailScreen.kt keeps a loaded series rail mounted while the next season loads.
         // Leave its remembered card, Play target and editorial intact until a successful response.
         _swapping = focusEdge;
+#if DEBUG_SERVER
+        var requestFocusGeneration = _focusGeneration;
+#endif
         SetEpisodesLoading(true);
         IReadOnlyList<EpisodeCard>? episodes = null;
         try
@@ -700,6 +710,14 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         // TvDetailEpisodeRail.kt hands focus to the replacement target. Keeping the old rail
         // mounted lets the viewer enter it while loading, not only through an edge transition.
         var focusRail = focusEdge || IsWithin(FocusManager.GetFocusedElement() as DependencyObject, Episodes);
+#if DEBUG_SERVER
+        if (XamlFocusRouter.Enabled)
+        {
+            focusEntry &= requestFocusGeneration == _focusGeneration;
+            if (focusRail && !focusEdge)
+                target = RoutedEpisodeReplacement(views) ?? target;
+        }
+#endif
         _swapping = focusRail;
         _shownSeason = season.Number;
         Episodes.ItemsSource = views;
@@ -761,6 +779,10 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     private void RevealEpisode(EpisodeView target, bool focus, bool center)
     {
         var version = _episodeLoadVersion;
+#if DEBUG_SERVER
+        var focusGeneration = _focusGeneration;
+        bool FocusStillWanted() => !XamlFocusRouter.Enabled || focusGeneration == _focusGeneration;
+#endif
         if (_episodesRail.SlotLayout is { } slots)
         {
             // Keep the preferred episode near the middle when there is room, on the same
@@ -771,6 +793,13 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             FocusRetry.Until(Episodes, () =>
             {
                 if (version != _episodeLoadVersion || !_active) return true;
+#if DEBUG_SERVER
+                if (focus && !FocusStillWanted())
+                {
+                    _episodesRail.ReleaseSlotHold();
+                    return true;
+                }
+#endif
                 if (FindChild<ScrollViewer>(Episodes) is not { } scroller
                     || !_episodesRail.TryRestoreSlotOffset(scroller, offset, target, force: false)
                     || !_episodesRail.SlotSettled(target)) return false;
@@ -789,6 +818,9 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
                 return true;
             }
 
+#if DEBUG_SERVER
+            if (focus && !FocusStillWanted()) return true;
+#endif
             var container = Episodes.ItemsPanelRoot?.Children.OfType<ContentControl>().FirstOrDefault(item => ReferenceEquals(item.Content, target));
             var scroller = FindChild<ScrollViewer>(Episodes);
             if (container is null || container.ActualWidth == 0 || scroller is null || scroller.ViewportWidth == 0)
