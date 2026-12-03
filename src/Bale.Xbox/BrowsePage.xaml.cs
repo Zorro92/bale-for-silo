@@ -214,6 +214,15 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        _ = ReleaseAfterFadeAsync();
+    }
+
+    private async Task ReleaseAfterFadeAsync()
+    {
+        // The frame keeps the outgoing XAML alive during the crossfade. A native Unloaded
+        // notification during navigation must not empty the card sources in that presentation.
+        await PageFrame.WhenPageTransitionsSettleAsync(Frame as PageFrame);
+        if (IsLoaded) return;
         AttachLandingSynopsis(null);
 #if DEBUG_SERVER
         ClearBottomHint();

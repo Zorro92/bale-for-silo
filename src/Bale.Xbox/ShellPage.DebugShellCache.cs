@@ -145,6 +145,12 @@ public sealed partial class ShellPage
     private void DebugRetireDropped(object sender, RoutedEventArgs e)
     {
         Unloaded -= DebugRetireDropped;
+        _ = DebugRetireAfterFadeAsync();
+    }
+
+    private async Task DebugRetireAfterFadeAsync()
+    {
+        await PageFrame.WhenPageTransitionsSettleAsync(Frame as PageFrame);
         // A late Unloaded of a shell the Frame handed back (DebugRestoreFreshShell) must not retire the one on screen.
         if (!_debugDropped || IsLoaded) return;
         try

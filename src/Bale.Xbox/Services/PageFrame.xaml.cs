@@ -39,6 +39,14 @@ public sealed partial class PageFrame : Frame
 #endif
 
     internal Task WhenTransitionSettledAsync() => _transitionFinished?.Task ?? Task.CompletedTask;
+    internal static Task WhenPageTransitionsSettleAsync(PageFrame? contentFrame)
+    {
+        var root = Window.Current?.Content as PageFrame;
+        var rootTransition = root?.WhenTransitionSettledAsync() ?? Task.CompletedTask;
+        return contentFrame is null || ReferenceEquals(contentFrame, root)
+            ? rootTransition : Task.WhenAll(rootTransition, contentFrame.WhenTransitionSettledAsync());
+    }
+
     internal void FinishForBackground() => FinishTransition();
 
     /// <summary>Root and nested transitions share an input gate; a held key must not push twice.</summary>
