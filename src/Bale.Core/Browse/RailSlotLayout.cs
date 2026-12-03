@@ -1,4 +1,5 @@
 using Bale.Core.Layout;
+using Bale.Core.Native;
 
 namespace Bale.Core.Browse;
 
@@ -7,6 +8,8 @@ namespace Bale.Core.Browse;
 /// Keeps all <see cref="VisibleSlots"/> resting cards plus their focus lift inside the title-safe lines
 /// (owner decision 2026-12-01; Apple TV HIG "Make partially hidden content look symmetrical"),
 /// and advances by whole pitches (<see cref="Pitch"/>) so start and end positions sit on the same grid.
+/// <para>The math lives in Rust (native/bale-core/src/rail/layout.rs, docs/rust-port.md "Rail model (phase 1)"); this
+/// record holds the numbers and forwards.</para>
 /// </summary>
 public sealed record RailSlotLayout(
     double CanvasWidth,
@@ -55,27 +58,27 @@ public sealed record RailSlotLayout(
         new(tokens.Platform.Width, tokens.SafeLeft, slots.Count, tokens.GapMedium, tokens.FocusReach,
             slots.Width, slots.Height, slots.LeftPositions[0] - tokens.SafeLeft);
 
-    public double SafeWidth => CanvasWidth - 2 * SafeInset;
-    public double FrameWidth => VisibleSlots * CardWidth + (VisibleSlots - 1) * Gap;
-    public double SideInset => SafeInset + Breathing;
+    public double SafeWidth => Metrics().SafeWidth;
+    public double FrameWidth => Metrics().FrameWidth;
+    public double SideInset => Metrics().SideInset;
 
     /// <summary>
     /// Right padding on a ListView whose item containers already carry a trailing <see cref="Gap"/> margin
     /// (SkylineCardItemGap), so ScrollableWidth equals (itemCount - VisibleSlots) * Pitch exactly.
     /// </summary>
-    public double TrailingInset => Math.Max(0, CanvasWidth - FrameEnd - Gap);
+    public double TrailingInset => Metrics().TrailingInset;
 
-    public double FrameStart => SideInset;
-    public double FrameEnd => SideInset + FrameWidth;
-    public double Pitch => CardWidth + Gap;
-    public int PosterPixelWidth => (int)Math.Ceiling(CardWidth * PixelScaleAt1080p);
-    public int PosterPixelHeight => (int)Math.Ceiling(CardHeight * PixelScaleAt1080p);
+    public double FrameStart => Metrics().FrameStart;
+    public double FrameEnd => Metrics().FrameEnd;
+    public double Pitch => Metrics().Pitch;
+    public int PosterPixelWidth => Metrics().PosterPixelWidth;
+    public int PosterPixelHeight => Metrics().PosterPixelHeight;
 
     /// <summary>Floor to the nearest 0.5 epx so every edge lands on a whole physical pixel at 1080p (2x).</summary>
-    public static double FloorToHalf(double value) => Math.Floor(value * 2d) / 2d;
+    public static double FloorToHalf(double value) => BaleCoreRail.bale_core_rail_floor_to_half(value);
 
     /// <summary>Round to the nearest 0.5 epx so derived heights also land on whole physical pixels at 1080p (2x).</summary>
-    public static double RoundToHalf(double value) => Math.Round(value * 2d, MidpointRounding.AwayFromZero) / 2d;
+    public static double RoundToHalf(double value) => BaleCoreRail.bale_core_rail_round_to_half(value);
 
     public static RailSlotLayout Measure(
         int visibleSlots,
@@ -85,43 +88,58 @@ public sealed record RailSlotLayout(
         double canvasWidth = XboxCanvasWidth,
         double safeInset = XboxSafeInset)
     {
-        if (visibleSlots <= 0) throw new ArgumentOutOfRangeException(nameof(visibleSlots));
-        if (gap < 0) throw new ArgumentOutOfRangeException(nameof(gap));
-        if (minBreathing < 0) throw new ArgumentOutOfRangeException(nameof(minBreathing));
-        if (heightOverWidth <= 0) throw new ArgumentOutOfRangeException(nameof(heightOverWidth));
-        if (canvasWidth <= 0) throw new ArgumentOutOfRangeException(nameof(canvasWidth));
-        if (safeInset < 0 || 2 * safeInset >= canvasWidth) throw new ArgumentOutOfRangeException(nameof(safeInset));
-
-        var safeWidth = canvasWidth - 2 * safeInset;
-        var rawWidth = (safeWidth - 2 * minBreathing - (visibleSlots - 1) * gap) / visibleSlots;
-        var cardWidth = FloorToHalf(rawWidth);
-        if (cardWidth <= 0)
+        NativeSlotLayout layout;
+        unsafe
         {
-            throw new ArgumentOutOfRangeException(nameof(visibleSlots), "Slots, gap, and breathing do not fit inside the safe width.");
+            var status = BaleCoreRail.bale_core_rail_layout_measure(visibleSlots, gap, minBreathing, heightOverWidth, canvasWidth, safeInset, &layout);
+            switch (status)
+            {
+                case 0: break;
+                case 1: throw new ArgumentOutOfRangeException(nameof(visibleSlots));
+                case 2: throw new ArgumentOutOfRangeException(nameof(gap));
+                case 3: throw new ArgumentOutOfRangeException(nameof(minBreathing));
+                case 4: throw new ArgumentOutOfRangeException(nameof(heightOverWidth));
+                case 5: throw new ArgumentOutOfRangeException(nameof(canvasWidth));
+                case 6: throw new ArgumentOutOfRangeException(nameof(safeInset));
+                case 7: throw new ArgumentOutOfRangeException(nameof(visibleSlots), "Slots, gap, and breathing do not fit inside the safe width.");
+                default: throw new BaleCoreException("rail layout measure failed");
+            }
         }
-
-        var cardHeight = RoundToHalf(cardWidth * heightOverWidth);
-        var frameWidth = visibleSlots * cardWidth + (visibleSlots - 1) * gap;
-        var breathing = (safeWidth - frameWidth) / 2d;
-        return new RailSlotLayout(canvasWidth, safeInset, visibleSlots, gap, minBreathing, cardWidth, cardHeight, breathing);
+        return new RailSlotLayout(layout.CanvasWidth, layout.SafeInset, layout.VisibleSlots, layout.Gap, layout.MinBreathing,
+            layout.CardWidth, layout.CardHeight, layout.Breathing);
     }
 
-    public double FocusedStart(double focusScale = DefaultFocusScale, double ringOutset = 0) =>
-        FrameStart - CardWidth * (focusScale - 1d) / 2d - ringOutset * focusScale;
+    public unsafe double FocusedStart(double focusScale = DefaultFocusScale, double ringOutset = 0)
+    {
+        var layout = NativeSlotLayout.From(this);
+        return BaleCoreRail.bale_core_rail_layout_focused_start(&layout, focusScale, ringOutset);
+    }
 
-    public double FocusedEnd(double focusScale = DefaultFocusScale, double ringOutset = 0) =>
-        FrameEnd + CardWidth * (focusScale - 1d) / 2d + ringOutset * focusScale;
+    public unsafe double FocusedEnd(double focusScale = DefaultFocusScale, double ringOutset = 0)
+    {
+        var layout = NativeSlotLayout.From(this);
+        return BaleCoreRail.bale_core_rail_layout_focused_end(&layout, focusScale, ringOutset);
+    }
 
-    public bool FitsWithinSafeLines(double focusScale = DefaultFocusScale, double ringOutset = 0) =>
-        FocusedStart(focusScale, ringOutset) >= SafeInset
-        && FocusedEnd(focusScale, ringOutset) <= CanvasWidth - SafeInset;
+    public unsafe bool FitsWithinSafeLines(double focusScale = DefaultFocusScale, double ringOutset = 0)
+    {
+        var layout = NativeSlotLayout.From(this);
+        return BaleCoreRail.bale_core_rail_layout_fits(&layout, focusScale, ringOutset) != 0;
+    }
 
     /// <summary>Snap a measured or saved offset to the nearest pitch within the row's current extent.</summary>
-    public double SnapOffset(int itemCount, double offset) =>
-        FirstSlot(itemCount, offset) * Pitch;
+    public unsafe double SnapOffset(int itemCount, double offset)
+    {
+        var layout = NativeSlotLayout.From(this);
+        return BaleCoreRail.bale_core_rail_layout_snap_offset(&layout, itemCount, offset);
+    }
 
     /// <summary>The row's end offset: whole pitches past its visible slots, 0 for a row that fits them.</summary>
-    public double MaxOffset(int itemCount) => Math.Max(0, itemCount - VisibleSlots) * Pitch;
+    public unsafe double MaxOffset(int itemCount)
+    {
+        var layout = NativeSlotLayout.From(this);
+        return BaleCoreRail.bale_core_rail_layout_max_offset(&layout, itemCount);
+    }
 
     /// <summary>
     /// The scroll extent a full-width rail of <paramref name="itemCount"/> items lays out: the side inset, a pitch per
@@ -129,7 +147,11 @@ public sealed record RailSlotLayout(
     /// width it is <see cref="MaxOffset"/>, where the last card ends on <see cref="FrameEnd"/>. A virtualizing panel only
     /// estimates its extent and can report more or less while it realizes or as focus moves.
     /// </summary>
-    public double ExtentWidth(int itemCount) => SideInset + itemCount * Pitch + TrailingInset;
+    public unsafe double ExtentWidth(int itemCount)
+    {
+        var layout = NativeSlotLayout.From(this);
+        return BaleCoreRail.bale_core_rail_layout_extent_width(&layout, itemCount);
+    }
 
     /// <summary>
     /// Where a rebuilt row goes back to (Home's return): the saved whole-slot offset, kept exactly when the remembered
@@ -139,49 +161,31 @@ public sealed record RailSlotLayout(
     /// needs or a measured extent (<paramref name="scrollableWidth"/>) short of the target: clamping then would lose an
     /// end position for good. <paramref name="force"/> takes the row as it is now (a refresh shortened it).
     /// </summary>
-    public double? RestoreOffset(double savedOffset, int itemIndex, int itemCount, double scrollableWidth, bool force = false)
+    public unsafe double? RestoreOffset(double savedOffset, int itemIndex, int itemCount, double scrollableWidth, bool force = false)
     {
-        var saved = Math.Max(0, Math.Round(savedOffset / Pitch, MidpointRounding.AwayFromZero)) * Pitch;
-        if (!force && saved > MaxOffset(itemCount)) return null;
-        var target = itemIndex >= 0 && itemIndex < itemCount
-            ? ScrollOffset(itemIndex, itemCount, saved)
-            : SnapOffset(itemCount, saved);
-        return force || target <= scrollableWidth + OffsetTolerance ? target : null;
+        var layout = NativeSlotLayout.From(this);
+        double target;
+        return BaleCoreRail.bale_core_rail_layout_restore_offset(&layout, savedOffset, itemIndex, itemCount, scrollableWidth,
+            force ? (byte)1 : (byte)0, &target) != 0 ? target : null;
     }
-
-    private int FirstSlot(int itemCount, double offset) =>
-        Math.Clamp((int)Math.Round(offset / Pitch, MidpointRounding.AwayFromZero), 0, Math.Max(0, itemCount - VisibleSlots));
 
     /// <summary>
     /// Whole-slot target scroll offset for focusing <paramref name="itemIndex"/> in a row of <paramref name="itemCount"/> items.
     /// Walking across the currently visible slots does not scroll; leaving slot 1 or slot N advances by one <see cref="Pitch"/>.
     /// Rows of at most <see cref="VisibleSlots"/> items stay at 0, and returning to index 0 always restores offset 0.
     /// </summary>
-    public double ScrollOffset(int itemIndex, int itemCount, double currentOffset)
+    public unsafe double ScrollOffset(int itemIndex, int itemCount, double currentOffset)
     {
-        if (itemCount <= VisibleSlots || itemIndex <= 0)
-        {
-            return 0;
-        }
+        var layout = NativeSlotLayout.From(this);
+        return BaleCoreRail.bale_core_rail_layout_scroll_offset(&layout, itemIndex, itemCount, currentOffset);
+    }
 
-        var clampedIndex = Math.Clamp(itemIndex, 0, itemCount - 1);
-        var maxFirstSlot = itemCount - VisibleSlots;
-        var firstSlot = FirstSlot(itemCount, currentOffset);
-
-        int targetFirstSlot;
-        if (clampedIndex < firstSlot)
-        {
-            targetFirstSlot = clampedIndex;
-        }
-        else if (clampedIndex >= firstSlot + VisibleSlots)
-        {
-            targetFirstSlot = clampedIndex - VisibleSlots + 1;
-        }
-        else
-        {
-            targetFirstSlot = firstSlot;
-        }
-
-        return Math.Clamp(targetFirstSlot, 0, maxFirstSlot) * Pitch;
+    private unsafe NativeSlotMetrics Metrics()
+    {
+        var layout = NativeSlotLayout.From(this);
+        NativeSlotMetrics metrics;
+        return BaleCoreRail.bale_core_rail_layout_metrics(&layout, &metrics) != 0
+            ? metrics
+            : throw new BaleCoreException("rail layout metrics failed");
     }
 }

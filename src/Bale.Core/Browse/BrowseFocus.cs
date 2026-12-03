@@ -1,3 +1,5 @@
+using Bale.Core.Native;
+
 namespace Bale.Core.Browse;
 
 public sealed record BrowseReturnTarget(string SectionId, string ItemId, int SectionIndex, int ItemIndex);
@@ -20,22 +22,28 @@ public static class BrowseFocus
             ? "\0series:" + card.SeriesId
             : card.ContentId;
 
-    public static BrowseReturnPosition? Resolve(IReadOnlyList<MediaRow> rows, BrowseReturnTarget? target)
+    /// <summary>Resolution itself lives in Rust (rail/focus.rs <c>resolve_return</c>); <see cref="CardKey"/> stays here.</summary>
+    public static unsafe BrowseReturnPosition? Resolve(IReadOnlyList<MediaRow> rows, BrowseReturnTarget? target)
     {
-        var visible = rows.Where(row => row.Cards.Count > 0).ToList();
-        if (visible.Count == 0) return null;
-        if (target is null) return new(0, 0);
-
-        var sectionIndex = visible.FindIndex(row => row.Id == target.SectionId);
-        var sameSection = sectionIndex >= 0;
-        if (!sameSection) sectionIndex = Math.Clamp(target.SectionIndex, 0, visible.Count - 1);
-        var section = visible[sectionIndex];
-        var keys = section.Cards.Select(card => CardKey(section, card)).Distinct(StringComparer.Ordinal).ToList();
-        if (section.OffersExploreAll) keys.Add(ExploreAllKey);
-
-        // Home rows overlap. Never follow a removed section's title into a copy in another row.
-        var itemIndex = sameSection ? keys.IndexOf(target.ItemId) : -1;
-        if (itemIndex < 0) itemIndex = Math.Clamp(target.ItemIndex, 0, keys.Count - 1);
-        return new(sectionIndex, itemIndex);
+        using var pins = new PinnedIds();
+        var native = pins.Rows(rows);
+        NativeReturnPosition position;
+        byte found;
+        if (target is null)
+        {
+            found = BaleCoreRail.bale_core_rail_browse_resolve(&native, null, &position);
+        }
+        else
+        {
+            var nativeTarget = new NativeReturnTarget
+            {
+                SectionId = pins.Text(target.SectionId),
+                ItemId = pins.Text(target.ItemId),
+                SectionIndex = target.SectionIndex,
+                ItemIndex = target.ItemIndex,
+            };
+            found = BaleCoreRail.bale_core_rail_browse_resolve(&native, &nativeTarget, &position);
+        }
+        return found != 0 ? new(position.SectionIndex, position.ItemIndex) : null;
     }
 }
