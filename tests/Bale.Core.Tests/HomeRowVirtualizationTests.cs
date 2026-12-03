@@ -347,7 +347,8 @@ public sealed class HomeRowVirtualizationTests
         // Scrolling builds what its destination shows; a rail attaches once, when its row has cards.
         Assert.Contains("RowsScroller.ViewChanging += OnRowsViewChanging;", browse);
         Assert.Contains("RowsScroller.ViewChanged += OnRowsViewChanged;", browse);
-        Assert.Contains("if (shelf.List.Tag is null && row.IsRealized)", browse);
+        Assert.Contains("if (!shelf.IsAttached && row.IsRealized)", browse);
+        Assert.Contains("FindChild<MediaRail>(container) is { IsAttached: false } shelf", tree);
         foreach (var handler in new[] { "private void OnRowsViewChanging(", "private void OnRowsViewChanged(", "private void BuildNextRowAhead(" })
             Assert.Contains("catch (Exception ex)", Section(tree, handler, "\n    }\n"));
         // Focus positions a rail itself: a waiting offset goes before the return/refresh guard.

@@ -45,7 +45,8 @@ public sealed class MediaRailWiringTests
     public void LayoutV2RowsAndGridsShareOneEdgeFade()
     {
         // ui-spec §2.3 rule 4: one fixed mask per scrolling row and grid, from the one EdgeFade service.
-        Assert.Contains("EdgeFade.Attach(Cards, vertical: false);", Source("Controls/MediaRail.xaml.cs"));
+        // A row on the rail model fades its rail view, the others their ListView.
+        Assert.Contains("EdgeFade.Attach(_view is null ? Cards : _view, vertical: false);", Source("Controls/MediaRail.xaml.cs"));
         Assert.Contains("if (LayoutV2.Enabled) EdgeFade.Attach(view, vertical: true);", Source("Services/MediaGrid.cs"));
         Assert.Contains("if (LayoutV2.Enabled) EdgeFade.Attach(Scroller, vertical: true);", Source("LibraryCollectionsPage.xaml.cs"));
         // The row's list sits directly in the control: no per-card or per-row peek layer is left over.
@@ -103,6 +104,28 @@ public sealed class MediaRailWiringTests
     }
 
     private static string Resource(string name) => $"{{StaticResource {name}}}";
+    [Fact]
+    public void SlotRowsUseTheRailViewOnTheRailModel()
+    {
+        // ui-spec §6.7 rule 10, phase 2: Home and landing slot rows draw from the Rust rail model by default.
+        Assert.Contains("internal static bool UseModel { get; set; } = true;", Source("Services/RailViewMode.cs"));
+        var browse = Source("BrowsePage.xaml.cs");
+        Assert.Contains("shelf.UseModelView(RailViewMode.UseModel && row.SlotLayout is not null ? slots : null);", browse);
+        var view = Source("Controls/RailView.cs");
+        // The card to focus is bound before focus moves to it, and the row moves after focus.
+        var move = view[view.IndexOf("private bool Move(", StringComparison.Ordinal)..];
+        var realize = move.IndexOf("Realize(from, _offset, index, keep);", StringComparison.Ordinal);
+        var focus = move.IndexOf("view.Focus(state)", StringComparison.Ordinal);
+        var animate = move.IndexOf("AnimateTo(_offset);", StringComparison.Ordinal);
+        Assert.True(realize >= 0 && realize < focus && focus < animate);
+        // Left/Right are the model's steps with the stock rail's held-key pacing; positions come from the model only.
+        Assert.Contains("var result = _model.Step(step);", view);
+        Assert.Contains("if (_scroll.ShouldDrop(step, wasKeyDown, now)) return false;", view);
+        Assert.DoesNotContain("ActualWidth", view);
+        Assert.DoesNotContain("TransformToVisual", view);
+        Assert.DoesNotContain(".ChangeView(", view);
+    }
+
     private static XElement Token(XDocument document, string key) =>
         document.Root!.Elements().Single(element => (string?)element.Attribute(Xaml + "Key") == key);
     private static XDocument Document(string path) => XDocument.Load(Path.Combine(AppContext.BaseDirectory, "xbox-xaml", path));

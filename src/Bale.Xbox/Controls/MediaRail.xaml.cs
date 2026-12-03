@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Globalization;
 using Bale.Core.Browse;
 using Bale.Xbox.Services;
@@ -9,6 +10,9 @@ namespace Bale.Xbox.Controls;
 /// <summary>
 /// A stationary section header and a horizontal card list. The caller chooses the Skyline list preset and card template.
 /// Use the shared browse tile selector when the items include an Explore-All end card.
+/// Home's and the library landings' slot rows show their cards in a <see cref="RailView"/> on the Rust rail model instead
+/// of the ListView (<see cref="UseModelView"/>); the ListView then stays collapsed and empty, and only carries the rail's
+/// configured padding and margins (RailLayout, layout v2) that the view copies.
 /// </summary>
 public sealed partial class MediaRail : UserControl
 {
@@ -17,7 +21,64 @@ public sealed partial class MediaRail : UserControl
     private RailSlotLayout? _v2Slots;
     private Style? _v2ItemStyle;
 
-    public MediaRail() => InitializeComponent();
+    private RailView? _view;
+    private bool _viewDecided;
+    private bool _viewAttached;
+    private object? _itemsSource;
+    private Visibility _cardsVisibility = Visibility.Visible;
+    private RoutedEventHandler? _cardFocused;
+    private RoutedEventHandler? _cardBlurred;
+
+    public MediaRail()
+    {
+        InitializeComponent();
+        Cards.GotFocus += (sender, e) => _cardFocused?.Invoke(sender, e);
+        Cards.LostFocus += (sender, e) => _cardBlurred?.Invoke(sender, e);
+    }
+
+    /// <summary>
+    /// Decides once, before the rail's first layout, whether its cards go to a <see cref="RailView"/> on
+    /// <paramref name="slots"/> (null: keep the ListView). Later calls return the decision.
+    /// </summary>
+    internal RailView? UseModelView(RailSlotLayout? slots)
+    {
+        if (_viewDecided) return _view;
+        _viewDecided = true;
+        if (slots is null) return null;
+        var view = new RailView(slots, () => Cards.Padding)
+        {
+            ItemTemplateSelector = Cards.ItemTemplateSelector,
+            Margin = Cards.Margin,
+        };
+        view.GotFocus += (sender, e) => _cardFocused?.Invoke(sender, e);
+        view.LostFocus += (sender, e) => _cardBlurred?.Invoke(sender, e);
+        // RailLayout (v1) and layout v2 set the list's padding and margins; the view keeps the same row geometry.
+        Cards.RegisterPropertyChangedCallback(MarginProperty, (_, _) => view.Margin = Cards.Margin);
+        Cards.RegisterPropertyChangedCallback(Control.PaddingProperty, (_, _) => view.InvalidateHeadroom());
+        _view = view;
+        Cards.ItemsSource = null;
+        Cards.Visibility = Visibility.Collapsed;
+        ModelHost.Child = view;
+        ModelHost.Visibility = _cardsVisibility;
+        view.Items = _itemsSource as IList;
+        return view;
+    }
+
+    /// <summary>The rail view when this rail uses one (<see cref="UseModelView"/>), else null.</summary>
+    internal RailView? ModelView => _view;
+
+    /// <summary>The page has wired this rail (its ListView's <see cref="Rail"/>, or its rail view).</summary>
+    internal bool IsAttached => _navigation is not null || _viewAttached;
+
+    internal RailView? AttachModel()
+    {
+        if (_view is not null) _viewAttached = true;
+        return _view;
+    }
+
+    /// <summary>The card containers shown now (debug layout checks): the rail view's bound views, or the list panel's children.</summary>
+    internal IEnumerable<UIElement> CardContainers =>
+        _view is { } view ? view.Containers : (IEnumerable<UIElement>?)Cards.ItemsPanelRoot?.Children ?? [];
 
     internal void UseLayoutV2(RailSlotLayout slots, bool hasHeading = true, LayoutV2Setup? setup = null)
     {
@@ -56,7 +117,7 @@ public sealed partial class MediaRail : UserControl
         {
             _v2ItemStyle.Setters.Add(new Setter(MarginProperty, new Thickness(0, 0, slots.Gap, 0)));
             // ui-spec §2.3 rule 4: one fixed mask over the row, opaque between the safe lines and linear to 0 at both screen edges.
-            var fade = EdgeFade.Attach(Cards, vertical: false);
+            var fade = EdgeFade.Attach(_view is null ? Cards : _view, vertical: false);
             setup?.OnRollback(() =>
             {
                 Cards.ContainerContentChanging -= PrepareV2Container;
@@ -66,6 +127,7 @@ public sealed partial class MediaRail : UserControl
             Cards.ContainerContentChanging += PrepareV2Container;
         }
         Cards.ItemContainerStyle = _v2ItemStyle;
+        if (_view is { } view) view.PrepareCard = root => LayoutV2.PrepareCard(root, slots);
 
         // A deferred Home row can attach after the first containers were prepared by XAML.
         for (var i = 0; i < Cards.Items.Count; i++)
@@ -144,13 +206,43 @@ public sealed partial class MediaRail : UserControl
     public Style? SlotListStyle { get; set; }
     public ItemsPanelTemplate? MeasuredItemsPanel { get; set; }
     public DataTemplate ItemTemplate { get => Cards.ItemTemplate; set => Cards.ItemTemplate = value; }
-    public DataTemplateSelector ItemTemplateSelector { get => Cards.ItemTemplateSelector; set => Cards.ItemTemplateSelector = value; }
-    public object? ItemsSource { get => Cards.ItemsSource; set => Cards.ItemsSource = value; }
-    public Visibility CardsVisibility { get => Cards.Visibility; set => Cards.Visibility = value; }
+
+    public DataTemplateSelector ItemTemplateSelector
+    {
+        get => Cards.ItemTemplateSelector;
+        set
+        {
+            Cards.ItemTemplateSelector = value;
+            _view?.ItemTemplateSelector = value;
+        }
+    }
+
+    public object? ItemsSource
+    {
+        get => _view is null ? Cards.ItemsSource : _itemsSource;
+        set
+        {
+            _itemsSource = value;
+            if (_view is null) Cards.ItemsSource = value;
+            else _view.Items = value as IList;
+        }
+    }
+
+    public Visibility CardsVisibility
+    {
+        get => _cardsVisibility;
+        set
+        {
+            _cardsVisibility = value;
+            if (_view is null) Cards.Visibility = value;
+            else ModelHost.Visibility = value;
+        }
+    }
     public double CardWidth { get => RailLayout.GetCardWidth(Cards); set => RailLayout.SetCardWidth(Cards, value); }
     public double CardHeight { get => RailLayout.GetCardHeight(Cards); set => RailLayout.SetCardHeight(Cards, value); }
 
     public event ItemClickEventHandler CardClick { add => Cards.ItemClick += value; remove => Cards.ItemClick -= value; }
-    public event RoutedEventHandler CardFocused { add => Cards.GotFocus += value; remove => Cards.GotFocus -= value; }
-    public event RoutedEventHandler CardBlurred { add => Cards.LostFocus += value; remove => Cards.LostFocus -= value; }
+    /// <summary>A card took focus; the sender is the ListView, or the rail view on the rail model.</summary>
+    public event RoutedEventHandler CardFocused { add => _cardFocused += value; remove => _cardFocused -= value; }
+    public event RoutedEventHandler CardBlurred { add => _cardBlurred += value; remove => _cardBlurred -= value; }
 }

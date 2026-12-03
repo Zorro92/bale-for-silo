@@ -258,8 +258,9 @@ public sealed partial class BrowsePage
     {
         for (var i = 0; i < _rows.Count; i++)
         {
-            if (_rows[i].IsRealized && TreeRailList(i) is { } list)
-                TryRestoreRailOffset(_rows[i], list, force && _rows[i].SlotLayout is null);
+            if (!_rows[i].IsRealized) continue;
+            if (TreeModelView(i) is { } view) RestoreModelOffset(_rows[i], view);
+            else if (TreeRailList(i) is { } list) TryRestoreRailOffset(_rows[i], list, force && _rows[i].SlotLayout is null);
         }
     }
 
@@ -406,7 +407,7 @@ public sealed partial class BrowsePage
 #endif
         var row = _rows[index];
         row.Realize();
-        if (Rows.ContainerFromIndex(index) is DependencyObject container && FindChild<MediaRail>(container) is { List.Tag: null } shelf)
+        if (Rows.ContainerFromIndex(index) is DependencyObject container && FindChild<MediaRail>(container) is { IsAttached: false } shelf)
             AttachRail(shelf, row);
 #if DEBUG_SERVER
         if (DebugHomeReturnTiming.Shared.IsActive) DebugHomeReturnTiming.Shared.RecordRowBuilt(started, row.Cards.Count);
@@ -491,6 +492,8 @@ public sealed partial class BrowsePage
             var id = row.Row.Id;
             // An offset still waiting (a row not built, or not laid out yet) is where the rail stands for the viewer.
             if (_pendingRowOffsets is not null && _pendingRowOffsets.TryGetValue(id, out var waiting)) offsets[id] = waiting;
+            // The rail view's offset is the model's: exact, never read back from a ScrollViewer.
+            else if (TreeModelView(i) is { } view) offsets[id] = view.Offset;
             else if (TreeRailList(i) is { } list
                 && ((list.Tag as Rail)?.CaptureSlotOffset() ?? FindChild<ScrollViewer>(list)?.HorizontalOffset) is { } offset)
             {
@@ -500,7 +503,9 @@ public sealed partial class BrowsePage
             // navlog "rail": what a scrolled (or the focused) slot row is saved at, with the numbers it was read from.
             if (row.SlotLayout is not null && offsets.TryGetValue(id, out var saved) && (saved > 0 || i == _lastCard?.Row))
             {
-                if (_pendingRowOffsets?.ContainsKey(id) != true && TreeRailList(i)?.Tag is Rail captured)
+                if (_pendingRowOffsets?.ContainsKey(id) != true && TreeModelView(i) is { } capturedView)
+                    capturedView.DebugNote("capture", $"saved={Rail.Epx(saved)}");
+                else if (_pendingRowOffsets?.ContainsKey(id) != true && TreeRailList(i)?.Tag is Rail captured)
                     captured.DebugNote("capture", $"saved={Rail.Epx(saved)}");
                 else
                     DebugNavigationHistory.Shared.Add("rail", $"row{i + 1} capture waiting saved={Rail.Epx(saved)}");
@@ -533,7 +538,8 @@ public sealed partial class BrowsePage
         var released = 0;
         for (var i = 0; i < _rows.Count; i++)
         {
-            if (Rows.ContainerFromIndex(i) is DependencyObject container && FindChild<ListView>(container) is { } list)
+            if (TreeModelView(i) is { } view) view.Release();
+            else if (Rows.ContainerFromIndex(i) is DependencyObject container && FindChild<ListView>(container) is { } list)
             {
                 if (list.Tag is Rail rail) rail.Remembered = null;
                 list.ItemsSource = null;
@@ -587,7 +593,10 @@ public sealed partial class BrowsePage
     {
         var count = 0;
         for (var i = 0; i < _rows.Count; i++)
-            if (TreeRailList(i)?.ItemsPanelRoot is { } panel) count += panel.Children.Count;
+        {
+            if (TreeModelView(i) is { } view) count += view.Containers.Count();
+            else if (TreeRailList(i)?.ItemsPanelRoot is { } panel) count += panel.Children.Count;
+        }
         return count;
     }
 #endif

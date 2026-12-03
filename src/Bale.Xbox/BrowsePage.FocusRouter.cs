@@ -46,6 +46,7 @@ public sealed partial class BrowsePage
             var rowIndex = index;
             var row = _rows[index];
             var rail = focusedRow == index ? TreeRailList(index)?.Tag as Rail : null;
+            var view = focusedRow == index ? TreeModelView(index) : null;
             var count = UsesHomeFocusMemory ? FocusMemory.ItemCount(row.Row) : row.IsRealized ? row.Cards.Count : row.Row.Cards.Count;
             var zone = new FocusZone(RowZone(index), count, FocusEntryRule.Remembered)
             {
@@ -53,11 +54,13 @@ public sealed partial class BrowsePage
                     : XamlFocusRouter.Index(row.LastFocused is { } last ? row.Cards.IndexOf(last) : -1),
             };
 
-            yield return new XamlFocusRouter.Binding(zone, target => rail is null ? null
+            yield return new XamlFocusRouter.Binding(zone, target => view is not null ? view.IndexAtSource(target) : rail is null ? null
                 : XamlFocusRouter.ItemIndex(rail, rail.ItemAtSource(target)),
                 (item, sameZone, request) =>
                 {
-                    if (UsesHomeFocusMemory) RouteStoredHomeFocus(rowIndex, item, rail, sameZone, request);
+                    if (UsesHomeFocusMemory) RouteStoredHomeFocus(rowIndex, item, rail, view, sameZone, request);
+                    else if (sameZone && view is not null)
+                        view.RouteTo(item, request.Key == FocusInput.Left ? -1 : request.Key == FocusInput.Right ? 1 : 0, request.Repeat);
                     else if (sameZone && rail is not null) XamlFocusRouter.FocusRail(rail, item, sameZone, request);
                     else FocusRow(rowIndex, () => request.StillCurrent); // realizes waiting rows and restores the saved whole-slot offset
                 });

@@ -72,6 +72,13 @@ public sealed partial class BrowsePage
             if (!row.IsRealized || RowTop(index) is not { } rowTop) continue;
             var artTop = rowTop + heading;
             if (artTop >= bottom || artTop + row.CardHeight <= top) continue;
+            if (TreeModelView(index) is { } view)
+            {
+                // The rail view's windows at its offset (the destination of a running scroll), from the Rust model.
+                var windows = view.Windows;
+                geometry[index] = new(count, layout.VisibleSlots, windows.Visible, windows.WithEdges);
+                continue;
+            }
             if (TreeRailList(index) is not { } list || FindChild<ScrollViewer>(list) is not { ViewportWidth: > 0 } scroller) continue;
             if (!_artworkScrollers.TryGetValue(scroller, out _))
             {

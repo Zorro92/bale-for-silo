@@ -25,6 +25,8 @@
       </Grid>
     </StackPanel>
     <ListView x:Name="Cards" Grid.Row="1" Style="{StaticResource SkylineCardRailStyle}" />
+    <!-- The rail view on the Rust rail model (RailView, ui-spec 6.7 rule 10) replaces Cards on Home and landing slot rows. -->
+    <Border x:Name="ModelHost" Grid.Row="1" Visibility="Collapsed" />
     <Border x:Name="Empty" Grid.Row="2" />
   </Grid>
 </UserControl>

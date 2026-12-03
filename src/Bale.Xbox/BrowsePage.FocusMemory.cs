@@ -1,4 +1,5 @@
 using Bale.Core.Browse;
+using Bale.Xbox.Controls;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
 using Windows.UI.Xaml;
@@ -54,7 +55,12 @@ public sealed partial class BrowsePage
         CancelStoredHomeFocus();
         if (!CanFocusHome) return;
         for (var index = 0; index < _rows.Count; index++)
-            if (TreeRailList(index) is { Tag: Rail rail } list)
+            if (TreeModelView(index) is { } view)
+            {
+                view.Settle();
+                if (UsesHomeFocusMemory) view.PlaceAt(StoredRowItem(_rows[index]));
+            }
+            else if (TreeRailList(index) is { Tag: Rail rail } list)
             {
                 if (!UsesHomeFocusMemory) rail.ClearMeasuredPanel();
                 rail.ResetSlotPosition();
@@ -80,14 +86,16 @@ public sealed partial class BrowsePage
     private FocusMemoryPosition StoredRowItem(RowView row) =>
         row.SlotLayout is { } slots ? _homeFocusMemory.ResolveItem(row.Row, slots) : default;
 
-    private void RouteStoredHomeFocus(int index, int item, Rail? rail, bool sameZone, XamlFocusRouter.Input input)
+    private void RouteStoredHomeFocus(int index, int item, Rail? rail, RailView? view, bool sameZone, XamlFocusRouter.Input input)
     {
         var row = _rows[index];
         var position = StoredRowItem(row);
-        if (sameZone && input.Horizontal && rail is not null && row.SlotLayout is { } slots)
+        if (sameZone && input.Horizontal && (rail is not null || view is not null) && row.SlotLayout is { } slots)
         {
-            if (!rail.PrepareHorizontalStep(input.Key == FocusInput.Left ? -1 : 1, input.Repeat)) return;
-            var offset = slots.ScrollOffset(item, FocusMemory.ItemCount(row.Row), position.Offset);
+            var step = input.Key == FocusInput.Left ? -1 : 1;
+            if (view is not null ? !view.PrepareStep(step, input.Repeat) : !rail!.PrepareHorizontalStep(step, input.Repeat)) return;
+            // A rail view steps from the offset it stands at (the model's), as its own Left/Right does.
+            var offset = slots.ScrollOffset(item, FocusMemory.ItemCount(row.Row), view?.Offset ?? position.Offset);
             position = new(item, item - (int)Math.Round(offset / slots.Pitch), offset);
         }
         MoveStoredHomeFocus(index, position, restoring: false);
@@ -150,26 +158,40 @@ public sealed partial class BrowsePage
                     return false;
                 }
             }
+            if (TreeModelView(index) is { } view)
+            {
+                // §6.7 rule 4 on the rail model: the offset is placed (a step slides after focus), the card bound, then focused.
+                reason = "focus-rejected";
+                if (!FocusStoredModelCard(view, card, position, restoring) || view.ContainerFor(card) is not { } bound) return false;
+                view.Remembered = card;
+                Focused(view, bound);
+                view.DebugNote("shown", $"card={position.Index}");
+                return true;
+            }
             reason = "offset-not-ready";
             if (TreeRailList(index) is not { Tag: Rail rail } list || !rail.PlaceStoredOffset(position.Offset, returning: restoring)) return false;
             reason = "card-not-realized";
             if (LiveCard(list, card) is not { } container) return false;
             reason = "focus-rejected";
             if (!FocusStoredCard(rail, card, container)) return false;
+            rail.Remembered = card;
+            Focused(list, container);
+            return true;
+        }
 
+        void Focused(FrameworkElement list, ContentControl container)
+        {
             _homeFocusMemory.Remember(VisibleFocusRows(), index, position.Index, position.Slot, slots);
             if (!ReferenceEquals(_lastCard?.Card, card)) CancelHomePrefetch();
             _lastCard = (index, card);
             QueueHomeArtwork();
             row.LastFocused = card;
-            rail.Remembered = card;
             _homeFocusMoveRow = null;
             if (!restoring) PinRow(list);
             ShowStoredCard(list, card, container, restoring);
             if (DebugHomeReturnTiming.Shared.IsActive) DebugHomeReturnTiming.Shared.MarkFocused(DebugCardContainers());
             DebugNavigationHistory.Shared.Add("home", $"focus-memory {(restoring ? "restore" : "move")} page=Home row={rowId} item={itemId}"
                 + $" index={position.Index} slot={position.Slot} offset={Rail.Epx(position.Offset)} layouts={layouts}");
-            return true;
         }
 
         void GiveUp()
@@ -179,6 +201,13 @@ public sealed partial class BrowsePage
             {
                 if (!Current()) return;
                 DebugNavigationHistory.Shared.Add("home", $"focus-memory gave-up row={rowId} item={itemId} reason={reason}");
+                if (TreeModelView(index) is { } view)
+                {
+                    // The model binds the card before focus moves: only a row not in the tree yet gets here. Enter where it stands.
+                    _homeFocusAllowedTarget = view;
+                    if (view.FocusItem(null, FocusState.Keyboard)) PinRow(view);
+                    return;
+                }
                 if (TreeRailList(index) is not { Tag: Rail rail } list) return;
                 // A virtualizing panel can run out of layouts. Keep the fallback in the intended rail.
                 foreach (var candidate in row.Cards.Select((tile, i) => (tile, distance: Math.Abs(i - position.Index)))
@@ -214,10 +243,29 @@ public sealed partial class BrowsePage
         finally { _homeFocusAllowedTarget = null; }
     }
 
-    private void ShowStoredCard(ListView list, BrowseTileView card, ContentControl container, bool immediate)
+    /// <summary>
+    /// The card a rail view should focus for <paramref name="position"/>: restoring places its offset at once (FocusAt); a move
+    /// within the row slides it after focus, as Left/Right does, unless the row already stands there.
+    /// </summary>
+    private bool FocusStoredModelCard(RailView view, BrowseTileView card, FocusMemoryPosition position, bool restoring)
+    {
+        if (view.ContainerFor(card) is { } current && Rail.HasFocusWithin(current) && Math.Abs(view.Offset - position.Offset) < RailSlotLayout.OffsetTolerance)
+            return true;
+        _homeFocusAllowedTarget = view;
+        try
+        {
+            var slide = !restoring && Math.Abs(view.Offset - position.Offset) >= RailSlotLayout.OffsetTolerance;
+            if (slide) view.RouteTo(position.Index, 0, repeat: false);
+            else view.FocusAt(position, FocusState.Keyboard);
+            return view.ContainerFor(card) is { } bound && Rail.HasFocusWithin(bound);
+        }
+        finally { _homeFocusAllowedTarget = null; }
+    }
+
+    private void ShowStoredCard(FrameworkElement list, BrowseTileView card, ContentControl container, bool immediate)
     {
         ApplyTileFocus(container, list, focused: true);
-        ShowCardFocusAfterLayout(list, card);
+        if (list is ListView stock) ShowCardFocusAfterLayout(stock, card);
         if (card is not CardView media) return;
         _marqueeTimer.Stop();
         if (immediate) ShowMarquee(media);
