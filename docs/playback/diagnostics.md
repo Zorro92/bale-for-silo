@@ -60,9 +60,14 @@
   known overlay rows are accepted and reported as unknown; `only` also hides future unlisted rows.
   Changes re-render a visible panel immediately, also work before a player opens, and reset on app
   restart; `where` keeps every row. All rows are visible by default; `reset` restores that default.
-- **Memory ceiling (owner, 2026-11-18): treat about 1.2 GB as Bale's real limit on the Xbox.** `AppMemoryUsageLimit`
-  (the `mem` "of 3328.0 MiB") is not the headroom: in practice apps never get past ~1.2 GB. Judge every reading against
-  that; at or above ~1.1 GB is at the ceiling (4K AV1 through rav1g read 1.25 GiB and is being trimmed).
+- **Memory limit (measured 2026-11-20, replaces the 2026-11-18 "~1.2 GB" note):** on the Xbox Series X a Bale-type
+  app with the `hevcPlayback` capability gets one 3328 MiB pool for CPU and GPU (`AppMemoryUsageLimit`, the `mem`
+  "of 3328.0 MiB"), with a 2857 MiB DXGI budget; textures reached 2828 MiB before `E_OUTOFMEMORY`, with no paging
+  slowdown first. Without `hevcPlayback` the limit is 1024 MiB. The old "apps never get past ~1.2 GB" belief was
+  wrong. Xbox One and Series S were not measured: Microsoft's documented app limits, written for Xbox One, are 1 GB
+  of foreground memory, so design for less headroom there until they are measured. Source and the other console
+  limits (CPU and GPU share, copy speeds, throttling): the profiler's results, `Zorro92/xbox-console-profiler`,
+  `docs/results.md`.
 - `mem [gc]` reports the managed GC heap/committed bytes, collection counts and
   `MemoryManager.AppMemoryUsage`; "non-GC" is app usage minus GC committed (native decoders, Media
   Foundation, WinRT, Composition). `gc` first forces two full blocking collections with finalizers, so

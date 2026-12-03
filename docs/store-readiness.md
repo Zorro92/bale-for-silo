@@ -158,8 +158,8 @@ silo-android's TV app (AGENTS.md); where that differs from Microsoft's guidance,
   during playback, come back, and play again.
 - **Memory.** The 1 GB app limit in Microsoft's 2017 guidance is out of date for this app type: Bale measured
   3328 MiB of app memory (one pool for CPU and GPU, ≤ 2857 MiB GPU-resident) on a Series X with hevcPlayback
-  (docs/resource-budget.md, docs/gpu-tone-map.md "Measured limits"). Older consoles may differ; the owner treats about
-  1.2 GB as the practical ceiling (AGENTS.md).
+  (docs/resource-budget.md, docs/gpu-tone-map.md "Measured limits"). Xbox One and Series S were not measured
+  and may give less; the full measurements are in `Zorro92/xbox-console-profiler`, `docs/results.md`.
 
 ## Licences
 

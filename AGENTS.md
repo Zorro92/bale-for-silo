@@ -216,7 +216,8 @@ Budget per part: docs/resource-budget.md (0.2.x goal; rav1g envelope now).
 Owner rule (2026-11-20): every design decision (where work runs, buffer/pool sizes, threads, CPU vs GPU,
 copies, bit depth) is checked against the measured limits and says which limit it is sized for. Source of
 truth: docs/gpu-tone-map.md "Measured limits" (also the bale-projects skill, "Measured console limits").
-For Bale, a normal app with hevcPlayback on the Series X:
+For Bale, a normal app with hevcPlayback on the Series X (full measurements: `Zorro92/xbox-console-profiler`,
+`docs/results.md`; Xbox One and Series S not measured yet, so expect less headroom there):
 - 3328 MiB app memory, one pool for CPU and GPU; GPU-resident memory ≤ ~2857 MiB (DXGI budget).
 - ~1.86 TFLOP/s GPU compute (about 1/6 of the console); the queue isn't preempted.
 - 4 cores (8 logical CPUs) shared with the system; throughput stops growing beyond 4 threads.
