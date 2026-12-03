@@ -25,7 +25,9 @@
           <Ellipse x:Name="FocusGlow" Margin="-6" Stroke="{StaticResource SkylineFocusGlow}" StrokeThickness="3" Opacity="0" IsHitTestVisible="False" />
           <Ellipse x:Name="FocusRing" Margin="-3" Stroke="{StaticResource SkylineCardFocusOutline}" StrokeThickness="2" Opacity="0" IsHitTestVisible="False" />
         </Grid>
-        <TextBlock x:Name="PersonName" Text="{x:Bind Name}" Margin="0,8,0,0" Style="{StaticResource SkylineSearchPersonNameStyle}" />
+        <Grid>
+          <TextBlock x:Name="PersonName" Text="{x:Bind Name}" Margin="0,8,0,0" Style="{StaticResource SkylineSearchPersonNameStyle}" />
+        </Grid>
       </StackPanel>
     </DataTemplate>
   </Page.Resources>

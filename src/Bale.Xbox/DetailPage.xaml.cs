@@ -1084,6 +1084,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             return;
         }
 
+        if (item.Content is TrailerView) CardCaptionScroll.FocusChanged(item, root, focused);
         if (UsesLayoutV2)
         {
             if (item.Content is TrailerView) ApplyTrailerFocus(root, focused);

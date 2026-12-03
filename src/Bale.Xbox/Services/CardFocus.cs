@@ -32,7 +32,11 @@ internal static class CardFocus
     // TvMediaCardContextMenu owns input in a separate popup without unfocusing the underlying card.
     // Retain its existing visuals, including page-specific scale/ring treatment, not actual focus.
     public static bool IsRetained(ContentControl item) => ReferenceEquals(_retained, item);
-    public static void Retain(ContentControl item) => _retained = item;
+    public static void Retain(ContentControl item)
+    {
+        CardCaptionScroll.Stop(item);
+        _retained = item;
+    }
 
     public static void Release(ContentControl item, bool clearVisuals)
     {
@@ -44,18 +48,18 @@ internal static class CardFocus
 
     internal static void ApplyRingOnly(ContentControl item, bool focused)
     {
-        if ((!focused && IsRetained(item)) || item.ContentTemplateRoot is not FrameworkElement root) return;
+        if (item.ContentTemplateRoot is not FrameworkElement root) return;
+        CardCaptionScroll.FocusChanged(item, root, focused);
+        if (!focused && IsRetained(item)) return;
         SetOpacity(root, "FocusRing", focused ? 1 : 0);
         SetOpacity(root, "EpisodeFocusRing", focused ? 1 : 0);
     }
 
     public static void Apply(ContentControl item, bool focused, float artScale = ArtScale, double? horizontalGlowOutset = null)
     {
+        if (item.ContentTemplateRoot is not FrameworkElement root) return;
+        CardCaptionScroll.FocusChanged(item, root, focused);
         if (!focused && IsRetained(item)) return;
-        if (item.ContentTemplateRoot is not FrameworkElement root)
-        {
-            return;
-        }
 
         SetOpacity(root, "FocusRing", focused ? 1 : 0);
         SetOpacity(root, "EpisodeFocusRing", focused ? 1 : 0);
