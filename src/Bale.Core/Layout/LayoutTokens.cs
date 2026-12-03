@@ -198,7 +198,7 @@ public sealed class LayoutTokens
     public double ButtonRadius => Snap(ButtonHeight / 2);
     public double RingRadius => CardRadius + FocusOffset;
     public double PosterRingRadius => PosterRadius + FocusOffset;
-    public double BadgeMinimumTextSize => Scale(2.25);
+    public double BadgeMinimumTextSize => Scale(2.5);
     public double MenuPanelWidth => Scale(128);
     public double MenuPanelPadding => GapSmall;
     public double MenuHeaderHeight => Heading.LineHeight + GapMedium;
