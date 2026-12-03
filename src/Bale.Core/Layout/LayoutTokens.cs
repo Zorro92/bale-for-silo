@@ -44,6 +44,7 @@ public readonly record struct BackdropLayout(
 /// <summary>Foundation tokens and first-screen TV geometry from docs/ui/ui-spec.md, Parts A and B.1.</summary>
 public sealed class LayoutTokens
 {
+    public const double DialogScrimOpacity = 0.62;
     public const int SynopsisLines = 2;
     public const int CardCaptionLines = 1;
     public const double PosterAspect = 2.0 / 3;
@@ -172,6 +173,16 @@ public sealed class LayoutTokens
     public double FocusReach => Scale(3);
     public double CardRadius => Scale(6);
     public double PosterRadius => Scale(3);
+    public double DialogWidth => Snap(ContentWidth / 2);
+    public double DialogPadding => GapLarge;
+    public double DialogButtonWidth(int buttonCount)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(buttonCount);
+        var innerWidth = DialogWidth - 2 * DialogPadding;
+        return buttonCount == 1 ? Snap(innerWidth / 2)
+            : Snap((innerWidth - (buttonCount - 1) * GapMedium) / buttonCount);
+    }
+
     public double DialogRadius => Scale(8);
     public double PanelRadius => DialogRadius;
     public double PillRadius => Snap(PillHeight / 2);

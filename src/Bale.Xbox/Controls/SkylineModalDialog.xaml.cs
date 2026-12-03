@@ -34,6 +34,7 @@ public sealed partial class SkylineModalDialog : UserControl
         nameof(BodyContent), typeof(object), typeof(SkylineModalDialog), new PropertyMetadata(null, OnBodyContentChanged));
 
     private readonly Rail _actions;
+    private LayoutV2Setup? _layoutV2;
     private UIElement? _focusRoot;
     private bool _backPressed;
     private bool _scrollMessageWithDirections;
@@ -109,6 +110,12 @@ public sealed partial class SkylineModalDialog : UserControl
     {
         TitleText.Text = content.Title;
         AutomationProperties.SetName(DialogCard, content.Title);
+        if (_layoutV2 is not null)
+        {
+            SetV2ReaderContent(content);
+            return;
+        }
+
         MessageText.Inlines.Clear();
         // TvExpandableSynopsis.kt renders the tagline in italics above the full synopsis.
         AddReaderParagraph(content.Facts);
@@ -166,14 +173,18 @@ public sealed partial class SkylineModalDialog : UserControl
         AdditionalDestructiveButton.Visibility = string.IsNullOrEmpty(additionalDestructiveLabel) ? Visibility.Collapsed : Visibility.Visible;
 
         var visibleButtons = VisibleButtons();
-        var buttonWidth = visibleButtons.Length >= 3 ? ThreeButtonWidth : DefaultButtonWidth;
-        var gap = (double)Application.Current.Resources["SkylineDialogActionGap"];
+        var v2 = LayoutV2.Enabled;
+        var tokens = LayoutV2.Tokens;
+        var buttonWidth = v2 ? tokens.DialogButtonWidth(visibleButtons.Length)
+            : visibleButtons.Length >= 3 ? ThreeButtonWidth : DefaultButtonWidth;
+        var gap = v2 ? tokens.GapMedium : (double)Application.Current.Resources["SkylineDialogActionGap"];
         for (var i = 0; i < visibleButtons.Length; i++)
         {
             visibleButtons[i].Width = buttonWidth;
             visibleButtons[i].Margin = new Thickness(i == 0 ? 0 : gap, 0, 0, 0);
         }
 
+        if (v2) ConfigureV2(visibleButtons);
         AutomationProperties.SetName(DialogCard, automationName ?? title);
 
         var requestedButton = ButtonFor(initialFocus);
@@ -198,6 +209,8 @@ public sealed partial class SkylineModalDialog : UserControl
         _scrollMessageWithDirections = false;
         if (_focusRoot is not null) _focusRoot.GettingFocus -= OnRootGettingFocus;
         _focusRoot = null;
+        _layoutV2?.RollBack();
+        _layoutV2 = null;
     }
 
     public bool Dismiss()

@@ -12,12 +12,19 @@
       <Border x:Name="ShadowHost" IsHitTestVisible="False">
         <Rectangle x:Name="ShadowMask" Style="{StaticResource SkylineDialogShadowMaskStyle}" />
       </Border>
-      <Border Style="{StaticResource SkylineDialogSurfaceStyle}" />
-      <StackPanel Style="{StaticResource SkylineDialogContentStyle}">
-        <StackPanel Style="{StaticResource SkylineDialogHeaderStyle}">
+      <Border x:Name="DialogSurface" Style="{StaticResource SkylineDialogSurfaceStyle}" />
+      <StackPanel x:Name="DialogContents" Style="{StaticResource SkylineDialogContentStyle}">
+        <StackPanel x:Name="DialogHeader" Style="{StaticResource SkylineDialogHeaderStyle}">
           <TextBlock x:Name="TitleText" Style="{StaticResource SkylineDialogTitleStyle}" />
           <ScrollViewer x:Name="MessageScroller" Style="{StaticResource SkylineDialogMessageScrollerStyle}" Visibility="Collapsed">
-            <TextBlock x:Name="MessageText" Style="{StaticResource SkylineDialogMessageStyle}" />
+            <Grid>
+              <TextBlock x:Name="MessageText" Style="{StaticResource SkylineDialogMessageStyle}" />
+              <StackPanel x:Name="ReaderText" Visibility="Collapsed">
+                <TextBlock x:Name="ReaderFacts" />
+                <TextBlock x:Name="ReaderTagline" FontStyle="Italic" />
+                <TextBlock x:Name="ReaderSynopsis" />
+              </StackPanel>
+            </Grid>
           </ScrollViewer>
         </StackPanel>
         <ContentPresenter x:Name="BodyHost" Visibility="Collapsed" HorizontalAlignment="Stretch" />
@@ -34,6 +41,7 @@
           <Button x:Name="AdditionalDestructiveButton" Style="{StaticResource SkylineDialogDestructiveButtonStyle}" Click="OnAdditionalDestructiveClick" Visibility="Collapsed" />
         </ItemsControl>
       </StackPanel>
+      <Button x:Name="V2ButtonTemplateSource" Template="{StaticResource SkylineLayoutV2ButtonTemplate}" Visibility="Collapsed" />
     </Grid>
   </Grid>
 </UserControl>

@@ -1,3 +1,4 @@
+using Bale.Xbox.Services;
 using Windows.UI.Xaml.Controls;
 
 namespace Bale.Xbox.Controls;
@@ -46,7 +47,7 @@ public sealed partial class ConnectionDialog : UserControl
             message: $"Your password and what you watch will be sent unencrypted to {host}. Only do this on a network you trust.",
             primaryLabel: "Connect",
             secondaryLabel: "Cancel",
-            initialFocus: SkylineModalDialogAction.Primary,
+            initialFocus: LayoutV2.Enabled ? SkylineModalDialogAction.Secondary : SkylineModalDialogAction.Primary,
             primaryDismisses: false,
             secondaryDismisses: true);
     }
@@ -76,7 +77,7 @@ public sealed partial class ConnectionDialog : UserControl
             primaryLabel: "Cancel",
             secondaryLabel: "Sign in again",
             destructiveLabel: "Sign Out",
-            initialFocus: SkylineModalDialogAction.Secondary,
+            initialFocus: LayoutV2.Enabled ? SkylineModalDialogAction.Primary : SkylineModalDialogAction.Secondary,
             primaryDismisses: true);
     }
 
@@ -89,7 +90,7 @@ public sealed partial class ConnectionDialog : UserControl
             message: "This cannot be undone.",
             primaryLabel: "Cancel",
             destructiveLabel: "Delete profile",
-            initialFocus: SkylineModalDialogAction.Destructive,
+            initialFocus: LayoutV2.Enabled ? SkylineModalDialogAction.Primary : SkylineModalDialogAction.Destructive,
             primaryDismisses: true);
     }
 
