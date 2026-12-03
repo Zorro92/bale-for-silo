@@ -21,7 +21,7 @@ Code follows this file. When the two disagree, one is a bug: fix the code, or ch
    write HTML to the current directory. Set `BALE_MOCK_DATA` to a private JSON file containing the sample
    artwork, titles, captions and other content. Artwork and font paths may be relative to that file.
    Keep the data and renders containing it out of Git. With the variable unset, the scripts draw neutral
-   placeholders. The default renders show the row-end fade and put 8 epx Pill badges on every poster.
+   placeholders. The default renders show the row-end fade and put Pill badges at the first-party poster scale on every poster.
 3. **Approve.** The owner approves the render.
 4. **Build.** Code reads every size from `LayoutTokens` (Bale.Core), computed from the platform inputs with
    the same formulas; tests compare it with the generator's numbers.
@@ -78,7 +78,7 @@ Roku's step of 3 makes every position whole at 720p; the generator checks it. De
 | Focus ring | 1u line at 2u offset, reach 3u | 2 / 4 / 6 |
 | Corners: card / poster / dialog and panel | 6u / 3u / 8u; pills = half their height; ring = card corner + offset | 12 / 6 / 16 |
 | Card minimum widths: poster / wide / cast / calendar wide | 44u / 96u / 44u / 72u | 88 / 192 / 88 / 144 |
-| Badge text (minimum) | 4u | 8 |
+| Badge text (minimum) | 2.25u | 4.5 |
 | Menu panel width | 128u | 256 |
 | Aspects | posters 2:3, wide cards 16:9, cast photo square | |
 | Counts | hero synopsis 2 lines; one text line under every card (cast: name + role) | |
@@ -125,10 +125,11 @@ coverage. The BALE wordmark is artwork, not UI text. Mixed-case labels next to i
    the first build's per-card 50 % → 0 fade starting at the safe line (left side vanished, a visible line mid-scroll).
 5. Card badges (proposal 12-02, render v9-badge-readability): Bale reads the profile's Silo badge style
    (`ui.card_overlays`: Minimal, Classic, Vibrant, Pill, Square, Plate, Edge band) and draws it, under two floors
-   that apply to every style: badge text never below 4u (8 epx = 16 px at 1080p; owner 12-02 after the Pill renders
-   v11: Bale's current size fits best, 10 epx made Pill too heavy), and every badge sits on a dark ground (the
-   style's own fill, or the Edge-band scrim added when the style has none). Badges show on every poster (owner
-   12-02). Today Bale ignores the setting and draws its own 8 epx chips.
+   that apply to every style: badge text is the style's own size scaled with the poster as first party does
+   (preset size × poster width ÷ 185, about 4.7 epx on Bale's 92.5 poster), never below 2.25u (4.5 epx = 9 px at
+   1080p; owner 12-03, picked live on the console from 4–10 epx: 8 epx took too much of the poster), and every badge
+   sits on a dark ground (the style's own fill, or the Edge-band scrim added when the style has none). Badges show
+   on every poster (owner 12-02). Today Bale ignores the setting and draws its own 8 epx chips.
 6. Rounding: every derived value is snapped down to the step. On rows, centre the leftover space on the platform
    grid. If one step remains after the split, it goes on the trailing side (Roku positions stay multiples of 3).
 
@@ -253,7 +254,7 @@ Notes:
 **Decided 12-02:** Home's button band stays empty (A: hero identical to Detail, nothing moves). Posters: 8 across (92.5×138.5; owner 12-02: at 9 the badges cover too much); this lifts the first-row line to 314.5
 so the hero synopsis is 2 lines (owner 12-02; every synopsis opens in full) and the logo slot stays 66 tall (render v10-p8-pages).
 Xbox numbers: first-row line 314.5; logo 72.5–138.5, metadata 154.5, synopsis 178.5–210.5, details 218.5, buttons 250.5–290.5.
-Badges: on every poster, at 8 epx (rule 7).
+Badges: on every poster, at the first-party poster scale, floor 4.5 epx (§2.3 rule 5).
 
 Buttons and pills with an icon: the icon box is the body text size (6u, 12 epx). The icon box's centre and the label's
 optical centre sit on the button's centre line. Labels stay in mixed case (owner 12-02); the optical centre is halfway
