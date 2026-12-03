@@ -52,6 +52,9 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     private bool _isLoaded;
     private bool _updatingRows;
     private bool _returning;
+
+    /// <summary>What Back returns to, fixed when the page started leaving (DepartRails); null while the page is on screen.</summary>
+    private BrowseFocusSnapshot? _departFocus;
     private bool _playingCard;
     private int _focusVersion;
     private readonly ObservableCollection<RowView> _rows = new();
@@ -164,6 +167,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 #endif
         PlaybackMenus.Restore(ReattachTree);
         _isLoaded = true;
+        // On screen again: what Back returns to follows focus from here.
+        _departFocus = null;
         QueueSavedListFallback();
         if (CompactMarquee)
         {

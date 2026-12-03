@@ -155,6 +155,10 @@ public sealed partial class BrowsePage
         }
         VisualStateManager.GoToState(this, "ContentState", false);
         _lastCard = BrowseTreeRestore.Restore(_rows, view);
+#if DEBUG_SERVER
+        DebugNavigationHistory.Shared.Add("home", $"rebuild focus={(_lastCard is { } restored ? $"row{restored.Row + 1} card{_rows[restored.Row].Cards.IndexOf(restored.Card)}" : "-")}"
+            + $" saved={DebugFocusAddress(view.Focus)} rows={(_rows.Select(row => row.Row.Id).SequenceEqual(view.RowOrder ?? []) ? "same" : "changed")}");
+#endif
         _returning = _lastCard is not null;
         _pendingTreeOffsets = view;
         _pendingRowOffsets = new Dictionary<string, double>(view.RowOffsets, StringComparer.Ordinal);
@@ -454,14 +458,16 @@ public sealed partial class BrowsePage
 
     private BrowseTreeView CaptureTreeView()
     {
-        var rowFocus = new Dictionary<string, string>(StringComparer.Ordinal);
+        // The page's focus memory as it was when it started leaving, not after its rows collapsed under the next page.
+        var focus = _departFocus ?? BrowseTreeRestore.Snapshot(_rows, _lastCard);
+        _departFocus = null;
+        var rowFocus = new Dictionary<string, string>(focus.RowFocus, StringComparer.Ordinal);
         var offsets = new Dictionary<string, double>(StringComparer.Ordinal);
         var heights = new Dictionary<string, double>(StringComparer.Ordinal);
         for (var i = 0; i < _rows.Count; i++)
         {
             var row = _rows[i];
             var id = row.Row.Id;
-            if ((row.LastFocused?.Key ?? row.PendingFocusKey) is { } remembered) rowFocus[id] = remembered;
             // An offset still waiting (a row not built, or not laid out yet) is where the rail stands for the viewer.
             if (_pendingRowOffsets is not null && _pendingRowOffsets.TryGetValue(id, out var waiting)) offsets[id] = waiting;
             else if (TreeRailList(i) is { } list
@@ -481,7 +487,11 @@ public sealed partial class BrowsePage
 #endif
             if (MeasureRowInnerHeight(i, row) is > 0 and var height) heights[id] = height;
         }
-        return new(RememberedTarget(), rowFocus, offsets, RowsScroller.VerticalOffset, _shownMarquee?.Key, heights);
+#if DEBUG_SERVER
+        DebugNavigationHistory.Shared.Add("home", $"capture focus={DebugFocusAddress(focus.Focus)}");
+#endif
+        return new(focus.Focus, rowFocus, offsets, RowsScroller.VerticalOffset, _shownMarquee?.Key, heights,
+            _rows.Select(row => row.Row.Id).ToList());
     }
 
     /// <summary>A built row's laid-out height without its bottom margin, else the height it holds while it waits.</summary>
@@ -528,11 +538,22 @@ public sealed partial class BrowsePage
     /// </summary>
     private void DepartRails()
     {
+        if (_departFocus is null && _isLoaded)
+        {
+            _departFocus = BrowseTreeRestore.Snapshot(_rows, _lastCard);
+#if DEBUG_SERVER
+            DebugNavigationHistory.Shared.Add("home", $"depart focus={DebugFocusAddress(_departFocus.Focus)}");
+#endif
+        }
         for (var i = 0; i < _rows.Count; i++)
             if (TreeRailList(i)?.Tag is Rail rail) rail.Depart();
     }
 
 #if DEBUG_SERVER
+    /// <summary>A return target for navlog "home" lines: row and card numbers only, never an id.</summary>
+    private static string DebugFocusAddress(BrowseReturnTarget? target) =>
+        target is null ? "-" : $"row{target.SectionIndex + 1} card{target.ItemIndex}";
+
     /// <summary>Card containers XAML has created across Home's rails (the Home return breakdown's "containers").</summary>
     private int DebugCardContainers()
     {
