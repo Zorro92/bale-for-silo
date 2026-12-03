@@ -76,6 +76,8 @@ namespace Bale.Xbox.Services;
 ///                         grain=dav1d|d3d11|off|on|default (production default=GPU, on/dav1d=dav1d; off=export-only; wrapper 2.1.0-bale.10+)
 ///   GET  /layout          active and saved layout previews
 ///   POST /layout?margin=tvos|48&landing-offset=0|28&text=tvos|floor|default&detail-scrim=default|art&detail-layout=default|compact&v2=on|off&badge=4..10|default&badge-shape=current|pill&badge-gap=0|0.5|1|1.5|2|3&badge-pad=default|0|0.1|0.2|0.3|0.4&badge-trim=on|off&bottom-hint=glow|ghost|off  badge options are live; other options apply next launch; reset=1 restores defaults
+///   GET  /overlays        card overlays: source (profile|server-default|built-in), enabled, preset, the source document,
+///                         computed badge sizes for poster and wide cards (and the displayed card), and the focused card's badges per position
 ///   GET  /layout-check?page=auto|home|library|foryou|detail-movie|detail-series&tolerance=0..4  compare the resting layout v2 page with
 ///                         LayoutTokens, PASS/FAIL/MISS per check and a result line; "layout v2 is off" when it is (DebugServer.LayoutCheck.cs)
 ///   GET  /scroll-row      the focused row or grid: title, offset (epx), card pitch, offset in cards (DebugServer.ScrollRow.cs)
@@ -475,6 +477,10 @@ internal sealed partial class DebugServer
                 const string layoutUsage = "usage: POST /layout?margin=tvos|48&landing-offset=0|28&text=tvos|floor|default&detail-scrim=default|art&detail-layout=default|compact&v2=on|off&badge=4..10|default&badge-shape=current|pill&badge-gap=0|0.5|1|1.5|2|3&badge-pad=default|0|0.1|0.2|0.3|0.4&badge-trim=on|off&bottom-hint=glow|ghost|off (any combination) or reset=1\n";
                 var layout = await OnUiAsync(() => DebugLayoutPreview.TrySet(query) ? DebugLayoutPreview.Describe() : layoutUsage);
                 return (layout == layoutUsage ? "400 Bad Request" : "200 OK", layout);
+
+            case ("GET", "/overlays"):
+                if (query.Count != 0) return ("400 Bad Request", "usage: GET /overlays\n");
+                return ("200 OK", await OnUiAsync(Controls.CardOverlayLayer.Describe));
 
             case ("GET", "/layout-check"):
                 return await OnUiLayoutCheckAsync(query);

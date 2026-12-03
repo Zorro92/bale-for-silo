@@ -77,6 +77,11 @@ With layout v2 active, the badge options apply immediately to both poster and wi
 
 For example, run `scripts/bale-debug.sh layout badge-shape=pill badge-gap=0.5 badge-pad=0.2 badge-trim=on`.
 
+`overlays` (`GET /overlays`) prints how card badges are drawn: the source of the card-overlays document (`profile`,
+`server-default` or `built-in` Classic), whether badges are enabled, the preset, the document itself, the computed
+badge sizes for a poster and a wide card (scale, font, padding, border, gap, inset, radius in epx) and, for the focused
+card, its badges per position. Kinds the renderer cannot draw yet are listed in `CardOverlayLayer`.
+
 `layout-check [page=auto|home|library|foryou|detail-movie|detail-series] [tolerance=0..4]` compares the resting layout v2
 page with the positions `LayoutTokens` computes (`Bale.Core.Layout.LayoutCheck`, through `GET /layout-check`), so
 the spec numbers need no hand measuring. It prints one `PASS`, `FAIL` or `MISS` (element not found) line per check

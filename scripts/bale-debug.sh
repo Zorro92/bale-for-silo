@@ -82,6 +82,8 @@
 #   scripts/bale-debug.sh engine-target [auto|bgra|rgb10|fp16]   next engine attempt's swap-chain format (MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT): auto (default, follows output-depth policy) | force bgra | rgb10 | fp16; wins over output-depth; memory only; no args = status
 #   scripts/bale-debug.sh layout [margin=tvos|48] [landing-offset=0|28] [text=tvos|floor|default] [detail-scrim=default|art] [detail-layout=default|compact] [v2=on|off] [badge=4..10|default] [badge-shape=current|pill] [badge-gap=0|0.5|1|1.5|2|3] [badge-pad=default|0|0.1|0.2|0.3|0.4] [badge-trim=on|off] [bottom-hint=glow|ghost|off]  badge previews apply live; other options apply next launch
 #   scripts/bale-debug.sh layout reset         clear badge previews now and restore remaining defaults on next launch
+#   scripts/bale-debug.sh overlays             card overlays as Silo's settings say: source (profile|server-default|built-in), preset,
+#                                               the document, computed badge sizes for poster and wide cards, the focused card's badges per position
 #   scripts/bale-debug.sh layout-check [page=auto|home|library|foryou|detail-movie|detail-series] [tolerance=0..4]
 #                                               compare the resting page's layout v2 positions with LayoutTokens (info box, first-row line,
 #                                               card slots, content edges, button centre lines, nothing of the next section above 540);
@@ -613,6 +615,13 @@ case "${1:-}" in
       done
       curl --fail-with-body -sS --max-time 5 -X POST -G "$BASE/layout" "${layout_args[@]}"
     fi
+    ;;
+  overlays)
+    if [[ $# -ne 1 ]]; then
+      echo 'usage: scripts/bale-debug.sh overlays' >&2
+      exit 2
+    fi
+    curl --fail-with-body -sS --max-time 5 "$BASE/overlays"
     ;;
   layout-check)
     layout_check_usage='usage: scripts/bale-debug.sh layout-check [page=auto|home|library|foryou|detail-movie|detail-series] [tolerance=0..4]'
