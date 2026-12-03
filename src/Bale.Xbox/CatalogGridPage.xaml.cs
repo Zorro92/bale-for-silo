@@ -243,12 +243,13 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
         // an inline loading item under them. Hiding the grid would also hide the focused pill.
         var inlineLoading = initialLoading && _libraryToolbar is not null;
         // TVLibraryGridView.swift:193-208: Library Browse shows poster placeholders there, not a spinner.
-        var skeleton = inlineLoading && _librarySource is { IsPersonal: false, IsCollection: false };
-        LoadingRing.IsActive = initialLoading && !inlineLoading;
+        var skeleton = initialLoading && (_entry.Source is SectionBrowseSource
+            || inlineLoading && _librarySource is { IsPersonal: false, IsCollection: false });
+        LoadingRing.IsActive = initialLoading && !inlineLoading && !skeleton;
         LoadingRing.Visibility = LoadingRing.IsActive ? Visibility.Visible : Visibility.Collapsed;
         UnavailablePanel.Visibility = state.Unavailable ? Visibility.Visible : Visibility.Collapsed;
         ErrorPanel.Visibility = state.Error is not null && !state.Unavailable ? Visibility.Visible : Visibility.Collapsed;
-        Cards.Visibility = (!initialLoading || inlineLoading) && !state.Unavailable && state.Error is null ? Visibility.Visible : Visibility.Collapsed;
+        Cards.Visibility = (!initialLoading || inlineLoading || skeleton) && !state.Unavailable && state.Error is null ? Visibility.Visible : Visibility.Collapsed;
         EmptyState.Show(state.Unavailable ? MediaGridEmptyState.RowUnavailable
             : state.HasLoaded && !state.IsLoading && state.Error is null && _cards.Count == 0 ? EmptyStateFor(_entry.Source) : null);
         MoreErrorPanel.Visibility = state.LoadMoreError is not null ? Visibility.Visible : Visibility.Collapsed;
