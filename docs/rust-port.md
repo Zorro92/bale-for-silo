@@ -445,6 +445,42 @@ rail control on it in Home rows.
   Browse's return, random focus-store sequences); `RailModelTests` covers the model through the wrapper; the existing
   `RailSlotLayout`, `FocusMemory`, `BrowseFocus`, `ArtworkWindow` and `MenuArtworkPlan` tests pass unchanged.
 
+#### Rail model (phase 2) (2026-12-03)
+
+Home's and the library landings' slot rows (BrowsePage's `RowTemplate`) draw from the model; Detail, Calendar and rows
+without a slot layout keep the stock ListView. `bale-debug.sh rail-view [model|list]` switches rows built afterwards
+(memory only, default `model`) for a console A/B.
+
+- **`Controls/RailView.cs`**: a code-only `UserControl` → `Grid` (the edge fade clips it) → `RailViewport` (clips to the
+  row; top/bottom focus headroom from the configured ListView's padding, so the row keeps its height) → `RailStrip`
+  (cards at `X(i)`, moved by one `TranslateTransform`). A fixed pool of `RailItem` (`ContentControl`, the row's template
+  selector) of `PoolSize` views is rebound as the row moves: `RailRealization` (Core, tested) binds both ends of a step,
+  the focus moving in and out, then the faded edges and one ahead; views keep the card they show while it stays in range.
+  Layout numbers are cached after each model change.
+- **Input**: Left/Right on a card → `RailModel.Step` with `RailScrollState`'s held-key pacing; the target is bound, then
+  focused, then the strip slides (Storyboard, 250 ms cubic ease-out: the stock ChangeView animation has no public
+  duration, 250 ms is the pace stand-in it was measured against). Ends stop. Up/Down stay with the page. Focus arriving
+  another way re-syncs the model (and reveals the card if it was off its slots). Presses no one else handles (Explore all)
+  raise `ItemInvoked` on release; media cards stay the card menu's.
+- **Page** (`BrowsePage.RailView.cs`): a return places a row's saved offset at once (`PlaceSaved`, layout v1's tree
+  restore) or Home focus memory's position (`FocusAt`/`PlaceAt`), binds the card and focuses it in one pass. Artwork
+  windows come from `RailModel.Windows`. The model view's `MediaRail` keeps its public surface; `CardFocused`/`CardBlurred`
+  senders are the rail view.
+- **navlog**: `rail rowN shown card=… items=… offset=… shown=… extent=… max=… focus=… pool=… realized=a-b bound=… kind=model`,
+  plus `restore` and `capture` lines with the same numbers.
+
+Phase 3 (after console verification) deletes, for these rows and then for every page that moves over: `Rail.cs`'s
+measured-panel swap (`MeasuredItemsPanel`, `PlaceStoredOffset`, `ClearMeasuredPanel`, `MeasuredHomeRail` in
+BrowsePage.xaml), `RailSlotHold` and `RailSlotPlace` (`TryRestoreSlotOffset`, `SlotSettled`, `ReleaseSlotHold`,
+`WatchHold`/`OnHeldLayout`, `Depart`, `CaptureSlotOffset`, `_unloadedSlotOffset`), drift repair (`OnViewChanged`'s
+`_driftRepairs`), `TrySetSlotOffset`/`Reveal`/`PinAfterLayout`/`ScrollToSlot`, BrowsePage's extent waits and slot retries
+(`TryRestoreRailOffset`, `FinishRailSetup`, `RailSettled`, `SlotSettleWaits`, `ShowCardFocusAfterLayout`, the
+`FocusRetry` slot loops in `TryFocusRow`/`RestoreCardFocus`/`MoveStoredHomeFocus` and its `GiveUp` panel fallback,
+`DepartRails`), the ListView in `MediaRail` with the `rail-view` switch, and `scroll-row`'s ScrollViewer path (park
+through `RailView` instead). Detail's rails need a `RailView` with the episode/cast/trailer templates, `Pin`/`Center`
+modes (season chips centre) and their own focus visuals; Calendar needs its pill/day selection driving `FocusAt` and its
+6-slot layout.
+
 ### Stays in C#
 
 - The XAML app (`src/Bale.Xbox`) and anything that drives XAML objects.
