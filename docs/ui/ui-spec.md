@@ -213,6 +213,10 @@ The spec is written in canvas units so a port reproduces it from its own numbers
 | Roku | 1920 × 1080 px (`ui_resolutions=fhd`) | ×1 at FHD; ×2/3 on HD devices (SceneGraph autoscaling) | 3 px (Roku: "positioning items on 3-pixel boundaries, and specifying width, height, and spacing values that are divisible by three") | action-safe 96 / 53 px (90 %), title-safe 192 / 106 px (80 %) |
 
 Notes:
+- Rows and grids (§6.7 rule 10): Xbox replaces the stock ListView/GridView in rows with Bale's own slot panel
+  (stock lists estimate their extent from realized items and move the scroll offset when the estimate changes; they
+  also scroll on focus by themselves). tvOS (UICollectionView with a fixed layout) and Android TV (a lazy row with
+  fixed item sizes) can meet the rule with their stock lists as long as positions come from the slot grid.
 - Roku is the only platform that separates a text-safe zone (80 %, 10 % per side) from an action-safe zone (90 %,
   5 % per side, the same as Xbox and Android TV). The rule's "safe inset" for critical text on Roku would be the
   title-safe 192 px, unless the Roku maintainers decide the action-safe zone is enough on modern TVs.
@@ -485,6 +489,14 @@ symptoms. The fix is to stop reading position from the screen.
    with layout v1.
 9. **Tests (CI, no console):** sequences such as focus card 2 of row 1 → open Detail → row 1 reorders → Back;
    item removed; row removed; rows added above; Back twice; a tab switch and return; playback and return.
+
+10. **Rows and grids own their geometry (any platform).** A card's position is computed (index × pitch on the slot
+   grid, §2.3), never measured from or estimated by a list control. A row keeps a fixed pool of card views (the
+   visible slots plus the ones the edge fade shows, §2.3 rule 4) and reuses them as it scrolls; the item to focus is
+   always built before focus moves to it; the row's scroll position is set and animated by the app, so nothing
+   moves without input (§6.2 rule 5). The row's full extent is count × pitch, known exactly, never estimated.
+   How a platform builds this is its own choice (porting notes, §2.6): the rule is only that no layout number is read
+   back from the toolkit.
 
 Order: after the current return-focus fix lands. Build the store and Home first behind `focus-router`, then Detail,
 then the other pages of §6.3, each one deleting its old restore code.
