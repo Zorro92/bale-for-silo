@@ -376,6 +376,11 @@ disabled, loading, empty) and focus rules.
   shape (wide rows wide, poster rows poster), at its corner radius, filled flat with the panel surface (#1C1E23);
   rows keep their final height from the first frame, and nothing changes size or position when the image arrives.
   Never a placeholder of another shape, never a row built as posters and re-laid as wide cards.
+  Caption scroll (owner 12-03, as tvOS): a caption cut off with "…" stays cut off on every card except the focused
+  one, whose title scrolls left inside the caption box: starts 1 s after focus settles, 30 epx/s, rests 1 s at the
+  end, then starts again from the beginning after a 16 epx gap (one copy follows the other), and returns to "…" the
+  moment focus leaves. The caption box keeps its size; both ends fade over 4 epx while it scrolls. A title that fits
+  never moves. (Not the hero "marquee" of §4.)
 - **MediaRail** (`Controls/MediaRail.xaml`): the header variants (Section 18, Request 15 + eyebrow), gaps, bleed,
   scroll pinning (index 0 → offset 0).
 - **MediaGrid** (`Services/MediaGrid*.cs`): the presets (grid posters, catalog, Watchlist / Favorites 8 dense,
