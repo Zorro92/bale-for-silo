@@ -28,8 +28,8 @@ internal static class XamlFocusRouter
 
     internal static string DescribeMemory()
     {
-        if (_homeMemory?.TryGetTarget(out var memory) != true
-            || _homeClient?.TryGetTarget(out var client) != true
+        if (_homeMemory?.TryGetTarget(out var memory) != true || memory is null
+            || _homeClient?.TryGetTarget(out var client) != true || client is null
             || !ReferenceEquals(client, Session.Client) || client.ProfileId != _homeProfile)
             return "focus-memory: no Home entry\n";
 
