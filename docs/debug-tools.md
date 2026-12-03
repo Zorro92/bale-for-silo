@@ -77,13 +77,16 @@ label centre lines always allow 1 epx. It checks:
   details line: left edge, top and height of each band. A missing synopsis or details line is a note, not a failure.
 - Detail: the action row band, and per action button its top, height, icon centre and label optical centre
   (the label's baseline minus `LabelOpticalCentreAboveBaseline`) against the button's centre line.
-- First row: the heading (season tabs on a series) at the first-row line, its left edge and height; the first
+- First row: the shown row that holds focus, else the one nearest the first-row line (rows scrolled above the
+  viewport stay in the tree and are never taken); its heading (season tabs on a series) at the first-row line, its left edge and height; the first
   row's cards left to right: slot left and width, artwork left, top, width and height; the faded next card's slot.
 - Content edges: no visible text or card left of the content left or right of the content right, except the
   faded next card and texts that start in its slot. Only crossings are listed; a note counts what was checked.
   Text is measured by its own extent, not a stretched TextBlock's box.
-- Focus rings on screen end inside the safe area; the section after the first row starts at y 540 or below.
+- Focus rings on screen end inside the safe area; the nearest section below the first row, by position, starts at
+  y 540 or below. Elements wholly above the safe top or from y 540 down are not on screen and are not checked.
 
-Run it on the resting page: at the top, rails unscrolled, no menu open (`wait loaded` first). The focused control
+Run it on a resting page: no menu open, rails not scrolled sideways (`wait loaded` first). On a landing it also
+works after moving down the rows, since it measures the row on the first-row line. The focused control
 is part of the check, since its ring must stay inside the safe area. A Detail page that fell back to layout v1,
 or a page without a first row yet, answers HTTP 409.

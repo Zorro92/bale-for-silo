@@ -6,6 +6,7 @@ using Windows.Foundation;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
+using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
 using Check = Bale.Core.Layout.LayoutCheck;
 
@@ -190,6 +191,31 @@ internal sealed partial class DebugServer
     private static bool IsShown(FrameworkElement element) =>
         element.ActualWidth > 0 && element.ActualHeight > 0
         && Ancestors(element).OfType<UIElement>().All(node => node.Visibility == Visibility.Visible && node.Opacity > 0);
+
+    /// <summary>
+    /// A row or section for LayoutCheck.PickRows: its heading's top (else its own), whether its heading, card art or (with
+    /// neither) itself shows inside every scroll viewport above it, and whether it holds focus. Layout v2 hides the rows
+    /// above the focused one only by the landing scroller's viewport, which starts at the first-row line; this reads no
+    /// Composition visual, since asking XAML for an element's visual changes how it is rendered.
+    /// </summary>
+    internal static LayoutRowCandidate RowCandidate(string name, FrameworkElement section, FrameworkElement? heading, MediaRail? rail)
+    {
+        var shownHeading = heading is not null && IsShown(heading) ? heading : null;
+        var visible = IsShown(section) && (shownHeading is not null && IsOnScreen(shownHeading)
+            || CardArt(rail).Any(IsOnScreen)
+            || shownHeading is null && rail is null && IsOnScreen(section));
+        var focused = FocusManager.GetFocusedElement() is DependencyObject focus
+            && Ancestors(focus).Any(node => ReferenceEquals(node, section));
+        return new(name, TopOf(shownHeading ?? section), visible, focused);
+    }
+
+    /// <summary>The shown card art boxes of a rail, left to right.</summary>
+    private static IEnumerable<FrameworkElement> CardArt(MediaRail? rail) =>
+        (((IEnumerable<UIElement>?)rail?.List.ItemsPanelRoot?.Children) ?? [])
+            .OfType<FrameworkElement>()
+            .Select(container => (container as ContentControl)?.ContentTemplateRoot as FrameworkElement ?? container)
+            .Select(card => Named(card, "Art") ?? Named(card, "CardSurface"))
+            .OfType<FrameworkElement>().Where(IsShown);
 
     internal static IEnumerable<FrameworkElement> Descendants(DependencyObject root)
     {

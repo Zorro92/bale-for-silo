@@ -297,6 +297,98 @@ public sealed class LayoutCheckTests
         Assert.True(LayoutCheck.Run(Tokens, LayoutCheckPage.Home, LayoutCardShape.Poster, elements.ToList()).Pass);
     }
 
+    [Fact]
+    public void FocusedRowOnTheLineIsTheFirstRowNotTheFirstInTreeOrder()
+    {
+        // Home moved down to its third row: a wide row scrolled above the viewport, a poster row clipped behind the hero,
+        // the focused row on the first-row line, and the next row at the canvas bottom.
+        LayoutRowCandidate[] rows =
+        [
+            new("Continue Watching", -136.5, Visible: false, HasFocus: false),
+            new("Recently Added", 125, Visible: false, HasFocus: false),
+            new("Trending Today", 314.5, Visible: true, HasFocus: true),
+            new("Popular", 540, Visible: false, HasFocus: false),
+        ];
+
+        Assert.Equal(new LayoutRowPick(2, 3), LayoutCheck.PickRows(Tokens, rows));
+    }
+
+    [Fact]
+    public void WithoutFocusTheVisibleRowNearestTheLineIsTheFirstRow()
+    {
+        LayoutRowCandidate[] rows =
+        [
+            new("Above", 89, Visible: false, HasFocus: false),
+            new("Cast & Crew", 314.5, Visible: true, HasFocus: false),
+            new("Trailers & More", 540, Visible: false, HasFocus: false),
+        ];
+
+        Assert.Equal(new LayoutRowPick(1, 2), LayoutCheck.PickRows(Tokens, rows));
+    }
+
+    [Fact]
+    public void FocusInAHiddenRowDoesNotPickIt()
+    {
+        LayoutRowCandidate[] rows =
+        [
+            new("Above", -136.5, Visible: false, HasFocus: true),
+            new("On the line", 314.5, Visible: true, HasFocus: false),
+        ];
+
+        Assert.Equal(new LayoutRowPick(1, -1), LayoutCheck.PickRows(Tokens, rows));
+    }
+
+    [Fact]
+    public void FollowingSectionIsTheNearestBelowByPosition()
+    {
+        // Tree order differs from screen order; the following section is chosen by its top.
+        LayoutRowCandidate[] rows =
+        [
+            new("Far below", 765.5, Visible: false, HasFocus: false),
+            new("First", 314.5, Visible: true, HasFocus: false),
+            new("Above", 89, Visible: false, HasFocus: false),
+            new("Next", 540, Visible: false, HasFocus: false),
+        ];
+
+        Assert.Equal(new LayoutRowPick(1, 3), LayoutCheck.PickRows(Tokens, rows));
+        Assert.Equal(3, LayoutCheck.FollowingRow(rows, 314.5));
+        Assert.Equal(-1, LayoutCheck.FollowingRow(rows, 765.5));
+    }
+
+    [Fact]
+    public void NoVisibleRowPicksNothing() =>
+        Assert.Equal(new LayoutRowPick(-1, -1),
+            LayoutCheck.PickRows(Tokens, [new("Above", -136.5, Visible: false, HasFocus: false)]));
+
+    [Fact]
+    public void ElementsAboveTheSafeTopOrBelowTheCanvasAreNotOnScreen()
+    {
+        // The rows above the focused one keep their bounds above the viewport; the next one starts at the canvas bottom.
+        var elements = Screen(LayoutCheckPage.Home, LayoutCardShape.Poster)
+            .Append(new(LayoutPart.Card, "above", new(30, -106.5, 201, 119)))
+            .Append(Text("Caption above the viewport", 20, -80, 400))
+            .Append(Text("Heading at the safe top", 10, 7, 300))
+            .Append(Text("Next row heading", 20, 540, 300))
+            .Append(new(LayoutPart.FocusRing, "above", new(20, -120, 220, 140)))
+            .ToList();
+
+        var result = LayoutCheck.Run(Tokens, LayoutCheckPage.Home, LayoutCardShape.Poster, elements);
+
+        Assert.True(result.Pass, result.Format());
+    }
+
+    [Fact]
+    public void FollowingSectionBelowTheCanvasIsStillChecked()
+    {
+        var elements = Replace(Screen(LayoutCheckPage.Home, LayoutCardShape.Poster), LayoutPart.FollowingSection,
+            box => box with { Y = 565.5 });
+
+        var result = LayoutCheck.Run(Tokens, LayoutCheckPage.Home, LayoutCardShape.Poster, elements);
+
+        Assert.True(result.Pass, result.Format());
+        Assert.Contains(result.Rows, row => row.Element == "next section Row 2" && row.Actual == 565.5);
+    }
+
     [Theory]
     [InlineData("home", LayoutCheckPage.Home)]
     [InlineData("library", LayoutCheckPage.Library)]

@@ -58,6 +58,16 @@ public readonly record struct LayoutBox(double X, double Y, double Width, double
     public double CentreY => Y + Height / 2;
 }
 
+/// <summary>
+/// A row or section the console found, for <see cref="LayoutCheck.PickRows"/>: <paramref name="Top"/> is its heading's top
+/// (or its own), <paramref name="Visible"/> whether any of it shows inside its scroll viewport, <paramref name="HasFocus"/>
+/// whether it holds focus.
+/// </summary>
+public readonly record struct LayoutRowCandidate(string Name, double Top, bool Visible, bool HasFocus);
+
+/// <summary>Indexes into the candidates; -1 when there is none.</summary>
+public readonly record struct LayoutRowPick(int First, int Following);
+
 /// <summary>One measured element. <paramref name="Baseline"/> is a label's first baseline in canvas units, when known.</summary>
 public readonly record struct LayoutElement(LayoutPart Part, string Name, LayoutBox Bounds, double? Baseline = null);
 
@@ -156,6 +166,50 @@ public static class LayoutCheck
     }
 
     /// <summary>
+    /// Picks the first row from what the console found: the visible row that holds focus, else the visible row whose top
+    /// is nearest the first-row line, never the first in tree order (rows scrolled above the viewport stay in the tree).
+    /// The following section is the nearest one below it by position, visible or not (it starts at the canvas bottom).
+    /// </summary>
+    public static LayoutRowPick PickRows(LayoutTokens tokens, IReadOnlyList<LayoutRowCandidate> rows)
+    {
+        ArgumentNullException.ThrowIfNull(tokens);
+        ArgumentNullException.ThrowIfNull(rows);
+        var first = -1;
+        for (var i = 0; i < rows.Count && first < 0; i++)
+        {
+            if (rows[i].Visible && rows[i].HasFocus) first = i;
+        }
+
+        if (first < 0)
+        {
+            for (var i = 0; i < rows.Count; i++)
+            {
+                if (rows[i].Visible && (first < 0 || Distance(rows[i]) < Distance(rows[first]))) first = i;
+            }
+        }
+
+        return new(first, first < 0 ? -1 : FollowingRow(rows, rows[first].Top));
+
+        double Distance(LayoutRowCandidate row) => Math.Abs(row.Top - tokens.FirstRowLine);
+    }
+
+    /// <summary>The candidate nearest below <paramref name="firstTop"/>, or -1.</summary>
+    public static int FollowingRow(IReadOnlyList<LayoutRowCandidate> rows, double firstTop)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        var following = -1;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].Top > firstTop + RowOrderEpsilon && (following < 0 || rows[i].Top < rows[following].Top))
+                following = i;
+        }
+
+        return following;
+    }
+
+    private const double RowOrderEpsilon = 1e-6;
+
+    /// <summary>
     /// Checks <paramref name="elements"/> against <paramref name="tokens"/>. <paramref name="firstRowShape"/> is the
     /// first row's card geometry, or null when the first row has no cards (a Detail page whose first section is its
     /// details); cards are then not required.
@@ -171,7 +225,7 @@ public static class LayoutCheck
         var check = new Checker(tokens, tolerance);
         var detail = page is LayoutCheckPage.DetailMovie or LayoutCheckPage.DetailSeries;
         var series = page == LayoutCheckPage.DetailSeries;
-        var visible = elements.Where(element => check.OnCanvas(element.Bounds)).ToList();
+        var visible = elements.Where(check.OnCanvas).ToList();
 
         CheckInfoBox(check, visible, detail);
         CheckFirstRow(check, visible, series, firstRowShape, out var slots);
@@ -371,7 +425,7 @@ public static class LayoutCheck
     {
         var tokens = check.Tokens;
         var sections = elements.Where(element => element.Part == LayoutPart.FollowingSection).ToList();
-        if (sections.Count == 0) check.Notes.Add("no following section on screen");
+        if (sections.Count == 0) check.Notes.Add("no following section");
         foreach (var section in sections)
             check.AtLeast($"next section {Shorten(section.Name)}", "top", tokens.Platform.Height, section.Bounds.Y);
     }
@@ -387,10 +441,15 @@ public static class LayoutCheck
         public List<LayoutCheckRow> Rows { get; } = [];
         public List<string> Notes { get; } = [];
 
-        // The following section starts at the canvas bottom, so it is off the canvas by design; it is kept.
-        public bool OnCanvas(LayoutBox box) =>
-            box.Width >= 0 && box.Height >= 0 && box.Right > 0 && box.X < Tokens.Platform.Width && box.Bottom > 0
-            && box.Y <= Tokens.Platform.Height;
+        // Elements wholly above the safe top (rows scrolled away) or from the canvas bottom down are not on screen. The
+        // following section starts at the canvas bottom by design, so it is always kept and checked by its top.
+        public bool OnCanvas(LayoutElement element)
+        {
+            var box = element.Bounds;
+            if (!(box.Width >= 0 && box.Height >= 0 && double.IsFinite(box.X) && double.IsFinite(box.Y))) return false;
+            if (element.Part == LayoutPart.FollowingSection) return true;
+            return box.Right > 0 && box.X < Tokens.Platform.Width && box.Bottom > Tokens.SafeTop && box.Y < Tokens.Platform.Height;
+        }
 
         public void Equal(string element, string measure, double expected, double actual, double? within = null) =>
             Rows.Add(new(element, measure, LayoutComparison.Equal, expected, actual, within ?? Tolerance));

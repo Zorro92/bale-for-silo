@@ -4,6 +4,7 @@ using Bale.Xbox.Controls;
 using Bale.Xbox.Services;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls.Primitives;
+using Check = Bale.Core.Layout.LayoutCheck;
 
 namespace Bale.Xbox;
 
@@ -18,6 +19,9 @@ public sealed partial class DetailPage
         if (!UsesLayoutV2 || _detail is null) return null;
         var sections = SupportingSections.Children.OfType<FrameworkElement>()
             .Where(section => section.Visibility == Visibility.Visible).ToList();
+        var candidates = sections.Select(section => section is MediaRail sectionRail
+            ? DebugServer.RowCandidate(SectionName(section), section, DebugServer.Named(sectionRail, "HeaderTitle"), sectionRail)
+            : DebugServer.RowCandidate(SectionName(section), section, null, null)).ToList();
         var buttons = new List<(string Name, ButtonBase Button)> { ("Play", PlayButton), ("Restart", StartOverButton) };
         if (_v2Trailer is { } trailer) buttons.Add(("Trailer", trailer));
         buttons.Add(("Watchlist", WatchlistButton));
@@ -29,13 +33,17 @@ public sealed partial class DetailPage
             var firstTab = DebugServer.Descendants(Seasons).OfType<ToggleButton>()
                 .Where(tab => tab.Visibility == Visibility.Visible)
                 .OrderBy(tab => DebugServer.LeftOf(tab)).FirstOrDefault();
-            var following = sections.FirstOrDefault();
+            // The following section is the nearest supporting section below the season tabs, by position.
+            var below = Check.FollowingRow(candidates, DebugServer.TopOf(EpisodesSection));
+            var following = below < 0 ? null : sections[below];
             return new(LayoutCheckPage.DetailSeries, (FrameworkElement?)firstTab ?? SeasonBand, EpisodesSectionRail,
                 LayoutCardShape.Wide, following, following is null ? null : SectionName(following), Actions, buttons);
         }
 
-        var first = sections.FirstOrDefault();
-        var next = sections.Skip(1).FirstOrDefault();
+        // The first section is the shown one that holds focus or sits nearest the first-row line; the next is below it.
+        var pick = Check.PickRows(LayoutV2.Tokens, candidates);
+        var first = pick.First < 0 ? null : sections[pick.First];
+        var next = pick.Following < 0 ? null : sections[pick.Following];
         var rail = first as MediaRail;
         LayoutCardShape? shape = first switch
         {
