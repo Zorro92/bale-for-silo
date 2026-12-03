@@ -40,6 +40,7 @@
     <Compile Include="../../src/Bale.Xbox/Services/DebugHomeReturnTiming.cs" Link="DebugHomeReturnTiming.cs" />
     <Compile Include="../../src/Bale.Xbox/Services/DebugDetailOpenTiming.cs" Link="DebugDetailOpenTiming.cs" />
     <Compile Include="../../src/Bale.Xbox/Views/BrowseTreeRestore.cs" Link="BrowseTreeRestore.cs" />
+    <Compile Include="../../src/Bale.Xbox/Views/ReturnFocusGuard.cs" Link="ReturnFocusGuard.cs" />
     <Compile Include="../../src/Bale.Xbox/Services/UiResourceOwner.cs" Link="UiResourceOwner.cs" />
     <Compile Include="../../src/Bale.Xbox/Services/DebugReentrySwitches.cs" Link="DebugReentrySwitches.cs" />
     <!-- The shell-cache experiment's hand-over rules (no UWP); the pages' wiring is read from xbox-src. -->

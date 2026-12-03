@@ -12,11 +12,12 @@ internal static class FocusRetry
 {
     private static readonly HashSet<PendingMove> Pending = new();
 
-    public static void Until(FrameworkElement layoutSource, Func<bool> tryFocus, int attempts = 60)
+    /// <param name="stopped">Called once the move ends without succeeding (out of attempts, unloaded or timed out).</param>
+    public static void Until(FrameworkElement layoutSource, Func<bool> tryFocus, int attempts = 60, Action? stopped = null)
     {
         if (!tryFocus())
         {
-            var move = new PendingMove(layoutSource, tryFocus, attempts);
+            var move = new PendingMove(layoutSource, tryFocus, attempts, stopped);
             Pending.Add(move);
         }
     }
@@ -56,15 +57,17 @@ internal static class FocusRetry
     private sealed class PendingMove
     {
         private readonly Func<bool> _tryFocus;
+        private readonly Action? _stopped;
         private int _left;
 
         public FrameworkElement Source { get; }
         public TaskCompletionSource<bool> Completion { get; } = new();
 
-        public PendingMove(FrameworkElement source, Func<bool> tryFocus, int attempts)
+        public PendingMove(FrameworkElement source, Func<bool> tryFocus, int attempts, Action? stopped)
         {
             Source = source;
             _tryFocus = tryFocus;
+            _stopped = stopped;
             _left = attempts;
             Source.LayoutUpdated += OnLayout;
             Source.Unloaded += OnUnloaded;
@@ -72,17 +75,21 @@ internal static class FocusRetry
 
         private void OnLayout(object? sender, object e)
         {
-            if (_tryFocus() || --_left <= 0) Stop();
+            if (_tryFocus()) Stop(succeeded: true);
+            else if (--_left <= 0) Stop();
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e) => Stop();
 
-        public void Stop()
+        public void Stop() => Stop(succeeded: false);
+
+        private void Stop(bool succeeded)
         {
             Source.LayoutUpdated -= OnLayout;
             Source.Unloaded -= OnUnloaded;
-            Pending.Remove(this);
+            if (!Pending.Remove(this)) return;
             Completion.TrySetResult(true);
+            if (!succeeded) _stopped?.Invoke();
         }
     }
 }

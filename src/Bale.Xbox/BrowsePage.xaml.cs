@@ -55,6 +55,9 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 
     /// <summary>What Back returns to, fixed when the page started leaving (DepartRails); null while the page is on screen.</summary>
     private BrowseFocusSnapshot? _departFocus;
+
+    /// <summary>The remembered card a return is putting focus back on (RestoreCardFocus).</summary>
+    private readonly ReturnFocusGuard _returnFocus = new();
     private bool _playingCard;
     private int _focusVersion;
     private readonly ObservableCollection<RowView> _rows = new();
@@ -506,6 +509,13 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         if (e.OriginalSource is ContentControl { Content: BrowseTileView view } item)
         {
             ApplyTileFocus(item, sender, focused: true);
+            if (!_returnFocus.Accepts(view))
+            {
+#if DEBUG_SERVER
+                DebugNavigationHistory.Shared.Add("home", $"stray focus ignored row{(sender is ListView stray ? RowIndexOf(stray) + 1 : null)} card{(sender as ListView)?.Items.IndexOf(view)}");
+#endif
+                return;
+            }
             // Focus positions this rail itself: an offset still waiting for the row's first layout must not pull it away.
             if (sender is ListView { DataContext: RowView focusedRow }
                 && (focusedRow.SlotLayout is null || (!_updatingRows && !_returning)))
@@ -741,7 +751,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         rail.Remembered = row.LastFocused;
         rail.ItemFocused += (_, item) =>
         {
-            if (!_updatingRows && !_returning)
+            if (!_updatingRows && !_returning && _returnFocus.Accepts(item))
             {
                 row.LastFocused = item as BrowseTileView;
             }
@@ -949,7 +959,17 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         if (_lastCard is { } target) RealizeRow(target.Row, "focus");
         var version = _focusVersion;
         var slotWaits = 0;
+        // Until this card has focus, focus landing elsewhere in the rows (Windows' first-focus pick while the remembered
+        // row has no containers yet) is neither remembered nor taken for the viewer moving on.
+        var guard = _lastCard is { } wanted ? _returnFocus.Begin(wanted.Card) : 0;
         FocusRetry.Until(Rows, () =>
+        {
+            var done = TryRestore();
+            if (done) _returnFocus.End(guard);
+            return done;
+        }, stopped: () => _returnFocus.End(guard));
+
+        bool TryRestore()
         {
             // Don't steal focus if the user has moved again while containers were being laid out.
             if (version != _focusVersion || (IsHome && _isLoaded && !CanFocusHome) || _lastCard is not { } last)
@@ -1009,7 +1029,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
             {
                 _returning = returning;
             }
-        });
+        }
     }
 
     /// <summary>
