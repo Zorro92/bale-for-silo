@@ -236,7 +236,8 @@ Notes:
 
 1. Info box hangs from that line: L gap, buttons (Detail only; the band stays empty on landings), M, details line,
    S, synopsis (2 lines, half the content width), S, metadata, M, logo slot. Logo slot = space down from the top
-   bar's bottom + M, max 40u, identical on every page, so the hero never moves.
+   bar's bottom + M, max 40u, identical on every page, so the hero never moves. Every band keeps its place when
+   its text is empty or short (no synopsis: the details line stays on its own line, nothing moves up).
 2. One line of text under every card (cast: name + role). Labels on buttons; overflow (audio, subtitles,
    quality, mark watched) in "…", opened as a panel on the right content edge, bottom level with the buttons.
 3. Backdrop (tied to the grid): with C = content width, it spans from x = L + C/4 (where the horizontal scrim stops
