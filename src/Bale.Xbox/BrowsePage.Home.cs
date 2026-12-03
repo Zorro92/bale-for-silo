@@ -234,6 +234,7 @@ public sealed partial class BrowsePage
         if (!_homeState.IsShown && _homeEntryFocusPending) _homeEntryFocusVersion = _focusVersion;
         var request = _homeState.OnShown(deferUntilFocusRestored: _homeReturnPending);
         FocusPendingHomeEntry();
+        QueueHomeArtwork();
         StartHomeLoad(request);
         StartHomeWatch();
     }

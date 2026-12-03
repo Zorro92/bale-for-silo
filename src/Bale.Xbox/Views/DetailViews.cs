@@ -40,7 +40,7 @@ public sealed partial class EpisodeView : INotifyPropertyChanged
         CurrentVisibility = isCurrent && !_layoutV2 ? Visibility.Visible : Visibility.Collapsed;
         if (episode.StillUrl is not null)
         {
-            Still = Services.Artwork.Load(episode.StillUrl, width: (int)CardWidth, owner: owner);
+            Still = Services.Artwork.Load(episode.StillUrl, width: (int)CardWidth, owner: owner, kind: "wide");
         }
     }
 
@@ -134,7 +134,7 @@ public sealed partial class TrailerView
         CardWidth = width;
         CardHeight = height;
         Card = card;
-        Thumbnail = card.ThumbnailUrl is { } url ? Services.Artwork.Load(url, width: (int)CardWidth, owner: owner) : null;
+        Thumbnail = card.ThumbnailUrl is { } url ? Services.Artwork.Load(url, width: (int)CardWidth, owner: owner, kind: "wide") : null;
     }
 
     public double CardWidth { get; }

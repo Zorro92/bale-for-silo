@@ -35,7 +35,7 @@ namespace Bale.Xbox.Services
 {
     internal static class Artwork
     {
-        public static Windows.UI.Xaml.Media.Imaging.BitmapImage Load(Uri uri, int? width = null, UiResourceOwner? owner = null) =>
+        public static Windows.UI.Xaml.Media.Imaging.BitmapImage Load(Uri uri, int? width = null, UiResourceOwner? owner = null, string? kind = null, string? row = null) =>
             new() { Recipe = uri, Width = width };
         internal static void RefreshSource(Windows.UI.Xaml.Media.Imaging.BitmapImage? image, Uri? uri)
         {

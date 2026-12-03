@@ -123,6 +123,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         // Home builds rows waiting off screen as scrolling reaches them (docs/ui-memory.md, "Virtualized Home return").
         RowsScroller.ViewChanging += OnRowsViewChanging;
         RowsScroller.ViewChanged += OnRowsViewChanged;
+        Rows.LayoutUpdated += (_, _) => QueueHomeArtwork();
         // The tunnelling pass runs before the ListView can make its own geometric (sideways) move.
         RowsScroller.PreviewKeyDown += OnRowsKeyDown;
         RowsScroller.GettingFocus += OnRowsGettingFocus;
@@ -388,7 +389,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
                 {
                     // The compact preview puts For You's rows on the landing pages' 58 epx slot frame too.
                     _rows.Insert(index, new RowView(row, realize: !deferNew, useSlotLayout: !_forYou || CompactMarquee,
-                        layout: LayoutV2.Enabled ? LayoutV2.Tokens : null));
+                        layout: LayoutV2.Enabled ? LayoutV2.Tokens : null, deferArtwork: IsHome));
                 }
                 else
                 {
@@ -460,6 +461,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
             RealizeVisibleRows();
             QueueRowsAhead();
         }
+        QueueHomeArtwork();
         return restoreFocus;
     }
 

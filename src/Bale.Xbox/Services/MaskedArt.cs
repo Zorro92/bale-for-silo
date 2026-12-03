@@ -265,6 +265,9 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
     private async Task ShowAsync(Uri image, int request, CancellationToken cancellation)
     {
         InMemoryRandomAccessStream? stream = null;
+#if DEBUG_SERVER
+        var stats = DebugArtworkLoads.Current;
+#endif
         try
         {
             // The artwork cache shares bytes with the tint sampler. Composition won't load an
@@ -297,6 +300,7 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
 
 #if DEBUG_SERVER
             DebugUiMemory.State.Count(DebugUiCounter.SurfaceCreated);
+            stats?.DecodeKind("backdrop", null);
 #endif
             _pendingStream = stream;
             _pendingSurface = surface;

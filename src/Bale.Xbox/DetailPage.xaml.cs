@@ -423,7 +423,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             if (detail.LogoUrl is { } logo)
             {
                 TitleLogo.Source = Artwork.Load(logo, width: (int)TitleLogo.MaxWidth, height: (int)TitleLogo.MaxHeight,
-                    priority: true, owner: _artworkOwner);
+                    priority: true, owner: _artworkOwner, kind: "logo");
 #if DEBUG_SERVER
                 DebugDetailOpenTiming.Shared.ArtRequested(logo: true);
 #endif

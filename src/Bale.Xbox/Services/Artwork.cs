@@ -46,7 +46,8 @@ internal static class Artwork
     });
 
     /// <summary>A bitmap that fills in from the cache, or once downloaded.</summary>
-    public static BitmapImage Load(Uri uri, int? width = null, int? height = null, bool priority = false, UiResourceOwner? owner = null)
+    public static BitmapImage Load(Uri uri, int? width = null, int? height = null, bool priority = false, UiResourceOwner? owner = null,
+        string? kind = null, string? row = null)
     {
 #if DEBUG_SERVER
         // Home return breakdown's decode kick-offs (docs/ui-memory.md); a no-op unless a return is timed.
@@ -67,6 +68,8 @@ internal static class Artwork
 
         var resource = new BitmapResource(image, uri, priority, owner: owner, fitHeight: width is not null ? height : null);
 #if DEBUG_SERVER
+        resource.Kind = kind ?? "other";
+        resource.Row = row;
         resource.ObserveDecode();
 #endif
         Images.Add(image, resource);
@@ -127,6 +130,8 @@ internal static class Artwork
         // Never infer decoded residency from source dimensions. A package image discovered after
         // ImageOpened is conservatively omitted until an observed decode; model art is observed before loading.
         private bool _decoded;
+        internal string Kind { get; set; } = "other";
+        internal string? Row { get; set; }
         private readonly List<WeakReference<FrameworkElement>> _hosts = new();
 
         internal void ObserveDecode()
@@ -256,6 +261,7 @@ internal static class Artwork
                     }
 #if DEBUG_SERVER
                     stats?.Count(DebugArtworkLoads.Counter.DecodeStart);
+                    stats?.DecodeKind(Kind, Row);
 #endif
                     _decode = image.SetSourceAsync(stream);
                     try
@@ -328,7 +334,7 @@ internal static class Artwork
 
         ready = false;
         var generation = _memoryGeneration;
-        var image = Load(uri, height: height, priority: true);
+        var image = Load(uri, height: height, priority: true, kind: "logo");
         RoutedEventHandler? opened = null;
         ExceptionRoutedEventHandler? failed = null;
         void Detach()

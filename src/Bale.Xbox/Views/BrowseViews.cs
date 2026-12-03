@@ -14,6 +14,7 @@ namespace Bale.Xbox.Views;
 public sealed partial class RowView : INotifyPropertyChanged
 {
     private readonly bool _useSlotLayout;
+    private readonly bool _deferArtwork;
     private readonly LayoutTokens? _layout;
     private readonly RailSlotLayout? _posterSlots;
     private readonly RailSlotLayout? _wideSlots;
@@ -25,12 +26,14 @@ public sealed partial class RowView : INotifyPropertyChanged
     /// A row Home's return does not show yet (<paramref name="realize"/> false) has no cards: its rail is collapsed and
     /// it holds <paramref name="placeholderHeight"/> until <see cref="Realize"/> (docs/ui-memory.md, "Virtualized Home return").
     /// </summary>
-    public RowView(MediaRow row, bool realize = true, double placeholderHeight = 0, bool useSlotLayout = true, LayoutTokens? layout = null)
+    public RowView(MediaRow row, bool realize = true, double placeholderHeight = 0, bool useSlotLayout = true, LayoutTokens? layout = null,
+        bool deferArtwork = false)
     {
 #if DEBUG_SERVER
         Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.Row);
 #endif
         _useSlotLayout = useSlotLayout;
+        _deferArtwork = deferArtwork;
         _layout = layout;
         if (layout is not null)
         {
@@ -158,7 +161,8 @@ public sealed partial class RowView : INotifyPropertyChanged
             if (existing is null)
             {
                 Cards.Insert(index, new CardView(card, row.Title, width, artHeight,
-                    landscape ? MediaCardKind.HomeLandscape : MediaCardKind.HomePoster, owner: null, layout: _layout) { FocusKey = key });
+                    landscape ? MediaCardKind.HomeLandscape : MediaCardKind.HomePoster, owner: null, layout: _layout,
+                    deferArtwork: _deferArtwork, artworkRow: row.Id) { FocusKey = key });
             }
             else
             {
@@ -226,6 +230,8 @@ public enum MediaCardKind
 public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
 {
     private readonly Services.UiResourceOwner? _artworkOwner;
+    private readonly bool _deferArtwork;
+    private readonly string? _artworkRow;
     private readonly LayoutTokens? _layout;
     /// <summary>The row's identity for this card (<see cref="BrowseFocus.CardKey"/>); the content id elsewhere.</summary>
     public string? FocusKey { get; init; }
@@ -238,9 +244,12 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
     public CardView(MediaCard card, string rowTitle, double width, double height, MediaCardKind kind)
         : this(card, rowTitle, width, height, kind, null) { }
 
-    internal CardView(MediaCard card, string rowTitle, double width, double height, MediaCardKind kind, Services.UiResourceOwner? owner, LayoutTokens? layout = null)
+    internal CardView(MediaCard card, string rowTitle, double width, double height, MediaCardKind kind, Services.UiResourceOwner? owner, LayoutTokens? layout = null,
+        bool deferArtwork = false, string? artworkRow = null)
     {
         _artworkOwner = owner;
+        _deferArtwork = deferArtwork;
+        _artworkRow = artworkRow;
         _layout = layout;
 #if DEBUG_SERVER
         Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.Card);
@@ -316,7 +325,7 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
             if (Image is not null) Services.DebugUiMemory.State.Count(Services.DebugUiCounter.CardArtNew);
 #endif
             // Decode at the drawn size (x2 device pixels) so long rows stay light on memory.
-            Image = card.ImageUrl is { } image ? Services.Artwork.Load(image, width: (int)Math.Ceiling(width), owner: _artworkOwner) : null;
+            Image = _deferArtwork ? null : LoadArtwork();
         }
         else
         {
@@ -360,6 +369,18 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
     public IReadOnlyList<BadgeView> CornerBottom { get; private set; } = [];
 
     public Thickness CornerInset { get; private set; }
+
+    private BitmapImage? LoadArtwork() => Card.ImageUrl is { } image
+        ? Services.Artwork.Load(image, width: (int)Math.Ceiling(Width), owner: _artworkOwner,
+            kind: Kind == MediaCardKind.HomeLandscape ? "wide" : "poster", row: _artworkRow)
+        : null;
+
+    internal void EnsureArtwork()
+    {
+        if (Image is not null || LoadArtwork() is not { } image) return;
+        Image = image;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
+    }
 
     public double Width { get; private set; }
 

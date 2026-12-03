@@ -205,7 +205,7 @@ public sealed partial class BrowsePage
         try
         {
             for (var i = 0; i < shown.Count; i++) _rows.Add(new RowView(shown[i], realize: build.Contains(i), placeholderHeight: heights[i],
-                layout: LayoutV2.Enabled ? LayoutV2.Tokens : null));
+                layout: LayoutV2.Enabled ? LayoutV2.Tokens : null, deferArtwork: true));
         }
         finally
         {
@@ -385,6 +385,7 @@ public sealed partial class BrowsePage
 
     private void OnRowsViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
     {
+        QueueHomeArtwork();
         if (e.IsIntermediate) return;
         _plannedScrollOffset = double.NaN;
         try

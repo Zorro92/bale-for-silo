@@ -1,4 +1,5 @@
 #if DEBUG_SERVER
+using System.Collections.Concurrent;
 using System.Text;
 
 namespace Bale.Xbox.Services;
@@ -17,6 +18,7 @@ internal sealed class DebugArtworkLoads(string page, int sequence)
     private static readonly int CounterCount = Enum.GetValues<Counter>().Length;
     private static int _sequence;
     private static DebugArtworkLoads? _current;
+    private readonly ConcurrentDictionary<(string Kind, string Row), int> _kinds = new();
     private readonly int[] _counts = new int[CounterCount];
 
     internal static DebugArtworkLoads? Current => Volatile.Read(ref _current);
@@ -32,6 +34,9 @@ internal sealed class DebugArtworkLoads(string page, int sequence)
 
     internal void Count(Counter point) => Interlocked.Increment(ref _counts[(int)point]);
 
+    internal void DecodeKind(string kind, string? row) =>
+        _kinds.AddOrUpdate((kind, row is null ? "-" : DebugNavigationHistory.Identity(row)), 1, static (_, count) => count + 1);
+
     private int Read(Counter point) => Volatile.Read(ref _counts[(int)point]);
 
     internal static string Describe()
@@ -44,6 +49,8 @@ internal sealed class DebugArtworkLoads(string page, int sequence)
                 + $" network={scope.Read(Counter.Network)} http-unknown={scope.Read(Counter.UnknownHttpSource)}"
                 + $" decode-start={scope.Read(Counter.DecodeStart)} decode-complete={scope.Read(Counter.DecodeComplete)}"
                 + $" xaml-uri={scope.Read(Counter.XamlUri)} kept-logo={scope.Read(Counter.KeptLogo)}");
+            foreach (var kind in scope._kinds.OrderBy(entry => entry.Key.Kind).ThenBy(entry => entry.Key.Row))
+                output.AppendLine($"  kind={kind.Key.Kind} row={kind.Key.Row} decode-start={kind.Value}");
         }
         return output.Length > 0 ? output.ToString() : "artwork-loads: no page loads\n";
     }

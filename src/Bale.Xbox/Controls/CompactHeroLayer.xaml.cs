@@ -201,7 +201,7 @@ public sealed partial class CompactHeroLayer : UserControl
         DebugDetailOpenTiming.Shared.ArtRequested(logo: true);
 #endif
         Editorial.Logo.Source = Artwork.Load(logo, width: (int)Editorial.Logo.MaxWidth,
-            height: (int)Math.Ceiling(Editorial.Logo.MaxHeight), priority: true, owner: _logoOwner);
+            height: (int)Math.Ceiling(Editorial.Logo.MaxHeight), priority: true, owner: _logoOwner, kind: "logo");
         _logoGrace.Start();
     }
 
