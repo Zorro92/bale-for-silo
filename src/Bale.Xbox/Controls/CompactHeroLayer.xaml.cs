@@ -27,7 +27,6 @@ public sealed partial class CompactHeroLayer : UserControl
     private bool _detail;
     private LayoutTokens? _layoutV2;
     private string? _detailCredit;
-    private string? _detailQuality;
     private PlaybackSummaryValues? _playback;
 
     public CompactHeroLayer()
@@ -128,13 +127,12 @@ public sealed partial class CompactHeroLayer : UserControl
                 : detail.Type == "episode" ? HeroMetadata.EpisodeSynopsis(detail.Subtitle, detail.Overview) : detail.Overview));
     }
 
-    internal void ShowPlayback(PlaybackSummaryValues values, string? quality = null)
+    internal void ShowPlayback(PlaybackSummaryValues values)
     {
-        var changed = _playback != values || _detailQuality != quality;
+        var changed = _playback != values;
         _playback = values;
-        _detailQuality = quality;
         if (_layoutV2 is not null)
-            Editorial.SetCredit(LayoutV2Editorial.Details(_detailCredit, values, quality));
+            Editorial.SetCredit(LayoutV2Editorial.Details(_detailCredit, values));
         else if (changed)
             VideoDetails.ShowPlayback(values);
     }

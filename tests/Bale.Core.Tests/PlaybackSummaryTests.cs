@@ -9,7 +9,8 @@ public class PlaybackSummaryTests
     public void MovieWithOneVersionUsesAutoAndDoesNotGuessAudioCapabilities()
     {
         var movie = Item("m");
-        Assert.Equal(new PlaybackSummaryValues("Auto · 4K · HDR", "Auto", "English · SRT"), PlaybackSummaryValues.For(movie));
+        Assert.Equal(new PlaybackSummaryValues("Auto · 4K · HDR", "Auto", "English · SRT")
+            { EditorialDetails = "Subtitles English · 4K" }, PlaybackSummaryValues.For(movie));
         movie.Versions[0].EffectiveAudioTrackIndex = 0;
         Assert.Equal("Auto", PlaybackSummaryValues.For(movie).Audio);
     }
@@ -27,7 +28,8 @@ public class PlaybackSummaryTests
     public void LaterExplicitSelectionsHaveNoAutoAnnotations()
     {
         var values = PlaybackSummaryValues.For(Item("m"), "file", 0, -1);
-        Assert.Equal(new PlaybackSummaryValues("4K · HDR", "English · EAC3 · 5.1", "Off"), values);
+        Assert.Equal(new PlaybackSummaryValues("4K · HDR", "English · EAC3 · 5.1", "Off")
+            { EditorialDetails = "English 5.1 · Subtitles off · 4K" }, values);
         Assert.Equal("Auto · 4K · HDR", PlaybackSummaryValues.For(Item("m"), "missing").Version);
     }
 
@@ -58,6 +60,7 @@ public class PlaybackSummaryTests
     {
         var movie = Item("m") with { EffectiveSubtitleLanguage = "es", EffectiveSubtitleMode = "auto" };
         var version = movie.Versions[0];
+        version.Resolution = "1080p";
         version.AudioTracks!.Add(new() { Language = "spa", Codec = "ac3", Channels = 6 });
         version.SubtitleTracks = [new() { Language = "es", Codec = "srt" }];
         var automaticAudio = PlaybackAudioSelection.AutomaticAudioOrdinal(version, "es", new(["aac", "ac3", "eac3"]));
@@ -65,8 +68,11 @@ public class PlaybackSummaryTests
         var values = state.Update(movie, automaticAudioResolutionKnown: true, automaticAudioTrackOrdinal: automaticAudio);
         Assert.Equal("Auto · Spanish · AC3 · 5.1", values.Audio);
         Assert.Equal("Auto · None", values.Subtitles);
-        Assert.Equal("Auto · Spanish · SRT", state.Update(movie, selectedAudioTrackIndex: 0,
-            automaticAudioResolutionKnown: true, automaticAudioTrackOrdinal: automaticAudio).Subtitles);
+        Assert.Equal("Directed by … · Spanish 5.1 · Subtitles off · HD", LayoutV2Editorial.Details("Directed by …", values));
+        var subtitlesOn = state.Update(movie, selectedAudioTrackIndex: 0,
+            automaticAudioResolutionKnown: true, automaticAudioTrackOrdinal: automaticAudio);
+        Assert.Equal("Auto · Spanish · SRT", subtitlesOn.Subtitles);
+        Assert.Equal("English 5.1 · Subtitles Spanish · HD", LayoutV2Editorial.Details(null, subtitlesOn));
         Assert.Equal("Auto", state.Update(movie, automaticAudioResolutionKnown: false, automaticAudioTrackOrdinal: automaticAudio).Audio);
     }
 

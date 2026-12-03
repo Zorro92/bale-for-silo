@@ -8,8 +8,12 @@ public static partial class PlaybackFormatting
 {
     /// <summary>Audio selections are ordinals into audio_tracks, not stream indexes (TvPlaybackFormatting.kt).</summary>
     public static string AudioValueLabel(FileVersion? version, int? selectedAudioTrackIndex = null,
-        int? automaticAudioTrackOrdinal = null)
+        int? automaticAudioTrackOrdinal = null) => AudioValueLabel(version, selectedAudioTrackIndex, automaticAudioTrackOrdinal, out _);
+
+    internal static string AudioValueLabel(FileVersion? version, int? selectedAudioTrackIndex,
+        int? automaticAudioTrackOrdinal, out string? editorial)
     {
+        editorial = null;
         var ordinal = ResolvedAudioOrdinal(version, selectedAudioTrackIndex, automaticAudioTrackOrdinal);
         if (ordinal is null || version?.AudioTracks is not { } tracks)
         {
@@ -17,9 +21,13 @@ public static partial class PlaybackFormatting
         }
 
         var track = tracks[ordinal.Value];
-        var tokens = new[] { LanguageDisplayName(track.Language), NormalizedAudioCodec(track.Codec), CompactAudioLayout(track) }.OfType<string>().ToList();
+        var language = LanguageDisplayName(track.Language);
+        var layout = CompactAudioLayout(track);
+        var channels = layout == "Atmos" ? CompactAudioLayout(track, includeAtmos: false) : layout;
+        editorial = string.Join(" ", new[] { language, channels }.OfType<string>());
+        var tokens = new[] { language, NormalizedAudioCodec(track.Codec), layout }.OfType<string>().ToList();
         var summary = tokens.Count > 0 ? string.Join(" · ", tokens)
-            : LanguageDisplayName(track.Language) ?? UsefulAudioTitle(track.Title) ?? $"Track {ordinal + 1}";
+            : UsefulAudioTitle(track.Title) ?? $"Track {ordinal + 1}";
         return selectedAudioTrackIndex is null ? "Auto: " + summary : summary;
     }
 
@@ -47,25 +55,36 @@ public static partial class PlaybackFormatting
     /// never the catalog position or the raw stream index (TvPlaybackFormatting.kt).
     /// </summary>
     public static string SubtitleValueLabel(FileVersion? version, int? selectedSubtitleTrackIndex = null,
-        SubtitleAutoContext? autoContext = null)
+        SubtitleAutoContext? autoContext = null) => SubtitleValueLabel(version, selectedSubtitleTrackIndex, autoContext, out _);
+
+    internal static string SubtitleValueLabel(FileVersion? version, int? selectedSubtitleTrackIndex,
+        SubtitleAutoContext? autoContext, out string? editorial)
     {
+        editorial = null;
         var tracks = version?.SubtitleTracks;
         if (selectedSubtitleTrackIndex is null)
         {
             if (autoContext is not null)
             {
                 var resolved = AutoResolvedSubtitleOrdinal(tracks ?? [], autoContext);
-                return "Auto - " + (resolved is { } ordinal ? SubtitleSummary(tracks![ordinal], ordinal) : "None");
+                if (resolved is { } ordinal)
+                    return "Auto - " + SubtitleSummary(tracks![ordinal], ordinal, out editorial);
+                editorial = "off";
+                return "Auto - None";
             }
 
             // Unknown resolution inputs must not guess from the catalog's Default flag.
-            return tracks is { Count: 1 } ? SubtitleSummary(tracks[0], 0) : "Auto";
+            return tracks is { Count: 1 } ? SubtitleSummary(tracks[0], 0, out editorial) : "Auto";
         }
 
-        if (selectedSubtitleTrackIndex == -1) return "Off";
+        if (selectedSubtitleTrackIndex == -1)
+        {
+            editorial = "off";
+            return "Off";
+        }
         if (tracks is null) return "On";
         var selected = CombinedSubtitleSelectionIndexes(tracks).IndexOf(selectedSubtitleTrackIndex.Value);
-        return selected < 0 ? "On" : SubtitleSummary(tracks[selected], selected);
+        return selected < 0 ? "On" : SubtitleSummary(tracks[selected], selected, out editorial);
     }
 
     /// <summary>
@@ -88,9 +107,10 @@ public static partial class PlaybackFormatting
         return tracks.Select(track => track.External == true ? externalsSeen++ : externalCount + embeddedSeen++).ToList();
     }
 
-    private static string SubtitleSummary(VersionSubtitleTrack track, int ordinal)
+    private static string SubtitleSummary(VersionSubtitleTrack track, int ordinal, out string? language)
     {
-        var name = LanguageDisplayName(track.Language) ?? MeaningfulSubtitleTitle(track) ?? $"Track {ordinal + 1}";
+        language = LanguageDisplayName(track.Language);
+        var name = language ?? MeaningfulSubtitleTitle(track) ?? $"Track {ordinal + 1}";
         if (LabelIndicatesHearingImpaired(track.Title) && !LabelIndicatesHearingImpaired(name)) name += " (SDH)";
         if ((track.Forced == true || Contains(track.Title, "forced")) && !Contains(name, "forced")) name += " (Forced)";
         return NormalizedSubtitleCodec(track.Codec) is { } codec ? $"{name} · {codec}" : name;
@@ -141,30 +161,33 @@ public static partial class PlaybackFormatting
         var value => value.ToUpperInvariant(),
     };
 
-    private static string? CompactAudioLayout(AudioTrack track)
+    private static string? CompactAudioLayout(AudioTrack track, bool includeAtmos = true)
     {
         if (NonEmpty(track.Layout) is { } layout)
         {
             return layout.ToLowerInvariant() switch
             {
-                var value when value.Contains("atmos") => "Atmos",
+                var value when includeAtmos && value.Contains("atmos") => "Atmos",
                 var value when value.Contains("7.1") => "7.1",
                 var value when value.Contains("5.1") => "5.1",
                 var value when value.Contains("stereo") => "Stereo",
+                var value when value.Contains("atmos") => CompactChannelCount(track.Channels),
                 _ => layout,
             };
         }
 
-        return track.Channels switch
-        {
-            null => null,
-            1 => "Mono",
-            2 => "Stereo",
-            6 => "5.1",
-            8 => "7.1",
-            var channels => $"{channels}ch",
-        };
+        return CompactChannelCount(track.Channels);
     }
+
+    private static string? CompactChannelCount(long? channels) => channels switch
+    {
+        null => null,
+        1 => "Mono",
+        2 => "Stereo",
+        6 => "5.1",
+        8 => "7.1",
+        _ => $"{channels}ch",
+    };
 
     private static string? UsefulAudioTitle(string? value)
     {

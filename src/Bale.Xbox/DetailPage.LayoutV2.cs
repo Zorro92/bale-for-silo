@@ -17,11 +17,11 @@ public sealed partial class DetailPage
     private static readonly SolidColorBrush V2ProgressTrack = new(Color.FromArgb(38, 0, 0, 0));
     private TextBlock? _v2PlayLabel;
     private TextBlock? _v2Remaining;
+    private StackPanel? _v2PlayContent;
     private Border? _v2Progress;
     private readonly ScaleTransform _v2ProgressFill = new();
     private Button? _v2Trailer;
     private FontIcon? _v2WatchlistIcon;
-    private string? _v2Quality;
 
     private bool TryConfigureLayoutV2()
     {
@@ -36,6 +36,7 @@ public sealed partial class DetailPage
             Log.Error("Detail layout v2, restoring v1", ex);
             setup.RollBack();
             _v2PlayLabel = _v2Remaining = null;
+            _v2PlayContent = null;
             _v2Progress = null;
             _v2Trailer = null;
             _v2WatchlistIcon = null;
@@ -58,7 +59,7 @@ public sealed partial class DetailPage
         setup.Remember(ActionStatus, MarginProperty, VerticalAlignmentProperty, HorizontalAlignmentProperty, IsHitTestVisibleProperty);
         setup.Remember(SupportingSections, MarginProperty, StackPanel.SpacingProperty);
         setup.Remember(DetailsSection, MarginProperty);
-        setup.Remember(EpisodesSection, MarginProperty);
+        setup.Remember(EpisodesSection, MarginProperty, MinHeightProperty);
         setup.Remember(SeasonBand, HeightProperty);
         setup.Remember(EpisodeRailBand, MarginProperty, HeightProperty);
         setup.Remember(NoEpisodes, TextBlock.PaddingProperty);
@@ -98,6 +99,7 @@ public sealed partial class DetailPage
         SupportingSections.Spacing = 0;
         DetailsSection.Margin = new Thickness(tokens.ContentLeft, 0, tokens.Platform.Width - tokens.ContentRight, 0);
         EpisodesSection.Margin = LayoutV2.TopGap(tokens.DetailLeadGap);
+        EpisodesSection.MinHeight = tokens.PinnedRowMinimumHeight;
         SeasonBand.Height = tokens.TabHeight;
         EpisodeRailBand.Margin = LayoutV2.TopGap(tokens.SeasonRailGap);
         EpisodeRailBand.Height = tokens.EpisodeRailHeight;
@@ -152,9 +154,9 @@ public sealed partial class DetailPage
         var template = V2ButtonTemplateSource.Template
             ?? throw new InvalidOperationException("Detail layout v2 button template is missing");
         _v2PlayLabel = Label(PlayLabel.Text);
-        var playContent = ActionContent("\uF5B0", _v2PlayLabel, V2PlayText);
+        var playContent = _v2PlayContent = ActionContent("\uF5B0", _v2PlayLabel, V2PlayText);
         _v2Remaining = new TextBlock { Foreground = new SolidColorBrush(Color.FromArgb(255, 85, 85, 85)) };
-        LayoutV2.TextLine(_v2Remaining, tokens.Body);
+        LayoutV2.CenterButtonLabel(_v2Remaining, FontFamily);
         _v2Remaining.Margin = new Thickness(tokens.GapSmall, 0, 0, 0);
         playContent.Spacing = 0;
         _v2PlayLabel.Margin = _v2Remaining.Margin;
@@ -212,24 +214,8 @@ public sealed partial class DetailPage
 
         static TextBlock Label(string text) => new() { Text = text };
 
-        StackPanel ActionContent(string glyph, TextBlock? label, Brush? foreground = null)
-        {
-            var color = foreground ?? LayoutV2.White;
-            var panel = new StackPanel
-            {
-                Orientation = Orientation.Horizontal, Spacing = tokens.GapSmall,
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            };
-            panel.Children.Add(new FontIcon { Glyph = glyph, FontSize = tokens.ButtonIconSize, Foreground = color });
-            if (label is not null)
-            {
-                LayoutV2.TextLine(label, tokens.Body);
-                label.Foreground = color;
-                label.FontWeight = Windows.UI.Text.FontWeights.SemiBold;
-                panel.Children.Add(label);
-            }
-            return panel;
-        }
+        StackPanel ActionContent(string glyph, TextBlock? label, Brush? foreground = null) =>
+            LayoutV2.IconButtonContent(glyph, label, FontFamily, foreground ?? LayoutV2.White);
     }
 
     private void OnActionPanelLoaded(object sender, RoutedEventArgs args)
@@ -276,10 +262,12 @@ public sealed partial class DetailPage
             remaining.Text = presentation.Remaining ?? string.Empty;
             remaining.Visibility = presentation.Remaining is null ? Visibility.Collapsed : Visibility.Visible;
         }
-        if (_v2Progress is { } progress)
+        if (_v2Progress is { } progress && _v2PlayContent is { } playContent)
         {
+            var showProgress = presentation.Fraction > 0;
             _v2ProgressFill.ScaleX = presentation.Fraction;
-            progress.Visibility = presentation.Fraction > 0 ? Visibility.Visible : Visibility.Collapsed;
+            progress.Visibility = showProgress ? Visibility.Visible : Visibility.Collapsed;
+            playContent.Margin = new Thickness(0, 0, 0, showProgress ? LayoutV2.Tokens.ButtonProgressBandHeight : 0);
         }
         if (_v2Trailer is { } trailer)
             trailer.Visibility = HeroTrailer(detail) is null ? Visibility.Collapsed : Visibility.Visible;
@@ -297,16 +285,21 @@ public sealed partial class DetailPage
 
     private void UpdateV2SupportingGaps()
     {
+        var tokens = LayoutV2.Tokens;
+        var episodesFirst = _detail?.PlaysEpisodes == true;
         var first = true;
         foreach (var child in SupportingSections.Children)
         {
-            if (child is not FrameworkElement { Visibility: Visibility.Visible } section) continue;
-            var inset = ReferenceEquals(section, DetailsSection) ? LayoutV2.Tokens.ContentLeft : 0;
-            section.Margin = new Thickness(inset, first ? 0 : LayoutV2.Tokens.GapMedium, inset, 0);
+            if (child is not FrameworkElement section) continue;
+            var visible = section.Visibility == Visibility.Visible;
+            if (section is MediaRail rail)
+                rail.MinHeight = visible && first && !episodesFirst ? tokens.PinnedRowMinimumHeight : 0;
+            if (!visible) continue;
+            var inset = ReferenceEquals(section, DetailsSection) ? tokens.ContentLeft : 0;
+            section.Margin = new Thickness(inset, first ? 0 : tokens.GapMedium, inset, 0);
             first = false;
         }
-        SupportingSections.Margin = LayoutV2.TopGap(EpisodesSection.Visibility == Visibility.Visible
-            ? LayoutV2.Tokens.GapMedium : LayoutV2.Tokens.DetailLeadGap);
+        SupportingSections.Margin = LayoutV2.TopGap(episodesFirst ? tokens.GapMedium : tokens.DetailLeadGap);
     }
 
     private DetailMoreAction[] V2PlaybackActions()

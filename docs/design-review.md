@@ -283,6 +283,18 @@ Save with `scripts/bale-debug.sh layout v2=on` and relaunch. The status command
 the selected v1 layout or `layout reset` to clear all saved layout previews. V2
 takes precedence over `detail-layout=compact` while active.
 
+On Xbox in 0.2.903, Home, movie Detail, and series Detail matched the renders' hero and first-row
+placement. Series Detail showed the season tabs and four episode slots. The shared hero stayed in
+place on entry and Back, `hero-layer-reuse` reached 1 and then 2, and the handoff logged no errors.
+
+The follow-up reserves the rest of the first screen after the first Detail rail, including the
+series episode band, so the next section starts at y=540 epx or later. The hero shows plain audio
+language and channels, subtitle language or `Subtitles off`, and HD or 4K where known. Cast, trailers,
+and More Like This headings show a body-size count when the loaded row exceeds its full slot count.
+Button labels use the font's cap-height line box and share a vertical centre with their 8u icons.
+When Resume shows progress, the label, remaining time, and icon centre in the band above the bar.
+The follow-up still needs a console pass.
+
 - Generate the reference pages with `uv run python -I docs/ui-layout-gen.py xbox peek`.
   Measure screenshots in 960×540 effective pixels (halve the coordinates on a 1080p capture).
   On Home, Recommended library landings and movie/series Detail, check x=54–906.

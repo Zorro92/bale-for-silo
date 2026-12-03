@@ -6,6 +6,7 @@ namespace Bale.Core.Detail;
 public sealed record PlaybackSummaryValues(string? Version, string? Audio, string? Subtitles)
 {
     public static PlaybackSummaryValues Empty { get; } = new(null, null, null);
+    internal string? EditorialDetails { get; init; }
 
     public static PlaybackSummaryValues For(ItemDetail? playbackDetail, string? selectedFileId = null,
         int? selectedAudioTrackIndex = null, int? selectedSubtitleTrackIndex = null, string? preferredQuality = null,
@@ -20,12 +21,20 @@ public sealed record PlaybackSummaryValues(string? Version, string? Audio, strin
         var versionValue = selectedFileId is null && compact != "Auto" ? "Auto · " + compact : compact;
         // TvItemDetailScreen.kt passes automaticAudioOrdinal after server/pending-choice resolution.
         // Do not replace it with the stale effective index that a pending pick/reset just overlaid.
+        string? editorialAudio = null;
         var audioValue = selectedAudioTrackIndex is null && !automaticAudioResolutionKnown ? "Auto"
-            : PlaybackFormatting.AudioValueLabel(version, selectedAudioTrackIndex, automaticAudioTrackOrdinal).Replace("Auto: ", "Auto · ");
+            : PlaybackFormatting.AudioValueLabel(version, selectedAudioTrackIndex, automaticAudioTrackOrdinal, out editorialAudio)
+                .Replace("Auto: ", "Auto · ");
         var context = AutoContext(playbackDetail, version, selectedAudioTrackIndex, automaticAudioResolutionKnown,
             automaticAudioTrackOrdinal, subtitleAutoContext);
-        var subtitleValue = PlaybackFormatting.SubtitleValueLabel(version, selectedSubtitleTrackIndex, context).Replace("Auto - ", "Auto · ");
-        return new PlaybackSummaryValues(versionValue, audioValue, subtitleValue);
+        var subtitleValue = PlaybackFormatting.SubtitleValueLabel(version, selectedSubtitleTrackIndex, context, out var editorialSubtitles)
+            .Replace("Auto - ", "Auto · ");
+        var editorial = LayoutV2Editorial.Join(editorialAudio,
+            editorialSubtitles is not null ? "Subtitles " + editorialSubtitles : null, LayoutV2Editorial.Quality(version));
+        return new PlaybackSummaryValues(versionValue, audioValue, subtitleValue)
+        {
+            EditorialDetails = editorial.Length > 0 ? editorial : null,
+        };
     }
 
     /// <summary>

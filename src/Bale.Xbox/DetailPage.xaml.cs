@@ -428,7 +428,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         hero.ShowDetail(detail, episode, routedEpisode,
             keepLandingArt: (Frame as PageFrame)?.KeepsLandingArt(this) == true);
         RefreshSynopsisFocus();
-        hero.ShowPlayback(_compactPlayback, _v2Quality);
+        hero.ShowPlayback(_compactPlayback);
         UpdateCompactHeroScroll();
     }
 
@@ -539,12 +539,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         if (CompactLayout)
         {
             _compactPlayback = values;
-            if (UsesLayoutV2)
-            {
-                _v2Quality = LayoutV2Editorial.Quality(version);
-                SharedHero()?.ShowPlayback(values, _v2Quality);
-            }
-            else SharedHero()?.ShowPlayback(values);
+            SharedHero()?.ShowPlayback(values);
         }
         else _defaultVideoDetails!.ShowPlayback(values);
         ShowSelectorDescriptions(values);
@@ -956,6 +951,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         CastSection.Visibility = detail.ShowsSupportingSections && detail.Cast.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         // TvCastCrewSection.kt caps the rail at 24 people, preserving the server's cast order.
         Cast.ItemsSource = detail.Cast.Take(24).Select(member => new CastView(member, _artworkOwner, CastSection.CardWidth, CompactLayout)).ToList();
+        CastSection.SetLayoutV2ItemCount(Cast.Items.Count);
         if (!UsesLayoutV2) VisualStateManager.GoToState(this, UsesSeriesLayout(detail) ? "SeriesBody" : "LeafBody", useTransitions: false);
     }
 

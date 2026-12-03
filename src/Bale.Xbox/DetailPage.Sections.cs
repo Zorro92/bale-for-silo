@@ -31,6 +31,7 @@ public sealed partial class DetailPage
         Trailers.ItemsSource = detail.Trailers.Select(card => new TrailerView(card, _artworkOwner,
             TrailersSection.CardWidth, UsesLayoutV2 ? LayoutV2.Wide.CardHeight : CompactLayout ? RailSlotLayout.HomeLandscape.CardHeight : 132)).ToList();
         TrailersSection.Visibility = detail.ShowsSupportingSections && detail.Trailers.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        TrailersSection.SetLayoutV2ItemCount(detail.Trailers.Count);
         DetailFacts.ItemsSource = detail.Details.Select((fact, index) => new DetailFactView(fact, index)).ToList();
         DetailsSection.Visibility = detail.ShowsSupportingSections && detail.Details.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         SimilarSection.Title = detail.SimilarTitle;
@@ -80,6 +81,7 @@ public sealed partial class DetailPage
         _similarRail.Remembered = null;
         Similar.ItemsSource = cards.Select(card => DetailPoster(card, SimilarSection.Title ?? string.Empty)).ToList();
         SimilarSection.Visibility = cards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SimilarSection.SetLayoutV2ItemCount(cards.Count);
         UpdateCompactSupportingGaps();
     }
 

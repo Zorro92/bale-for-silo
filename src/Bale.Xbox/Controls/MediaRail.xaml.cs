@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using Bale.Core.Browse;
 using Bale.Core.Layout;
@@ -142,6 +143,20 @@ public sealed partial class MediaRail : UserControl
     }
 
     internal ListView List => Cards;
+
+    internal void SetLayoutV2ItemCount(int itemCount)
+    {
+        if (_v2Slots is not { } slots) return;
+        var showCount = itemCount > slots.VisibleSlots;
+        HeaderCount.Visibility = showCount ? Visibility.Visible : Visibility.Collapsed;
+        HeaderLine.HorizontalAlignment = showCount ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+        if (!showCount) return;
+
+        var tokens = LayoutV2.Tokens;
+        LayoutV2.TextLine(HeaderCount, tokens.Body);
+        HeaderCount.Margin = new Thickness(tokens.GapSmall, 0, 0, 0);
+        HeaderCount.Text = itemCount.ToString(CultureInfo.CurrentCulture);
+    }
 
     // Home attaches only when a row has cards. Loaded and deferred realization can both reach this control.
     internal Rail Attach()

@@ -120,6 +120,7 @@ public sealed class LayoutTokens
     public double ProgressHeight => Scale(1.5);
     public double ProgressInset => GapMedium;
     public double ButtonProgressBottom => Scale(2);
+    public double ButtonProgressBandHeight => ButtonProgressBottom + ProgressHeight;
     public double ButtonIconSize => Scale(8);
     public double WatchBadgeSize => Scale(10);
     public double WatchCheckSize => Body.Size;
@@ -178,8 +179,9 @@ public sealed class LayoutTokens
     public double LandingViewportHeight => Platform.Height - FirstRowLine;
 
     // A pinned rail starts on the first-row line, so its footprint and gap must fill the rest of the screen.
+    public double PinnedRowMinimumHeight => LandingViewportHeight - GapMedium;
     public double LandingRowInnerHeight(double restingHeight) =>
-        Math.Max(restingHeight, LandingViewportHeight - GapMedium);
+        Math.Max(restingHeight, PinnedRowMinimumHeight);
 
     public InfoBoxLayout InfoBox { get; }
     public BackdropLayout Backdrop { get; }

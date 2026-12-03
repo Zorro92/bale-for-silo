@@ -15,14 +15,13 @@ public sealed class LayoutV2EditorialTests
     }
 
     [Fact]
-    public void DetailsUsesResolvedTrackLabelsAndQuality()
+    public void QualityReportsHdAnd4KAndMissingPlaybackLeavesOnlyCredit()
     {
-        var summary = new PlaybackSummaryValues("Auto · 1080P", "Auto · English 5.1", "Off");
-        Assert.Equal("Directed by … · English 5.1 · Subtitles Off · HD", LayoutV2Editorial.Details("Directed by …", summary, "HD"));
         Assert.Equal("4K", LayoutV2Editorial.Quality(new FileVersion { Resolution = "2160p" }));
         Assert.Equal("HD", LayoutV2Editorial.Quality(new FileVersion { VideoTracks = [new VideoTrack { Height = 1080 }] }));
-        Assert.Equal("SD", LayoutV2Editorial.Quality(new FileVersion { Resolution = "480p" }));
+        Assert.Null(LayoutV2Editorial.Quality(new FileVersion { Resolution = "480p" }));
         Assert.Null(LayoutV2Editorial.Quality(null));
+        Assert.Equal("Directed by …", LayoutV2Editorial.Details("Directed by …", PlaybackSummaryValues.Empty));
     }
 
     [Fact]

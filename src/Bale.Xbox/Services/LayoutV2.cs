@@ -47,6 +47,39 @@ internal static class LayoutV2
 
     internal static Thickness TopGap(double gap) => new(0, gap, 0, 0);
 
+    internal static void CenterButtonLabel(TextBlock label, FontFamily font)
+    {
+        label.FontFamily = font;
+        label.FontSize = Tokens.Body.Size;
+        label.TextLineBounds = TextLineBounds.Tight;
+        label.VerticalAlignment = VerticalAlignment.Center;
+        label.TextWrapping = TextWrapping.NoWrap;
+    }
+
+    internal static StackPanel IconButtonContent(string glyph, TextBlock? label, FontFamily font, Brush foreground)
+    {
+        var panel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = Tokens.GapSmall,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        panel.Children.Add(new FontIcon
+        {
+            Glyph = glyph, FontSize = Tokens.ButtonIconSize, Foreground = foreground,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        if (label is not null)
+        {
+            CenterButtonLabel(label, font);
+            label.Foreground = foreground;
+            label.FontWeight = Windows.UI.Text.FontWeights.SemiBold;
+            panel.Children.Add(label);
+        }
+        return panel;
+    }
+
     internal static void Ring(Border ring, double corner)
     {
         ring.Margin = new Thickness(-Tokens.FocusReach);
