@@ -34,7 +34,7 @@ internal sealed record DebugLayoutCheckParts(
 internal sealed partial class DebugServer
 {
     private const string LayoutCheckUsage =
-        "usage: GET /layout-check?page=auto|home|library|detail-movie|detail-series&tolerance=0..4\n";
+        "usage: GET /layout-check?page=auto|home|library|foryou|detail-movie|detail-series&tolerance=0..4\n";
 
     // Card, episode and trailer templates name their rings; LayoutV2.Button names the ring of a v2 button ButtonFocusRing.
     private static readonly string[] FocusRingNames = ["FocusRing", "EpisodeFocusRing", "TrailerFocusRing", "ButtonFocusRing"];
@@ -73,14 +73,14 @@ internal sealed partial class DebugServer
             case BrowsePage browse:
                 if (forced is LayoutCheckPage.DetailMovie or LayoutCheckPage.DetailSeries)
                     return ("409 Conflict", $"page={requested}, but the app shows a landing (BrowsePage)\n");
-                var landing = forced ?? browse.DebugLayoutCheckPage;
-                if (landing is null)
-                    return ("409 Conflict", "For You is not a named layout-check page; pass page=home or page=library to check it as a landing\n");
-                parts = browse.DebugLayoutCheckParts(landing.Value);
+                var landing = browse.DebugLayoutCheckPage;
+                if (forced is { } named && named != landing)
+                    return ("409 Conflict", $"page={requested}, but the app shows {Check.PageName(landing)}\n");
+                parts = browse.DebugLayoutCheckParts(landing);
                 break;
             case DetailPage detail:
                 if (!detail.UsesLayoutV2) return ("409 Conflict", "this Detail page fell back to layout v1 (see the log)\n");
-                if (forced is LayoutCheckPage.Home or LayoutCheckPage.Library)
+                if (forced is LayoutCheckPage.Home or LayoutCheckPage.Library or LayoutCheckPage.ForYou)
                     return ("409 Conflict", $"page={requested}, but the app shows Detail\n");
                 parts = detail.DebugLayoutCheckParts();
                 if (parts is not null && forced is { } expected && expected != parts.Page)

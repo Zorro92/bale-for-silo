@@ -64,13 +64,13 @@ Debug `layout v2=on|off` previews the token-based Home, library landing and Deta
 next launch. It defaults to off. `layout` shows the active and saved values, and `layout reset` clears
 the saved preview switches.
 
-`layout-check [page=auto|home|library|detail-movie|detail-series] [tolerance=0..4]` compares the resting layout v2
+`layout-check [page=auto|home|library|foryou|detail-movie|detail-series] [tolerance=0..4]` compares the resting layout v2
 page with the positions `LayoutTokens` computes (`Bale.Core.Layout.LayoutCheck`, through `GET /layout-check`), so
 the spec numbers need no hand measuring. It prints one `PASS`, `FAIL` or `MISS` (element not found) line per check
 with the measured and expected epx, then notes and a `result: PASS|FAIL` line, and exits 1 on any failure. With
 layout v2 off it prints `layout v2 is off` and exits 0. `page=auto` (the default) names the page from the app:
-Home, a library landing, or Detail as `detail-series` when it shows season tabs and `detail-movie` otherwise; a
-named page must match (For You needs `page=home` or `page=library`). The tolerance defaults to 0.5 epx; icon and
+Home, a library landing, For You (the same landing checks), or Detail as `detail-series` when it shows season tabs
+and `detail-movie` otherwise; a named page must match the app. The tolerance defaults to 0.5 epx; icon and
 label centre lines always allow 1 epx. It checks:
 
 - Info box (from the shared hero layer): logo slot (`TitleSlot`), metadata row, synopsis (with its width) and

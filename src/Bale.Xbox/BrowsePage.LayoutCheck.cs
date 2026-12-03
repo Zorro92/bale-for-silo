@@ -11,8 +11,9 @@ namespace Bale.Xbox;
 
 public sealed partial class BrowsePage
 {
-    /// <summary>Home or a library landing for bale-debug.sh layout-check; null on For You, which it doesn't name.</summary>
-    internal LayoutCheckPage? DebugLayoutCheckPage => _forYou ? null : _libraryId is null ? LayoutCheckPage.Home : LayoutCheckPage.Library;
+    /// <summary>Home, a library landing or For You, for bale-debug.sh layout-check.</summary>
+    internal LayoutCheckPage DebugLayoutCheckPage =>
+        _forYou ? LayoutCheckPage.ForYou : _libraryId is null ? LayoutCheckPage.Home : LayoutCheckPage.Library;
 
     /// <summary>
     /// The landing elements layout-check measures (DebugServer.LayoutCheck.cs). The first row is the shown rail that holds

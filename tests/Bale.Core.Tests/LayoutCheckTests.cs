@@ -9,6 +9,7 @@ public sealed class LayoutCheckTests
     [Theory]
     [InlineData(LayoutCheckPage.Home, LayoutCardShape.Poster)]
     [InlineData(LayoutCheckPage.Library, LayoutCardShape.Wide)]
+    [InlineData(LayoutCheckPage.ForYou, LayoutCardShape.Poster)]
     [InlineData(LayoutCheckPage.DetailMovie, LayoutCardShape.Cast)]
     [InlineData(LayoutCheckPage.DetailSeries, LayoutCardShape.Wide)]
     public void SpecPositionsPass(LayoutCheckPage page, LayoutCardShape shape)
@@ -392,6 +393,7 @@ public sealed class LayoutCheckTests
     [Theory]
     [InlineData("home", LayoutCheckPage.Home)]
     [InlineData("library", LayoutCheckPage.Library)]
+    [InlineData("foryou", LayoutCheckPage.ForYou)]
     [InlineData("detail-movie", LayoutCheckPage.DetailMovie)]
     [InlineData("detail-series", LayoutCheckPage.DetailSeries)]
     public void PageNamesRoundTrip(string name, LayoutCheckPage page)
@@ -422,6 +424,7 @@ public sealed class LayoutCheckTests
         var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "bale-debug.sh"));
         Assert.Contains("#   scripts/bale-debug.sh layout-check [page=", script);
         Assert.Contains("layout v2 is off", script);
+        Assert.Contains("page=(auto|home|library|foryou|detail-movie|detail-series)", script);
     }
 
     [Fact]

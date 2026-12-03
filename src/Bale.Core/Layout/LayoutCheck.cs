@@ -8,6 +8,8 @@ public enum LayoutCheckPage
 {
     Home,
     Library,
+    /// <summary>The For You landing, which shares the Home and library layout.</summary>
+    ForYou,
     DetailMovie,
     DetailSeries,
 }
@@ -146,6 +148,7 @@ public static class LayoutCheck
     {
         LayoutCheckPage.Home => "home",
         LayoutCheckPage.Library => "library",
+        LayoutCheckPage.ForYou => "foryou",
         LayoutCheckPage.DetailMovie => "detail-movie",
         _ => "detail-series",
     };
