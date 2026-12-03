@@ -537,6 +537,20 @@ Focus 120 ms, marquee debounce 150 ms, menu dwell 250 ms, menu open fade ~120 ms
 What persists (per profile, per session, in memory), what rebuilds after playback, and the Home rebuild on return
 (deviation).
 
+**Decoded artwork in menus** (owner 12-03; follows the 11-30 rule "playback memory first, menu memory less critical"):
+1. Menus may keep decoded card art in RAM for pages the viewer can go Back to (Home first, then library grids and
+   Detail rails), at display size, least recently shown dropped first.
+2. The cap scales with the device: 5 % of the app's memory limit read at runtime (`MemoryManager.AppMemoryUsageLimit`;
+   Series X measured 3328 MiB → 166 MiB), and an insert never takes the app's usage above the limit − 1 GiB. When the
+   system reports memory pressure (usage level High, or the limit drops) the cache halves; at Overlimit it empties.
+   A software copy and a GPU copy both count. No fixed MiB number in code.
+3. Playback entry empties it before the player starts (the encoded bytes stay in the 512 MiB disk cache); nothing is
+   added while a playback session is open.
+4. Leaving playback: the page shown next is rebuilt from the row data already in memory (no network refetch), and the
+   cards its focus memory says were on screen (§6.7) are decoded from disk before the page appears, then the rest
+   of the viewport, then the cache refills as pages are shown.
+5. Debug: `bale-debug.sh image-cache` shows entries, bytes, the cap and the limit it came from.
+
 ## 9. Owner's design concerns (open list)
 
 Add each concern as the owner raises it. Once it is decided, move the result into the right section above and
