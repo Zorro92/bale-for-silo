@@ -887,19 +887,29 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         {
             if (FindChild<ToggleButton>(container) is { DataContext: SeasonView view } tab)
             {
-                tab.IsChecked = ReferenceEquals(view, _selectedTab);
+                ApplySeasonTab(tab, view);
             }
         }
     }
 
-    /// <summary>A tab realized after the selection changed picks up its checked state here.</summary>
+    /// <summary>A tab realized after the selection changed is styled here, as UpdateTabs styles the realized ones.</summary>
     private void OnTabLoaded(object sender, RoutedEventArgs e)
     {
         if (sender is ToggleButton { DataContext: SeasonView view } tab)
         {
-            if (UsesLayoutV2 && tab.Content is string) ConfigureV2SeasonTab(tab, view.Title);
-            tab.IsChecked = ReferenceEquals(view, _selectedTab);
+            ApplySeasonTab(tab, view);
         }
+    }
+
+    /// <summary>
+    /// Sets a season tab's label, its layout v2 pill (once) and its checked state. The label is set here, not bound in
+    /// XAML: the pill takes over the tab's Content, so nothing else may write that Content.
+    /// </summary>
+    private void ApplySeasonTab(ToggleButton tab, SeasonView view)
+    {
+        tab.Content ??= view.Title;
+        if (UsesLayoutV2 && tab.Content is string) ConfigureV2SeasonTab(tab, view.Title);
+        tab.IsChecked = ReferenceEquals(view, _selectedTab);
     }
 
     /// <summary>Right past the last episode continues into the next season, Left past the first into the previous one.</summary>
