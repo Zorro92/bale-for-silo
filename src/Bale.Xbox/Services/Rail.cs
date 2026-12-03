@@ -610,14 +610,17 @@ internal sealed class Rail
         // An unmeasured extent would make ChangeView clamp at an intermediate offset. Try again after layout.
         if (offset > scroller.ScrollableWidth + RailSlotLayout.OffsetTolerance) return false;
         var pending = _scrollState.TargetOffset;
-        var there = Math.Abs(scroller.HorizontalOffset - offset) < RailSlotLayout.OffsetTolerance;
+        // Rails never scroll vertically. A non-virtualizing panel (MeasuredHomeRail) lets a focus bring-into-view move
+        // the ScrollViewer down by the top padding, which clips the focus ring flat at the card's top (0.2.935).
+        var level = scroller.VerticalOffset == 0;
+        var there = Math.Abs(scroller.HorizontalOffset - offset) < RailSlotLayout.OffsetTolerance && level;
         if ((pending is { } destination && Math.Abs(destination - offset) < RailSlotLayout.OffsetTolerance)
             || (there && pending is null && !_scrollState.IsAnimating))
         {
             _place.Put(offset);
             return true;
         }
-        if (!scroller.ChangeView(offset, null, null, disableAnimation: true)) return false;
+        if (!scroller.ChangeView(offset, 0, null, disableAnimation: true)) return false;
         _place.Put(offset);
         _heldQuietPasses = 0;
         // ScrollViewer reports a jump only once laid out: until then the destination is where the rail stands, or a focus
@@ -868,6 +871,13 @@ internal sealed class Rail
         try
         {
             if (_list.ItemsPanelRoot is not Panel panel) return "panel=-";
+            var geometry = $"kind={panel.GetType().Name}";
+            if (Scroller() is { } sv)
+            {
+                geometry += $" voff={Epx(sv.VerticalOffset)} vext={Epx(sv.ExtentHeight)}/{Epx(sv.ViewportHeight)}";
+                if (sv.Content is FrameworkElement presenter)
+                    geometry += $" presenter={Epx(presenter.ActualWidth)}x{Epx(presenter.ActualHeight)}";
+            }
             int realized = 0, parked = 0, first = int.MaxValue, last = -1;
             double firstStart = 0, lastEnd = 0;
             var odd = new List<string>();
@@ -882,6 +892,8 @@ internal sealed class Rail
                 }
 
                 realized++;
+                if (realized == 1)
+                    geometry += $" c0y={Epx(element.TransformToVisual(panel).TransformPoint(new Windows.Foundation.Point(0, 0)).Y)} c0h={Epx(element.ActualHeight)}";
                 var start = element.TransformToVisual(panel).TransformPoint(new Windows.Foundation.Point(0, 0)).X;
                 var slot = element.ActualWidth + element.Margin.Left + element.Margin.Right;
                 if (index < first) (first, firstStart) = (index, start);
@@ -890,7 +902,7 @@ internal sealed class Rail
             }
 
             var edges = realized == 0 ? "first=- last=-" : $"first={first}@{Epx(firstStart)} last={last}@{Epx(lastEnd)}";
-            return $"panel={Epx(panel.ActualWidth)} realized={realized} parked={parked} {edges}"
+            return $"{geometry} panel={Epx(panel.ActualWidth)}x{Epx(panel.ActualHeight)} realized={realized} parked={parked} {edges}"
                 + (odd.Count > 0 ? " odd=" + string.Join(",", odd) : string.Empty);
         }
         catch (Exception ex)
