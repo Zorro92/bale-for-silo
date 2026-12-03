@@ -27,7 +27,7 @@ public sealed class LayoutTokensTests
         Assert.Equal(new LayoutText(16, 20), layout.Heading);
         Assert.Equal(new LayoutText(24, 28), layout.PageTitle);
         Assert.Equal(new LayoutText(20, 24), layout.DialogTitle);
-        Assert.Equal(8, layout.BadgeMinimumTextSize);
+        Assert.Equal(4.5, layout.BadgeMinimumTextSize);
         Assert.Equal(256, layout.MenuPanelWidth);
         Assert.Equal(650, layout.MenuPanelLeft);
         Assert.Equal(290.5, layout.MenuPanelBottom);
