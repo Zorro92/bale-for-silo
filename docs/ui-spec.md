@@ -72,6 +72,8 @@ Roku's step of 3 makes every position whole at 720p; the generator checks it. De
 | Text caption / body / heading / page title / dialog title | 5u / 6u / 8u / 12u / 10u | 10 / 12 / 16 / 24 / 20 |
 | Line heights caption, body / heading / page title / dialog title | 8u / 10u / 14u / 12u | 16 / 20 / 28 / 24 |
 | Button, menu row | 20u | 40 |
+| Button icon box (= body text, so the glyph sits near the cap height) | 6u | 12 |
+| Resume bar band (the button grows downward by it): bar 1.5u (the card progress height) + gap 2u below the bar | 3.5u | 7 |
 | Tab, pill, top bar | 14u | 28 |
 | Logo slot (max) | 40u | 80 |
 | Focus ring | 1u line at 2u offset, reach 3u | 2 / 4 / 6 |
@@ -234,9 +236,17 @@ so the hero synopsis is 2 lines (owner 12-02; every synopsis opens in full) and 
 Xbox numbers: first-row line 314.5; logo 72.5–138.5, metadata 154.5, synopsis 178.5–210.5, details 218.5, buttons 250.5–290.5.
 Badges: on every poster, at 8 epx (rule 7).
 
-Buttons and pills with an icon (owner 12-02): the icon (8u) and the label share one centre line, the button's
-centre; it is computed from the label's line box (cap height), not a hand-tuned margin. On Resume with a progress
-bar, the centre is that of the band above the bar.
+Buttons and pills with an icon: the icon box is the body text size (6u, 12 epx), so the glyph sits close to the
+label's cap height. The icon and the label share one centre line, the button's centre, set from the label's cap
+height (the font's metrics), not a hand-tuned margin.
+
+Resume with a progress bar: the button grows downward by the bar band (§2.2), and its top edge stays level with the
+other buttons. Its icon/label band is as tall as theirs, so every centre line is the same; the bar sits in the extra
+band.
+
+Row headings on Detail show a count after the title when the row holds more items than its visible slots and its
+full list is already loaded (cast, trailers): body size, tertiary colour, one S gap. More Like This asks for twelve
+titles and carries no total, so it shows no count. A count never costs an extra request.
 
 ## B.2 Pages
 

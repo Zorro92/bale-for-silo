@@ -267,7 +267,11 @@ public sealed partial class DetailPage
             var showProgress = presentation.Fraction > 0;
             _v2ProgressFill.ScaleX = presentation.Fraction;
             progress.Visibility = showProgress ? Visibility.Visible : Visibility.Collapsed;
-            playContent.Margin = new Thickness(0, 0, 0, showProgress ? LayoutV2.Tokens.ButtonProgressBandHeight : 0);
+            // The button grows downward by the bar band and its top stays level with the other buttons. The content
+            // leaves that band free, so its centre line stays at the height of the other buttons' centre.
+            var band = showProgress ? LayoutV2.Tokens.ButtonProgressBandHeight : 0;
+            PlayButton.Height = LayoutV2.Tokens.ButtonHeight + band;
+            playContent.Margin = new Thickness(0, 0, 0, band);
         }
         if (_v2Trailer is { } trailer)
             trailer.Visibility = HeroTrailer(detail) is null ? Visibility.Collapsed : Visibility.Visible;

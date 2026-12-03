@@ -21,7 +21,7 @@
         <TextBlock x:Name="HeaderTitle" Grid.Column="1" Style="{StaticResource SkylineSectionHeaderStyle}"
                    MaxLines="1" TextTrimming="CharacterEllipsis" />
         <TextBlock x:Name="HeaderCount" Grid.Column="2" Foreground="{StaticResource SkylineLayoutV2RowCount}"
-                   FontWeight="Medium" VerticalAlignment="Bottom" Visibility="Collapsed" />
+                   VerticalAlignment="Bottom" Visibility="Collapsed" />
       </Grid>
     </StackPanel>
     <Grid x:Name="CardViewport" Grid.Row="1">

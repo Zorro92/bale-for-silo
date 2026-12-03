@@ -28,7 +28,7 @@ public sealed class LayoutTokensTests
         Assert.Equal(256, layout.MenuPanelWidth);
         Assert.Equal(650, layout.MenuPanelLeft);
         Assert.Equal(290.5, layout.MenuPanelBottom);
-        Assert.Equal(16, layout.ButtonIconSize);
+        Assert.Equal(12, layout.ButtonIconSize);
         Assert.Equal(7, layout.ButtonProgressBandHeight);
         Assert.Equal(new BackdropLayout(378.5, 267, 480, 693, 218.5, 314.5), layout.Backdrop);
     }
@@ -64,9 +64,13 @@ public sealed class LayoutTokensTests
             _ => throw new ArgumentOutOfRangeException(nameof(firstRow)),
         });
 
+        // The first rail (or the series episode band) is pinned to the rest of the first screen, so its minimum height
+        // places the next section; these rows are shorter than that minimum in all four cases.
         var firstSectionTop = layout.InfoBox.Buttons.Bottom + layout.DetailLeadGap;
-        var nextSectionTop = firstSectionTop + Math.Max(restingHeight, layout.PinnedRowMinimumHeight) + layout.GapMedium;
+        var firstSectionHeight = Math.Max(restingHeight, layout.PinnedRowMinimumHeight);
+        var nextSectionTop = firstSectionTop + firstSectionHeight + layout.GapMedium;
         Assert.Equal(314.5, firstSectionTop);
+        Assert.Equal(layout.PinnedRowMinimumHeight, firstSectionHeight);
         Assert.Equal(540, nextSectionTop);
     }
 

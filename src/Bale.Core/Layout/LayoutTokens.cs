@@ -119,9 +119,11 @@ public sealed class LayoutTokens
     public double BadgePadding => Scale(1.5);
     public double ProgressHeight => Scale(1.5);
     public double ProgressInset => GapMedium;
+    // Resume's band under the icon/label band: the bar, then the gap below it. The button grows by this much.
     public double ButtonProgressBottom => Scale(2);
     public double ButtonProgressBandHeight => ButtonProgressBottom + ProgressHeight;
-    public double ButtonIconSize => Scale(8);
+    // The icon box is the body text size, so the glyph sits near the label's cap height (ui-spec §B.1).
+    public double ButtonIconSize => Body.Size;
     public double WatchBadgeSize => Scale(10);
     public double WatchCheckSize => Body.Size;
     public double ButtonGap => GapSmall;

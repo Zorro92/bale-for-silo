@@ -81,7 +81,7 @@ public sealed partial class DetailPage
         _similarRail.Remembered = null;
         Similar.ItemsSource = cards.Select(card => DetailPoster(card, SimilarSection.Title ?? string.Empty)).ToList();
         SimilarSection.Visibility = cards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        SimilarSection.SetLayoutV2ItemCount(cards.Count);
+        // No heading count: SimilarAsync asks for twelve titles and the response carries no total (ui-spec §B.1).
         UpdateCompactSupportingGaps();
     }
 

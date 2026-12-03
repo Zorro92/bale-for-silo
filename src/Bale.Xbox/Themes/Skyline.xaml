@@ -21,7 +21,8 @@
   <SolidColorBrush x:Key="SkylinePrimary" Color="#FFEDEDED" />
   <SolidColorBrush x:Key="SkylineSecondary" Color="#BFEDEDED" />
   <SolidColorBrush x:Key="SkylineTertiary" Color="#B3FFFFFF" />
-  <SolidColorBrush x:Key="SkylineLayoutV2RowCount" Color="#FF8A8E96" />
+  <!-- docs/ui-spec.md §2.2: text tertiary, the same value as the v2 card captions. -->
+  <SolidColorBrush x:Key="SkylineLayoutV2RowCount" Color="#FFC8CCD2" />
   <SolidColorBrush x:Key="SkylineCaptionTitle" Color="#C7FFFFFF" />
   <SolidColorBrush x:Key="SkylineCaptionSubtitle" Color="#B3FFFFFF" />
   <!-- TVCardFocusStyle.swift:109-110,181-199: captions stay white and dim via Opacity (0.45/0.32 -> 1.0/0.92). -->
