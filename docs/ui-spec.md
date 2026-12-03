@@ -257,6 +257,11 @@ Row headings on Detail show a count after the title when the row holds more item
 full list is already loaded (cast, trailers): body size, tertiary colour, one S gap. More Like This asks for twelve
 titles and carries no total, so it shows no count. A count never costs an extra request.
 
+Details line, every page with the info box (owner 12-02): "<credit> · <audio language> <channels> · Subtitles off|<language>
+· HD|4K", parts the page doesn't know are left out (a landing may not know the default audio or subtitle track); never
+codec names (EAC3, AC3, AAC…), which stay in the selectors and badges. Focus on landings: the info box (synopsis
+included) is not focusable; only Detail's synopsis opens the reader.
+
 ## B.2 Pages
 
 1. Other pages (renders v12-grids, v12-other; generator docs/ui-layout-pages.py imports the tokens):
