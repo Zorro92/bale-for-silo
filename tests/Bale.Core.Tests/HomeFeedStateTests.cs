@@ -326,12 +326,13 @@ public class HomeFeedStateTests
     }
 
     [Fact]
-    public void PlaybackArtworkWarmsTheRestoredViewportBeforeTheReturnFade()
+    public void HomeArtworkWarmsTheRestoredViewportBeforeTheReturnFade()
     {
         var frame = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", "Services", "PageFrame.xaml.cs"));
         var restore = frame.IndexOf("restores.RestoreFocus()", StringComparison.Ordinal);
         var settle = frame.IndexOf("await FocusRetry.WhenSettledAsync(page, cancellation);", StringComparison.Ordinal);
-        var warm = frame.IndexOf("await artworkShell.PreparePlaybackArtworkAsync(cancellation);", StringComparison.Ordinal);
-        Assert.True(restore >= 0 && restore < settle && settle < warm);
+        var warm = frame.IndexOf("await artworkShell.PrepareReturnArtworkAsync(cancellation);", StringComparison.Ordinal);
+        var fade = frame.IndexOf("if (generation == _generation) StartFade();", StringComparison.Ordinal);
+        Assert.True(restore >= 0 && restore < settle && settle < warm && warm < fade);
     }
 }

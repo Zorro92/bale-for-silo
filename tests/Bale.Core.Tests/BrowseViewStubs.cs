@@ -38,7 +38,7 @@ namespace Bale.Xbox.Services
         public static Windows.UI.Xaml.Media.Imaging.BitmapImage Load(Uri uri, int? width = null, UiResourceOwner? owner = null, string? kind = null, string? row = null) =>
             new() { Recipe = uri, Width = width };
         internal static Windows.UI.Xaml.Media.Imaging.BitmapImage LoadHomeCard(Uri uri, int width, int height,
-            double scale, string kind, string? row) => Load(uri, width);
+            double scale, string kind, string? row, bool diskOnly) => Load(uri, width);
         internal static void RefreshSource(Windows.UI.Xaml.Media.Imaging.BitmapImage? image, Uri? uri)
         {
             if (image is not null) image.Recipe = uri;

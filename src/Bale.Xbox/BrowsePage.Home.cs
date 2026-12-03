@@ -207,6 +207,7 @@ public sealed partial class BrowsePage
     private void AttachHomeLifecycle()
     {
         if (!IsHome) return;
+        _prepareReturnArtwork = _homeReturnPending;
         _homeActive = true;
         _homeSuspended = false;
         _homeWindow = Window.Current;

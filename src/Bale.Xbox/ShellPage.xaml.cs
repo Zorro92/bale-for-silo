@@ -386,8 +386,8 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
 #endif
 
     /// <summary>The outer PageFrame owns return timing; the selected root screen owns the target.</summary>
-    internal Task PreparePlaybackArtworkAsync(CancellationToken cancellation) =>
-        ContentFrame.Content is BrowsePage browse ? browse.PreparePlaybackArtworkAsync(cancellation) : Task.CompletedTask;
+    internal Task PrepareReturnArtworkAsync(CancellationToken cancellation) =>
+        ContentFrame.Content is BrowsePage browse ? browse.PrepareReturnArtworkAsync(cancellation) : Task.CompletedTask;
 
     public void RestoreFocus()
     {

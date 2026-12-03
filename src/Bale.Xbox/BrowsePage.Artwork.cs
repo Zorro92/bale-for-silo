@@ -16,6 +16,7 @@ public sealed partial class BrowsePage
     private HashSet<CardView> _homeArtworkWindow = new();
     private bool _homeArtworkQueued;
     private bool _preparePlaybackArtwork;
+    private bool _prepareReturnArtwork;
     private DispatcherTimer? _artworkSettle;
     private ArtworkRequest[] _artworkPlan = [];
     private int _artworkPlanVersion;
@@ -25,26 +26,31 @@ public sealed partial class BrowsePage
 
     private void QueueHomeArtwork()
     {
-        if (!IsHome || !CanFocusHome || _homeArtworkQueued || _preparePlaybackArtwork || UiResidency.IsSuppressed) return;
+        if (!IsHome || !CanFocusHome || _homeArtworkQueued || _prepareReturnArtwork || UiResidency.IsSuppressed) return;
         _homeArtworkQueued = true;
         _ = Dispatcher.RunAsync(CoreDispatcherPriority.Low, () =>
         {
             _homeArtworkQueued = false;
+            if (_prepareReturnArtwork) return;
             try { LoadHomeArtwork(); }
             catch (Exception ex) { Log.Error("Home artwork viewport", ex); }
         });
     }
 
-    internal async Task PreparePlaybackArtworkAsync(CancellationToken cancellation)
+    internal async Task PrepareReturnArtworkAsync(CancellationToken cancellation)
     {
-        if (!_preparePlaybackArtwork) return;
+        if (!_prepareReturnArtwork) return;
         try
         {
+            // PageFrame has restored the focus and layout. Bind decoded hits now, then wait
+            // for the rest of this viewport's disk artwork while the page is still hidden.
             await Task.WhenAll(LoadHomeArtwork(diskOnly: true)).WaitAsync(cancellation);
+            UpdateLayout();
         }
         finally
         {
             _preparePlaybackArtwork = false;
+            _prepareReturnArtwork = false;
             if (!cancellation.IsCancellationRequested) QueueHomeArtwork();
         }
     }
@@ -89,8 +95,7 @@ public sealed partial class BrowsePage
         {
             if (_rows[slot.Row].Cards[slot.Item] is not CardView card) continue;
             nextWindow.Add(card);
-            if (diskOnly && card.Card.ImageUrl is { } uri && !Artwork.HasDiskCopy(uri)) continue;
-            card.EnsureArtwork(scale);
+            card.EnsureArtwork(scale, diskOnly);
             if (card.Image is not { } image) continue;
             Artwork.Track(image)?.Restore();
             if (diskOnly) pending.Add(Artwork.CardReady(image));

@@ -375,12 +375,12 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
             kind: Kind == MediaCardKind.HomeLandscape ? "wide" : "poster", row: _artworkRow)
         : null;
 
-    internal void EnsureArtwork(double scale)
+    internal void EnsureArtwork(double scale, bool diskOnly)
     {
         if (Image is not null || Card.ImageUrl is not { } uri) return;
         Image = Services.Artwork.LoadHomeCard(uri, (int)Math.Ceiling(Width), (int)Math.Ceiling(Height), scale,
-            Kind == MediaCardKind.HomeLandscape ? "wide" : "poster", _artworkRow);
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
+            Kind == MediaCardKind.HomeLandscape ? "wide" : "poster", _artworkRow, diskOnly);
+        if (Image is not null) PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
     }
 
     internal BitmapImage? DetachViewportArtwork()

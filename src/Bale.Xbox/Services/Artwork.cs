@@ -86,7 +86,7 @@ internal static class Artwork
         return image;
     }
 
-    internal static BitmapImage LoadHomeCard(Uri uri, int width, int height, double scale, string kind, string? row)
+    internal static BitmapImage? LoadHomeCard(Uri uri, int width, int height, double scale, string kind, string? row, bool diskOnly)
     {
         var key = CardKey(uri, width, height, scale);
         if (CanCacheCards && CardCache.TryTake(key, out var cached) && Images.TryGetValue(cached, out var resource))
@@ -100,7 +100,7 @@ internal static class Artwork
             return cached;
         }
 
-        return DecodeHomeCard(uri, width, height, kind, row, key);
+        return diskOnly && !HasDiskCopy(uri) ? null : DecodeHomeCard(uri, width, height, kind, row, key);
     }
 
     private static BitmapImage DecodeHomeCard(Uri uri, int width, int height, string kind, string? row, HomeCardKey key)

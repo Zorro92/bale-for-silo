@@ -234,7 +234,7 @@ public sealed partial class PageFrame : Frame
 #endif
             });
             await FocusRetry.WhenSettledAsync(page, cancellation);
-            if (page is ShellPage artworkShell) await artworkShell.PreparePlaybackArtworkAsync(cancellation);
+            if (restoreFocus && page is ShellPage artworkShell) await artworkShell.PrepareReturnArtworkAsync(cancellation);
             if (page is DetailPage artworkDetail) await artworkDetail.PreparePlaybackArtworkAsync(cancellation);
             cancellation.ThrowIfCancellationRequested();
 #if DEBUG_SERVER
