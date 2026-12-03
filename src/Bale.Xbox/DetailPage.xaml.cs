@@ -48,7 +48,8 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
 
     private CompactHeroLayer? SharedHero(bool create = false) => (Frame as PageFrame)?.GetDetailHero(this, create);
 
-    private bool CompactLayout => LayoutV2.Enabled || CompactDetail is not null;
+    internal bool UsesLayoutV2 { get; }
+    internal bool CompactLayout => UsesLayoutV2 || CompactDetail is not null;
 
     private bool UsesSeriesLayout(ItemDetail detail) => CompactLayout ? detail.PlaysEpisodes : detail.IsSeries;
 
@@ -89,18 +90,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     {
         _pageCancellation = _pageWork.Token;
         InitializeComponent();
-        if (!CompactLayout)
-        {
-            _defaultEditorial = new TitleBlock { HorizontalAlignment = HorizontalAlignment.Left };
-            _defaultVideoDetails = new VideoDetailsStrip();
-            Hero.Children.Insert(0, _defaultEditorial);
-            AttachSynopsis(_defaultEditorial);
-            PlaybackBlock.Children.Add(_defaultVideoDetails);
-            _defaultVideoDetails.UsePlaybackSummary();
-            TitleLogo.ImageOpened += OnLogoOpened;
-            TitleLogo.ImageFailed += OnLogoFailed;
-            _logoGrace.Tick += OnLogoGrace;
-        }
         PlaybackMenus.Register(this);
         _cardMenu = new CardMenuHost(this, PageScroller, item =>
         {
@@ -142,8 +131,8 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         _collectionsRail.Entered += () => AnchorSection(CollectionsSection);
         // The section joins the page only once it has a row (PlaceCollectionsSection).
         SupportingSections.Children.Remove(CollectionsSection);
-        if (LayoutV2.Enabled) ConfigureLayoutV2();
-        else if (CompactDetail is { } compact)
+        UsesLayoutV2 = LayoutV2.Enabled && TryConfigureLayoutV2();
+        if (!UsesLayoutV2 && CompactDetail is { } compact)
         {
             _castRail.SlotLayout = RailSlotLayout.HomePoster;
             _episodesRail.SlotLayout = RailSlotLayout.HomeLandscape;
@@ -181,7 +170,19 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             SupportingSections.Spacing = 0;
         }
 
-        if (!LayoutV2.Enabled)
+        if (!CompactLayout)
+        {
+            _defaultEditorial = new TitleBlock { HorizontalAlignment = HorizontalAlignment.Left };
+            _defaultVideoDetails = new VideoDetailsStrip();
+            Hero.Children.Insert(0, _defaultEditorial);
+            AttachSynopsis(_defaultEditorial);
+            PlaybackBlock.Children.Add(_defaultVideoDetails);
+            _defaultVideoDetails.UsePlaybackSummary();
+            TitleLogo.ImageOpened += OnLogoOpened;
+            TitleLogo.ImageFailed += OnLogoFailed;
+            _logoGrace.Tick += OnLogoGrace;
+        }
+        if (!UsesLayoutV2)
         {
             ActionButton.Attach(StartOverButton);
             ActionButton.Attach(EditionSelector);
@@ -406,7 +407,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
 
         ShowPlayback();
         // TvItemDetailScreen.kt reserves 170dp so episode labels never shift the round actions.
-        if (!LayoutV2.Enabled) PlayButton.Width = detail.IsSeries ? 170 : double.NaN;
+        if (!UsesLayoutV2) PlayButton.Width = detail.IsSeries ? 170 : double.NaN;
         ShowFlags(detail.Flags);
     }
 
@@ -471,7 +472,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             return;
         }
 
-        if (LayoutV2.Enabled) ShowV2Play(detail);
+        if (UsesLayoutV2) ShowV2Play(detail);
         else PlayLabel.Text = Core.Detail.PlayLabel.For(detail, _playEpisode);
         StartOverButton.Visibility = Core.Detail.PlayLabel.ResumeFor(detail, _playEpisode) is > 0 ? Visibility.Visible : Visibility.Collapsed;
         var targetId = detail.PlaysEpisodes ? _playEpisode?.ContentId : null;
@@ -538,7 +539,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         if (CompactLayout)
         {
             _compactPlayback = values;
-            if (LayoutV2.Enabled)
+            if (UsesLayoutV2)
             {
                 _v2Quality = LayoutV2Editorial.Quality(version);
                 SharedHero()?.ShowPlayback(values, _v2Quality);
@@ -552,7 +553,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     private void ShowFlags(ItemFlags flags)
     {
         // Bookmark outline, filled once it's on the watchlist.
-        if (LayoutV2.Enabled)
+        if (UsesLayoutV2)
         {
             if (_v2WatchlistIcon is { } icon) icon.Glyph = flags.InWatchlist ? "\uE73E" : "\uE710";
         }
@@ -727,7 +728,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
 
         var suggested = episodes.FirstOrDefault(episode => episode.ContentId == preferredEpisodeId) ?? DetailEpisodes.NextUp(episodes);
         var views = episodes.Select(episode => new EpisodeView(episode, episode.ContentId == suggested?.ContentId, _artworkOwner,
-            EpisodesSectionRail.CardWidth, EpisodesSectionRail.CardHeight)).ToList();
+            EpisodesSectionRail.CardWidth, EpisodesSectionRail.CardHeight, UsesLayoutV2)).ToList();
         var target = focusEdge && views.Count > 0
             ? edge > 0 ? views[0] : views[^1]
             : views.FirstOrDefault(view => view.Episode.ContentId == suggested?.ContentId);
@@ -901,7 +902,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     {
         if (sender is ToggleButton { DataContext: SeasonView view } tab)
         {
-            if (LayoutV2.Enabled && tab.Content is string) ConfigureV2SeasonTab(tab, view.Title);
+            if (UsesLayoutV2 && tab.Content is string) ConfigureV2SeasonTab(tab, view.Title);
             tab.IsChecked = ReferenceEquals(view, _selectedTab);
         }
     }
@@ -955,7 +956,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         CastSection.Visibility = detail.ShowsSupportingSections && detail.Cast.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         // TvCastCrewSection.kt caps the rail at 24 people, preserving the server's cast order.
         Cast.ItemsSource = detail.Cast.Take(24).Select(member => new CastView(member, _artworkOwner, CastSection.CardWidth, CompactLayout)).ToList();
-        if (!LayoutV2.Enabled) VisualStateManager.GoToState(this, UsesSeriesLayout(detail) ? "SeriesBody" : "LeafBody", useTransitions: false);
+        if (!UsesLayoutV2) VisualStateManager.GoToState(this, UsesSeriesLayout(detail) ? "SeriesBody" : "LeafBody", useTransitions: false);
     }
 
     private async void OnSeasonFocus(object sender, RoutedEventArgs e)
@@ -1031,7 +1032,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             return;
         }
 
-        if (LayoutV2.Enabled)
+        if (UsesLayoutV2)
         {
             if (item.Content is TrailerView) ApplyTrailerFocus(root, focused);
             else CardFocus.ApplyRingOnly(item, focused);
@@ -1137,7 +1138,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             ShowGoToSeries: hasSeries);
         _lastFocused = MoreButton;
         PageScroller.IsEnabled = false;
-        if (LayoutV2.Enabled) MorePopover.Show(state, MoreButton, V2PlaybackActions());
+        if (UsesLayoutV2) MorePopover.Show(state, MoreButton, V2PlaybackActions());
         else MorePopover.Show(state, MoreButton);
     }
 

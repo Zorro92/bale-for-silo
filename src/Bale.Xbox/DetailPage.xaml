@@ -78,6 +78,7 @@
         </VisualState>
       </VisualStateGroup>
     </VisualStateManager.VisualStateGroups>
+    <Button x:Name="V2ButtonTemplateSource" Template="{StaticResource SkylineLayoutV2ButtonTemplate}" Visibility="Collapsed" />
     <!-- TvItemDetailScreen.kt composites one sampled tint over black into an opaque page surface. -->
     <Rectangle x:Name="Wash" Fill="#FF040D0F" IsHitTestVisible="False" />
     <Grid x:Name="ArtBox" Style="{StaticResource SkylineDetailArtBoxStyle}" />

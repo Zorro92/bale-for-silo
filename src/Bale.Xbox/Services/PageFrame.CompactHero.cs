@@ -22,11 +22,12 @@ public sealed partial class PageFrame
 
         Background ??= new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Colors.Black);
         var previous = _current?.Child;
-        _compactFade = (previous is ShellPage && navigation.Content is DetailPage)
-            || (previous is DetailPage && navigation.Content is ShellPage);
-        if (navigation.Content is DetailPage detail)
+        _compactFade = (previous is ShellPage && navigation.Content is DetailPage { CompactLayout: true })
+            || (previous is DetailPage { CompactLayout: true } && navigation.Content is ShellPage);
+        if (navigation.Content is DetailPage { CompactLayout: true } detail)
         {
-            if (_heroOwner is BrowsePage browse && navigation.Parameter is LandingDetailEntry entry
+            if (_heroOwner is BrowsePage browse && detail.UsesLayoutV2 == LayoutV2.Enabled
+                && navigation.Parameter is LandingDetailEntry entry
                 && HeroLayerHandoff.CanReuse(_heroLayer?.ContentId, entry.ContentId,
                     fromVisibleLanding: previous is ShellPage shell && shell.HasLandingPage(browse)))
             {
@@ -95,10 +96,13 @@ public sealed partial class PageFrame
 #if DEBUG_SERVER
         if (create && _heroLayer is null && _heroHost is { } host && DebugLayoutPreview.UseSharedHero)
         {
-            _heroLayer = new CompactHeroLayer();
-            if (LayoutV2.Enabled) _heroLayer.ConfigureV2(LayoutV2.Tokens);
-            else if (DebugLayoutPreview.CompactDetail is { } compact) _heroLayer.Configure(compact.Screen);
-            host.Child = _heroLayer;
+            var hero = new CompactHeroLayer();
+            if (_heroOwner is DetailPage detail ? detail.UsesLayoutV2 : LayoutV2.Enabled)
+                hero.ConfigureV2(LayoutV2.Tokens);
+            else if (DebugLayoutPreview.CompactDetail is { } compact)
+                hero.Configure(compact.Screen);
+            host.Child = hero;
+            _heroLayer = hero;
         }
 #endif
         return _heroLayer;

@@ -49,7 +49,7 @@ public sealed partial class RowView : INotifyPropertyChanged
     }
 
     private double EstimateHeight(MediaRow row) => _layout is { } layout
-        ? row.Shape == CardShape.Landscape ? layout.Rows.Wide : layout.Rows.Poster
+        ? layout.LandingRowInnerHeight(row.Shape == CardShape.Landscape ? layout.Rows.Wide : layout.Rows.Poster)
         : Services.HomeRowVirtualization.EstimateInnerRowHeight(row, _useSlotLayout);
 
     public MediaRow Row { get; private set; } = null!;
@@ -59,8 +59,8 @@ public sealed partial class RowView : INotifyPropertyChanged
 
     public Visibility RailVisibility => IsRealized ? Visibility.Visible : Visibility.Collapsed;
 
-    /// <summary>The row StackPanel's MinHeight: its built height while it waits, so the page keeps its extent; 0 once built.</summary>
-    public double PlaceholderHeight => IsRealized ? 0 : _placeholderHeight;
+    /// <summary>The rail's minimum height keeps its extent while deferred and reserves the v2 gap while built.</summary>
+    public double MinimumHeight => IsRealized ? _layout?.LandingRowInnerHeight(0) ?? 0 : _placeholderHeight;
 
     /// <summary>The height last measured while built, else the one it holds while waiting.</summary>
     public double KnownHeight => _measuredHeight > 0 ? _measuredHeight : _placeholderHeight;

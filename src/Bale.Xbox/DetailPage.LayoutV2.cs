@@ -15,6 +15,7 @@ public sealed partial class DetailPage
     private static readonly SolidColorBrush V2ActionFill = new(Color.FromArgb(29, 255, 255, 255));
     private static readonly SolidColorBrush V2PlayText = new(Colors.Black);
     private static readonly SolidColorBrush V2ProgressTrack = new(Color.FromArgb(38, 0, 0, 0));
+    private TextBlock? _v2PlayLabel;
     private TextBlock? _v2Remaining;
     private Border? _v2Progress;
     private readonly ScaleTransform _v2ProgressFill = new();
@@ -22,9 +23,58 @@ public sealed partial class DetailPage
     private FontIcon? _v2WatchlistIcon;
     private string? _v2Quality;
 
-    private void ConfigureLayoutV2()
+    private bool TryConfigureLayoutV2()
+    {
+        var setup = new LayoutV2Setup();
+        try
+        {
+            ConfigureLayoutV2(setup);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Detail layout v2, restoring v1", ex);
+            setup.RollBack();
+            _v2PlayLabel = _v2Remaining = null;
+            _v2Progress = null;
+            _v2Trailer = null;
+            _v2WatchlistIcon = null;
+            return false;
+        }
+    }
+
+    private void ConfigureLayoutV2(LayoutV2Setup setup)
     {
         var tokens = LayoutV2.Tokens;
+        ConfigureV2Actions(setup);
+        setup.Remember(this, UseLayoutRoundingProperty, BackgroundProperty);
+        setup.Remember(Wash, VisibilityProperty);
+        setup.Remember(ArtBox, VisibilityProperty);
+        setup.Remember(PageContent, StackPanel.PaddingProperty);
+        setup.Remember(Hero, MarginProperty, HorizontalAlignmentProperty, StackPanel.SpacingProperty);
+        setup.Remember(PlaybackBlock, VisibilityProperty);
+        setup.Remember(ActionsRow, MarginProperty);
+        setup.Remember(Actions, HeightProperty);
+        setup.Remember(ActionStatus, MarginProperty, VerticalAlignmentProperty, HorizontalAlignmentProperty, IsHitTestVisibleProperty);
+        setup.Remember(SupportingSections, MarginProperty, StackPanel.SpacingProperty);
+        setup.Remember(DetailsSection, MarginProperty);
+        setup.Remember(EpisodesSection, MarginProperty);
+        setup.Remember(SeasonBand, HeightProperty);
+        setup.Remember(EpisodeRailBand, MarginProperty, HeightProperty);
+        setup.Remember(NoEpisodes, TextBlock.PaddingProperty);
+
+        var statusIndex = ActionsRow.Children.IndexOf(ActionStatus);
+        setup.OnRollback(() =>
+        {
+            if (Root.Children.Contains(ActionStatus)) Root.Children.Remove(ActionStatus);
+            if (!ActionsRow.Children.Contains(ActionStatus)) ActionsRow.Children.Insert(statusIndex, ActionStatus);
+        });
+        var loadingChildren = EpisodesLoading.Children.ToArray();
+        setup.OnRollback(() =>
+        {
+            EpisodesLoading.Children.Clear();
+            foreach (var child in loadingChildren) EpisodesLoading.Children.Add(child);
+        });
         UseLayoutRounding = false;
         Background = null;
         Wash.Visibility = ArtBox.Visibility = Visibility.Collapsed;
@@ -38,12 +88,11 @@ public sealed partial class DetailPage
         Actions.Height = tokens.InfoBox.Buttons.Height;
         ActionsRow.Children.Remove(ActionStatus);
         ActionStatus.Margin = new Thickness(tokens.ContentLeft, tokens.InfoBox.Buttons.Bottom, tokens.Platform.Width - tokens.ContentRight, 0);
-        LayoutV2.TextLine(ActionStatus, tokens.Caption);
+        LayoutV2.TextLine(ActionStatus, tokens.Caption, setup);
         ActionStatus.VerticalAlignment = VerticalAlignment.Top;
         ActionStatus.HorizontalAlignment = HorizontalAlignment.Right;
         ActionStatus.IsHitTestVisible = false;
         Root.Children.Insert(Root.Children.IndexOf(PageScroller) + 1, ActionStatus);
-        PageScroller.ViewChanged += (_, _) => UpdateCompactHeroScroll();
 
         SupportingSections.Margin = LayoutV2.TopGap(tokens.DetailLeadGap);
         SupportingSections.Spacing = 0;
@@ -53,20 +102,29 @@ public sealed partial class DetailPage
         EpisodeRailBand.Margin = LayoutV2.TopGap(tokens.SeasonRailGap);
         EpisodeRailBand.Height = tokens.EpisodeRailHeight;
         NoEpisodes.Padding = new Thickness(tokens.ContentLeft, tokens.FocusReach, 0, 0);
-        LayoutV2.TextLine(NoEpisodes, tokens.Body);
+        LayoutV2.TextLine(NoEpisodes, tokens.Body, setup);
         NoEpisodes.Height = double.NaN;
         ConfigureV2EpisodeSkeleton();
 
-        CastSection.UseLayoutV2(LayoutV2.Cast, tokens.Cast);
-        EpisodesSectionRail.UseLayoutV2(LayoutV2.Wide, tokens.Wide, hasHeading: false);
-        TrailersSection.UseLayoutV2(LayoutV2.Wide, tokens.Wide);
-        SimilarSection.UseLayoutV2(LayoutV2.Poster, tokens.Poster);
-        CollectionsSection.UseLayoutV2(LayoutV2.Poster, tokens.Poster);
-        _castRail.SlotLayout = LayoutV2.Cast;
-        _episodesRail.SlotLayout = _trailersRail.SlotLayout = LayoutV2.Wide;
-        _similarRail.SlotLayout = _collectionsRail.SlotLayout = LayoutV2.Poster;
+        CastSection.UseLayoutV2(LayoutV2.Cast, tokens.Cast, setup: setup);
+        EpisodesSectionRail.UseLayoutV2(LayoutV2.Wide, tokens.Wide, hasHeading: false, setup: setup);
+        TrailersSection.UseLayoutV2(LayoutV2.Wide, tokens.Wide, setup: setup);
+        SimilarSection.UseLayoutV2(LayoutV2.Poster, tokens.Poster, setup: setup);
+        CollectionsSection.UseLayoutV2(LayoutV2.Poster, tokens.Poster, setup: setup);
+        SetSlots(_castRail, LayoutV2.Cast);
+        SetSlots(_episodesRail, LayoutV2.Wide);
+        SetSlots(_trailersRail, LayoutV2.Wide);
+        SetSlots(_similarRail, LayoutV2.Poster);
+        SetSlots(_collectionsRail, LayoutV2.Poster);
 
-        ConfigureV2Actions();
+        PageScroller.ViewChanged += (_, _) => UpdateCompactHeroScroll();
+
+        void SetSlots(Rail rail, Core.Browse.RailSlotLayout slots)
+        {
+            var original = rail.SlotLayout;
+            setup.OnRollback(() => rail.SlotLayout = original);
+            rail.SlotLayout = slots;
+        }
     }
 
     private void ConfigureV2EpisodeSkeleton()
@@ -88,15 +146,18 @@ public sealed partial class DetailPage
         EpisodesLoading.Children.Add(skeleton);
     }
 
-    private void ConfigureV2Actions()
+    private void ConfigureV2Actions(LayoutV2Setup setup)
     {
         var tokens = LayoutV2.Tokens;
-        var playContent = ActionContent("\uF5B0", PlayLabel, V2PlayText);
+        var template = V2ButtonTemplateSource.Template
+            ?? throw new InvalidOperationException("Detail layout v2 button template is missing");
+        _v2PlayLabel = Label(PlayLabel.Text);
+        var playContent = ActionContent("\uF5B0", _v2PlayLabel, V2PlayText);
         _v2Remaining = new TextBlock { Foreground = new SolidColorBrush(Color.FromArgb(255, 85, 85, 85)) };
         LayoutV2.TextLine(_v2Remaining, tokens.Body);
         _v2Remaining.Margin = new Thickness(tokens.GapSmall, 0, 0, 0);
         playContent.Spacing = 0;
-        PlayLabel.Margin = _v2Remaining.Margin;
+        _v2PlayLabel.Margin = _v2Remaining.Margin;
         playContent.Children.Add(_v2Remaining);
         var progressRadius = new CornerRadius(tokens.BadgeGap);
         _v2Progress = new Border
@@ -110,34 +171,43 @@ public sealed partial class DetailPage
         var play = new Grid();
         play.Children.Add(playContent);
         play.Children.Add(_v2Progress);
-        PlayButton.Content = null;
         Configure(PlayButton, play, primary: true);
         Configure(StartOverButton, ActionContent("\uE892", Label("Restart")));
+        setup.Remember(StartOverButton, AutomationProperties.NameProperty);
         AutomationProperties.SetName(StartOverButton, "Restart");
 
         _v2Trailer = new Button { Visibility = Visibility.Collapsed };
         _v2Trailer.Click += OnV2TrailerClick;
         Configure(_v2Trailer, ActionContent("\uE8B2", Label("Trailer")));
         AutomationProperties.SetName(_v2Trailer, "Trailer");
-        Actions.Items.Insert(2, _v2Trailer);
+        var trailer = _v2Trailer;
+        setup.OnRollback(() => Actions.Items.Remove(trailer));
+        Actions.Items.Insert(2, trailer);
         var watchlist = ActionContent("\uE710", Label("Watchlist"));
         _v2WatchlistIcon = (FontIcon)watchlist.Children[0];
         Configure(WatchlistButton, watchlist);
         Configure(MoreButton, ActionContent("\uE712", null));
         MoreButton.Width = tokens.ButtonHeight;
 
-        Actions.Items.Remove(EditionSelector);
-        Actions.Items.Remove(VersionSelector);
-        Actions.Items.Remove(AudioSelector);
-        Actions.Items.Remove(SubtitleSelector);
+        foreach (var selector in new[] { EditionSelector, VersionSelector, AudioSelector, SubtitleSelector })
+        {
+            var index = Actions.Items.IndexOf(selector);
+            setup.OnRollback(() =>
+            {
+                if (!Actions.Items.Contains(selector)) Actions.Items.Insert(index, selector);
+            });
+            Actions.Items.RemoveAt(index);
+        }
 
         void Configure(Button button, UIElement content, bool primary = false)
         {
+            setup.Remember(button, HeightProperty, MarginProperty, WidthProperty);
             button.Height = tokens.ButtonHeight;
             button.Margin = ReferenceEquals(button, PlayButton) ? new Thickness(0) : new Thickness(tokens.ButtonGap, 0, 0, 0);
             button.Width = double.NaN;
-            LayoutV2.Button(button, content, tokens.ButtonRadius, primary ? LayoutV2.White : V2ActionFill,
-                new Thickness(primary ? tokens.GapMedium : tokens.GapSmall, 0, primary ? tokens.GapMedium : tokens.GapSmall, 0));
+            var inset = primary ? tokens.GapMedium : tokens.GapSmall;
+            LayoutV2.Button(button, template, content, tokens.ButtonRadius, primary ? LayoutV2.White : V2ActionFill,
+                new Thickness(inset, 0, inset, 0), setup);
         }
 
         static TextBlock Label(string text) => new() { Text = text };
@@ -164,24 +234,24 @@ public sealed partial class DetailPage
 
     private void OnActionPanelLoaded(object sender, RoutedEventArgs args)
     {
-        if (LayoutV2.Enabled && sender is StackPanel panel) panel.Spacing = 0;
+        if (UsesLayoutV2 && sender is StackPanel panel) panel.Spacing = 0;
     }
 
     private void OnSeasonPanelLoaded(object sender, RoutedEventArgs args)
     {
-        if (!LayoutV2.Enabled || sender is not StackPanel panel) return;
+        if (!UsesLayoutV2 || sender is not StackPanel panel) return;
         var tokens = LayoutV2.Tokens;
         panel.Margin = new Thickness(tokens.ContentLeft, 0, tokens.Platform.Width - tokens.ContentRight, 0);
         panel.Spacing = tokens.GapSmall;
     }
 
-    private static void ConfigureV2SeasonTab(ToggleButton tab, string title)
+    private void ConfigureV2SeasonTab(ToggleButton tab, string title)
     {
         var tokens = LayoutV2.Tokens;
         var label = new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center };
         LayoutV2.TextLine(label, tokens.Body);
         tab.Height = tokens.TabHeight;
-        var chrome = LayoutV2.Button(tab, label, tokens.PillRadius, V2ActionFill,
+        var chrome = LayoutV2.Button(tab, V2ButtonTemplateSource.Template, label, tokens.PillRadius, V2ActionFill,
             new Thickness(tokens.GapMedium, 0, tokens.GapMedium, 0));
         void Update()
         {
@@ -199,7 +269,7 @@ public sealed partial class DetailPage
         var resume = Core.Detail.PlayLabel.ResumeFor(detail, _playEpisode);
         var duration = detail.PlaysEpisodes ? _playEpisode?.DurationSeconds : detail.DurationSeconds;
         var presentation = LayoutV2Editorial.Resume(resume, duration);
-        PlayLabel.Text = detail.PlaysEpisodes ? Core.Detail.PlayLabel.For(detail, _playEpisode)
+        _v2PlayLabel!.Text = detail.PlaysEpisodes ? Core.Detail.PlayLabel.For(detail, _playEpisode)
             : resume is > 0 ? "Resume" : "Play";
         if (_v2Remaining is { } remaining)
         {
@@ -241,7 +311,7 @@ public sealed partial class DetailPage
 
     private DetailMoreAction[] V2PlaybackActions()
     {
-        if (!LayoutV2.Enabled || PlaybackDetail is not { } detail) return [];
+        if (!UsesLayoutV2 || PlaybackDetail is not { } detail) return [];
         var selection = _playbackSelections.For(detail);
         return Enum.GetValues<PlaybackSelectorKind>()
             .Where(kind => PlaybackFormatting.SelectorIsInteractive(kind, detail, selection))

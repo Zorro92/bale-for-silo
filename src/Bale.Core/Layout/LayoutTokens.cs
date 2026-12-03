@@ -175,6 +175,12 @@ public sealed class LayoutTokens
     public double CalendarRowHeight { get; }
     public FirstRowHeights Rows { get; }
     public double FirstRowLine { get; }
+    public double LandingViewportHeight => Platform.Height - FirstRowLine;
+
+    // A pinned rail starts on the first-row line, so its footprint and gap must fill the rest of the screen.
+    public double LandingRowInnerHeight(double restingHeight) =>
+        Math.Max(restingHeight, LandingViewportHeight - GapMedium);
+
     public InfoBoxLayout InfoBox { get; }
     public BackdropLayout Backdrop { get; }
 

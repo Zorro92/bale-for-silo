@@ -30,11 +30,12 @@ internal static class LayoutV2
     private static readonly SolidColorBrush WatchedFill = new(Color.FromArgb(153, 0, 0, 0));
 
     internal static RailSlotLayout LandingSlots(CardShape shape) => shape == CardShape.Landscape ? Wide : Poster;
-    internal static double LandingRowHeight(CardShape shape) =>
-        shape == CardShape.Landscape ? Tokens.Rows.Wide : Tokens.Rows.Poster;
 
-    internal static void TextLine(TextBlock text, LayoutText type)
+    internal static void TextLine(TextBlock text, LayoutText type, LayoutV2Setup? setup = null)
     {
+        setup?.Remember(text, TextBlock.FontSizeProperty, FrameworkElement.HeightProperty, TextBlock.LineHeightProperty,
+            TextBlock.LineStackingStrategyProperty, TextBlock.MaxLinesProperty, TextBlock.TextWrappingProperty,
+            TextBlock.TextTrimmingProperty);
         text.FontSize = type.Size;
         text.Height = type.LineHeight;
         text.LineHeight = type.LineHeight;
@@ -54,14 +55,18 @@ internal static class LayoutV2
         ring.BorderBrush = White;
     }
 
-    internal static Border Button(ButtonBase button, UIElement content, double radius, Brush? fill, Thickness padding)
+    internal static Border Button(ButtonBase button, ControlTemplate template, UIElement content, double radius,
+        Brush? fill, Thickness padding, LayoutV2Setup? setup = null)
     {
+        setup?.Remember(button, FrameworkElement.MinWidthProperty, FrameworkElement.MinHeightProperty,
+            Control.PaddingProperty, Control.UseSystemFocusVisualsProperty, Control.HorizontalContentAlignmentProperty,
+            Control.VerticalContentAlignmentProperty, Control.TemplateProperty, ContentControl.ContentProperty);
         button.MinWidth = button.MinHeight = 0;
         button.Padding = new Thickness(0);
         button.UseSystemFocusVisuals = false;
         button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         button.VerticalContentAlignment = VerticalAlignment.Stretch;
-        button.Template = (ControlTemplate)Application.Current.Resources["SkylineLayoutV2ButtonTemplate"];
+        button.Template = template;
         var chrome = new Border { Background = fill, CornerRadius = new CornerRadius(radius), Child = content, Padding = padding };
         var ring = new Border { Opacity = 0, IsHitTestVisible = false };
         Ring(ring, radius);
@@ -69,8 +74,15 @@ internal static class LayoutV2
         layout.Children.Add(chrome);
         layout.Children.Add(ring);
         button.Content = layout;
-        button.GotFocus += (_, _) => ring.Opacity = 1;
-        button.LostFocus += (_, _) => ring.Opacity = 0;
+        void Focused(object sender, RoutedEventArgs args) => ring.Opacity = 1;
+        void Blurred(object sender, RoutedEventArgs args) => ring.Opacity = 0;
+        setup?.OnRollback(() =>
+        {
+            button.GotFocus -= Focused;
+            button.LostFocus -= Blurred;
+        });
+        button.GotFocus += Focused;
+        button.LostFocus += Blurred;
         return chrome;
     }
 

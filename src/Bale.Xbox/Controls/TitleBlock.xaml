@@ -4,41 +4,44 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     IsTabStop="False" IsHitTestVisible="False"
     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top">
-  <StackPanel x:Name="Editorial">
-    <Grid x:Name="TitleSlot" Height="80" MaxWidth="540" HorizontalAlignment="Left">
-      <StackPanel x:Name="TextTitle" VerticalAlignment="Bottom" Spacing="2">
-        <Grid>
-          <Grid x:Name="TitleShadow" IsHitTestVisible="False" />
-          <TextBlock x:Name="TitleText" Style="{StaticResource SkylineDetailTitleStyle}" />
-        </Grid>
-        <Grid x:Name="SubtitleSlot" Visibility="Collapsed">
-          <Grid x:Name="SubtitleShadow" IsHitTestVisible="False" />
-          <TextBlock x:Name="SubtitleText" Style="{StaticResource SkylineDetailSubtitleStyle}" />
-        </Grid>
-      </StackPanel>
-      <Image x:Name="TitleLogo" MaxHeight="80" MaxWidth="325" HorizontalAlignment="Left" VerticalAlignment="Bottom" Stretch="Uniform" Opacity="0" />
-    </Grid>
-    <Grid x:Name="MetadataRow" Margin="0,7,0,0" Height="18">
-      <StackPanel x:Name="Metadata" Orientation="Horizontal" Spacing="7" />
-      <!-- TVDetailHero.factsRow: one line that never wraps; the rating badge, facts and TMDB mark stay whole and the
-           last type or genre token gives way. -->
-      <Grid x:Name="CompactMetadata" Visibility="Collapsed">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-        <StackPanel x:Name="MetadataLead" Orientation="Horizontal" VerticalAlignment="Center" />
-        <TextBlock x:Name="MetadataTail" Grid.Column="1" FontSize="12" FontWeight="Medium" Foreground="#E0FFFFFF"
-                   VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+  <Grid>
+    <StackPanel x:Name="Editorial">
+      <Grid x:Name="TitleSlot" Height="80" MaxWidth="540" HorizontalAlignment="Left">
+        <StackPanel x:Name="TextTitle" VerticalAlignment="Bottom" Spacing="2">
+          <Grid>
+            <Grid x:Name="TitleShadow" IsHitTestVisible="False" />
+            <TextBlock x:Name="TitleText" Style="{StaticResource SkylineDetailTitleStyle}" />
+          </Grid>
+          <Grid x:Name="SubtitleSlot" Visibility="Collapsed">
+            <Grid x:Name="SubtitleShadow" IsHitTestVisible="False" />
+            <TextBlock x:Name="SubtitleText" Style="{StaticResource SkylineDetailSubtitleStyle}" />
+          </Grid>
+        </StackPanel>
+        <Image x:Name="TitleLogo" MaxHeight="80" MaxWidth="325" HorizontalAlignment="Left" VerticalAlignment="Bottom" Stretch="Uniform" Opacity="0" />
       </Grid>
-    </Grid>
-    <!-- TVHeroSynopsis.swift:4-22 supplies the three-line preview. Detail alone can activate its reader. -->
-    <Button x:Name="SynopsisButton" Height="56" Margin="0,4,0,0" Style="{StaticResource SkylineDetailSynopsisButtonStyle}"
-            AutomationProperties.Name="Synopsis" IsTabStop="False" IsHitTestVisible="False">
-      <TextBlock x:Name="Synopsis" Width="540" HorizontalAlignment="Left"
-                 FontSize="11.2" LineHeight="{StaticResource SkylineDetailSynopsisLineHeight}" LineStackingStrategy="BlockLineHeight" Foreground="#EBFFFFFF"
-                 TextWrapping="Wrap" MaxLines="3" TextTrimming="WordEllipsis" />
-    </Button>
-    <TextBlock x:Name="CreditLine" Margin="0,13,0,0" Height="14" FontSize="{StaticResource SkylineDetailCreditSize}" FontWeight="Medium" Foreground="#9EFFFFFF" TextTrimming="CharacterEllipsis" />
-  </StackPanel>
+      <Grid x:Name="MetadataRow" Margin="0,7,0,0" Height="18">
+        <StackPanel x:Name="Metadata" Orientation="Horizontal" Spacing="7" />
+        <!-- TVDetailHero.factsRow: one line that never wraps; the rating badge, facts and TMDB mark stay whole and the
+             last type or genre token gives way. -->
+        <Grid x:Name="CompactMetadata" Visibility="Collapsed">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <StackPanel x:Name="MetadataLead" Orientation="Horizontal" VerticalAlignment="Center" />
+          <TextBlock x:Name="MetadataTail" Grid.Column="1" FontSize="12" FontWeight="Medium" Foreground="#E0FFFFFF"
+                     VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+        </Grid>
+      </Grid>
+      <!-- TVHeroSynopsis.swift:4-22 supplies the three-line preview. Detail alone can activate its reader. -->
+      <Button x:Name="SynopsisButton" Height="56" Margin="0,4,0,0" Style="{StaticResource SkylineDetailSynopsisButtonStyle}"
+              AutomationProperties.Name="Synopsis" IsTabStop="False" IsHitTestVisible="False">
+        <TextBlock x:Name="Synopsis" Width="540" HorizontalAlignment="Left"
+                   FontSize="11.2" LineHeight="{StaticResource SkylineDetailSynopsisLineHeight}" LineStackingStrategy="BlockLineHeight" Foreground="#EBFFFFFF"
+                   TextWrapping="Wrap" MaxLines="3" TextTrimming="WordEllipsis" />
+      </Button>
+      <TextBlock x:Name="CreditLine" Margin="0,13,0,0" Height="14" FontSize="{StaticResource SkylineDetailCreditSize}" FontWeight="Medium" Foreground="#9EFFFFFF" TextTrimming="CharacterEllipsis" />
+    </StackPanel>
+    <Button x:Name="V2ButtonTemplateSource" Template="{StaticResource SkylineLayoutV2ButtonTemplate}" Visibility="Collapsed" />
+  </Grid>
 </UserControl>

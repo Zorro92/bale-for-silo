@@ -16,6 +16,7 @@ public sealed partial class TitleBlock : UserControl
     private const int CompactSynopsisWidth = 390;
     private bool _defaultLanding;
     private bool _layoutV2;
+    private TextBlock? _v2Synopsis;
 
     public TitleBlock() => InitializeComponent();
 
@@ -23,7 +24,7 @@ public sealed partial class TitleBlock : UserControl
     internal StackPanel HeadingGroup => TextTitle;
     internal TextBlock Heading => TitleText;
     internal Image Logo => TitleLogo;
-    internal TextBlock Overview => Synopsis;
+    internal TextBlock Overview => _v2Synopsis ?? Synopsis;
     internal Button OverviewButton => SynopsisButton;
     internal TextBlock Credit => CreditLine;
 
@@ -83,12 +84,20 @@ public sealed partial class TitleBlock : UserControl
         SynopsisButton.Width = info.SynopsisWidth;
         SynopsisButton.Height = info.Synopsis.Height;
         SynopsisButton.HorizontalAlignment = HorizontalAlignment.Left;
-        SynopsisButton.Content = null;
-        LayoutV2.Button(SynopsisButton, Synopsis, tokens.PosterRadius, fill: null, new Thickness(0));
-        Synopsis.Width = info.SynopsisWidth;
-        Synopsis.FontSize = tokens.Body.Size;
-        Synopsis.LineHeight = tokens.Body.LineHeight;
-        Synopsis.MaxLines = LayoutTokens.SynopsisLines;
+        _v2Synopsis = new TextBlock
+        {
+            Width = info.SynopsisWidth,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            FontSize = tokens.Body.Size,
+            LineHeight = tokens.Body.LineHeight,
+            LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+            Foreground = Synopsis.Foreground,
+            TextWrapping = TextWrapping.Wrap,
+            MaxLines = LayoutTokens.SynopsisLines,
+            TextTrimming = TextTrimming.WordEllipsis,
+        };
+        LayoutV2.Button(SynopsisButton, V2ButtonTemplateSource.Template, _v2Synopsis, tokens.PosterRadius,
+            fill: null, new Thickness(0));
 
         CreditLine.Margin = TopGap(info.Details.Top - info.Synopsis.Bottom);
         LayoutV2.TextLine(CreditLine, tokens.Body);
@@ -133,7 +142,8 @@ public sealed partial class TitleBlock : UserControl
 
     internal void SetOverview(string? overview)
     {
-        if (Synopsis.Text != (overview ?? string.Empty)) Synopsis.Text = overview ?? string.Empty;
+        var text = Overview;
+        if (text.Text != (overview ?? string.Empty)) text.Text = overview ?? string.Empty;
         if (_compact is not null)
             SynopsisButton.Visibility = string.IsNullOrWhiteSpace(overview) ? Visibility.Collapsed : Visibility.Visible;
     }

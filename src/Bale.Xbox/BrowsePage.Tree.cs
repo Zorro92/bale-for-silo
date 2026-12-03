@@ -176,8 +176,7 @@ public sealed partial class BrowsePage
         if (shown.Count == 0) return false;
         var focused = BrowseFocus.Resolve(shown, view.Focus)?.SectionIndex;
         var heights = LayoutV2.Enabled
-            ? shown.Select(row => view.RowHeights?.GetValueOrDefault(row.Id) is > 0 and var saved
-                ? saved : LayoutV2.LandingRowHeight(row.Shape)).ToArray()
+            ? shown.Select(row => LayoutV2.Tokens.LandingRowInnerHeight(view.RowHeights?.GetValueOrDefault(row.Id) ?? 0)).ToArray()
             : HomeRowVirtualization.ResolveInnerRowHeights(shown, view.RowHeights);
         _returnPinsRow = true;
 #if DEBUG_SERVER
@@ -444,7 +443,7 @@ public sealed partial class BrowsePage
         RowTop(index) is { } top ? Math.Max(0, top - CompactRowLeadGap(index)) : null;
 
     private double RowsViewportHeight => RowsScroller.ViewportHeight > 0 ? RowsScroller.ViewportHeight
-        : LayoutV2.Enabled ? LayoutV2.Tokens.Platform.Height - LayoutV2.Tokens.FirstRowLine
+        : LayoutV2.Enabled ? LayoutV2.Tokens.LandingViewportHeight
         : CompactMarqueeLayout is { } layout ? layout.CanvasHeight - layout.LandingRowsTop : HomeRowVirtualization.DefaultViewportHeight;
 
     /// <summary>A row's top in the Rows stack once laid out (what PinRow scrolls to).</summary>

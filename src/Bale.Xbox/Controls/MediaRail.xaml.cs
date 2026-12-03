@@ -25,11 +25,21 @@ public sealed partial class MediaRail : UserControl
 
     public MediaRail() => InitializeComponent();
 
-    internal void UseLayoutV2(RailSlotLayout slots, CardSlots geometry, bool hasHeading = true)
+    internal void UseLayoutV2(RailSlotLayout slots, CardSlots geometry, bool hasHeading = true, LayoutV2Setup? setup = null)
     {
         var firstConfiguration = _v2Slots is null;
-        _v2Slots = slots;
         var tokens = LayoutV2.Tokens;
+        setup?.Remember(this, UseLayoutRoundingProperty);
+        setup?.Remember(Cards, UseLayoutRoundingProperty, RailLayout.IsEnabledProperty, RailLayout.CardWidthProperty,
+            RailLayout.CardHeightProperty, Control.PaddingProperty, MarginProperty, ItemsControl.ItemContainerStyleProperty);
+        if (hasHeading)
+        {
+            setup?.Remember(Header, MarginProperty, StackPanel.PaddingProperty);
+            setup?.Remember(Leading, VisibilityProperty);
+        }
+
+        setup?.OnRollback(() => _v2Slots = null);
+        _v2Slots = slots;
         UseLayoutRounding = Cards.UseLayoutRounding = false;
         RailLayout.SetIsEnabled(Cards, false);
         CardWidth = slots.CardWidth;
@@ -41,20 +51,31 @@ public sealed partial class MediaRail : UserControl
             Header.Margin = new Thickness(tokens.ContentLeft, 0, tokens.Platform.Width - tokens.ContentRight, 0);
             HeaderGap = tokens.RowHeaderToViewport;
             Leading.Visibility = Visibility.Collapsed;
-            LayoutV2.TextLine(HeaderTitle, tokens.Heading);
+            LayoutV2.TextLine(HeaderTitle, tokens.Heading, setup);
         }
 
         _v2ItemStyle ??= new Style(typeof(ListViewItem))
         {
-            BasedOn = (Style)Application.Current.Resources["SkylineCardItemStyle"],
+            BasedOn = Cards.ItemContainerStyle,
         };
         if (firstConfiguration)
         {
             _v2ItemStyle.Setters.Add(new Setter(MarginProperty, new Thickness(0, 0, slots.Gap, 0)));
+            void FadeOnLoad(object sender, RoutedEventArgs args) => ApplyRowFade(geometry.Fade);
+            void FadeOnSizeChanged(object sender, SizeChangedEventArgs args) => ApplyRowFade(geometry.Fade);
+            void StopFade(object sender, RoutedEventArgs args) => ReleaseRowFade();
+            setup?.OnRollback(() =>
+            {
+                Cards.ContainerContentChanging -= PrepareV2Container;
+                Loaded -= FadeOnLoad;
+                Unloaded -= StopFade;
+                CardViewport.SizeChanged -= FadeOnSizeChanged;
+                _v2ItemStyle = null;
+            });
             Cards.ContainerContentChanging += PrepareV2Container;
-            Loaded += (_, _) => ApplyRowFade(geometry.Fade);
-            Unloaded += (_, _) => ReleaseRowFade();
-            CardViewport.SizeChanged += (_, _) => ApplyRowFade(geometry.Fade);
+            Loaded += FadeOnLoad;
+            Unloaded += StopFade;
+            CardViewport.SizeChanged += FadeOnSizeChanged;
         }
         Cards.ItemContainerStyle = _v2ItemStyle;
 

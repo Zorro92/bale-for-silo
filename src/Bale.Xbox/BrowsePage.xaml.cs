@@ -87,7 +87,7 @@ public sealed partial class BrowsePage : Page, IBackHandler, IRestoresFocus, IPl
             UseLayoutRounding = false;
             LandingContent.Margin = new Thickness(0);
             RowsScroller.Margin = LayoutV2.TopGap(LayoutV2.Tokens.FirstRowLine);
-            Rows.Padding = new Thickness(0, 0, 0, LayoutV2.Tokens.Platform.Height - LayoutV2.Tokens.FirstRowLine);
+            Rows.Padding = new Thickness(0, 0, 0, LayoutV2.Tokens.LandingViewportHeight);
         }
         if (CompactMarquee)
         {
@@ -715,10 +715,11 @@ public sealed partial class BrowsePage : Page, IBackHandler, IRestoresFocus, IPl
     private void OnRailLoaded(object sender, RoutedEventArgs e)
     {
         // A Home row still waiting to be built gets its rail when RealizeRow builds it.
-        if (sender is MediaRail { List.Tag: null, DataContext: RowView { IsRealized: true } row } shelf)
-        {
+        if (sender is not MediaRail { DataContext: RowView row } shelf) return;
+        if (LayoutV2.Enabled)
+            shelf.Margin = new Thickness(0, 0, 0, CompactRowBottomMargin);
+        if (shelf.List.Tag is null && row.IsRealized)
             AttachRail(shelf, row);
-        }
     }
 
     private void AttachRail(MediaRail shelf, RowView row)
@@ -732,7 +733,6 @@ public sealed partial class BrowsePage : Page, IBackHandler, IRestoresFocus, IPl
         {
             var slots = LayoutV2.LandingSlots(row.Row.Shape);
             shelf.UseLayoutV2(slots, slots == LayoutV2.Wide ? LayoutV2.Tokens.Wide : LayoutV2.Tokens.Poster);
-            shelf.Margin = new Thickness(0, 0, 0, LayoutV2.Tokens.GapMedium);
         }
         else if (row.SlotLayout is not null && shelf.SlotListStyle is { } slotStyle)
         {

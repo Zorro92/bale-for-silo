@@ -199,7 +199,7 @@ public sealed class HomeRowVirtualizationTests
         Assert.False(row.IsRealized);
         Assert.Empty(row.Cards);
         Assert.Equal(Visibility.Collapsed, row.RailVisibility);
-        Assert.Equal(220, row.PlaceholderHeight);
+        Assert.Equal(220, row.MinimumHeight);
         Assert.Equal(220, row.KnownHeight);
 
         // A quiet refresh updates a waiting row's data, never its cards; a measured height outlives it.
@@ -208,7 +208,7 @@ public sealed class HomeRowVirtualizationTests
         Assert.False(row.IsRealized);
         Assert.Empty(row.Cards);
         Assert.Equal("Recently Added Movies", row.Title);
-        Assert.Equal(222.5, row.PlaceholderHeight);
+        Assert.Equal(222.5, row.MinimumHeight);
 
         // Restoring the dropped tree builds the focused row and leaves the others their remembered card.
         var focused = new RowView(Row("continue", CardShape.Landscape, false, Card("c1"), Card("c2")), realize: false, placeholderHeight: 194);
@@ -233,7 +233,7 @@ public sealed class HomeRowVirtualizationTests
         Assert.False(row.Realize());
         Assert.Equal(1, notified);
         Assert.Equal(Visibility.Visible, row.RailVisibility);
-        Assert.Equal(0, row.PlaceholderHeight);
+        Assert.Equal(0, row.MinimumHeight);
         Assert.Equal(["m1", "m2", "m3"], row.Cards.Select(card => card.Key));
         Assert.Equal("m2", row.LastFocused?.Key);
         Assert.Null(row.PendingFocusKey);
@@ -302,7 +302,7 @@ public sealed class HomeRowVirtualizationTests
     public void HomeBuildsRowsLazilyAndTheBreakdownStaysInDebugBuilds()
     {
         var xaml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-xaml", "BrowsePage.xaml"));
-        Assert.Contains("MinHeight=\"{x:Bind PlaceholderHeight, Mode=OneWay}\"", xaml);
+        Assert.Contains("MinHeight=\"{x:Bind MinimumHeight, Mode=OneWay}\"", xaml);
         Assert.Contains("CardsVisibility=\"{x:Bind RailVisibility, Mode=OneWay}\"", xaml);
 
         var browse = Source("BrowsePage.xaml.cs");
@@ -311,7 +311,7 @@ public sealed class HomeRowVirtualizationTests
         // Scrolling builds what its destination shows; a rail attaches once, when its row has cards.
         Assert.Contains("RowsScroller.ViewChanging += OnRowsViewChanging;", browse);
         Assert.Contains("RowsScroller.ViewChanged += OnRowsViewChanged;", browse);
-        Assert.Contains("sender is MediaRail { List.Tag: null, DataContext: RowView { IsRealized: true } row } shelf", browse);
+        Assert.Contains("if (shelf.List.Tag is null && row.IsRealized)", browse);
         foreach (var handler in new[] { "private void OnRowsViewChanging(", "private void OnRowsViewChanged(", "private void BuildNextRowAhead(" })
             Assert.Contains("catch (Exception ex)", Section(tree, handler, "\n    }\n"));
         // Focus positions a rail itself: a waiting offset goes before the return/refresh guard.

@@ -220,7 +220,7 @@ public sealed partial class DetailPage
                 editionValue = PlaybackEditions.Current(editions, version)?.Label;
         }
 
-        EditionSelector.Visibility = LayoutV2.Enabled || editionValue is null ? Visibility.Collapsed : Visibility.Visible;
+        EditionSelector.Visibility = UsesLayoutV2 || editionValue is null ? Visibility.Collapsed : Visibility.Visible;
         if (!versionChoice && SelectorMenu.IsOpen && _selectorOpener == VersionSelector) CloseSelectorMenu();
         if (!versionChoice && VersionSelector.FocusState != FocusState.Unfocused) FocusAction(AudioSelector, FocusState.Keyboard);
         VersionSelector.IsEnabled = versionChoice;

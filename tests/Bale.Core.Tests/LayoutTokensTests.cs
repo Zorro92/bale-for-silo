@@ -31,6 +31,19 @@ public sealed class LayoutTokensTests
         Assert.Equal(new BackdropLayout(378.5, 267, 480, 693, 218.5, 314.5), layout.Backdrop);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void XboxLandingStartsTheNextRowAtTheCanvasEdge(bool wide)
+    {
+        var layout = LayoutTokens.Xbox;
+        var restingHeight = wide ? layout.Rows.Wide : layout.Rows.Poster;
+        double innerHeight = layout.LandingRowInnerHeight(restingHeight);
+        Assert.Equal(540, layout.FirstRowLine + innerHeight + layout.GapMedium);
+        Assert.Equal(innerHeight, layout.LandingRowInnerHeight(0)); // A deferred row keeps the same pitch.
+        Assert.Equal(innerHeight + 1, layout.LandingRowInnerHeight(innerHeight + 1));
+    }
+
     [Fact]
     public void TvOsMatchesGenerator()
     {

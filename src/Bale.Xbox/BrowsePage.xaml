@@ -8,7 +8,7 @@
 
   <Page.Resources>
     <DataTemplate x:Key="RowTemplate" x:DataType="views:RowView">
-      <controls:MediaRail Margin="{StaticResource SkylineRowGap}" MinHeight="{x:Bind PlaceholderHeight, Mode=OneWay}"
+      <controls:MediaRail Margin="{StaticResource SkylineRowGap}" MinHeight="{x:Bind MinimumHeight, Mode=OneWay}"
                           Title="{x:Bind Title, Mode=OneWay}" HeaderLayoutStyle="{StaticResource SkylineBrowseHeaderLayoutStyle}"
                           HeaderGap="{StaticResource SkylineRowHeaderGap}"
                           ItemsSource="{x:Bind Cards}" ItemTemplateSelector="{StaticResource SkylineBrowseTileTemplates}"

@@ -26,15 +26,18 @@ public sealed partial class EpisodeView : INotifyPropertyChanged
 {
     public EpisodeView(EpisodeCard episode, bool isCurrent) : this(episode, isCurrent, null, 180, 101) { }
 
-    internal EpisodeView(EpisodeCard episode, bool isCurrent, UiResourceOwner? owner, double width, double height)
+    private readonly bool _layoutV2;
+
+    internal EpisodeView(EpisodeCard episode, bool isCurrent, UiResourceOwner? owner, double width, double height, bool layoutV2 = false)
     {
+        _layoutV2 = layoutV2;
 #if DEBUG_SERVER
         if (owner is not null) Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.DetailModel);
 #endif
         CardWidth = width;
         CardHeight = height;
         Episode = episode;
-        CurrentVisibility = isCurrent && !LayoutV2.Enabled ? Visibility.Visible : Visibility.Collapsed;
+        CurrentVisibility = isCurrent && !_layoutV2 ? Visibility.Visible : Visibility.Collapsed;
         if (episode.StillUrl is not null)
         {
             Still = Services.Artwork.Load(episode.StillUrl, width: (int)CardWidth, owner: owner);
@@ -52,7 +55,7 @@ public sealed partial class EpisodeView : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
     }
 
-    public string Caption => LayoutV2.Enabled && Episode.EpisodeNumber > 0
+    public string Caption => _layoutV2 && Episode.EpisodeNumber > 0
         ? $"{Episode.EpisodeNumber}  {Episode.Title}" : Episode.Caption;
 
     public string CaptionMeta => Episode.CaptionMeta;
@@ -64,7 +67,7 @@ public sealed partial class EpisodeView : INotifyPropertyChanged
 
     public void SetCurrent(bool current)
     {
-        var visibility = current && !LayoutV2.Enabled ? Visibility.Visible : Visibility.Collapsed;
+        var visibility = current && !_layoutV2 ? Visibility.Visible : Visibility.Collapsed;
         if (CurrentVisibility != visibility)
         {
             CurrentVisibility = visibility;
@@ -74,10 +77,10 @@ public sealed partial class EpisodeView : INotifyPropertyChanged
 
     public BitmapImage? Still { get; }
 
-    public Visibility ProgressVisibility => (!LayoutV2.Enabled || !Episode.Played) && Episode.Progress is > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility ProgressVisibility => (!_layoutV2 || !Episode.Played) && Episode.Progress is > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     // The keyline bar is inset 10 on each side (SkylineWatchProgressStyle).
-    public double ProgressFillWidth => Math.Max(0, (CardWidth - 2 * (LayoutV2.Enabled ? LayoutV2.Tokens.ProgressInset : 10))
+    public double ProgressFillWidth => Math.Max(0, (CardWidth - 2 * (_layoutV2 ? LayoutV2.Tokens.ProgressInset : 10))
         * Math.Clamp(Episode.Progress ?? 0, 0, 1));
 
     public Visibility WatchedVisibility => Episode.Played ? Visibility.Visible : Visibility.Collapsed;

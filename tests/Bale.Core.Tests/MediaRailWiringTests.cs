@@ -45,7 +45,7 @@ public sealed class MediaRailWiringTests
     public void HomeKeepsTheWaitingRowAndRoutesBothAttachmentPathsThroughTheSameRail()
     {
         var home = Document("BrowsePage.xaml").Descendants(RailControl).Single();
-        Assert.Equal("{x:Bind PlaceholderHeight, Mode=OneWay}", (string?)home.Attribute("MinHeight"));
+        Assert.Equal("{x:Bind MinimumHeight, Mode=OneWay}", (string?)home.Attribute("MinHeight"));
         Assert.Equal("{x:Bind RailVisibility, Mode=OneWay}", (string?)home.Attribute("CardsVisibility"));
         Assert.Equal(Resource("SkylineRowHeaderGap"), (string?)home.Attribute("HeaderGap"));
         Assert.Equal(Resource("SkylineBrowseSlotRailStyle"), (string?)home.Attribute("SlotListStyle"));
