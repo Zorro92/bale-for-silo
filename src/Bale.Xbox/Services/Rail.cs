@@ -80,26 +80,50 @@ internal sealed class Rail
     internal Func<bool>? FocusMemoryEnabled { get; set; }
 
     internal ItemsPanelTemplate? MeasuredItemsPanel { get; set; }
+    private FrameworkElement? _measuredScrollContent;
 
     internal bool PlaceStoredOffset(double offset, bool returning = false)
     {
-        if (Scroller() is not { } scroller) return false;
-        if (returning && _slotLayout is { } layout && offset > 0
-            && offset >= layout.MaxOffset(_list.Items.Count) - layout.Pitch
-            && (scroller.ViewportWidth <= 0 || Math.Abs(scroller.ExtentWidth -
-                layout.ExtentWidth(_list.Items.Count)) >= RailSlotLayout.OffsetTolerance))
+        if (Scroller() is not { ViewportWidth: > 0 } scroller) return false;
+        if (_slotLayout is { } layout && MeasuredItemsPanel is { } panel)
         {
-            // A Home rail is capped at twenty media cards plus Explore all. At its end, measure the
-            // actual items once instead of putting the incoming page on a virtual estimate.
-            if (MeasuredItemsPanel is { } panel && !ReferenceEquals(_list.ItemsPanel, panel))
+            var count = _list.Items.Count;
+            var extent = Math.Max(scroller.ViewportWidth, layout.ExtentWidth(count));
+            var extentReady = Math.Abs(scroller.ExtentWidth - extent) < RailSlotLayout.OffsetTolerance;
+            var nearEnd = offset > 0 && offset >= layout.MaxOffset(count) - layout.Pitch;
+            if (!ReferenceEquals(_list.ItemsPanel, panel) && nearEnd && (returning || !extentReady))
             {
+                // Home rails have at most twenty media cards and Explore all. At the end, replace
+                // the virtual estimate with their actual layout before allowing the focus move.
                 ResetSlotPosition();
                 _list.ItemsPanel = panel;
+                return false;
             }
-            return false;
+            if (ReferenceEquals(_list.ItemsPanel, panel))
+            {
+                // The stock measured panel on Xbox reports the items and left inset but can omit
+                // the trailing inset. Size the scroll content itself so the last slot can reach its stop.
+                if (scroller.Content is not FrameworkElement content) return false;
+                _measuredScrollContent = content;
+                if (content.Width != extent)
+                {
+                    ResetSlotPosition();
+                    content.Width = extent;
+                    return false;
+                }
+                if (!extentReady) return false;
+            }
         }
         if (!TrySetSlotOffset(scroller, offset)) return false;
         return Math.Abs(scroller.HorizontalOffset - offset) < RailSlotLayout.OffsetTolerance;
+    }
+
+    internal void ClearMeasuredPanel()
+    {
+        _measuredScrollContent?.ClearValue(FrameworkElement.WidthProperty);
+        _measuredScrollContent = null;
+        if (MeasuredItemsPanel is { } panel && ReferenceEquals(_list.ItemsPanel, panel))
+            _list.ClearValue(ItemsControl.ItemsPanelProperty);
     }
 
     private bool UsesFocusMemory => FocusMemoryEnabled?.Invoke() == true;

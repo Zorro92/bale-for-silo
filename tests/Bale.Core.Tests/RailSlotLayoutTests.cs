@@ -360,6 +360,22 @@ public sealed class RailSlotLayoutTests
     }
 
     [Fact]
+    public void HomeV2EndSlotRequiresTheTrailingInsetAfterReturn()
+    {
+        var tokens = Bale.Core.Layout.LayoutTokens.Xbox;
+        var layout = RailSlotLayout.FromTokens(tokens, tokens.Poster);
+        const int count = 21;
+        var extent = layout.ExtentWidth(count);
+        var offset = layout.ScrollOffset(count - 1, count, 12 * layout.Pitch);
+
+        Assert.Equal(2370.5, extent);
+        Assert.Equal(1410.5, offset);
+        Assert.Equal(38, layout.TrailingInset);
+        Assert.Null(layout.RestoreOffset(offset, count - 1, count, extent - layout.CanvasWidth - layout.TrailingInset));
+        Assert.Equal(offset, layout.RestoreOffset(offset, count - 1, count, extent - layout.CanvasWidth));
+    }
+
+    [Fact]
     public void ALeavingRowSavesTheSlotTheViewerSawNotWhereThePanelMovedIt()
     {
         // 0.2.884, navlog: a 21-card row at its end (13 pitches = 1404) reported extent 2452 while card 17 had focus; as focus

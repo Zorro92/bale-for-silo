@@ -56,6 +56,7 @@ public sealed partial class BrowsePage
         for (var index = 0; index < _rows.Count; index++)
             if (TreeRailList(index) is { Tag: Rail rail } list)
             {
+                if (!UsesHomeFocusMemory) rail.ClearMeasuredPanel();
                 rail.ResetSlotPosition();
                 if (UsesHomeFocusMemory) FinishRailSetup(list, _rows[index]);
             }
