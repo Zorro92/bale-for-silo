@@ -113,7 +113,7 @@ internal sealed class MediaGrid
 
     /// <summary>A card for <paramref name="card"/> at the measured slot width.</summary>
     public CardView Card(MediaCard card, string rowTitle, bool deferArtwork = false) =>
-        new(card, rowTitle, Slot.CardWidth, CardHeight(card), Spec.Kind, deferArtwork: deferArtwork);
+        new(card, rowTitle, Slot.CardWidth, CardHeight(card), Spec.Kind, owner: null, deferArtwork: deferArtwork);
 
     public IEnumerable<ContentControl> Containers() =>
         _view.ItemsPanelRoot?.Children.OfType<ContentControl>().Where(item => item.Content is CardView) ?? [];
