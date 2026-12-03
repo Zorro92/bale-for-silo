@@ -231,7 +231,8 @@ The spec is written in canvas units so a port reproduces it from its own numbers
 | Roku | 1920 × 1080 px (`ui_resolutions=fhd`) | ×1 at FHD; ×2/3 on HD devices (SceneGraph autoscaling) | 3 px (Roku: "positioning items on 3-pixel boundaries, and specifying width, height, and spacing values that are divisible by three") | action-safe 96 / 53 px (90 %), title-safe 192 / 106 px (80 %) |
 
 Notes:
-- Rows and grids (§6.7 rule 10): Xbox replaces the stock ListView/GridView in rows with Bale's own slot panel
+- Rows and grids (§6.7 rule 10): Xbox replaces the stock ListView/GridView in rows with Bale's own slot panel,
+  driven by a Rust rail model in `native/bale-core`
   (stock lists estimate their extent from realized items and move the scroll offset when the estimate changes; they
   also scroll on focus by themselves). tvOS (UICollectionView with a fixed layout) and Android TV (a lazy row with
   fixed item sizes) can meet the rule with their stock lists as long as positions come from the slot grid.
@@ -524,6 +525,13 @@ symptoms. The fix is to stop reading position from the screen.
    moves without input (§6.2 rule 5). The row's full extent is count × pitch, known exactly, never estimated.
    How a platform builds this is its own choice (porting notes, §2.6): the rule is only that no layout number is read
    back from the toolkit.
+   Bale (owner 12-03): the rail model is Rust, in `native/bale-core` behind its C ABI: slot math, extent, the
+   offset for a remembered card, which indexes are visible/faded/prefetched, focus moves (neighbour, edge stops,
+   Explore all), and the focus-memory store of this section. The XAML side is a thin rail control: it asks the model
+   for positions and the offset, places its pooled card views there, animates the offset, and reports input and
+   focus. It reads no size back from XAML. It replaces the stock ListView in Home rows and deletes the wrappers built
+   around it (measured panel swap, extent waits, drift repair, slot-offset retries). This is the first step of moving
+   Bale.Core's logic to Rust; the XAML layer stays until a Rust UI (FerroUI) is proven on the console.
 
 Order: after the current return-focus fix lands. Build the store and Home first behind `focus-router`, then Detail,
 then the other pages of §6.3, each one deleting its old restore code.
