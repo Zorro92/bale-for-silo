@@ -1024,7 +1024,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
 
     private void OnCardBlur(object sender, RoutedEventArgs e) => ApplyCardFocus(e.OriginalSource as ContentControl, false);
 
-    private static void ApplyCardFocus(ContentControl? item, bool focused)
+    private void ApplyCardFocus(ContentControl? item, bool focused)
     {
         if (!focused && item is not null && CardFocus.IsRetained(item)) return;
         if (item?.ContentTemplateRoot is not FrameworkElement root)
