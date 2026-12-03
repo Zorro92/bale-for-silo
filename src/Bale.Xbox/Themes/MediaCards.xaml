@@ -12,7 +12,7 @@
   <!-- Shared card overlay badge (CardOverlays, Classic preset). -->
   <DataTemplate x:Key="SkylineBadgeTemplate" x:DataType="views:BadgeView">
     <Border Style="{StaticResource SkylineDetailPosterBadgeStyle}" Loaded="OnBadgeLoaded"
-            BorderThickness="{x:Bind Border}" CornerRadius="{x:Bind Radius}" Padding="{x:Bind Padding}">
+            BorderThickness="{x:Bind Border}" CornerRadius="{x:Bind Radius}" Padding="{x:Bind Padding}" Margin="{x:Bind StackMargin}">
       <TextBlock Text="{x:Bind Text}" Style="{StaticResource SkylineDetailPosterBadgeTextStyle}" FontSize="{x:Bind FontSize}" />
     </Border>
   </DataTemplate>
@@ -42,13 +42,7 @@
           </Viewbox>
           <Image Source="{x:Bind Image, Mode=OneWay}" Stretch="UniformToFill" />
           <ItemsControl ItemsSource="{x:Bind CornerTop, Mode=OneWay}" ItemTemplate="{StaticResource SkylineBadgeTemplate}" Margin="{x:Bind CornerInset, Mode=OneWay}"
-                        HorizontalAlignment="Left" VerticalAlignment="Top" IsTabStop="False" IsHitTestVisible="False">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <StackPanel Spacing="2" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-          </ItemsControl>
+                        HorizontalAlignment="Left" VerticalAlignment="Top" IsTabStop="False" IsHitTestVisible="False" />
           <ItemsControl ItemsSource="{x:Bind CornerBottom, Mode=OneWay}" ItemTemplate="{StaticResource SkylineBadgeTemplate}" Margin="{x:Bind CornerInset, Mode=OneWay}"
                         HorizontalAlignment="Left" VerticalAlignment="Bottom" IsTabStop="False" IsHitTestVisible="False" />
           <Border Visibility="{x:Bind WatchedVisibility, Mode=OneWay}" Width="{x:Bind WatchedSize, Mode=OneWay}" Height="{x:Bind WatchedSize, Mode=OneWay}"

@@ -300,12 +300,13 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
         // In v2, wide cards use the poster badge scale instead of TvCardOverlayScale (0.7).
         var scale = landscape ? _layout?.PosterBadgeScale ?? 0.7 : width / 185;
         var badgeTokens = _layout;
-        CornerTop = card.CornerTop.Select(text => new BadgeView(text, scale, badgeTokens)).ToList();
-        CornerBottom = card.CornerBottom.Select(text => new BadgeView(text, scale, badgeTokens)).ToList();
+        CornerTop = card.CornerTop.Select((text, index) => new BadgeView(text, scale, badgeTokens,
+            gapBefore: index == 0 ? null : badgeTokens?.BadgeGap ?? 2)).ToList();
+        CornerBottom = card.CornerBottom.Select((text, index) => new BadgeView(text, scale, badgeTokens,
+            gapBefore: index == 0 ? null : badgeTokens?.BadgeGap ?? 0)).ToList();
         CornerInset = badgeTokens is null ? new Thickness(8 * scale, 8 * scale, 0, (landscape ? 12 : 8) * scale)
             : new Thickness(badgeTokens.BadgeInset);
         if (_layout is not null) CaptionAlignment = TextAlignment.Left;
-        CornerGap = 4 * scale;
 
         if (imageChanged)
         {
@@ -357,8 +358,6 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
     public IReadOnlyList<BadgeView> CornerBottom { get; private set; } = [];
 
     public Thickness CornerInset { get; private set; }
-
-    public double CornerGap { get; private set; }
 
     public double Width { get; private set; }
 
@@ -466,9 +465,10 @@ public sealed partial class BadgeView
 {
     public BadgeView(string text, double scale) : this(text, scale, null) { }
 
-    internal BadgeView(string text, double scale, LayoutTokens? tokens)
+    internal BadgeView(string text, double scale, LayoutTokens? tokens, double? gapBefore = null)
     {
         Text = text;
+        GapBefore = gapBefore;
         FontSize = 11 * 0.86 * scale;
         Padding = new Thickness(8 * scale, 3 * scale, 8 * scale, 3 * scale);
         Border = new Thickness(scale);
@@ -498,4 +498,9 @@ public sealed partial class BadgeView
     public Thickness Border { get; }
 
     public CornerRadius Radius { get; }
+
+    internal double? GapBefore { get; }
+
+    // Put the gap on the following badge so the stack has no leading or trailing spacing.
+    public Thickness StackMargin => new(0, GapBefore ?? 0, 0, 0);
 }
