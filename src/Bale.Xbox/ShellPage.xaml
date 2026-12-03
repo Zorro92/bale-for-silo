@@ -65,7 +65,7 @@
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="views:TabView">
-              <ToggleButton Content="{x:Bind Title}" Style="{StaticResource SkylineTabStyle}" Click="OnTabClick" GotFocus="OnTabFocus" />
+              <ToggleButton Content="{x:Bind Title}" Style="{StaticResource SkylineTabStyle}" Click="OnTabClick" GotFocus="OnTabFocus" Loaded="OnTabLoaded" />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
