@@ -23,7 +23,7 @@ Code follows this file. When the two disagree, one is a bug: fix the code, or ch
    Keep the data and renders containing it out of Git. With the variable unset, the scripts draw neutral
    placeholders. The default renders show the row-end fade and put 8 epx Pill badges on every poster.
 3. **Approve.** The owner approves the render.
-4. **Build.** Code reads every size from `LayoutTokens` (Bale.Core, planned), computed from the platform inputs with
+4. **Build.** Code reads every size from `LayoutTokens` (Bale.Core), computed from the platform inputs with
    the same formulas; tests compare it with the generator's numbers.
 
 Units: epx (effective pixels, 960 × 540 canvas at 1080p). Sources: an owner decision (dated), platform guidance, or
@@ -103,8 +103,8 @@ Roku's step of 3 makes every position whole at 720p; the generator checks it. De
 2. Cards: each kind has a minimum width (poster 44u, wide 96u, cast 44u, calendar wide 72u); count n = how many fit in the content
    width with gap M; width = exact fill, snapped (Xbox: 8×92.5 posters, 4×201 wide, 8×92.5 cast). Heights from the
    aspect ratio (2:3, 16:9; cast photo = width snapped to u).
-3. First-row line = safe bottom − tallest first row of any page that shows the info box (Xbox 332). Row tops align
-   on it on every page; bottoms differ (cast ends 500, episodes 513).
+3. First-row line = safe bottom − tallest first row of any page that shows the info box (Xbox 314.5). Row tops align
+   on it on every page. Bottoms differ (cast ends 482.5, episodes 495.5).
 4. Row end (owner 12-02: fade): the next card sits in its slot past the content edge and fades 50% → 0 from the
    safe line to the screen edge; it lives only in the margin, so a TV that crops the margin loses only the hint.
    Rejected: hard cut at the screen edge (chops titles), cut at the safe line (no hint left).
@@ -114,8 +114,8 @@ Roku's step of 3 makes every position whole at 720p; the generator checks it. De
    v11: Bale's current size fits best, 10 epx made Pill too heavy), and every badge sits on a dark ground (the
    style's own fill, or the Edge-band scrim added when the style has none). Badges show on every poster (owner
    12-02). Today Bale ignores the setting and draws its own 8 epx chips.
-6. Rounding: every derived value is snapped down to the step; leftovers are split equally between both sides, so
-   rows stay symmetric (the generator's Roku check: every position a multiple of 3).
+6. Rounding: every derived value is snapped down to the step. On rows, centre the leftover space on the platform
+   grid. If one step remains after the split, it goes on the trailing side (Roku positions stay multiples of 3).
 
 ### 2.4 What each surface decides
 
@@ -221,10 +221,10 @@ Notes:
 
 1. Info box hangs from that line: L gap, buttons (Detail only; the band stays empty on landings), M, details line,
    S, synopsis (2 lines, half the content width), S, metadata, M, logo slot. Logo slot = space down from the top
-   bar's bottom + M, max 40u, identical on every page (Xbox logo 72–140, buttons 268–308), so the hero never moves.
+   bar's bottom + M, max 40u, identical on every page, so the hero never moves.
 2. One line of text under every card (cast: name + role). Labels on buttons; overflow (audio, subtitles,
    quality, mark watched) in "…", opened as a panel on the right content edge, bottom level with the buttons.
-3. Backdrop (tied to the grid; the generator still uses the equivalent percentages): right-aligned, from the top
+3. Backdrop (tied to the grid): right-aligned, from the top
    edge to the first-row line + 4M. With C = content width: horizontal scrim opaque to L + C/4, 60 % at L + C/2,
    clear at L + 3C/4; vertical scrim clear to the details line, 85 % at the first-row line, opaque 4M below it.
    Person pages use no backdrop.

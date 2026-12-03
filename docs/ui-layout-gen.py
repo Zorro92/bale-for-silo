@@ -38,15 +38,18 @@ MODE = sys.argv[2] if len(sys.argv) > 2 else "peek"
 PEEK = MODE in ("peek", "cut", "safe")
 u=H/270; fl=lambda v: math.floor(v/STEP)*STEP; sn=lambda v: math.floor(v/u)*u
 SL,SR,T,B=SX,W-SX,SY,H-SY
-FOCUS=sn(3*u) if STEP<u else fl(3*u)
+FOCUS=float(fl(3*u))
 L,R=SL+FOCUS,SR-FOCUS
 G_S,G_M,G_L=fl(4*u),fl(8*u),fl(12*u)
-TXT={'cap':(5*u,fl(8*u)),'body':(6*u,fl(8*u)),'head':(8*u,fl(10*u))}
-BTN_H=fl(20*u); TAB_H=fl(14*u); BAR_H=fl(14*u); RAD=6*u; RING_OFF=2*u; RING_W=u
+TXT={'cap':(fl(5*u),fl(8*u)),'body':(fl(6*u),fl(8*u)),'head':(fl(8*u),fl(10*u))}
+BTN_H=fl(20*u); TAB_H=fl(14*u); BAR_H=fl(14*u)
+RAD=fl(6*u); POSTER_RAD=fl(3*u); RING_OFF=fl(2*u); RING_W=fl(u)
+MENU_W=fl(128*u); BADGE_FS=fl(4*u)
 MINW={'poster':float(os.environ.get('POSTER_MIN','44'))*u,'land':96*u,'cast':44*u}
+CALENDAR_MIN=72*u
 BAND=os.environ.get('HOME_BAND','empty'); BADGES=os.environ.get('BADGES','all'); BSTYLE=os.environ.get('BSTYLE','pill'); FLOOR=os.environ.get('FLOOR','')=='1'; SYN=int(os.environ.get('SYN','2')); PILLFS=float(os.environ.get('PILLFS','0')); TAG=os.environ.get('TAG','')      # minimum card widths: counts derive from these
 def fit(minw):
-    n=int((R-L+G_M)//(minw+G_M)); w=fl((R-L-(n-1)*G_M)/n); used=n*w+(n-1)*G_M; e=(R-L-used)/2
+    n=int((R-L+G_M)//(fl(minw)+G_M)); w=fl((R-L-(n-1)*G_M)/n); used=n*w+(n-1)*G_M; e=fl((R-L-used)/2)
     return n,w,[L+e+i*(w+G_M) for i in range(n)]
 def rows():
     n,pw,_=fit(MINW['poster']); ph=fl(pw*1.5)
@@ -71,17 +74,21 @@ def css():
     font = data.get("font")
     font_face = f'@font-face{{font-family:Inter;src:url("{art_uri(font)}")}}' if font else ""
     return f"""{font_face}*{{margin:0;padding:0;box-sizing:border-box}}body{{width:1920px;height:1080px;overflow:hidden;background:#0c0d10;font-family:Inter,system-ui,sans-serif}}#c{{position:absolute;left:0;top:0;width:{W}px;height:{H}px;transform:scale({S});transform-origin:0 0;overflow:hidden;color:#fff}}.a{{position:absolute}}.row{{position:absolute;display:flex;gap:{G_S}px;align-items:center}}
-.btn{{height:{BTN_H}px;border-radius:{BTN_H/2}px;padding:0 {8*u}px;display:flex;align-items:center;gap:{G_S}px;font-size:{TXT['body'][0]}px;font-weight:600;background:rgba(255,255,255,.12);white-space:nowrap}}.btn.p{{background:#fff;color:#111}}.btn.ic{{width:{BTN_H}px;padding:0;justify-content:center}}
+.btn{{height:{BTN_H}px;border-radius:{BTN_H/2}px;padding:0 {8*u}px;display:flex;align-items:center;gap:{G_S}px;font-size:{TXT['body'][0]}px;font-weight:600;background:rgba(255,255,255,.06);white-space:nowrap}}.btn.p{{background:#fff;color:#111}}.btn.ic{{width:{BTN_H}px;padding:0;justify-content:center}}
 .ring{{outline:{RING_W}px solid #fff;outline-offset:{RING_OFF}px}}.t{{font-size:{TXT['body'][0]}px;line-height:{TXT['body'][1]}px}}.cap{{font-size:{TXT['cap'][0]}px;line-height:{TXT['cap'][1]}px;color:#8a8e96}}.h{{font-size:{TXT['head'][0]}px;line-height:{TXT['head'][1]}px;font-weight:600}}"""
 SVG={'play':"<path d='M7 4.5v15l12-7.5z' fill='currentColor'/>",'restart':"<path d='M12 5a7 7 0 1 1-6.6 4.7' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round'/><path d='M4 4v6h6' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/>",'trailer':"<rect x='3' y='6' width='13' height='12' rx='2' fill='none' stroke='currentColor' stroke-width='2'/><path d='M16 10l5-3v10l-5-3z' fill='currentColor'/>",'plus':"<path d='M12 5v14M5 12h14' stroke='currentColor' stroke-width='2.2' stroke-linecap='round'/>",'more':"<circle cx='5' cy='12' r='2' fill='currentColor'/><circle cx='12' cy='12' r='2' fill='currentColor'/><circle cx='19' cy='12' r='2' fill='currentColor'/>",'check':"<path d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='currentColor' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/>"}
 ico=lambda n,s=None: f"<svg width='{s or 8*u}' height='{s or 8*u}' viewBox='0 0 24 24' style='flex:none'>{SVG[n]}</svg>"
 DOT=" &nbsp;·&nbsp; "
 def backdrop(o, item):
-    o.append(artwork(item.get("backdrop"), f"left:{W*.3}px;top:0;width:{W*.7}px;height:{H*.74}px;object-fit:cover;object-position:right top", "a"))
-    o.append("<div class=a style='inset:0;background:linear-gradient(90deg,#0c0d10 0,#0c0d10 32%,rgba(12,13,16,.6) 52%,rgba(12,13,16,0) 72%)'></div><div class=a style='inset:0;background:linear-gradient(180deg,rgba(12,13,16,0) 0,rgba(12,13,16,0) 40%,rgba(12,13,16,.85) 60%,#0c0d10 72%)'></div>")
+    width = R-L
+    opaque, middle, clear = (L+fl(width*part/4) for part in (1, 2, 3))
+    bottom = LINE+4*G_M
+    o.append(artwork(item.get("backdrop"), f"right:0;top:0;width:{fl(W*.7)}px;height:{bottom}px;object-fit:cover;object-position:right top", "a"))
+    o.append(f"<div class=a style='inset:0;background:linear-gradient(90deg,#0c0d10 {opaque}px,rgba(12,13,16,.6) {middle}px,rgba(12,13,16,0) {clear}px)'></div>")
+    o.append(f"<div class=a style='inset:0;background:linear-gradient(180deg,rgba(12,13,16,0) {IB['details'][0]}px,rgba(12,13,16,.85) {LINE}px,#0c0d10 {bottom}px)'></div>")
 def topbar(o,sel):
     o.append(f"<div class='a' style='left:{L}px;top:{T}px;height:{BAR_H}px;line-height:{BAR_H}px;font-size:{TXT['body'][0]}px;font-weight:700;letter-spacing:{2*u}px'>BALE</div>")
-    tabs="".join(f"<div class=t style='height:{BAR_H}px;line-height:{BAR_H}px;padding:0 {6*u}px;border-radius:{BAR_H/2}px;{'background:rgba(255,255,255,.16);font-weight:600' if t==sel else 'color:#aaa'}'>{t}</div>" for t in ['Home','Movies','Series','For You','Calendar'])
+    tabs="".join(f"<div class=t style='height:{BAR_H}px;line-height:{BAR_H}px;padding:0 {6*u}px;border-radius:{BAR_H/2}px;{'background:rgba(255,255,255,.14);font-weight:600' if t==sel else 'color:#d6d6d6'}'>{t}</div>" for t in ['Home','Movies','Series','For You','Calendar'])
     o.append(f"<div class=row style='left:{W/2}px;top:{T}px;transform:translateX(-50%);gap:{G_S}px'>{tabs}</div>")
     o.append(f"<div class=a style='left:{R-BAR_H}px;top:{T}px;width:{BAR_H}px;height:{BAR_H}px;border-radius:50%;background:#c77d3a;font-size:{TXT['body'][0]}px;font-weight:700;text-align:center;line-height:{BAR_H}px'>B</div>")
 def info(o, item, buttons=None, focus=None):
@@ -94,8 +101,8 @@ def info(o, item, buttons=None, focus=None):
     syn = item["synopsis"]
     details = E(item["credits"]) + DOT + f"<span style='color:#c8ccd2'>{DOT.join(map(E, item['details']))}</span>"
     o.append(f"<div class='a t' style='left:{L}px;top:{IB['meta'][0]}px;color:#d6d6d6;white-space:nowrap'>{meta}</div>")
-    o.append(f"<div class='a t' style='left:{L}px;top:{IB['syn'][0]}px;width:{(R-L)/2}px;color:#ececec;display:-webkit-box;-webkit-line-clamp:{SYN};-webkit-box-orient:vertical;overflow:hidden'>{E(syn)}</div>")
-    o.append(f"<div class='a t' style='left:{L}px;top:{IB['details'][0]}px;color:#9a9ea6;white-space:nowrap'>{details}</div>")
+    o.append(f"<div class='a t' style='left:{L}px;top:{IB['syn'][0]}px;width:{fl((R-L)/2)}px;color:#fff;display:-webkit-box;-webkit-line-clamp:{SYN};-webkit-box-orient:vertical;overflow:hidden'>{E(syn)}</div>")
+    o.append(f"<div class='a t' style='left:{L}px;top:{IB['details'][0]}px;color:#8a8e96;white-space:nowrap'>{details}</div>")
     if buttons:
         bs=""
         for i,(k,l,ic,sub,prog) in enumerate(buttons):
@@ -115,10 +122,10 @@ def cards(o,kind,heading,items,y,focus=None,prog=None,checks=(),numbered=False,r
 
     for i in range(n):
         x=xs[i]; im=items[i % len(items)].get("image")
-        o.append(f"{artwork(im, f"left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:{RAD if kind!='poster' else 3*u}px;object-fit:cover", f"a{' ring' if focus==i else ''}")}")
+        o.append(f"{artwork(im, f"left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:{RAD if kind!='poster' else POSTER_RAD}px;object-fit:cover", f"a{' ring' if focus==i else ''}")}")
         if kind=='poster' and BADGES!='none' and (BADGES=='all' or focus==i):
-            top,bot=PB[i%len(PB)]; top=list(map(E, top)); bot=E(bot); ch=6*u; fs=4*u; ins=2*u
-            if FLOOR: fs=5*u; ch=7*u           # readability floor: badge text never below the caption token (5u)
+            top,bot=PB[i%len(PB)]; top=list(map(E, top)); bot=E(bot); ch=6*u; fs=BADGE_FS; ins=2*u
+            if FLOOR: fs=TXT['cap'][0]; ch=7*u           # readability floor: badge text never below the caption token (5u)
             if BSTYLE=='pill':                  # Silo "Pill": capsule, rgba(20,20,30,.7), 1px white/15 border, padding = font / 0.4 font, gap 0.4 font
                 f=PILLFS or fs; pi=f; pb=0.4*f; hh=f+2*pb
                 pc=lambda t: f"<div style='height:{hh}px;line-height:{f}px;padding:{pb}px {pi}px;border-radius:{hh/2}px;background:rgba(20,20,30,.7);border:0.5px solid rgba(255,255,255,.15);font-size:{f}px;font-weight:600;letter-spacing:.06em;color:#fff;box-sizing:border-box'>{t}</div>"
@@ -134,7 +141,7 @@ def cards(o,kind,heading,items,y,focus=None,prog=None,checks=(),numbered=False,r
                 sh="text-shadow:0 1px 3px rgba(0,0,0,.75);font-size:%spx;font-weight:800;letter-spacing:.5px;color:#fff;line-height:%spx"%(fs,ch)
                 sc=lambda d: f"linear-gradient({d},rgba(0,0,0,.85) 0,rgba(0,0,0,.6) 55%,rgba(0,0,0,0) 100%)"
                 bh=ins+ch+3*ins
-                o.append(f"<div class=a style='left:{x}px;top:{y}px;width:{w}px;height:{bh}px;border-radius:{3*u}px {3*u}px 0 0;background:{sc('180deg')}'><div style='position:absolute;left:{ins}px;top:{ins}px;display:flex;gap:{3*u}px;{sh}'>{''.join(f'<span>{t}</span>' for t in top)}</div></div>")
+                o.append(f"<div class=a style='left:{x}px;top:{y}px;width:{w}px;height:{bh}px;border-radius:{POSTER_RAD}px {3*u}px 0 0;background:{sc('180deg')}'><div style='position:absolute;left:{ins}px;top:{ins}px;display:flex;gap:{3*u}px;{sh}'>{''.join(f'<span>{t}</span>' for t in top)}</div></div>")
                 if bot: o.append(f"<div class=a style='left:{x}px;top:{y+h-bh}px;width:{w}px;height:{bh}px;border-radius:0 0 {3*u}px {3*u}px;background:{sc('0deg')}'><div style='position:absolute;left:{ins}px;bottom:{ins}px;{sh}'>{bot}</div></div>")
                 continue_badges=True
             else: continue_badges=False
@@ -149,7 +156,7 @@ def cards(o,kind,heading,items,y,focus=None,prog=None,checks=(),numbered=False,r
     if PEEK and len(items)>n:                 # next card sits in its slot past the content edge and fades out from the safe line to the screen edge
         x=xs[-1]+w+G_M; a=max(0,SR-x); span=W-x
         m={'peek':f"-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.5) {a}px,rgba(0,0,0,0) {span}px);",'cut':"",'safe':f"clip-path:inset(0 {max(0,x+w-SR)}px 0 0);" if SR>x else "display:none;"}[MODE]
-        o.append(f"<div class=a style='left:{x}px;top:{y}px;width:{w}px;height:{h+G_S+TXT['body'][1]}px;{m}'>{artwork(items[n].get("image"), f"width:{w}px;height:{h}px;border-radius:{RAD if kind!='poster' else 3*u}px;object-fit:cover;display:block")}<div class=t style='margin-top:{G_S}px;color:#c8ccd2;white-space:nowrap'>{caption(n)}</div></div>")
+        o.append(f"<div class=a style='left:{x}px;top:{y}px;width:{w}px;height:{h+G_S+TXT['body'][1]}px;{m}'>{artwork(items[n].get("image"), f"width:{w}px;height:{h}px;border-radius:{RAD if kind!='poster' else POSTER_RAD}px;object-fit:cover;display:block")}<div class=t style='margin-top:{G_S}px;color:#c8ccd2;white-space:nowrap'>{caption(n)}</div></div>")
     return y+h+G_S+TXT['body'][1]
 def guides(o):
     o.append(f"<div class=a style='left:{SL}px;top:{T}px;width:{SR-SL}px;height:{B-T}px;outline:{max(1,u/2)}px dashed rgba(255,70,70,.9)'></div>")
@@ -196,12 +203,12 @@ def movie(g):
     o.append(f"<div class='a h' style='left:{L}px;top:{y}px'>Cast &amp; Crew<span style='margin-left:{G_S}px;font-size:{TXT['body'][0]}px;font-weight:500;color:#8a8e96'>24</span></div>"); y+=TXT['head'][1]+G_M
     for i in range(n):
         x=xs[i]; c=CAST[i%len(CAST)]
-        o.append(f"{artwork(c.get("image"), f"left:{x+(w-p)/2}px;top:{y}px;width:{p}px;height:{p}px;border-radius:50%;object-fit:cover;object-position:center 20%", "a")}")
+        o.append(f"{artwork(c.get("image"), f"left:{x+fl((w-p)/2)}px;top:{y}px;width:{p}px;height:{p}px;border-radius:50%;object-fit:cover;object-position:center 20%", "a")}")
         o.append(f"<div class='a t' style='left:{x}px;top:{y+p+G_S}px;width:{w}px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>{E(c["name"])}</div><div class='a cap' style='left:{x}px;top:{y+p+G_S+TXT['body'][1]}px;width:{w}px;text-align:center'>{E(c["role"])}</div>")
     if PEEK:
         x=xs[-1]+w+G_M; a=max(0,SR-x); span=W-x; c=CAST[n%len(CAST)]
         m={'peek':f"-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.5) {a}px,rgba(0,0,0,0) {span}px);",'cut':"",'safe':"display:none;"}[MODE]
-        o.append(f"<div class=a style='left:{x}px;top:{y}px;width:{w}px;{m}'>{artwork(c.get("image"), f"display:block;margin:0 auto;width:{p}px;height:{p}px;border-radius:50%;object-fit:cover;object-position:center 20%")}<div class=t style='margin-top:{G_S}px;text-align:center;white-space:nowrap'>{E(c["name"])}</div></div>")
+        o.append(f"<div class=a style='left:{x}px;top:{y}px;width:{w}px;{m}'>{artwork(c.get("image"), f"display:block;margin-left:{fl((w-p)/2)}px;width:{p}px;height:{p}px;border-radius:50%;object-fit:cover;object-position:center 20%")}<div class=t style='margin-top:{G_S}px;text-align:center;white-space:nowrap'>{E(c["name"])}</div></div>")
     if g: guides(o)
     return o
 def series(g):
@@ -218,8 +225,8 @@ def main():
             open(f"{name}-{p}{'-g' if g else ''}{('-'+MODE) if PEEK else ''}{TAG}.html",'w').write(f"<html><head><meta charset=utf-8><style>{css()}</style></head><body><div id=c>{''.join(fn(g))}</div></body></html>")
     if name=='roku':                          # Roku authors FHD and scales to HD by 2/3: every position must be a multiple of 3
         vals={'L':L,'R':R,'line':LINE,**{k+str(i):v for k,t in IB.items() for i,v in enumerate(t)}}
-        for k,m in MINW.items():
-            n,w,xs=fit(m); vals[k+'_w']=w; vals[k+'_h']={'poster':fl(w*1.5),'land':fl(w*9/16),'cast':fl(sn(w))}[k]; vals.update({f'{k}_x{i}':x for i,x in enumerate(xs)})
+        for k,m in {**MINW, 'calendar': CALENDAR_MIN}.items():
+            n,w,xs=fit(m); vals[k+'_w']=w; vals[k+'_h']=fl(w*1.5) if k=='poster' else fl(sn(w)) if k=='cast' else fl(w*9/16); vals.update({f'{k}_x{i}':x for i,x in enumerate(xs)})
         bad={k:v for k,v in vals.items() if abs(v/3-round(v/3))>1e-9}
         print('roku HD whole-pixel check:', 'all multiples of 3' if not bad else bad)
     print(json.dumps({'platform':name,'u':u,'content':[L,R],'line':LINE,'rows':rows(),'info':IB,'counts':{k:fit(v)[:2] for k,v in MINW.items()}}))

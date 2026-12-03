@@ -1,0 +1,194 @@
+namespace Bale.Core.Layout;
+
+/// <summary>Canvas and safe insets in the platform's authoring units.</summary>
+public readonly record struct LayoutPlatform(
+    double Width, double Height, double SafeSide, double SafeTop, double Step)
+{
+    public static LayoutPlatform Xbox { get; } = new(960, 540, 48, 27, 0.5);
+    public static LayoutPlatform TvOs { get; } = new(1920, 1080, 80, 60, 1);
+    public static LayoutPlatform Roku { get; } = new(1920, 1080, 96, 54, 3);
+    public static LayoutPlatform AndroidTv { get; } = Xbox;
+}
+
+public readonly record struct LayoutText(double Size, double LineHeight);
+
+public readonly record struct LayoutBand(double Top, double Bottom)
+{
+    public double Height => Bottom - Top;
+}
+
+public readonly record struct InfoBoxLayout(
+    LayoutBand Logo, LayoutBand Metadata, LayoutBand Synopsis, LayoutBand Details, LayoutBand Buttons, double SynopsisWidth);
+
+/// <summary>Fade stops in canvas coordinates, for the next card on the right.</summary>
+public readonly record struct RowEndFade(double CardLeft, double FadeStart, double FadeEnd);
+
+public readonly record struct CardSlots(
+    double MinimumWidth, double Width, double Height, double Pitch, double ArtworkWidth, double ArtworkLeftOffset,
+    IReadOnlyList<double> LeftPositions, RowEndFade Fade)
+{
+    public int Count => LeftPositions.Count;
+}
+
+public readonly record struct FirstRowHeights(double Poster, double Wide, double Episodes, double Cast)
+{
+    public double Tallest => Math.Max(Math.Max(Poster, Wide), Math.Max(Episodes, Cast));
+}
+
+public readonly record struct BackdropLayout(
+    double Height, double OpaqueThroughX, double MiddleScrimX, double ClearFromX, double ClearThroughY, double RowScrimY);
+
+/// <summary>Foundation tokens and first-screen TV geometry from docs/ui-spec.md, Parts A and B.1.</summary>
+public sealed class LayoutTokens
+{
+    public const int SynopsisLines = 2;
+    public const int CardCaptionLines = 1;
+    public const double PosterAspect = 2.0 / 3;
+    public const double WideAspect = 16.0 / 9;
+    public const double CastAspect = 1;
+    public const int BadgeScrimHeightInBadgeHeights = 3;
+
+    public LayoutTokens(LayoutPlatform platform)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(platform.Width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(platform.Height);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(platform.Step);
+        ArgumentOutOfRangeException.ThrowIfNegative(platform.SafeSide);
+        ArgumentOutOfRangeException.ThrowIfNegative(platform.SafeTop);
+        if (!double.IsFinite(platform.Width) || !double.IsFinite(platform.Height)
+            || !double.IsFinite(platform.Step) || !double.IsFinite(platform.SafeSide)
+            || !double.IsFinite(platform.SafeTop))
+        {
+            throw new ArgumentException("Canvas dimensions, insets and step must be finite.", nameof(platform));
+        }
+
+        Platform = platform;
+        Unit = platform.Height / 270;
+        SafeLeft = Snap(platform.SafeSide);
+        SafeRight = Snap(platform.Width - platform.SafeSide);
+        SafeTop = Snap(platform.SafeTop);
+        SafeBottom = Snap(platform.Height - platform.SafeTop);
+        ContentLeft = SafeLeft + FocusReach;
+        ContentRight = SafeRight - FocusReach;
+
+        Poster = Fit(44, PosterAspect);
+        Wide = Fit(96, WideAspect);
+        Cast = Fit(44, CastAspect, squarePhoto: true);
+        CalendarWide = Fit(72, WideAspect);
+
+        double heading = Heading.LineHeight + GapMedium;
+        double caption = GapSmall + Body.LineHeight;
+        Rows = new FirstRowHeights(
+            heading + Poster.Height + caption,
+            heading + Wide.Height + caption,
+            TabHeight + GapMedium + Wide.Height + caption,
+            heading + Cast.Height + caption + Caption.LineHeight);
+        CalendarRowHeight = heading + CalendarWide.Height + caption + Caption.LineHeight;
+        FirstRowLine = SafeBottom - Rows.Tallest;
+
+        LayoutBand buttons = BandEndingAt(FirstRowLine - GapLarge, ButtonHeight);
+        LayoutBand details = BandEndingAt(buttons.Top - GapMedium, Body.LineHeight);
+        LayoutBand synopsis = BandEndingAt(details.Top - GapSmall, SynopsisLines * Body.LineHeight);
+        LayoutBand metadata = BandEndingAt(synopsis.Top - GapSmall, Body.LineHeight);
+        double logoBottom = metadata.Top - GapMedium;
+        double logoAvailable = logoBottom - (TopBarBottom + GapMedium);
+        double logoHeight = SnapToCanvasAndUnit(Math.Clamp(logoAvailable, 0, 40 * Unit));
+        InfoBox = new InfoBoxLayout(BandEndingAt(logoBottom, logoHeight), metadata, synopsis, details, buttons,
+            Snap(ContentWidth / 2));
+
+        Backdrop = new BackdropLayout(
+            FirstRowLine + 4 * GapMedium,
+            ContentLeft + Snap(ContentWidth / 4),
+            ContentLeft + Snap(ContentWidth / 2),
+            ContentLeft + Snap(3 * ContentWidth / 4),
+            details.Top,
+            FirstRowLine);
+    }
+
+    public LayoutPlatform Platform { get; }
+    public double Unit { get; }
+    public double GapSmall => Scale(4);
+    public double GapMedium => Scale(8);
+    public double GapLarge => Scale(12);
+    public LayoutText Caption => new(Scale(5), Scale(8));
+    public LayoutText Body => new(Scale(6), Scale(8));
+    public LayoutText Heading => new(Scale(8), Scale(10));
+    public LayoutText PageTitle => new(Scale(12), Scale(14));
+    public LayoutText DialogTitle => new(Scale(10), Scale(12));
+    public double ButtonHeight => Scale(20);
+    public double MenuRowHeight => ButtonHeight;
+    public double TabHeight => Scale(14);
+    public double PillHeight => TabHeight;
+    public double TopBarHeight => TabHeight;
+    public double TopBarBottom => SafeTop + TopBarHeight;
+    public double LogoSlotMaxHeight => Scale(40);
+    public double FocusLine => Scale(1);
+    public double FocusOffset => Scale(2);
+    // Budget the full 3u before rounding, even when line and offset round down separately.
+    public double FocusReach => Scale(3);
+    public double CardRadius => Scale(6);
+    public double PosterRadius => Scale(3);
+    public double DialogRadius => Scale(8);
+    public double PanelRadius => DialogRadius;
+    public double PillRadius => Snap(PillHeight / 2);
+    public double ButtonRadius => Snap(ButtonHeight / 2);
+    public double RingRadius => CardRadius + FocusOffset;
+    public double PosterRingRadius => PosterRadius + FocusOffset;
+    public double BadgeMinimumTextSize => Scale(4);
+    public double MenuPanelWidth => Scale(128);
+    public double MenuPanelLeft => ContentRight - MenuPanelWidth;
+    public double MenuPanelBottom => InfoBox.Buttons.Bottom;
+    public double SafeLeft { get; }
+    public double SafeRight { get; }
+    public double SafeTop { get; }
+    public double SafeBottom { get; }
+    public double ContentLeft { get; }
+    public double ContentRight { get; }
+    public double ContentWidth => ContentRight - ContentLeft;
+    public CardSlots Poster { get; }
+    public CardSlots Wide { get; }
+    public CardSlots Cast { get; }
+    public CardSlots CalendarWide { get; }
+    public double CalendarRowHeight { get; }
+    public FirstRowHeights Rows { get; }
+    public double FirstRowLine { get; }
+    public InfoBoxLayout InfoBox { get; }
+    public BackdropLayout Backdrop { get; }
+
+    public double Snap(double value) => Math.Floor(value / Platform.Step) * Platform.Step;
+
+    private double Scale(double units) => Snap(units * Unit);
+
+    private double SnapToCanvasAndUnit(double value) => Snap(Math.Floor(value / Unit) * Unit);
+
+    private static LayoutBand BandEndingAt(double bottom, double height) => new(bottom - height, bottom);
+
+    private CardSlots Fit(double minimumUnits, double aspect, bool squarePhoto = false)
+    {
+        double minimum = Scale(minimumUnits);
+        double gap = GapMedium;
+        if (minimum <= 0 || ContentWidth < minimum)
+        {
+            throw new ArgumentException("Canvas and safe insets leave too little room for a card.");
+        }
+
+        int count = (int)Math.Floor((ContentWidth + gap) / (minimum + gap));
+        double width = Snap((ContentWidth - (count - 1) * gap) / count);
+        double height = squarePhoto ? SnapToCanvasAndUnit(width) : Snap(width * (1 / aspect));
+        double artworkWidth = squarePhoto ? height : width;
+        double artworkLeftOffset = Snap((width - artworkWidth) / 2);
+        double pitch = width + gap;
+        double unused = ContentWidth - (count * width + (count - 1) * gap);
+        // An odd leftover step cannot be split exactly in the platform's authoring grid.
+        double left = ContentLeft + Snap(unused / 2);
+        double[] positions = new double[count];
+        for (int i = 0; i < count; i++)
+        {
+            positions[i] = left + i * pitch;
+        }
+
+        double nextLeft = left + count * pitch;
+        return new CardSlots(minimum, width, height, pitch, artworkWidth, artworkLeftOffset, Array.AsReadOnly(positions),
+            new RowEndFade(nextLeft, Math.Max(SafeRight, nextLeft), Platform.Width));
+    }
+}

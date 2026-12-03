@@ -1,0 +1,125 @@
+using Bale.Core.Layout;
+
+namespace Bale.Core.Tests;
+
+public sealed class LayoutTokensTests
+{
+    // Expected values from docs/ui-layout-gen.py with the settled defaults.
+    [Fact]
+    public void XboxMatchesGenerator()
+    {
+        var layout = new LayoutTokens(LayoutPlatform.Xbox);
+
+        AssertFrame(layout, 2, 54, 906, 314.5, new(198.5, 173, 181, 168),
+            new(new(72.5, 138.5), new(154.5, 170.5), new(178.5, 210.5), new(218.5, 234.5),
+                new(250.5, 290.5), 426));
+        AssertSlots(layout.Poster, 92.5, 138.5, [54, 162.5, 271, 379.5, 488, 596.5, 705, 813.5], new(922, 922, 960));
+        AssertSlots(layout.Wide, 201, 113, [54, 271, 488, 705], new(922, 922, 960));
+        AssertSlots(layout.Cast, 92.5, 92, [54, 162.5, 271, 379.5, 488, 596.5, 705, 813.5], new(922, 922, 960));
+        AssertSlots(layout.CalendarWide, 157.5, 88.5, [54, 227.5, 401, 574.5, 748], new(921.5, 921.5, 960));
+
+        Assert.Equal(new LayoutText(10, 16), layout.Caption);
+        Assert.Equal(new LayoutText(12, 16), layout.Body);
+        Assert.Equal(new LayoutText(16, 20), layout.Heading);
+        Assert.Equal(new LayoutText(24, 28), layout.PageTitle);
+        Assert.Equal(new LayoutText(20, 24), layout.DialogTitle);
+        Assert.Equal(8, layout.BadgeMinimumTextSize);
+        Assert.Equal(256, layout.MenuPanelWidth);
+        Assert.Equal(650, layout.MenuPanelLeft);
+        Assert.Equal(290.5, layout.MenuPanelBottom);
+        Assert.Equal(new BackdropLayout(378.5, 267, 480, 693, 218.5, 314.5), layout.Backdrop);
+    }
+
+    [Fact]
+    public void TvOsMatchesGenerator()
+    {
+        var layout = new LayoutTokens(LayoutPlatform.TvOs);
+
+        AssertFrame(layout, 4, 92, 1828, 617, new(403, 350, 366, 340),
+            new(new(149, 265), new(297, 329), new(345, 409), new(425, 457), new(489, 569), 868));
+        AssertSlots(layout.Poster, 189, 283, [92, 313, 534, 755, 976, 1197, 1418, 1639], new(1860, 1860, 1920));
+        AssertSlots(layout.Wide, 410, 230, [92, 534, 976, 1418], new(1860, 1860, 1920));
+        AssertSlots(layout.Cast, 189, 188, [92, 313, 534, 755, 976, 1197, 1418, 1639], new(1860, 1860, 1920));
+        AssertSlots(layout.CalendarWide, 321, 180, [93, 446, 799, 1152, 1505], new(1858, 1858, 1920));
+    }
+
+    [Fact]
+    public void RokuMatchesGenerator()
+    {
+        var layout = new LayoutTokens(LayoutPlatform.Roku);
+
+        AssertFrame(layout, 4, 108, 1812, 633, new(393, 339, 354, 327),
+            new(new(141, 297), new(327, 357), new(372, 432), new(447, 477), new(507, 585), 852));
+        AssertSlots(layout.Poster, 186, 279, [111, 327, 543, 759, 975, 1191, 1407, 1623], new(1839, 1839, 1920));
+        AssertSlots(layout.Wide, 402, 225, [111, 543, 975, 1407], new(1839, 1839, 1920));
+        AssertSlots(layout.Cast, 186, 183, [111, 327, 543, 759, 975, 1191, 1407, 1623], new(1839, 1839, 1920));
+        AssertSlots(layout.CalendarWide, 315, 177, [111, 456, 801, 1146, 1491], new(1836, 1836, 1920));
+    }
+
+    [Fact]
+    public void RokuGeometryScalesToWholePixelsAt720p()
+    {
+        var t = new LayoutTokens(LayoutPlatform.Roku);
+        double[] positionsAndSizes =
+        [
+            t.SafeLeft, t.SafeRight, t.SafeTop, t.SafeBottom, t.ContentLeft, t.ContentRight,
+            t.TopBarBottom, t.FirstRowLine, t.MenuPanelLeft, t.MenuPanelBottom,
+            t.GapSmall, t.GapMedium, t.GapLarge, t.ButtonHeight, t.TabHeight, t.TopBarHeight, t.LogoSlotMaxHeight,
+            t.MenuPanelWidth, t.FocusLine, t.FocusOffset, t.FocusReach,
+            t.CardRadius, t.PosterRadius, t.DialogRadius, t.PanelRadius, t.PillRadius, t.ButtonRadius,
+            t.RingRadius, t.PosterRingRadius, t.BadgeMinimumTextSize, t.InfoBox.SynopsisWidth,
+            t.Backdrop.Height, t.Backdrop.OpaqueThroughX, t.Backdrop.MiddleScrimX, t.Backdrop.ClearFromX,
+            t.Backdrop.ClearThroughY, t.Backdrop.RowScrimY,
+        ];
+        Assert.All(positionsAndSizes, AssertRokuStep);
+        foreach (LayoutText text in new[] { t.Caption, t.Body, t.Heading, t.PageTitle, t.DialogTitle })
+        {
+            AssertRokuStep(text.Size);
+            AssertRokuStep(text.LineHeight);
+        }
+
+        foreach (LayoutBand band in new[] { t.InfoBox.Logo, t.InfoBox.Metadata, t.InfoBox.Synopsis, t.InfoBox.Details, t.InfoBox.Buttons })
+        {
+            AssertRokuStep(band.Top);
+            AssertRokuStep(band.Bottom);
+        }
+
+        foreach (CardSlots slots in new[] { t.Poster, t.Wide, t.Cast, t.CalendarWide })
+        {
+            Assert.All(slots.LeftPositions, AssertRokuStep);
+            Assert.All(new[] { slots.MinimumWidth, slots.Width, slots.Height, slots.Pitch, slots.ArtworkWidth,
+                slots.ArtworkLeftOffset, slots.Fade.CardLeft, slots.Fade.FadeStart, slots.Fade.FadeEnd }, AssertRokuStep);
+            double leftSpace = slots.LeftPositions[0] - t.ContentLeft;
+            double rightSpace = t.ContentRight - (slots.LeftPositions[^1] + slots.Width);
+            Assert.InRange(rightSpace - leftSpace, 0, t.Platform.Step);
+        }
+    }
+
+    [Fact]
+    public void AndroidTvSuppliesSameCanvasInputsAsXbox()
+    {
+        Assert.Equal(LayoutPlatform.Xbox, LayoutPlatform.AndroidTv);
+    }
+
+    private static void AssertFrame(LayoutTokens layout, double unit, double left, double right, double line,
+        FirstRowHeights rows, InfoBoxLayout infoBox)
+    {
+        Assert.Equal(unit, layout.Unit);
+        Assert.Equal(left, layout.ContentLeft);
+        Assert.Equal(right, layout.ContentRight);
+        Assert.Equal(line, layout.FirstRowLine);
+        Assert.Equal(rows, layout.Rows);
+        Assert.Equal(infoBox, layout.InfoBox);
+    }
+
+    private static void AssertSlots(CardSlots slots, double width, double height, double[] positions, RowEndFade fade)
+    {
+        Assert.Equal(positions.Length, slots.Count);
+        Assert.Equal(width, slots.Width);
+        Assert.Equal(height, slots.Height);
+        Assert.Equal(positions, slots.LeftPositions);
+        Assert.Equal(fade, slots.Fade);
+    }
+
+    private static void AssertRokuStep(double value) => Assert.Equal(0, value % 3);
+}
