@@ -3,7 +3,20 @@
 Bale is a native Xbox client for [Silo](https://github.com/Silo-Server). The aim is a client the Silo
 maintainers could adopt, so it follows Silo's conventions rather than inventing its own.
 
-## The one rule: match the official Silo TV apps
+## UI source of truth: docs/ui-spec.md (owner, 2026-12-02)
+
+Bale's layout and look follow its own spec, `docs/ui-spec.md`: platform inputs, tokens and formulas (Part A) and the
+TV surface (Part B). Behaviour and features still follow the official Silo apps (below) unless the spec says
+otherwise.
+
+- **Spec first.** A UI change starts in the spec, is rendered (`docs/ui-layout-*.py`) and approved by the owner,
+  then built. Code reads sizes from `LayoutTokens`, never literal layout numbers.
+- **The spec is written by the main Bale thread with the owner.** Delegated agents and subagents do not edit
+  `docs/ui-spec.md` unless the brief gives the exact wording; they report proposed spec changes instead.
+- **Ask before deviating.** If anything seems to require deviating from the spec or from your brief (a different
+  size, gap, behaviour, an extra rule), stop and ask the parent first. Never decide it alone.
+
+## Behaviour and features: match the official Silo TV apps
 
 Silo's Android TV and Apple TV apps share one TV design, **Skyline**. Bale must match them in
 **look and behavior**: layout, sizes, type, colors, focus, navigation, Back, scrolling, empty and
