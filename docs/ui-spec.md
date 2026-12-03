@@ -241,22 +241,15 @@ so the hero synopsis is 2 lines (owner 12-02; every synopsis opens in full) and 
 Xbox numbers: first-row line 314.5; logo 72.5–138.5, metadata 154.5, synopsis 178.5–210.5, details 218.5, buttons 250.5–290.5.
 Badges: on every poster, at 8 epx (rule 7).
 
-Buttons and pills with an icon: the icon box is the body text size (6u, 12 epx), and the icon's centre is its box's
-centre, on the button's centre line. Labels stay in mixed case (owner 12-02) and sit on that same line optically: the
-optical centre is halfway between the middle of the capitals and the middle of the lowercase, (cap height + x-height) / 4
-above the baseline. A label's box is its normal line box, not a cap-height box: the baseline sits one ascender below the
-top, so the box centre is (ascender − descender) / 2 above the baseline. The box is lifted by the difference,
-((ascender − descender) / 2 − (cap height + x-height) / 4) × text size, which is 0.545 epx at 12 epx Inter. Its bottom
-margin is twice that, rounded down to the step (1 epx), so the optical centre lands 0.045 epx below the centre line.
-Inter's values come from the bundled font's tables (unitsPerEm 2048; sCapHeight 1490 = 0.728 em; sxHeight 1118 = 0.546
-em; ascender 1984; descender 494), and a test reads the file. No margin is hand-tuned.
+Buttons and pills with an icon: the icon box is the body text size (6u, 12 epx). The icon box's centre and the label's
+optical centre sit on the button's centre line. Labels stay in mixed case (owner 12-02); the optical centre is halfway
+between the middle of the capitals and the middle of the lowercase, (cap height + x-height) / 4 above the baseline,
+with both heights read from the font (§2.2 Font), never a hand-tuned margin.
 
-Resume with a progress bar: the button grows downward by the bar band (§2.2). Its background and focus ring belong to the
-button, so they grow with it (corner radius 20 epx, as on the other buttons), and its top edge stays level with the other
-buttons. Its icon/label row is the same 40 epx band, so every centre line is the same. The bar sits at the top of the
-band, inset 8 epx on each side so its ends stay inside the rounded outline, with a 5 epx gap below it. The actions box is
-48 epx (the button row plus that band), so a grown Resume never overflows it; the gap below the box is 8 epx less (16 epx),
-so the first-row line stays at 314.5.
+Resume with a progress bar: the button grows downward by the bar band (§2.2); its background and focus ring belong to
+the button and grow with it, and its top edge stays level with the other buttons, so every centre line is the same.
+The band comes out of the L gap below the button row under Resume only; the row itself stays 20u tall, so the gap is
+L everywhere else and the first-row line does not move. The bar's horizontal inset is open (owner to choose).
 
 Row headings on Detail show a count after the title when the row holds more items than its visible slots and its
 full list is already loaded (cast, trailers): body size, tertiary colour, one S gap. More Like This asks for twelve
