@@ -399,6 +399,18 @@ Pure decision logic in `src/Bale.Core`, in slices. Each slice:
      the state and pending timers after each event, and requires every action, notice, pill and replan
      field to occur. Allowing a negative `started_ago_ms`, which no vector uses, fails it.
 
+### Rail model (owner 2026-12-03, next after the card overlays)
+
+ui-spec §6.7 rule 10 on Xbox. The model is Rust in `native/bale-core` behind the C ABI: slot math and the
+row's exact extent (count × pitch), the offset for a remembered card, which indexes are visible, faded and
+prefetched, focus moves (neighbour, edge stops, Explore all), and the §6.7 focus-memory store. The XAML side
+is a thin rail control: it asks the model for positions and the offset, places a fixed pool of card views
+there, animates the offset, and reports input and focus. It reads no size back from XAML. It replaces the
+stock ListView in Home rows first, then the other pages, and deletes the wrappers built around the stock
+list (measured panel swap, extent waits, drift repair, slot-offset retries). The C# `RailSlotLayout` and
+`FocusMemory` tests become the port's differential tests. This is the first UI-logic slice; the XAML layer
+stays until a Rust UI (FerroUI) is proven on the console.
+
 ### Stays in C#
 
 - The XAML app (`src/Bale.Xbox`) and anything that drives XAML objects.

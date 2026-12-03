@@ -142,7 +142,7 @@ coverage. The BALE wordmark is artwork, not UI text. Mixed-case labels next to i
      Classic. At a 183 px poster: Plus Jakarta Sans 600, 9.89 px, uppercase, tracking 0.025 em, line height = font
      size, padding 1.98 × 7.91 px, badge height 14.84 px, stack gap 3.95 px, inset 7.9 px, border 0.5 px white 15 %
      (one device pixel at DPR 2), fully round, fill black 60 %, white text, no shadow. On Bale's 92.5 epx poster
-     that is 5 epx text, 1 × 4 epx padding, 7.5 epx tall, 2 epx gap, 4 epx inset, a 1 px hairline at 1080p.
+     that is 5 epx text, 1 × 4 epx padding, 8 epx tall (the hairline does not scale), 2 epx gap, 4 epx inset, a 1 px hairline at 1080p.
      Font: card badges use the web's badge font, Plus Jakarta Sans (OFL, bundled), not Inter (owner 12-03); only
      badge text on artwork, so menus and every other text style keep Inter and no layout token changes.
    - The live picks of 12-03 (5 epx, 1 epx gap, Pill 0.3 em) were made against Bale's non-matching rendering and
@@ -231,8 +231,8 @@ The spec is written in canvas units so a port reproduces it from its own numbers
 | Roku | 1920 × 1080 px (`ui_resolutions=fhd`) | ×1 at FHD; ×2/3 on HD devices (SceneGraph autoscaling) | 3 px (Roku: "positioning items on 3-pixel boundaries, and specifying width, height, and spacing values that are divisible by three") | action-safe 96 / 53 px (90 %), title-safe 192 / 106 px (80 %) |
 
 Notes:
-- Rows and grids (§6.7 rule 10): Xbox replaces the stock ListView/GridView in rows with Bale's own slot panel,
-  driven by a Rust rail model in `native/bale-core`
+- Rows and grids (§6.7 rule 10): Xbox replaces the stock ListView/GridView in rows with Bale's own slot panel
+  (how Bale builds it: docs/rust-port.md, "Rail model")
   (stock lists estimate their extent from realized items and move the scroll offset when the estimate changes; they
   also scroll on focus by themselves). tvOS (UICollectionView with a fixed layout) and Android TV (a lazy row with
   fixed item sizes) can meet the rule with their stock lists as long as positions come from the slot grid.
@@ -524,14 +524,8 @@ symptoms. The fix is to stop reading position from the screen.
    always built before focus moves to it; the row's scroll position is set and animated by the app, so nothing
    moves without input (§6.2 rule 5). The row's full extent is count × pitch, known exactly, never estimated.
    How a platform builds this is its own choice (porting notes, §2.6): the rule is only that no layout number is read
-   back from the toolkit.
-   Bale (owner 12-03): the rail model is Rust, in `native/bale-core` behind its C ABI: slot math, extent, the
-   offset for a remembered card, which indexes are visible/faded/prefetched, focus moves (neighbour, edge stops,
-   Explore all), and the focus-memory store of this section. The XAML side is a thin rail control: it asks the model
-   for positions and the offset, places its pooled card views there, animates the offset, and reports input and
-   focus. It reads no size back from XAML. It replaces the stock ListView in Home rows and deletes the wrappers built
-   around it (measured panel swap, extent waits, drift repair, slot-offset retries). This is the first step of moving
-   Bale.Core's logic to Rust; the XAML layer stays until a Rust UI (FerroUI) is proven on the console.
+   back from the toolkit. Keep the rail's model (positions, extent, offsets, visible indexes, focus moves, the
+   focus-memory store) separate from the views that draw it, so it can be written once and tested without a UI.
 
 Order: after the current return-focus fix lands. Build the store and Home first behind `focus-router`, then Detail,
 then the other pages of §6.3, each one deleting its old restore code.
