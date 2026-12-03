@@ -1,6 +1,8 @@
 #if DEBUG_SERVER
 using Bale.Core.Browse;
 using Bale.Core.Detail;
+using Bale.Core.Layout;
+using System.Globalization;
 using Bale.Xbox.Controls;
 using Windows.Storage;
 using Windows.UI.Xaml;
@@ -337,7 +339,7 @@ internal static class DebugLayoutPreview
     }
 
     internal static string Describe() =>
-        $"layout active: margin={_activeMargin} landing-offset={_activeOffset} text={_activeText} detail-scrim={_activeDetailScrim} detail-layout={_activeDetailLayout} v2={(UseV2 ? "on" : "off")}\n" +
+        $"layout active: margin={_activeMargin} landing-offset={_activeOffset} text={_activeText} detail-scrim={_activeDetailScrim} detail-layout={_activeDetailLayout} v2={(UseV2 ? "on" : "off")} badge={DebugBadgePreview.Minimum?.ToString(CultureInfo.InvariantCulture) ?? "default"} badge-shape={(DebugBadgePreview.Pill ? "pill" : "current")}\n" +
         $"layout next launch: margin={SavedMargin} landing-offset={SavedOffset} text={SavedText} detail-scrim={SavedDetailScrim} detail-layout={SavedDetailLayout} v2={SavedV2}\n";
 
     internal static bool TrySet(IReadOnlyDictionary<string, string> query)
@@ -351,11 +353,18 @@ internal static class DebugLayoutPreview
             values.Remove(TextKey);
             values.Remove(DetailScrimKey);
             values.Remove(DetailLayoutKey);
+            DebugBadgePreview.Set(null, false);
             return true;
         }
 
+        var badge = DebugBadgePreview.Minimum;
+        if (query.TryGetValue("badge", out var badgeValue) && !BadgePreview.TryParseMinimum(badgeValue, out badge))
+            return false;
+
         if (query.Count == 0 || query.Any(option => option.Key switch
         {
+            "badge" => false, // Already parsed above.
+            "badge-shape" => option.Value is not ("current" or "pill"),
             "v2" => option.Value is not ("on" or "off"),
             "margin" => option.Value is not ("tvos" or "48"),
             "landing-offset" => option.Value is not ("0" or "28"),
@@ -372,6 +381,8 @@ internal static class DebugLayoutPreview
         if (query.TryGetValue("text", out var text)) values[TextKey] = text;
         if (query.TryGetValue("detail-scrim", out var detailScrim)) values[DetailScrimKey] = detailScrim;
         if (query.TryGetValue("detail-layout", out var detailLayout)) values[DetailLayoutKey] = detailLayout;
+        var pill = query.TryGetValue("badge-shape", out var shape) ? shape == "pill" : DebugBadgePreview.Pill;
+        DebugBadgePreview.Set(badge, pill);
         return true;
     }
 }

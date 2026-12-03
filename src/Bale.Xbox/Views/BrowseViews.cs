@@ -475,12 +475,19 @@ public sealed partial class BadgeView
         Radius = new CornerRadius((FontSize * 1.33 + 6 * scale) / 2);
         if (tokens is not null)
         {
+#if DEBUG_SERVER
+            PreviewScaledFontSize = FontSize;
+#endif
             FontSize = Math.Max(FontSize, tokens.BadgeMinimumTextSize);
             Padding = new Thickness(tokens.BadgePadding, 0, tokens.BadgePadding, 0);
             Border = new Thickness(0);
             Radius = new CornerRadius(tokens.BadgePadding);
         }
     }
+
+#if DEBUG_SERVER
+    internal double? PreviewScaledFontSize { get; }
+#endif
 
     public string Text { get; }
 

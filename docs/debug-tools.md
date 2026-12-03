@@ -64,6 +64,13 @@ Debug `layout v2=on|off` previews the token-based Home, library landing and Deta
 next launch. It defaults to off. `layout` shows the active and saved values, and `layout reset` clears
 the saved preview switches.
 
+With layout v2 active, `layout badge=6.5 badge-shape=pill` updates poster badges as soon as the
+command runs. `badge` sets the minimum text size in epx and accepts 4 through 10 in 0.5 epx steps.
+Use `badge=default` to restore the token minimum. `badge-shape=current|pill` selects the existing box
+or a capsule with 1 em inline padding, 0.4 em block padding, a 1 epx white border at 25% opacity
+and black fill at 55% opacity. `layout` reports both active values. Both are session-only and clear
+on relaunch or `layout reset` (also spelled `layout reset=1`).
+
 `layout-check [page=auto|home|library|foryou|detail-movie|detail-series] [tolerance=0..4]` compares the resting layout v2
 page with the positions `LayoutTokens` computes (`Bale.Core.Layout.LayoutCheck`, through `GET /layout-check`), so
 the spec numbers need no hand measuring. It prints one `PASS`, `FAIL` or `MISS` (element not found) line per check

@@ -11,7 +11,8 @@
 
   <!-- Shared card overlay badge (CardOverlays, Classic preset). -->
   <DataTemplate x:Key="SkylineBadgeTemplate" x:DataType="views:BadgeView">
-    <Border Style="{StaticResource SkylineDetailPosterBadgeStyle}" BorderThickness="{x:Bind Border}" CornerRadius="{x:Bind Radius}" Padding="{x:Bind Padding}">
+    <Border Style="{StaticResource SkylineDetailPosterBadgeStyle}" Loaded="OnBadgeLoaded"
+            BorderThickness="{x:Bind Border}" CornerRadius="{x:Bind Radius}" Padding="{x:Bind Padding}">
       <TextBlock Text="{x:Bind Text}" Style="{StaticResource SkylineDetailPosterBadgeTextStyle}" FontSize="{x:Bind FontSize}" />
     </Border>
   </DataTemplate>

@@ -12,6 +12,30 @@ public sealed partial class MediaCards : ResourceDictionary
         InitializeComponent();
     }
 
+    private void OnBadgeLoaded(object sender, RoutedEventArgs e)
+    {
+#if DEBUG_SERVER
+        if (sender is Border border)
+        {
+            border.DataContextChanged -= OnBadgeDataContextChanged;
+            border.DataContextChanged += OnBadgeDataContextChanged;
+            Services.DebugBadgePreview.Apply(border);
+        }
+#endif
+    }
+
+#if DEBUG_SERVER
+    private static void OnBadgeDataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
+    {
+        if (sender is Border border && Services.DebugBadgePreview.NeedsApply(border))
+        {
+            // On recycled template instances, apply after the generated x:Bind values have refreshed.
+            _ = border.Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal,
+                () => Services.DebugBadgePreview.Apply(border));
+        }
+    }
+#endif
+
     private void OnCalendarPosterSizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (sender is Image { Source: BitmapImage image } && e.NewSize.Width > 0)
