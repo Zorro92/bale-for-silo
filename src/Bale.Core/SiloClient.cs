@@ -14,7 +14,7 @@ namespace Bale.Core;
 /// One Silo server plus the signed-in session on it. Requests made through <see cref="Api"/>
 /// carry the current access token and acting profile automatically.
 /// </summary>
-public sealed class SiloClient : IDisposable
+public sealed partial class SiloClient : IDisposable
 {
     /// <summary>Renew the access token this long before it expires.</summary>
     private static readonly TimeSpan RefreshMargin = TimeSpan.FromMinutes(2);

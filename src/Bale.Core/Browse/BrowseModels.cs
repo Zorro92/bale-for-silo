@@ -98,11 +98,9 @@ public sealed record MediaCard(
     /// <summary>The overlay's channel layout ("5.1") for a landing's details line; the codec is never used there.</summary>
     public string? OverlayAudioChannels { get; init; }
 
-    /// <summary>Card overlay badges, top-left stack: resolution, HDR, audio codec (OverlayRegistry defaults).</summary>
-    public IReadOnlyList<string> CornerTop { get; init; } = [];
-
-    /// <summary>Card overlay badges, bottom-left: the release type ("BLURAY").</summary>
-    public IReadOnlyList<string> CornerBottom { get; init; } = [];
+    /// <summary>Present fields from the catalog's overlay data, resolved against the acting profile at render time.</summary>
+    public IReadOnlyDictionary<string, CardOverlayValue> OverlayValues { get; init; } =
+        System.Collections.Immutable.ImmutableDictionary<string, CardOverlayValue>.Empty;
 
     /// <summary>
     /// The marquee meta line next to the badges: "S2 E8 · Exodus · 52 min · 18m left" for episodes,

@@ -504,8 +504,7 @@ public sealed partial class BrowseFeed
             SpecBadges = SpecBadges(item.OverlaySummary),
             OverlayResolution = item.OverlaySummary?.Resolution,
             OverlayAudioChannels = item.OverlaySummary?.AudioChannels,
-            CornerTop = new[] { PrettyResolution(item.OverlaySummary?.Resolution), Upper(item.OverlaySummary?.Hdr), Upper(item.OverlaySummary?.Audio) }.OfType<string>().ToList(),
-            CornerBottom = new[] { Upper(item.OverlaySummary?.ReleaseType) }.OfType<string>().ToList(),
+            OverlayValues = CardOverlayValues.FromCatalog(item),
         };
     }
 
