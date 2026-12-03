@@ -451,6 +451,41 @@ input handler; the router only provides the Back order and overlay rules (Option
 
 Status: Home + Detail built (cbb32c56) behind `focus-router on|off`, console-checked 0.2.896 (D-pad rules pass; Back-to-exit on Home needs a real controller; overlays/menus not checked). Next: Calendar, grids, Settings, Search; then make it the default.
 
+### 6.7 Focus memory (owner 12-03; design, not built)
+
+Why: rule 7 (return restores exactly) has been fixed about 25 times since 11-01. Every fix read the position back
+from the screen at the moment the page left: which card had focus and the ScrollViewer's offset. That offset moves
+on its own (the virtualizing panel re-estimates its extent), and leaving Home tears rows down, so a late read saves
+card 0 (console 0.2.920: `capture ... panel=0`). Repairs (drift repair, slot hold, held settle) then fought the
+symptoms. The fix is to stop reading position from the screen.
+
+1. **One store, in Bale.Core.** `FocusMemory` holds, per page entry on the back stack: the focused zone, and per
+   zone the remembered item. UWP-free and unit-tested like `FocusRouter`.
+2. **Written as focus moves, never on leave.** The router writes the store on every focus change it makes or
+   sees. Leaving a page reads nothing from the UI and captures nothing, so it can never be too late.
+3. **Keys are identities, not positions.** Zone = the row's stable id (section id / row kind), never its index on
+   the page. Item = content id, plus two hints: its index in the row, and its on-screen slot (0 … visible − 1).
+4. **Position is computed, never saved.** On return, for each remembered rail: find the item by id (else the
+   index hint, clamped: the neighbour rule, §6.2 rule 5); offset = (index − slot) × pitch, clamped to the row's
+   whole-slot range (§2.3). The focused zone goes on its anchor line (first-row line, §2.3 rule 3). The page lays out at
+   those offsets before its first frame, then focuses the item with its focus visual (§6.2 rule 7). No
+   ScrollViewer offset is stored, so nothing can drift.
+5. **Data that changed while away:** the item moved in its row → follow the id, keep its slot where the row allows
+   (Continue Watching moving the watched title to the front works). Item gone → its neighbour at the old index.
+   Row gone → the nearest row below, else above. New rows above → the remembered row still keeps the anchor line.
+6. **Lifetime:** as today (a page entry's memory lives while the entry is on the back stack; Home's survives tab
+   switches and playback). Ids and small numbers only, no UI objects: a few KiB at most.
+7. **Debug:** `bale-debug.sh focus-memory` prints the store (page entries, zones, item ids, hints), so a wrong
+   return shows what was remembered, not what the screen looked like.
+8. **What goes away:** departure capture, drift repair, slot hold and per-page restore code (`IRestoresFocus`,
+   `FocusRetry` loops, RailSlotHold/RailSlotPlace) as each page moves to the store; layout v1's restore code goes
+   with layout v1.
+9. **Tests (CI, no console):** sequences such as focus card 2 of row 1 → open Detail → row 1 reorders → Back;
+   item removed; row removed; rows added above; Back twice; a tab switch and return; playback and return.
+
+Order: after the current return-focus fix lands. Build the store and Home first behind `focus-router`, then Detail,
+then the other pages of §6.3, each one deleting its old restore code.
+
 ## 7. Motion (draft)
 
 Focus 120 ms, marquee debounce 150 ms, menu dwell 250 ms, menu open fade ~120 ms. Check each against tvOS.
