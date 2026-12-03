@@ -118,7 +118,7 @@ coverage. The BALE wordmark is artwork, not UI text. Mixed-case labels next to i
    the safe line, are never dimmed) and falls linearly to 0 across the margin, from each safe line to the screen edge it
    faces: right and left for rows, bottom (and top while scrolled) for
    grids; a grid's top ramp grows with its scroll offset, from none at rest to full after one ramp length, so it never
-   switches on in one step). Cards move under the mask, so a card leaving or entering on either side fades continuously with no visible
+   switches on in one step. Cards move under the mask, so a card leaving or entering on either side fades continuously with no visible
    line or step, and a card scrolled past the left edge fades exactly like the next card on the right. The hint
    card on the right is just the next card in its slot; it lives only in the margin, so a TV that crops the margin
    loses only the hint. Rejected: hard cut at the screen edge (chops titles), cut at the safe line (no hint), and
