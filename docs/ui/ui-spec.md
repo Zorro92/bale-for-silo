@@ -127,7 +127,9 @@ coverage. The BALE wordmark is artwork, not UI text. Mixed-case labels next to i
    (`ui.card_overlays`: Minimal, Classic, Vibrant, Pill, Square, Plate, Edge band) and draws it, under two floors
    that apply to every style: badge text is the style's own size scaled with the poster as first party does
    (preset size × poster width ÷ 185, about 4.7 epx on Bale's 92.5 poster), never below 2.25u (4.5 epx = 9 px at
-   1080p; owner 12-03, picked live on the console from 4–10 epx: 8 epx took too much of the poster), and every badge
+   1080p; owner 12-03, picked live on the console from 4–10 epx: 8 epx took too much of the poster). Wide cards
+   (Continue Watching, episodes) use the poster's badge size too (owner 12-03; first party's fixed 0.7 wide-card
+   scale makes them about 6.6 epx, visibly bigger than the posters'), and every badge
    sits on a dark ground (the style's own fill, or the Edge-band scrim added when the style has none). Badges show
    on every poster (owner 12-02). Today Bale ignores the setting and draws its own 8 epx chips.
 6. Rounding: every derived value is snapped down to the step. On rows, centre the leftover space on the platform
