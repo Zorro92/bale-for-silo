@@ -138,6 +138,12 @@ coverage. The BALE wordmark is artwork, not UI text. Mixed-case labels next to i
      1 px at 1080p). Wide cards use the reference size (web "fixed" mode), i.e. the same badge size as a reference
      poster; on Bale that is the poster's ×0.5 (owner 12-03 picked the same live).
    - Text box: line height = font size (web `leading-none`), caps centred; tracking as the preset says.
+   - Reference measured on the web client 12-03 (server default; the test profile has no own style): preset
+     Classic. At a 183 px poster: Plus Jakarta Sans 600, 9.89 px, uppercase, tracking 0.025 em, line height = font
+     size, padding 1.98 × 7.91 px, badge height 14.84 px, stack gap 3.95 px, inset 7.9 px, border 0.5 px white 15 %
+     (one device pixel at DPR 2), fully round, fill black 60 %, white text, no shadow. On Bale's 92.5 epx poster
+     that is 5 epx text, 1 × 4 epx padding, 7.5 epx tall, 2 epx gap, 4 epx inset, a 1 px hairline at 1080p.
+     Font: the web uses its theme font (Plus Jakarta Sans), not Inter (open: owner decides whether badges use it).
    - The live picks of 12-03 (5 epx, 1 epx gap, Pill 0.3 em) were made against Bale's non-matching rendering and
      are superseded by this rule; re-check on the console once the renderer matches.
 6. Rounding: every derived value is snapped down to the step. On rows, centre the leftover space on the platform
