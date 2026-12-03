@@ -227,6 +227,7 @@
     <None Include="../../src/Bale.Xbox/Services/DebugServer.AudioOut.cs" Link="DebugServer.AudioOut.cs.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../native/bale-gpu/include/bale_audio_out.h" Link="bale_audio_out.h" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../scripts/bale-debug.sh" Link="bale-debug.sh" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../scripts/xbox-host.sh" Link="xbox-host.sh" CopyToOutputDirectory="PreserveNewest" />
     <!-- Exercise HDMI failure/restore orchestration against a minimal API stand-in, not a display. -->
     <Compile Include="../../src/Bale.Xbox/Services/DisplayHdrOutput.cs" Link="DisplayHdrOutput.cs" />
     <Compile Include="../../src/Bale.Xbox/Services/DisplayHdrOutput.Match.cs" Link="DisplayHdrOutput.Match.cs" />
