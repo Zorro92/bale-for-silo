@@ -79,6 +79,7 @@ Roku's step of 3 makes every position whole at 720p; the generator checks it. De
 | Corners: card / poster / dialog and panel | 6u / 3u / 8u; pills = half their height; ring = card corner + offset | 12 / 6 / 16 |
 | Card minimum widths: poster / wide / cast / calendar wide | 44u / 96u / 44u / 72u | 88 / 192 / 88 / 144 |
 | Badge text (minimum) | 2.25u | 4.5 |
+| Badge gap (between stacked badges) | 0.5u | 1 |
 | Menu panel width | 128u | 256 |
 | Aspects | posters 2:3, wide cards 16:9, cast photo square | |
 | Counts | hero synopsis 2 lines; one text line under every card (cast: name + role) | |
