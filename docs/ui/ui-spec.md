@@ -97,6 +97,7 @@ coverage. The BALE wordmark is artwork, not UI text. Mixed-case labels next to i
 | Accent (selection check, release dot) | #2BB3E8 |
 | Destructive | #D22F3F on light, #FF6B78 on dark |
 | Surfaces: dialog / panel | #1B1D22 / #1C1E23 |
+| Floating-surface shadow (dialog card, menu panel; as in the approved renders) | black 50 %, 0 offset x, 3u offset y, 10u blur |
 | Fills on dark: rest / pill / selected tab | white 6 % / 10 % / 14 %; focused = white with #111 text |
 | Progress tint (watched share inside the white primary button) | #C9CCD2 |
 | Scrims: dialog / menu | black 62 % / 40 % |
@@ -285,7 +286,7 @@ included) is not focusable; only Detail's synopsis opens the reader.
 1. Overlays (render v16-overlays; generator docs/ui/ui-layout-overlays.py): the page behind shows no focus ring.
    Dialogs (reader, confirmations): 62% scrim, card half the content width, centred on the safe area, padding L,
    corner 8u, title 10u on a 12u line, body text left-aligned for long text; buttons split the inner width (a single
-   button is half of it, centred), the safe choice focused first, destructive text red. Reader = title, facts line,
+   button is half of it, centred) (Xbox: inner width 426 − 2L = 378, so one button is 189 epx; two are (378 − M) / 2 = 181), the safe choice focused first, destructive text red. Reader = title, facts line,
    tagline (italic, when Silo has one, as Android TV shows it), full synopsis, Close. Menus and pickers ("…",
    audio, subtitles, quality): a panel 128u wide, right-anchored on the content edge, as tall as its rows, bottom level with the button
    that opened it; capped so it never rises past the safe top from there (owner 12-02: long lists must not take
