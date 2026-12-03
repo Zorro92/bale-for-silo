@@ -83,7 +83,7 @@ Roku's step of 3 makes every position whole at 720p; the generator checks it. De
 | Aspects | posters 2:3, wide cards 16:9, cast photo square | |
 | Counts | hero synopsis 2 lines; one text line under every card (cast: name + role) | |
 
-**Font** (owner 12-02): Inter (Inter Variable, bundled), for every text style, including text inside buttons (XAML
+**Font** (owner 12-02): Inter (Inter Variable, bundled), for every text style except card badges (Plus Jakarta Sans, as on the web; §2.3 rule 5), including text inside buttons (XAML
 buttons don't inherit the page font, so each one names it). Compared on real pages and rejected: Figtree (no Greek,
 Cyrillic or Vietnamese, 9 % smaller lowercase), Manrope (harder to read), plus 15 other open fonts checked for
 coverage. The BALE wordmark is artwork, not UI text. Mixed-case labels next to icons use the optical centre (§B.1).
@@ -143,7 +143,8 @@ coverage. The BALE wordmark is artwork, not UI text. Mixed-case labels next to i
      size, padding 1.98 × 7.91 px, badge height 14.84 px, stack gap 3.95 px, inset 7.9 px, border 0.5 px white 15 %
      (one device pixel at DPR 2), fully round, fill black 60 %, white text, no shadow. On Bale's 92.5 epx poster
      that is 5 epx text, 1 × 4 epx padding, 7.5 epx tall, 2 epx gap, 4 epx inset, a 1 px hairline at 1080p.
-     Font: the web uses its theme font (Plus Jakarta Sans), not Inter (open: owner decides whether badges use it).
+     Font: card badges use the web's badge font, Plus Jakarta Sans (OFL, bundled), not Inter (owner 12-03); only
+     badge text on artwork, so menus and every other text style keep Inter and no layout token changes.
    - The live picks of 12-03 (5 epx, 1 epx gap, Pill 0.3 em) were made against Bale's non-matching rendering and
      are superseded by this rule; re-check on the console once the renderer matches.
 6. Rounding: every derived value is snapped down to the step. On rows, centre the leftover space on the platform
