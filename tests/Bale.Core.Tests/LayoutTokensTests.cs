@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Text;
 using Bale.Core.Browse;
 using Bale.Core.Layout;
 
@@ -29,7 +31,7 @@ public sealed class LayoutTokensTests
         Assert.Equal(650, layout.MenuPanelLeft);
         Assert.Equal(290.5, layout.MenuPanelBottom);
         Assert.Equal(12, layout.ButtonIconSize);
-        Assert.Equal(7, layout.ButtonProgressBandHeight);
+        Assert.Equal(8, layout.ButtonProgressBandHeight);
         Assert.Equal(new BackdropLayout(378.5, 267, 480, 693, 218.5, 314.5), layout.Backdrop);
     }
 
@@ -178,6 +180,115 @@ public sealed class LayoutTokensTests
         Assert.Equal(tokens.Rows.Episodes, tokens.TabHeight + tokens.SeasonRailGap + tokens.EpisodeRailHeight);
         Assert.Equal(340.5, tokens.LogoMaxWidth);
         Assert.Equal(672, tokens.BackdropWidth);
+        // Resume's band extends 8 epx into the L gap below the 40 epx button row; the first-row line stays where it is.
+        var resumeBandBottom = tokens.InfoBox.Buttons.Top + tokens.ButtonHeight + tokens.ButtonProgressBandHeight;
+        Assert.Equal(298.5, resumeBandBottom);
+        Assert.InRange(resumeBandBottom, tokens.InfoBox.Buttons.Bottom, tokens.FirstRowLine);
+    }
+
+    [Fact]
+    public void ResumeBarBandIsFourUnitsWithTheBarAtItsTop()
+    {
+        var layout = LayoutTokens.Xbox;
+        Assert.Equal(8, layout.ButtonProgressBandHeight);
+        Assert.Equal(4 * layout.Unit, layout.ButtonProgressBandHeight);
+        Assert.Equal(3, layout.ProgressHeight); // bar 1.5u, the card progress height
+        Assert.Equal(5, layout.ButtonProgressGap); // gap 2.5u below the bar
+        Assert.Equal(layout.ButtonProgressBandHeight, layout.ProgressHeight + layout.ButtonProgressGap);
+        Assert.Equal(40, layout.ButtonHeight); // the bar starts where the 40 epx icon/label row ends
+    }
+
+    [Fact]
+    public void ResumeBandIsWholeUnitsWhereTheStepAllowsIt()
+    {
+        foreach (var platform in new[] { LayoutPlatform.Xbox, LayoutPlatform.TvOs })
+        {
+            var layout = new LayoutTokens(platform);
+            Assert.Equal(0, layout.ButtonProgressBandHeight % layout.Unit);
+        }
+    }
+
+    [Fact]
+    public void InterConstantsMatchTheBundledFontTables()
+    {
+        var font = ReadInterTables(Path.Combine(AppContext.BaseDirectory, "InterVariable.ttf"));
+        Assert.Equal(LayoutTokens.InterUnitsPerEm, font.UnitsPerEm);
+        Assert.Equal(LayoutTokens.InterCapHeightUnits, font.CapHeight); // OS/2 sCapHeight: 0.728 em
+        Assert.Equal(LayoutTokens.InterXHeightUnits, font.XHeight); // OS/2 sxHeight: 0.546 em
+        // hhea, typo and win agree, so the label box is the same whichever table the text system reads.
+        Assert.Equal(LayoutTokens.InterAscentUnits, font.HheaAscender);
+        Assert.Equal(-LayoutTokens.InterDescentUnits, font.HheaDescender);
+        Assert.Equal(LayoutTokens.InterAscentUnits, font.TypoAscender);
+        Assert.Equal(-LayoutTokens.InterDescentUnits, font.TypoDescender);
+        Assert.Equal(LayoutTokens.InterAscentUnits, font.WinAscender);
+        Assert.Equal(LayoutTokens.InterDescentUnits, font.WinDescender);
+    }
+
+    [Fact]
+    public void TwelveEpxInterLabelOpticalCentreIsLiftedToTheButtonCentreLine()
+    {
+        var layout = LayoutTokens.Xbox;
+        Assert.Equal(12, layout.Body.Size);
+        Assert.Equal(3.8203125, layout.LabelOpticalCentreAboveBaseline); // (1490 + 1118) / 4 / 2048 em at 12 epx
+        Assert.Equal(0.544921875, layout.LabelBoxLift); // (1984 - 494) / 2 / 2048 - (1490 + 1118) / 4 / 2048, at 12 epx
+        Assert.Equal(1, layout.ButtonLabelMarginBottom); // twice the lift is 1.09 epx, snapped down to the 0.5 step
+    }
+
+    [Fact]
+    public void LabelBoxPlacementPutsTheOpticalCentreOnTheButtonCentreLine()
+    {
+        var layout = LayoutTokens.Xbox;
+        const double emSize = 1.0 / LayoutTokens.InterUnitsPerEm;
+        double ascent = LayoutTokens.InterAscentUnits * emSize * 12;
+        double descent = LayoutTokens.InterDescentUnits * emSize * 12;
+        double centre = layout.ButtonHeight / 2;
+        double opticalAboveBaseline = layout.LabelOpticalCentreAboveBaseline;
+
+        // The exact lift: a centred box with twice the lift as its bottom margin has its optical centre on the centre line.
+        Assert.Equal(centre, OpticalCentreY(centre, 2 * layout.LabelBoxLift, ascent, descent, opticalAboveBaseline), 9);
+        // The snapped margin the code uses lands 0.045 epx below the centre line, within half a step.
+        double snapped = OpticalCentreY(centre, layout.ButtonLabelMarginBottom, ascent, descent, opticalAboveBaseline);
+        Assert.InRange(snapped - centre, 0, layout.Platform.Step / 2);
+    }
+
+    // Y of the optical centre for a label whose normal line box (ascent + descent) is centred on the given centre line with
+    // a bottom margin: a centred margin box puts the box marginBottom / 2 above the centre, and the baseline is one ascent
+    // below the box top.
+    private static double OpticalCentreY(double centre, double marginBottom, double ascent, double descent, double opticalAboveBaseline)
+    {
+        double top = centre - (ascent + descent + marginBottom) / 2;
+        return top + ascent - opticalAboveBaseline;
+    }
+
+    private sealed record InterTables(int UnitsPerEm, int CapHeight, int XHeight, int HheaAscender, int HheaDescender,
+        int TypoAscender, int TypoDescender, int WinAscender, int WinDescender);
+
+    // Reads the sfnt table directory and the few head, hhea and OS/2 fields the layout constants come from (big-endian).
+    private static InterTables ReadInterTables(string path)
+    {
+        var data = File.ReadAllBytes(path);
+        var tables = new Dictionary<string, int>();
+        var count = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(4));
+        for (var i = 0; i < count; i++)
+        {
+            var record = data.AsSpan(12 + 16 * i, 16);
+            tables[Encoding.ASCII.GetString(record[..4])] = BinaryPrimitives.ReadInt32BigEndian(record[8..]);
+        }
+
+        var head = tables["head"];
+        var hhea = tables["hhea"];
+        var os2 = tables["OS/2"];
+        Assert.True(BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(os2)) >= 2); // sxHeight and sCapHeight start at version 2
+        return new InterTables(
+            BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(head + 18)),
+            BinaryPrimitives.ReadInt16BigEndian(data.AsSpan(os2 + 88)),
+            BinaryPrimitives.ReadInt16BigEndian(data.AsSpan(os2 + 86)),
+            BinaryPrimitives.ReadInt16BigEndian(data.AsSpan(hhea + 4)),
+            BinaryPrimitives.ReadInt16BigEndian(data.AsSpan(hhea + 6)),
+            BinaryPrimitives.ReadInt16BigEndian(data.AsSpan(os2 + 68)),
+            BinaryPrimitives.ReadInt16BigEndian(data.AsSpan(os2 + 70)),
+            BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(os2 + 74)),
+            BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(os2 + 76)));
     }
 
     private static void AssertFrame(LayoutTokens layout, double unit, double left, double right, double line,

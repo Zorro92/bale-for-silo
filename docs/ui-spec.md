@@ -73,7 +73,7 @@ Roku's step of 3 makes every position whole at 720p; the generator checks it. De
 | Line heights caption, body / heading / page title / dialog title | 8u / 10u / 14u / 12u | 16 / 20 / 28 / 24 |
 | Button, menu row | 20u | 40 |
 | Button icon box (= body text, so the glyph sits near the cap height) | 6u | 12 |
-| Resume bar band (the button grows downward by it): bar 1.5u (the card progress height) + gap 2u below the bar | 3.5u | 7 |
+| Resume bar band (the button grows downward by it): bar 1.5u (the card progress height) at its top + gap 2.5u below the bar | 4u | 8 |
 | Tab, pill, top bar | 14u | 28 |
 | Logo slot (max) | 40u | 80 |
 | Focus ring | 1u line at 2u offset, reach 3u | 2 / 4 / 6 |
@@ -241,15 +241,22 @@ so the hero synopsis is 2 lines (owner 12-02; every synopsis opens in full) and 
 Xbox numbers: first-row line 314.5; logo 72.5–138.5, metadata 154.5, synopsis 178.5–210.5, details 218.5, buttons 250.5–290.5.
 Badges: on every poster, at 8 epx (rule 7).
 
-Buttons and pills with an icon: the icon box is the body text size (6u, 12 epx), so the glyph sits close to the
-label's cap height. The icon and the label share one centre line, the button's centre. Labels stay in mixed case
-(owner 12-02) and are centred optically: the label's centre is halfway between the middle of its capitals and the
-middle of its lowercase letters, (cap height + x-height) / 4 above the baseline, both read from the font's metrics,
-not a hand-tuned margin.
+Buttons and pills with an icon: the icon box is the body text size (6u, 12 epx), and the icon's centre is its box's
+centre, on the button's centre line. Labels stay in mixed case (owner 12-02) and sit on that same line optically: the
+optical centre is halfway between the middle of the capitals and the middle of the lowercase, (cap height + x-height) / 4
+above the baseline. A label's box is its normal line box, not a cap-height box: the baseline sits one ascender below the
+top, so the box centre is (ascender − descender) / 2 above the baseline. The box is lifted by the difference,
+((ascender − descender) / 2 − (cap height + x-height) / 4) × text size, which is 0.545 epx at 12 epx Inter. Its bottom
+margin is twice that, rounded down to the step (1 epx), so the optical centre lands 0.045 epx below the centre line.
+Inter's values come from the bundled font's tables (unitsPerEm 2048; sCapHeight 1490 = 0.728 em; sxHeight 1118 = 0.546
+em; ascender 1984; descender 494), and a test reads the file. No margin is hand-tuned.
 
-Resume with a progress bar: the button grows downward by the bar band (§2.2), and its top edge stays level with the
-other buttons. Its icon/label band is as tall as theirs, so every centre line is the same; the bar sits in the extra
-band.
+Resume with a progress bar: the button grows downward by the bar band (§2.2). Its background and focus ring belong to the
+button, so they grow with it (corner radius 20 epx, as on the other buttons), and its top edge stays level with the other
+buttons. Its icon/label row is the same 40 epx band, so every centre line is the same. The bar sits at the top of the
+band, inset 8 epx on each side so its ends stay inside the rounded outline, with a 5 epx gap below it. The actions box is
+48 epx (the button row plus that band), so a grown Resume never overflows it; the gap below the box is 8 epx less (16 epx),
+so the first-row line stays at 314.5.
 
 Row headings on Detail show a count after the title when the row holds more items than its visible slots and its
 full list is already loaded (cast, trailers): body size, tertiary colour, one S gap. More Like This asks for twelve

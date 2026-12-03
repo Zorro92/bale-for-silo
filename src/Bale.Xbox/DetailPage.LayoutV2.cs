@@ -156,17 +156,19 @@ public sealed partial class DetailPage
         _v2PlayLabel = Label(PlayLabel.Text);
         var playContent = _v2PlayContent = ActionContent("\uF5B0", _v2PlayLabel, V2PlayText);
         _v2Remaining = new TextBlock { Foreground = new SolidColorBrush(Color.FromArgb(255, 85, 85, 85)) };
-        LayoutV2.CenterButtonLabel(_v2Remaining, FontFamily);
-        _v2Remaining.Margin = new Thickness(tokens.GapSmall, 0, 0, 0);
+        LayoutV2.CenterButtonLabel(_v2Remaining);
+        _v2Remaining.Margin = new Thickness(tokens.GapSmall, 0, 0, tokens.ButtonLabelMarginBottom);
         playContent.Spacing = 0;
         _v2PlayLabel.Margin = _v2Remaining.Margin;
         playContent.Children.Add(_v2Remaining);
+        // The bar sits at the top of the band under the 40 epx icon/label row, inset by ButtonProgressInset from the
+        // button's content edge; the gap below it is the rest of the band (ui-spec §2.2).
         var progressRadius = new CornerRadius(tokens.BadgeGap);
         _v2Progress = new Border
         {
             Height = tokens.ProgressHeight, CornerRadius = progressRadius, Background = V2ProgressTrack,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(0, 0, 0, tokens.ButtonProgressBottom),
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(tokens.ButtonProgressInset, tokens.ButtonHeight, tokens.ButtonProgressInset, 0),
             IsHitTestVisible = false,
             Child = new Border { CornerRadius = progressRadius, Background = V2PlayText, RenderTransform = _v2ProgressFill },
         };
@@ -203,10 +205,12 @@ public sealed partial class DetailPage
 
         void Configure(Button button, UIElement content, bool primary = false)
         {
-            setup.Remember(button, HeightProperty, MarginProperty, WidthProperty);
+            setup.Remember(button, HeightProperty, MarginProperty, WidthProperty, VerticalAlignmentProperty);
             button.Height = tokens.ButtonHeight;
             button.Margin = ReferenceEquals(button, PlayButton) ? new Thickness(0) : new Thickness(tokens.ButtonGap, 0, 0, 0);
             button.Width = double.NaN;
+            // Every action starts on one line; Resume's band hangs below its 40 epx row (ui-spec §B.1).
+            button.VerticalAlignment = VerticalAlignment.Top;
             var inset = primary ? tokens.GapMedium : tokens.GapSmall;
             LayoutV2.Button(button, template, content, tokens.ButtonRadius, primary ? LayoutV2.White : V2ActionFill,
                 new Thickness(inset, 0, inset, 0), setup);
@@ -215,7 +219,7 @@ public sealed partial class DetailPage
         static TextBlock Label(string text) => new() { Text = text };
 
         StackPanel ActionContent(string glyph, TextBlock? label, Brush? foreground = null) =>
-            LayoutV2.IconButtonContent(glyph, label, FontFamily, foreground ?? LayoutV2.White);
+            LayoutV2.IconButtonContent(glyph, label, foreground ?? LayoutV2.White);
     }
 
     private void OnActionPanelLoaded(object sender, RoutedEventArgs args)
@@ -234,7 +238,7 @@ public sealed partial class DetailPage
     private void ConfigureV2SeasonTab(ToggleButton tab, string title)
     {
         var tokens = LayoutV2.Tokens;
-        var label = new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center };
+        var label = new TextBlock { Text = title, FontFamily = LayoutV2.Inter, VerticalAlignment = VerticalAlignment.Center };
         LayoutV2.TextLine(label, tokens.Body);
         tab.Height = tokens.TabHeight;
         var chrome = LayoutV2.Button(tab, V2ButtonTemplateSource.Template, label, tokens.PillRadius, V2ActionFill,

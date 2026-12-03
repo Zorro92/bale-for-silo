@@ -51,6 +51,19 @@ public sealed class LayoutTokens
     public const double CastAspect = 1;
     public const int BadgeScrimHeightInBadgeHeights = 3;
 
+    // Inter Variable, the bundled UI font (src/Bale.Xbox/Assets/Fonts/InterVariable.ttf), in font units from its head,
+    // hhea and OS/2 tables; LayoutTokensTests reads the file and checks them. The variable font's MVAR varies only the
+    // x-height, and only along the optical-size axis above its default of 14, so these hold for every weight.
+    public const int InterUnitsPerEm = 2048;
+    public const int InterCapHeightUnits = 1490; // OS/2 sCapHeight, 0.728 em
+    public const int InterXHeightUnits = 1118; // OS/2 sxHeight, 0.546 em
+    public const int InterAscentUnits = 1984; // hhea, OS/2 typo and OS/2 win ascender
+    public const int InterDescentUnits = 494; // the same tables' descender, as a positive value
+    private const double InterCapHeightEm = (double)InterCapHeightUnits / InterUnitsPerEm;
+    private const double InterXHeightEm = (double)InterXHeightUnits / InterUnitsPerEm;
+    private const double InterAscentEm = (double)InterAscentUnits / InterUnitsPerEm;
+    private const double InterDescentEm = (double)InterDescentUnits / InterUnitsPerEm;
+
     public LayoutTokens(LayoutPlatform platform)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(platform.Width);
@@ -119,9 +132,18 @@ public sealed class LayoutTokens
     public double BadgePadding => Scale(1.5);
     public double ProgressHeight => Scale(1.5);
     public double ProgressInset => GapMedium;
-    // Resume's band under the icon/label band: the bar, then the gap below it. The button grows by this much.
-    public double ButtonProgressBottom => Scale(2);
-    public double ButtonProgressBandHeight => ButtonProgressBottom + ProgressHeight;
+    // Inset of Resume's bar from the button's content edge: the card's value for now (owner decision pending).
+    public double ButtonProgressInset => ProgressInset;
+    // Resume's band under the icon/label band (ui-spec §2.2): the bar at its top, then the gap below it. The band is 4u.
+    public double ButtonProgressBandHeight => Scale(4);
+    public double ButtonProgressGap => ButtonProgressBandHeight - ProgressHeight;
+    // Mixed-case labels centre on their optical centre, halfway between the middle of the capitals and the middle of the
+    // lowercase (ui-spec §B.1). A label's normal line box has its baseline one ascender below the top, so its centre lies
+    // (ascender - descender) / 2 above the baseline; the optical centre lies lower than that centre by the difference, so
+    // the box is lifted by it. A bottom margin moves a centred box by half its size, hence twice the lift, snapped down.
+    public double LabelOpticalCentreAboveBaseline => (InterCapHeightEm + InterXHeightEm) / 4 * Body.Size;
+    public double LabelBoxLift => ((InterAscentEm - InterDescentEm) / 2 - (InterCapHeightEm + InterXHeightEm) / 4) * Body.Size;
+    public double ButtonLabelMarginBottom => Snap(2 * LabelBoxLift);
     // The icon box is the body text size, so the glyph sits near the label's cap height (ui-spec §B.1).
     public double ButtonIconSize => Body.Size;
     public double WatchBadgeSize => Scale(10);

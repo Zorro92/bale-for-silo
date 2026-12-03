@@ -292,8 +292,8 @@ series episode band, so the next section starts at y=540 epx or later. The hero 
 language and channels, subtitle language or `Subtitles off`, and HD or 4K where known. Cast, trailers,
 and cast and trailers headings show a body-size count when the row exceeds its visible slots. More Like
 This requests twelve titles with no total, so it shows no count.
-Button labels use the font's cap-height line box and share a vertical centre with their 6u icons.
-When Resume shows progress, the button grows downward by the bar band. Its label, remaining time, and icon keep the
+Button labels sit on their optical centre (ui-spec §B.1), on the same line as their 12 epx icons.
+When Resume shows progress, the button grows downward by its 8 epx band, with the 3 epx bar at the top of it. Its label, remaining time, and icon keep the
 centre of the other buttons, and the bar sits in the extra band (docs/ui-spec.md §B.1).
 The follow-up still needs a console pass.
 

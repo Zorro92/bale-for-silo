@@ -25,6 +25,8 @@ internal static class LayoutV2
 
     internal static SolidColorBrush Surface { get; } = new(Color.FromArgb(255, 12, 13, 16));
     internal static SolidColorBrush White { get; } = new(Colors.White);
+    // XAML buttons don't inherit the page font, so every v2 button label names Inter Variable (ui-spec §2.2, Font).
+    internal static FontFamily Inter { get; } = new("ms-appx:///Assets/Fonts/InterVariable.ttf#Inter Variable");
     private static readonly SolidColorBrush CaptionForeground = new(Color.FromArgb(255, 200, 204, 210));
     private static readonly string[] CardCaptionNames = ["CaptionTitle", "CastName", "TrailerTitle"];
     private static readonly SolidColorBrush WatchedFill = new(Color.FromArgb(153, 0, 0, 0));
@@ -47,16 +49,20 @@ internal static class LayoutV2
 
     internal static Thickness TopGap(double gap) => new(0, gap, 0, 0);
 
-    internal static void CenterButtonLabel(TextBlock label, FontFamily font)
+    // Mixed-case labels sit on their optical centre (ui-spec §B.1): the normal line box, raised by the Inter metrics offset
+    // through its bottom margin (LayoutTokens.ButtonLabelMarginBottom). TextLineBounds.Tight's cap-height box is not used.
+    internal static void CenterButtonLabel(TextBlock label)
     {
-        label.FontFamily = font;
+        label.FontFamily = Inter;
         label.FontSize = Tokens.Body.Size;
-        label.TextLineBounds = TextLineBounds.Tight;
+        label.TextLineBounds = TextLineBounds.Full;
+        label.Margin = new Thickness(0, 0, 0, Tokens.ButtonLabelMarginBottom);
         label.VerticalAlignment = VerticalAlignment.Center;
         label.TextWrapping = TextWrapping.NoWrap;
     }
 
-    internal static StackPanel IconButtonContent(string glyph, TextBlock? label, FontFamily font, Brush foreground)
+    // The icon box is the body text size (6u), so its centre is the box centre, on the button's centre line.
+    internal static StackPanel IconButtonContent(string glyph, TextBlock? label, Brush foreground)
     {
         var panel = new StackPanel
         {
@@ -67,12 +73,12 @@ internal static class LayoutV2
         };
         panel.Children.Add(new FontIcon
         {
-            Glyph = glyph, FontSize = Tokens.ButtonIconSize, Foreground = foreground,
+            Glyph = glyph, FontSize = Tokens.ButtonIconSize, Height = Tokens.ButtonIconSize, Foreground = foreground,
             VerticalAlignment = VerticalAlignment.Center,
         });
         if (label is not null)
         {
-            CenterButtonLabel(label, font);
+            CenterButtonLabel(label);
             label.Foreground = foreground;
             label.FontWeight = Windows.UI.Text.FontWeights.SemiBold;
             panel.Children.Add(label);

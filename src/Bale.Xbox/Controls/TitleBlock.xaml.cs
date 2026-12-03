@@ -88,6 +88,7 @@ public sealed partial class TitleBlock : UserControl
         {
             Width = info.SynopsisWidth,
             HorizontalAlignment = HorizontalAlignment.Left,
+            FontFamily = LayoutV2.Inter,
             FontSize = tokens.Body.Size,
             LineHeight = tokens.Body.LineHeight,
             LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
