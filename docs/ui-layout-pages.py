@@ -1,0 +1,259 @@
+from importlib import import_module
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+C = import_module("ui-layout-gen")
+
+# Calendar, Search, grids, Person and Settings use the shared TV layout tokens.
+GRID = C.sample_cards("grid", 20)
+PERSON = C.sample("person", {
+    "name": "Person 1",
+    "birth": "Born 1970",
+    "bio": C.LOREM,
+    "library": [(None, "Title 1", "center"), (None, "Title 2", "center")],
+    "filmography": [(f"Title {i+1}", "2024", None, "center") for i in range(9)],
+})
+RELEASES = [(None, f"Title {i+1}", f"Release {i+1}") for i in range(5)]
+CALENDAR = C.sample("calendar", {
+    "agenda": {"Fri": RELEASES, "Sun": RELEASES[:2], "Mon": RELEASES[:1]},
+    "featured": RELEASES[:4],
+    "tiles": {"1": RELEASES[:1], "4": RELEASES[:4], "6": RELEASES[:1]},
+    "poster_captions": ["Fri · Release"] * 8,
+})
+
+TITLE=(12*C.u, C.fl(14*C.u))            # page title: 12u text on a 14u line
+HDR_TOP=C.T+C.BAR_H+C.G_L                # first header line under the top bar
+def page(body,name):
+    open(name+'.html','w').write(f"<html><head><meta charset=utf-8><style>{C.css()}</style></head><body><div id=c style='background:#0c0d10'>{body}</div></body></html>")
+def title(o,t,sub=None,y=HDR_TOP):
+    o.append(f"<div class=a style='left:{C.L}px;top:{y}px;height:{TITLE[1]}px;line-height:{TITLE[1]}px;font-size:{TITLE[0]}px;font-weight:700'>{C.E(t)}{f'<span class=t style=margin-left:{C.G_M}px;color:#8a8e96;font-weight:500>{C.E(sub)}</span>' if sub else ''}</div>")
+def pills(o,items,sel,y,x=None,right=False):
+    y=y+(TITLE[1]-C.TAB_H)/2 if y==HDR_TOP else y
+    p="".join(f"<div class=t style='height:{C.TAB_H}px;line-height:{C.TAB_H}px;padding:0 {C.G_M}px;border-radius:{C.TAB_H/2}px;{'background:#fff;color:#111;font-weight:600' if i==sel else 'background:rgba(255,255,255,.1);color:#d6d6d6'}'>{C.E(t)}</div>" for i,t in enumerate(items))
+    pos=f"right:{C.W-C.R}px" if right else f"left:{x if x is not None else C.L}px"
+    o.append(f"<div class=row style='{pos};top:{y}px'>{p}</div>")
+def grid(o,items,width,rows,badges=True,focus=0,fade=True):
+    # bottom-anchored: the last full row's title ends one M gap above the safe bottom, so the next row starts on it
+    n=int((width+C.G_M)//(C.MINW['poster']+C.G_M)); w=C.fl((width-(n-1)*C.G_M)/n); h=C.fl(w*1.5); e=(width-(n*w+(n-1)*C.G_M))/2
+    pitch=h+C.G_S+C.TXT['body'][1]+C.G_M; top=C.B-rows*pitch
+    for r in range(rows+(1 if fade else 0)):
+        for c in range(n):
+            i=r*n+c; x=C.L+e+c*(w+C.G_M); y=top+r*pitch
+            if r==rows:   # hint row below the safe line, fading out to the screen edge
+                o.append(f"<div class=a style='left:{x}px;top:{y}px;width:{w}px;height:{h}px;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.5) 0,rgba(0,0,0,0) {C.H-y}px)'>{C.artwork(items[i%len(items)].get("image"), f"width:{w}px;height:{h}px;border-radius:{3*C.u}px;object-fit:cover")}</div>"); continue
+            o.append(f"{C.artwork(items[i%len(items)].get("image"), f"left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:{3*C.u}px;object-fit:cover", f"a{' ring' if i==focus else ''}")}")
+            if badges:
+                top_b,bot=C.PB[i%len(C.PB)]; f=4*C.u; pb=0.4*f; hh=f+2*pb; ins=2*C.u
+                pc=lambda t: f"<div style='height:{hh}px;line-height:{f}px;padding:{pb}px {f}px;border-radius:{hh/2}px;background:rgba(20,22,30,.72);border:.5px solid rgba(255,255,255,.15);font-size:{f}px;font-weight:600;letter-spacing:.06em;box-sizing:border-box'>{C.E(t)}</div>"
+                o.append(f"<div class=a style='left:{x+ins}px;top:{y+ins}px;display:flex;flex-direction:column;gap:{pb}px;align-items:flex-start'>{''.join(pc(C.E(t)) for t in top_b)}</div>")
+                if bot: o.append(f"<div class=a style='left:{x+ins}px;top:{y+h-ins-hh}px'>{pc(C.E(bot))}</div>")
+            o.append(f"<div class='a t' style='left:{x}px;top:{y+h+C.G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;{'' if i==focus else 'color:#c8ccd2'}'>{C.E(items[i%len(items)]["title"])}</div>")
+    return top,n,w
+# ---------- Library browse (grid + A–Z rail) ----------
+def library_grid(g=False):
+    o=[]; C.topbar(o,'Movies'); title(o,'Movies','1,284 titles')
+    pills(o,['Sort: Recently added','Genre: All','Jump to letter'],-1,HDR_TOP,right=True)
+    grid(o,GRID,C.R-C.L,2)
+    if g: C.guides(o)
+    page("".join(o),'x-library-grid'+('-g' if g else ''))
+# ---------- Collection ----------
+def collection():
+    o=[]; C.topbar(o,'Movies'); title(o,C.sample('collection_title', 'Collection 1'),'20 movies')
+    pills(o,['Play all','Shuffle'],0,HDR_TOP,right=True)
+    grid(o,GRID[2:]+GRID[:2],C.R-C.L,2)
+    page("".join(o),'x-collection')
+# ---------- Search ----------
+def search():
+    o=[]
+    y=C.T+C.BAR_H+C.G_L
+    o.append(f"<div class=a style='left:{C.L}px;top:{C.T}px;height:{C.BAR_H}px;line-height:{C.BAR_H}px;font-size:{C.TXT['body'][0]}px;font-weight:700;letter-spacing:{2*C.u}px'>BALE</div>")
+    fw=(C.R-C.L)/2
+    o.append(f"<div class='a ring' style='left:{C.L}px;top:{y}px;width:{fw}px;height:{C.BTN_H}px;border-radius:{C.BTN_H/2}px;background:rgba(255,255,255,.1);display:flex;align-items:center;gap:{C.G_S}px;padding:0 {8*C.u}px;font-size:{C.TXT['body'][0]}px'><svg width='{8*C.u}' height='{8*C.u}' viewBox='0 0 24 24'><circle cx='11' cy='11' r='6.5' fill='none' stroke='#fff' stroke-width='2.2'/><path d='M16 16l4.5 4.5' stroke='#fff' stroke-width='2.2' stroke-linecap='round'/></svg>{C.E(C.sample("search_query", "Title"))}<span style='width:{C.u}px;height:{8*C.u}px;background:#fff;opacity:.8'></span></div>")
+    pills(o,['All','Movies','Series','People'],0,y+(C.BTN_H-C.TAB_H)/2,right=True)
+    grid(o,GRID,C.R-C.L,2,focus=-1)
+    page("".join(o),'x-search')
+# ---------- Person ----------
+def person():
+    o=[]; C.backdrop(o,C.MOVIE)
+    ib=C.IB; lo=ib['logo']; ph=lo[1]-lo[0]
+    o.append(f"{C.artwork(PERSON.get("photo"), f"left:{C.L}px;top:{lo[0]}px;width:{ph}px;height:{ph}px;border-radius:50%;object-fit:cover;object-position:center 20%", "a")}")
+    o.append(f"<div class=a style='left:{C.L+ph+C.G_M}px;top:{lo[1]-TITLE[1]}px;height:{TITLE[1]}px;line-height:{TITLE[1]}px;font-size:{TITLE[0]}px;font-weight:700'>{C.E(PERSON['name'])}</div>")
+    o.append(f"<div class='a t' style='left:{C.L}px;top:{ib['meta'][0]}px;color:#d6d6d6'>Actor &nbsp;·&nbsp; {C.E(PERSON['birth'])}</div>")
+    o.append(f"<div class='a t' style='left:{C.L}px;top:{ib['syn'][0]}px;width:{(C.R-C.L)/2}px;display:-webkit-box;-webkit-line-clamp:{C.SYN};-webkit-box-orient:vertical;overflow:hidden;color:#ececec'>{C.E(PERSON['bio'])}</div>")
+    o.append(f"<div class='a t' style='left:{C.L}px;top:{ib['details'][0]}px;color:#9a9ea6'>2 titles in your library &nbsp;·&nbsp; 96 credits</div>")
+    o.append(f"<div class='a h' style='left:{C.L}px;top:{C.LINE}px'>In Your Library</div>")
+    n,w,xs=C.fit(C.MINW['poster']); h=C.fl(w*1.5); y=C.LINE+C.TXT['head'][1]+C.G_M
+    for i,(src,t,pos) in enumerate(PERSON["library"]):
+        o.append(f"{C.artwork(src, f"left:{xs[i]}px;top:{y}px;width:{w}px;height:{h}px;border-radius:{3*C.u}px;object-fit:cover;object-position:{C.E(pos)}", f"a{' ring' if i==0 else ''}")}")
+        o.append(f"<div class='a t' style='left:{xs[i]}px;top:{y+h+C.G_S}px;width:{w}px;{'' if i==0 else 'color:#c8ccd2'}'>{C.E(t)}</div>")
+    page("".join(o),'x-person')
+# ---------- Calendar ----------
+def calendar():
+    o=[]; C.topbar(o,'Calendar'); title(o,'This Week','Dec 1 – 7')
+    pills(o,['All','Movies','Series'],0,HDR_TOP,right=True)
+    days=[('Mon','1'),('Tue','2'),('Wed','3'),('Thu','4'),('Fri','5'),('Sat','6'),('Sun','7')]
+    dw=(C.R-C.L-6*C.G_S)/7; y=HDR_TOP+TITLE[1]+C.G_M
+    for i,(d,n_) in enumerate(days):
+        sel=i==4
+        o.append(f"<div class=a style='left:{C.L+i*(dw+C.G_S)}px;top:{y}px;width:{dw}px;height:{C.BTN_H+C.G_M}px;border-radius:{6*C.u}px;{'background:#fff;color:#111' if sel else 'background:rgba(255,255,255,.07)'};text-align:center'><div class=cap style='margin-top:{C.G_S}px;{'color:#555' if sel else ''}'>{d}</div><div style='font-size:{8*C.u}px;line-height:{10*C.u}px;font-weight:700'>{n_}</div>{'' if i not in (1,4,6) else f'<div style=position:absolute;left:50%;bottom:{C.G_S}px;width:{2*C.u}px;height:{2*C.u}px;margin-left:-{C.u}px;border-radius:50%;background:{chr(35)}2bb3e8></div>'}</div>")
+    # day row: bottom-anchored landscape cards (same row height as everywhere)
+    n,w,xs=C.fit(C.MINW['land']); h=C.fl(w*9/16); rowh=C.TXT['head'][1]+C.G_M+h+C.G_S+C.TXT['body'][1]+C.TXT['cap'][1]
+    ry=C.B-rowh
+    o.append(f"<div class='a h' style='left:{C.L}px;top:{ry}px'>Friday, December 5</div>")
+    items = CALENDAR["featured"]
+    for i,(src,t,sub) in enumerate(items):
+        y2=ry+C.TXT['head'][1]+C.G_M
+        o.append(f"{C.artwork(src, f"left:{xs[i]}px;top:{y2}px;width:{w}px;height:{h}px;border-radius:{C.RAD}px;object-fit:cover", f"a{' ring' if i==0 else ''}")}")
+        o.append(f"<div class='a t' style='left:{xs[i]}px;top:{y2+h+C.G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>{C.E(t)}</div><div class='a cap' style='left:{xs[i]}px;top:{y2+h+C.G_S+C.TXT['body'][1]}px'>{C.E(sub)}</div>")
+    page("".join(o),'x-calendar')
+# ---------- Settings ----------
+def settings():
+    o=[]; C.topbar(o,''); title(o,'Settings')
+    cats=['Account','Playback','Audio','Subtitles','Display','Network','About']
+    cw=(C.R-C.L)/4; y0=HDR_TOP+TITLE[1]+C.G_L
+    for i,c in enumerate(cats):
+        sel=i==1
+        o.append(f"<div class='a t' style='left:{C.L}px;top:{y0+i*(C.BTN_H+C.G_S)}px;width:{cw}px;height:{C.BTN_H}px;line-height:{C.BTN_H}px;padding:0 {8*C.u}px;border-radius:{C.BTN_H/2}px;{'background:rgba(255,255,255,.14);font-weight:600' if sel else 'color:#c8ccd2'}'>{c}</div>")
+    rows=[('Video quality','Auto'),('Match display resolution','On'),('Autoplay next episode','On'),('Skip intros','Ask'),('Resume from','Where I left off'),('Speed test','Run test')]
+    x=C.L+cw+C.G_L; rw=C.R-x
+    for i,(k,v) in enumerate(rows):
+        f=i==0
+        o.append(f"<div class='a t{' ring' if f else ''}' style='left:{x}px;top:{y0+i*(C.BTN_H+C.G_S)}px;width:{rw}px;height:{C.BTN_H}px;padding:0 {8*C.u}px;border-radius:{6*C.u}px;display:flex;align-items:center;background:{'#fff;color:#111' if f else 'rgba(255,255,255,.06)'}'><span style='flex:1;font-weight:{600 if f else 500}'>{k}</span><span style='color:{'#555' if f else '#9a9ea6'};margin-right:{C.G_S}px'>{v}</span>{'›'}</div>")
+    o.append(f"<div class='a cap' style='left:{x}px;top:{y0+len(rows)*(C.BTN_H+C.G_S)+C.G_S}px;width:{rw}px;font-size:{C.TXT['body'][0]}px'>Auto picks the best version your connection and TV can play.</div>")
+    page("".join(o),'x-settings')
+# ---------- Polish: Calendar v2 (week overview tiles fill the space above a bottom-anchored day row; next day fades below) ----------
+def calendar2():
+    o=[]; C.topbar(o,'Calendar'); title(o,'This Week','Dec 1 – 7')
+    pills(o,['All','Movies','Series'],0,HDR_TOP,right=True)
+    n,w,xs=C.fit(C.MINW['land']); h=C.fl(w*9/16); rowh=C.TXT['head'][1]+C.G_M+h+C.G_S+C.TXT['body'][1]+C.TXT['cap'][1]
+    ry=C.B-C.G_M-rowh                         # day row ends one M gap above the safe bottom; the next day starts on it
+    ty=HDR_TOP+TITLE[1]+C.G_M; th=ry-C.G_L-ty  # week tiles take exactly the space between header and day row
+    dw=(C.R-C.L-6*C.G_S)/7
+    rel = CALENDAR["tiles"]
+    for i,(d,n_) in enumerate([('Mon','1'),('Tue','2'),('Wed','3'),('Thu','4'),('Fri','5'),('Sat','6'),('Sun','7')]):
+        sel=i==4; x=C.L+i*(dw+C.G_S); r=rel.get(str(i), [])
+        tw=dw-2*C.G_S; tth=C.fl(tw*9/16)
+        inner=f"<div class=cap style='position:absolute;left:{C.G_S}px;top:{C.G_S}px;{'color:#555' if sel else ''}'>{d}</div><div style='position:absolute;right:{C.G_S}px;top:{C.G_S}px;font-size:{8*C.u}px;line-height:{8*C.u}px;font-weight:700'>{n_}</div>"
+        if r:
+            inner+=f"{C.artwork(r[0][0], f"position:absolute;left:{C.G_S}px;bottom:{C.G_S+C.TXT['cap'][1]}px;width:{tw}px;height:{tth}px;border-radius:{3*C.u}px;object-fit:cover")}"
+            inner+=f"<div class=cap style='position:absolute;left:{C.G_S}px;bottom:{C.G_S}px;width:{tw}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;{'color:#333' if sel else ''}'>{C.E(r[0][1])}{f' +{len(r)-1}' if len(r)>1 else ''}</div>"
+        else:
+            inner+=f"<div class=cap style='position:absolute;left:{C.G_S}px;bottom:{C.G_S}px;{'color:#555' if sel else ''}'>Nothing new</div>"
+        o.append(f"<div class=a style='left:{x}px;top:{ty}px;width:{dw}px;height:{th}px;border-radius:{6*C.u}px;{'background:#fff;color:#111' if sel else 'background:rgba(255,255,255,.07)'}'>{inner}</div>")
+    def dayrow(y,label,items,faded=False):
+        oo=[f"<div class='a h' style='left:{C.L}px;top:{y}px'>{label}</div>"]; y2=y+C.TXT['head'][1]+C.G_M
+        for i,(src,t,sub) in enumerate(items[:n]):
+            oo.append(f"{C.artwork(src, f"left:{xs[i]}px;top:{y2}px;width:{w}px;height:{h}px;border-radius:{C.RAD}px;object-fit:cover", f"a{' ring' if (i==0 and not faded) else ''}")}")
+            oo.append(f"<div class='a t' style='left:{xs[i]}px;top:{y2+h+C.G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>{C.E(t)}</div><div class='a cap' style='left:{xs[i]}px;top:{y2+h+C.G_S+C.TXT['body'][1]}px'>{C.E(sub)}</div>")
+        if faded: return f"<div class=a style='left:0;top:0;width:{C.W}px;height:{C.H}px;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,0) {C.B}px,rgba(0,0,0,.5) {C.B}px,rgba(0,0,0,0) {C.H}px)'>{''.join(oo)}</div>"
+        return ''.join(oo)
+    o.append(dayrow(ry, 'Friday, December 5', CALENDAR["featured"]))
+    o.append(dayrow(C.B, 'Sunday, December 7', CALENDAR["agenda"]["Sun"][:1], faded=True))
+    page("".join(o),'x-calendar2')
+# ---------- Polish: Person v2 (filmography fills the row; titles not in the library are text cards) ----------
+def person2():
+    o=[]; C.backdrop(o,C.MOVIE)
+    ib=C.IB; lo=ib['logo']; ph=lo[1]-lo[0]
+    o.append(f"{C.artwork(PERSON.get("photo"), f"left:{C.L}px;top:{lo[0]}px;width:{ph}px;height:{ph}px;border-radius:50%;object-fit:cover;object-position:center 20%", "a")}")
+    o.append(f"<div class=a style='left:{C.L+ph+C.G_M}px;top:{lo[1]-TITLE[1]}px;height:{TITLE[1]}px;line-height:{TITLE[1]}px;font-size:{TITLE[0]}px;font-weight:700'>{C.E(PERSON['name'])}</div>")
+    o.append(f"<div class='a t' style='left:{C.L}px;top:{ib['meta'][0]}px;color:#d6d6d6'>Actor &nbsp;·&nbsp; {C.E(PERSON['birth'])}</div>")
+    o.append(f"<div class='a t' style='left:{C.L}px;top:{ib['syn'][0]}px;width:{(C.R-C.L)/2}px;display:-webkit-box;-webkit-line-clamp:{C.SYN};-webkit-box-orient:vertical;overflow:hidden;color:#ececec'>{C.E(PERSON['bio'])}</div>")
+    o.append(f"<div class='a t' style='left:{C.L}px;top:{ib['details'][0]}px;color:#9a9ea6'>2 in your library &nbsp;·&nbsp; 96 credits</div>")
+    o.append(f"<div class='a h' style='left:{C.L}px;top:{C.LINE}px'>Filmography<span style='margin-left:{C.G_S}px;font-size:{C.TXT['body'][0]}px;font-weight:500;color:#8a8e96'>In your library first</span></div>")
+    nn,w,xs=C.fit(C.MINW['poster']); h=C.fl(w*1.5); y=C.LINE+C.TXT['head'][1]+C.G_M
+    films = PERSON["filmography"]
+    for i,(t,yr,src,pos) in enumerate(films[:nn]):
+        x=xs[i]
+        if src: o.append(f"{C.artwork(src, f"left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:{3*C.u}px;object-fit:cover;object-position:{C.E(pos)}", f"a{' ring' if i==0 else ''}")}")
+        else: o.append(f"<div class=a style='left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:{3*C.u}px;background:rgba(255,255,255,.06);border:{C.u/2}px dashed rgba(255,255,255,.14);display:flex;flex-direction:column;justify-content:flex-end;padding:{C.G_S}px'><div class=t style='font-weight:600;color:#c8ccd2;line-height:{C.TXT['body'][1]}px'>{C.E(t)}</div></div>")
+        o.append(f"<div class='a t' style='left:{x}px;top:{y+h+C.G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;{'' if i==0 else 'color:#c8ccd2' if src else 'color:#8a8e96'}'>{C.E(t) if src else C.E(yr)}</div>")
+    page("".join(o),'x-person2')
+# ---------- Calendar alternatives ----------
+REL = CALENDAR["agenda"]
+def daypills(o,sel):
+    days=[('Mon',1),('Tue',2),('Wed',3),('Thu',4),('Fri',5),('Sat',6),('Sun',7)]; has={'Tue','Fri','Sun'}
+    p=""
+    for d,n_ in days:
+        s_=d==sel
+        dot=f"<span style='display:inline-block;width:{2*C.u}px;height:{2*C.u}px;border-radius:50%;margin-left:{C.G_S}px;vertical-align:middle;background:{'#111' if s_ else '#2bb3e8'};opacity:{1 if d in has else 0}'></span>"
+        p+=f"<div class=t style='height:{C.TAB_H}px;line-height:{C.TAB_H}px;padding:0 {C.G_M}px;border-radius:{C.TAB_H/2}px;{'background:#fff;color:#111;font-weight:600' if s_ else 'background:rgba(255,255,255,.1);color:#d6d6d6'}'>{d} {n_}{dot}</div>"
+    p+=f"<div class=t style='height:{C.TAB_H}px;line-height:{C.TAB_H}px;padding:0 {C.G_M}px;border-radius:{C.TAB_H/2}px;margin-left:{C.G_M}px;background:rgba(255,255,255,.1);color:#d6d6d6'>All types ▾</div>"
+    o.append(f"<div class=row style='right:{C.W-C.R}px;top:{HDR_TOP+(TITLE[1]-C.TAB_H)/2}px'>{p}</div>")
+def dayrows(o,kind,days):
+    # rows bottom-anchored like grids: last full row ends one M gap above the safe bottom, the next day fades below it
+    if kind=='land':
+        n=int((C.R-C.L+C.G_M)//(72*C.u+C.G_M)); w=C.fl((C.R-C.L-(n-1)*C.G_M)/n); h=C.fl(w*9/16)
+    else:
+        n,w,_=C.fit(C.MINW['poster']); h=C.fl(w*1.5)
+    xs=[C.L+i*(w+C.G_M) for i in range(n)]
+    rowh=C.TXT['head'][1]+C.G_M+h+C.G_S+C.TXT['body'][1]+(C.TXT['cap'][1] if kind=='land' else 0)
+    full=len(days)-1; top=C.B-C.G_M-full*rowh-(full-1)*C.G_M
+    for k,(label,items) in enumerate(days):
+        y=top+k*(rowh+C.G_M); fade=k==full; oo=[f"<div class='a h' style='left:{C.L}px;top:{y}px'>{label}</div>"]; y2=y+C.TXT['head'][1]+C.G_M
+        for i,(src,t,sub) in enumerate(items[:n]):
+            if kind=='land':
+                oo.append(f"{C.artwork(src, f"left:{xs[i]}px;top:{y2}px;width:{w}px;height:{h}px;border-radius:{C.RAD}px;object-fit:cover", f"a{' ring' if (k==0 and i==0) else ''}")}")
+                oo.append(f"<div class='a t' style='left:{xs[i]}px;top:{y2+h+C.G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>{C.E(t)}</div><div class='a cap' style='left:{xs[i]}px;top:{y2+h+C.G_S+C.TXT['body'][1]}px'>{C.E(sub)}</div>")
+            else:
+                oo.append(f"{C.artwork(src, f"left:{xs[i]}px;top:{y2}px;width:{w}px;height:{h}px;border-radius:{3*C.u}px;object-fit:cover", f"a{' ring' if (k==0 and i==0) else ''}")}")
+                oo.append(f"<div class='a t' style='left:{xs[i]}px;top:{y2+h+C.G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>{C.E(sub)}</div>")
+        html_=''.join(oo)
+        if fade: html_=f"<div class=a style='left:0;top:0;width:{C.W}px;height:{C.H}px;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,0) {C.B}px,rgba(0,0,0,.5) {C.B}px,rgba(0,0,0,0) {C.H}px)'>{html_}</div>"
+        o.append(html_)
+def calendarA():
+    o=[]; C.topbar(o,'Calendar'); title(o,'This Week'); daypills(o,'Fri')
+    dayrows(o,'land',[('Friday, December 5 · Today',REL['Fri']),('Sunday, December 7',REL['Sun']),('Monday, December 8',REL['Mon'])])
+    page("".join(o),'x-calendarA')
+def calendarB():
+    o=[]; C.topbar(o,'Calendar'); title(o,'This Week'); daypills(o,'Fri')
+    P = [(item.get("image"), item["title"], caption)
+         for item, caption in zip(GRID, CALENDAR["poster_captions"])]
+    dayrows(o,'poster',[('Friday, December 5 · Today',P),('Sunday, December 7',[(item.get("image"), item["title"], "Sun") for item in GRID[10:18]])])
+    page("".join(o),'x-calendarB')
+# ---------- Person options (library-only filmography, as Silo returns it) ----------
+def person_head(o,backdrop_on=True):
+    if backdrop_on: C.backdrop(o,C.MOVIE)
+    ib=C.IB; lo=ib['logo']; ph=lo[1]-lo[0]
+    o.append(f"{C.artwork(PERSON.get("photo"), f"left:{C.L}px;top:{lo[0]}px;width:{ph}px;height:{ph}px;border-radius:50%;object-fit:cover;object-position:center 20%", "a")}")
+    o.append(f"<div class=a style='left:{C.L+ph+C.G_M}px;top:{lo[1]-TITLE[1]}px;height:{TITLE[1]}px;line-height:{TITLE[1]}px;font-size:{TITLE[0]}px;font-weight:700'>{C.E(PERSON['name'])}</div>")
+    o.append(f"<div class='a t' style='left:{C.L}px;top:{ib['meta'][0]}px;color:#d6d6d6'>{C.E(PERSON['birth'])}</div>")
+    o.append(f"<div class='a t' style='left:{C.L}px;top:{ib['syn'][0]}px;width:{(C.R-C.L)/2}px;display:-webkit-box;-webkit-line-clamp:{C.SYN};-webkit-box-orient:vertical;overflow:hidden;color:#ececec'>{C.E(PERSON['bio'])}</div>")
+def works_row(o,items,filters):
+    p="".join(f"<div class=t style='height:{C.TAB_H}px;line-height:{C.TAB_H}px;padding:0 {C.G_M}px;border-radius:{C.TAB_H/2}px;{'background:#fff;color:#111;font-weight:600' if i==0 else 'background:rgba(255,255,255,.1);color:#d6d6d6'}'>{C.E(f)}</div>" for i,f in enumerate(filters))
+    o.append(f"<div class=row style='left:{C.L}px;top:{C.LINE-(C.TAB_H-C.TXT['head'][1])/2}px'><div class=h style='margin-right:{C.G_M}px'>In Your Library</div>{p}</div>")
+    n,w,xs=C.fit(C.MINW['poster']); h=C.fl(w*1.5); y=C.LINE+C.TXT['head'][1]+C.G_M
+    for i,(src,t,pos) in enumerate(items[:n]):
+        o.append(f"{C.artwork(src, f"left:{xs[i]}px;top:{y}px;width:{w}px;height:{h}px;border-radius:{3*C.u}px;object-fit:cover;object-position:{C.E(pos)}", f"a{' ring' if i==0 else ''}")}")
+        o.append(f"<div class='a t' style='left:{xs[i]}px;top:{y+h+C.G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;{'' if i==0 else 'color:#c8ccd2'}'>{C.E(t)}</div>")
+    if len(items)>n:
+        i=n; x=xs[-1]+w+C.G_M; a=max(0,C.SR-x)
+        o.append(f"<div class=a style='left:{x}px;top:{y}px;width:{w}px;-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.5) {a}px,rgba(0,0,0,0) {C.W-x}px)'>{C.artwork(items[i][0], f"display:block;width:{w}px;height:{h}px;border-radius:{3*C.u}px;object-fit:cover")}</div>")
+DJ = PERSON["library"]
+def personP1():
+    o=[]; person_head(o); o.append(f"<div class='a t' style='left:{C.L}px;top:{C.IB['details'][0]}px;color:#9a9ea6'>Actor &nbsp;·&nbsp; 2 titles in your library</div>")
+    works_row(o,DJ,['All 2','Movies 2']); page("".join(o),'x-personP1')
+def personP2():
+    o=[]; person_head(o,backdrop_on=False)
+    o.append(f"<div class='a t' style='left:{C.L}px;top:{C.IB['details'][0]}px;color:#9a9ea6'>Actor &nbsp;·&nbsp; 2 titles in your library</div>")
+    works_row(o,DJ,['All 2','Movies 2']); page("".join(o),'x-personP2')
+def personP3():
+    o=[]; person_head(o); o.append(f"<div class='a t' style='left:{C.L}px;top:{C.IB['details'][0]}px;color:#9a9ea6'>Actor &nbsp;·&nbsp; 14 titles in your library</div>")
+    works_row(o,[(item.get("image"), item["title"], "center") for item in GRID[:10]],['All 14','Movies 12','Series 2']); page("".join(o),'x-personP3')
+
+
+if __name__ == "__main__":
+    library_grid()
+    library_grid(True)
+    collection()
+    search()
+    person()
+    calendar()
+    settings()
+    calendar2()
+    person2()
+    calendarA()
+    calendarB()
+    personP1()
+    personP2()
+    personP3()

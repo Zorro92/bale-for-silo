@@ -17,8 +17,11 @@ Code follows this file. When the two disagree, one is a bug: fix the code, or ch
 1. **Spec first.** A UI change starts here: change a token or rule, never a number in XAML.
 2. **Render.** Re-render with the generators (`docs/ui-layout-gen.py` for Home, library and Detail,
    `docs/ui-layout-pages.py` for the other pages, `docs/ui-layout-overlays.py` for dialogs and menus;
-   `uv run python -I docs/ui-layout-gen.py xbox|tvos|roku [peek]`). The generators read their sample content
-   (artwork and titles) from a local data folder that is never committed, and draw neutral placeholders without it.
+   `uv run python -I docs/ui-layout-gen.py xbox|tvos|roku [peek]`, with Python 3.12 or later). The generators
+   write HTML to the current directory. Set `BALE_MOCK_DATA` to a private JSON file containing the sample
+   artwork, titles, captions and other content. Artwork and font paths may be relative to that file.
+   Keep the data and renders containing it out of Git. With the variable unset, the scripts draw neutral
+   placeholders. The default renders show the row-end fade and put 8 epx Pill badges on every poster.
 3. **Approve.** The owner approves the render.
 4. **Build.** Code reads every size from `LayoutTokens` (Bale.Core, planned), computed from the platform inputs with
    the same formulas; tests compare it with the generator's numbers.
