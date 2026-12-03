@@ -58,10 +58,10 @@ public sealed partial class BrowsePage
             var apply = read && (!request.Quiet || !DebugReentryOff("apply"));
             if (read) DebugUiMemory.State.Count(DebugUiCounter.HomeRead);
             var rows = !read ? _homeState.AvailableRows : empty ? Array.Empty<MediaRow>()
-                : await client.Browse.LoadHomeAsync(ArtworkWidths.Tv1080, load.Token);
+                : await client.Browse.LoadHomeAsync(LayoutV2.LandingArtwork, load.Token);
 #else
             const bool empty = false;
-            var rows = empty ? Array.Empty<MediaRow>() : await client.Browse.LoadHomeAsync(ArtworkWidths.Tv1080, load.Token);
+            var rows = empty ? Array.Empty<MediaRow>() : await client.Browse.LoadHomeAsync(LayoutV2.LandingArtwork, load.Token);
 #endif
             if (!IsCurrent()) return;
 

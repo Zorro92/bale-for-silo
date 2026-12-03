@@ -12,7 +12,6 @@ namespace Bale.Core.Detail;
 public sealed partial class DetailFeed
 {
     /// <summary>Device-pixel widths for a 1080p TV: the detail backdrop box, the 325-wide logo, 100 dp cast photos, 180 dp stills.</summary>
-    private const int BackdropWidth = 1920;
     private const int LogoWidth = 650;
     private const int PhotoWidth = 200;
     private const int StillWidth = 360;
@@ -23,10 +22,13 @@ public sealed partial class DetailFeed
     private readonly SiloApiClient _api;
     private readonly BrowseFeed _browse;
 
-    public DetailFeed(SiloApiClient api, BrowseFeed browse)
+    private readonly int _backdropWidth;
+
+    public DetailFeed(SiloApiClient api, BrowseFeed browse, int backdropWidth = 1920)
     {
         _api = api;
         _browse = browse;
+        _backdropWidth = backdropWidth;
     }
 
     /// <summary>How long a preloaded or opened detail is reused before it's fetched again.</summary>
@@ -78,7 +80,7 @@ public sealed partial class DetailFeed
     {
         var item = await _api.Api.V2.Catalog.Items[contentId].GetAsync(config =>
         {
-            config.QueryParameters.BackdropWidth = BackdropWidth;
+            config.QueryParameters.BackdropWidth = _backdropWidth;
             config.QueryParameters.LogoWidth = LogoWidth;
             config.QueryParameters.PhotoWidth = PhotoWidth;
             config.QueryParameters.StillWidth = StillWidth;

@@ -33,7 +33,7 @@ public sealed partial class BrowsePage
             && _libraryId == libraryId && _libraryMediaScope == scope;
         try
         {
-            var result = await client.Browse.LoadLibraryRecommendedAsync(libraryId, ArtworkWidths.Tv1080, scope, load.Token);
+            var result = await client.Browse.LoadLibraryRecommendedAsync(libraryId, LayoutV2.LandingArtwork, scope, load.Token);
             if (!IsCurrent() || (refresh && !_isLoaded)) return;
 
             if (StoreDetachedRows(result.Rows)) return;

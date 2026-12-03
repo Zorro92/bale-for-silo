@@ -86,16 +86,11 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
         if (layoutV2 is { } tokens)
         {
             var backdrop = tokens.Backdrop;
-            var left = tokens.Platform.Width - tokens.BackdropWidth;
-            float X(double x) => (float)((x - left) / tokens.BackdropWidth);
+            float X(double x) => (float)((x - tokens.BackdropLeft) / tokens.BackdropWidth);
             float Y(double y) => (float)(y / backdrop.Height);
             _maskMode = GradientBitmap.Mode.Mask;
-            var firstOffset = X(backdrop.OpaqueThroughX);
-            var middleOffset = X(backdrop.MiddleScrimX);
-            var firstAlpha = (byte)Math.Round(102 * Math.Clamp((left - backdrop.OpaqueThroughX) /
-                (backdrop.MiddleScrimX - backdrop.OpaqueThroughX), 0, 1));
             _primaryFade = new(Vector2.Zero, Vector2.UnitX,
-                [Alpha(Math.Max(0, firstOffset), firstAlpha), Alpha(middleOffset, 102), Alpha(X(backdrop.ClearFromX), 255)]);
+                [Alpha(0, 0), Alpha(X(backdrop.MiddleScrimX), 102), Alpha(X(backdrop.ClearFromX), 255)]);
             _verticalFade = new(Vector2.Zero, Vector2.UnitY,
                 [Alpha(Y(backdrop.ClearThroughY), 255), Alpha(Y(backdrop.RowScrimY), 38), Alpha(1, 0)]);
         }

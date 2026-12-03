@@ -19,6 +19,11 @@ internal static class LayoutV2
 #endif
 
     internal static LayoutTokens Tokens => LayoutTokens.Xbox;
+    // The feeds request artwork in 1080p device pixels; layout tokens are in 540p effective pixels.
+    internal static ArtworkWidths LandingArtwork => Enabled
+        ? ArtworkWidths.Tv1080 with { Backdrop = (int)Math.Ceiling(Tokens.BackdropWidth * 2) }
+        : ArtworkWidths.Tv1080;
+
     internal static RailSlotLayout Poster { get; } = RailSlotLayout.FromTokens(Tokens, Tokens.Poster);
     internal static RailSlotLayout Wide { get; } = RailSlotLayout.FromTokens(Tokens, Tokens.Wide);
     internal static RailSlotLayout Cast { get; } = RailSlotLayout.FromTokens(Tokens, Tokens.Cast);

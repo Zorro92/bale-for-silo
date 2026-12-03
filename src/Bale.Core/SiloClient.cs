@@ -31,7 +31,7 @@ public sealed class SiloClient : IDisposable
 
     /// <param name="onSessionExpired">Finish root sign-in navigation before failed requests reach page error handlers.</param>
     public SiloClient(Uri server, ClientIdentity identity, HttpMessageHandler? transport = null, TimeProvider? time = null,
-        Func<SiloClient, Task>? onSessionExpired = null)
+        Func<SiloClient, Task>? onSessionExpired = null, int detailBackdropWidth = 1920)
     {
         _time = time ?? TimeProvider.System;
         _identity = identity;
@@ -40,7 +40,7 @@ public sealed class SiloClient : IDisposable
         DeviceLogin = new DeviceLoginFlow(_connection.Api, time);
         Browse = new BrowseFeed(_connection.Api, server) { ActiveProfileId = () => ProfileId };
         LibraryBrowse = new LibraryBrowseFeed(_connection.Api, Browse);
-        Detail = new DetailFeed(_connection.Api, Browse);
+        Detail = new DetailFeed(_connection.Api, Browse, detailBackdropWidth);
         People = new People.PersonFeed(_connection.Api, Browse);
         Requests = new Requests.RequestsFeed(_connection.Api, _time);
         Settings = new Settings.PlaybackSettingsFeed(_connection.Api, () => ProfileId is { Length: > 0 } profile ? Server.AbsoluteUri + "\n" + profile : null);

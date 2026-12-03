@@ -286,7 +286,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 
         try
         {
-            var rows = await client.Browse.LoadForYouAsync(ArtworkWidths.Tv1080);
+            var rows = await client.Browse.LoadForYouAsync(LayoutV2.LandingArtwork);
             if (!ReferenceEquals(client, Session.Client) || (refresh && !_isLoaded))
             {
                 return;

@@ -60,6 +60,9 @@ def rows():
             'episodes':TAB_H+G_M+lh+G_S+TXT['body'][1],
             'cast':TXT['head'][1]+G_M+cp+G_S+TXT['body'][1]+TXT['cap'][1]}
 LINE=B-max(rows().values())
+BACKDROP_LEFT=L+fl((R-L)/4)
+BACKDROP_WIDTH=W-BACKDROP_LEFT
+BACKDROP_BOTTOM=LINE+4*G_M
 def infobox():
     y=LINE-G_L; ib={}
     ib['buttons']=(y-BTN_H,y); y-=BTN_H+G_M
@@ -81,11 +84,10 @@ ico=lambda n,s=None: f"<svg width='{s or 8*u}' height='{s or 8*u}' viewBox='0 0 
 DOT=" &nbsp;·&nbsp; "
 def backdrop(o, item):
     width = R-L
-    opaque, middle, clear = (L+fl(width*part/4) for part in (1, 2, 3))
-    bottom = LINE+4*G_M
-    o.append(artwork(item.get("backdrop"), f"right:0;top:0;width:{fl(W*.7)}px;height:{bottom}px;object-fit:cover;object-position:right top", "a"))
-    o.append(f"<div class=a style='inset:0;background:linear-gradient(90deg,#0c0d10 {opaque}px,rgba(12,13,16,.6) {middle}px,rgba(12,13,16,0) {clear}px)'></div>")
-    o.append(f"<div class=a style='inset:0;background:linear-gradient(180deg,rgba(12,13,16,0) {IB['details'][0]}px,rgba(12,13,16,.85) {LINE}px,#0c0d10 {bottom}px)'></div>")
+    middle, clear = (L+fl(width*part/4) for part in (2, 3))
+    o.append(artwork(item.get("backdrop"), f"right:0;top:0;width:{BACKDROP_WIDTH}px;height:{BACKDROP_BOTTOM}px;object-fit:cover;object-position:right top", "a"))
+    o.append(f"<div class=a style='inset:0;background:linear-gradient(90deg,#0c0d10 {BACKDROP_LEFT}px,rgba(12,13,16,.6) {middle}px,rgba(12,13,16,0) {clear}px)'></div>")
+    o.append(f"<div class=a style='inset:0;background:linear-gradient(180deg,rgba(12,13,16,0) {IB['details'][0]}px,rgba(12,13,16,.85) {LINE}px,#0c0d10 {BACKDROP_BOTTOM}px)'></div>")
 def topbar(o,sel):
     o.append(f"<div class='a' style='left:{L}px;top:{T}px;height:{BAR_H}px;line-height:{BAR_H}px;font-size:{TXT['body'][0]}px;font-weight:700;letter-spacing:{2*u}px'>BALE</div>")
     tabs="".join(f"<div class=t style='height:{BAR_H}px;line-height:{BAR_H}px;padding:0 {6*u}px;border-radius:{BAR_H/2}px;{'background:rgba(255,255,255,.14);font-weight:600' if t==sel else 'color:#d6d6d6'}'>{t}</div>" for t in ['Home','Movies','Series','For You','Calendar'])
@@ -230,12 +232,12 @@ def main():
         for g in (False,True):
             open(f"{name}-{p}{'-g' if g else ''}{('-'+MODE) if PEEK else ''}{TAG}.html",'w').write(f"<html><head><meta charset=utf-8><style>{css()}</style></head><body><div id=c>{''.join(fn(g))}</div></body></html>")
     if name=='roku':                          # Roku authors FHD and scales to HD by 2/3: every position must be a multiple of 3
-        vals={'L':L,'R':R,'line':LINE,**{k+str(i):v for k,t in IB.items() for i,v in enumerate(t)}}
+        vals={'L':L,'R':R,'line':LINE,'backdrop_left':BACKDROP_LEFT,'backdrop_width':BACKDROP_WIDTH,'backdrop_bottom':BACKDROP_BOTTOM,**{k+str(i):v for k,t in IB.items() for i,v in enumerate(t)}}
         for k,m in {**MINW, 'calendar': CALENDAR_MIN}.items():
             n,w,xs=fit(m); vals[k+'_w']=w; vals[k+'_h']=fl(w*1.5) if k=='poster' else fl(sn(w)) if k=='cast' else fl(w*9/16); vals.update({f'{k}_x{i}':x for i,x in enumerate(xs)})
         bad={k:v for k,v in vals.items() if abs(v/3-round(v/3))>1e-9}
         print('roku HD whole-pixel check:', 'all multiples of 3' if not bad else bad)
-    print(json.dumps({'platform':name,'u':u,'content':[L,R],'line':LINE,'rows':rows(),'info':IB,'counts':{k:fit(v)[:2] for k,v in MINW.items()}}))
+    print(json.dumps({'platform':name,'u':u,'content':[L,R],'line':LINE,'backdrop':[BACKDROP_LEFT,BACKDROP_WIDTH,BACKDROP_BOTTOM],'rows':rows(),'info':IB,'counts':{k:fit(v)[:2] for k,v in MINW.items()}}))
 
 
 if __name__ == "__main__":

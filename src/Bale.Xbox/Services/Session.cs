@@ -56,7 +56,8 @@ internal static class Session
             // TvServerResolver.kt never lets stored credentials reach an unapproved HTTP origin.
             if (AppSettings.Servers.RequiresHttpApproval(server)) throw new InvalidOperationException("HTTP approval is required.");
             Disconnect();
-            var client = Client = new SiloClient(server, DeviceIdentity.Current(), onSessionExpired: RouteExpiryAsync);
+            var client = Client = new SiloClient(server, DeviceIdentity.Current(), onSessionExpired: RouteExpiryAsync,
+                detailBackdropWidth: LayoutV2.LandingArtwork.Backdrop);
             // The account this client signs requests for; null while a new account signs in.
             _clientAccountId = AppSettings.Servers.ActiveAccount?.Id;
             Reachability = new ServerReachabilityMonitor(server);

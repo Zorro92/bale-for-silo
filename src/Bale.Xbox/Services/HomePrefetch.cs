@@ -40,7 +40,7 @@ internal static class HomePrefetch
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            return await client.Browse.LoadHomeAsync(ArtworkWidths.Tv1080, timeout.Token).ConfigureAwait(false);
+            return await client.Browse.LoadHomeAsync(LayoutV2.LandingArtwork, timeout.Token).ConfigureAwait(false);
         }
         catch (Exception error)
         {

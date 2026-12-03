@@ -126,7 +126,8 @@ public sealed class LayoutTokens
     public static LayoutTokens Xbox { get; } = new(LayoutPlatform.Xbox);
 
     public double LogoMaxWidth => Snap(ContentWidth * 0.4);
-    public double BackdropWidth => Snap(Platform.Width * 0.7);
+    public double BackdropLeft => Backdrop.OpaqueThroughX;
+    public double BackdropWidth => Platform.Width - BackdropLeft;
     public double BadgeInset => Scale(2);
     public double BadgeGap => Scale(1);
     public double BadgePadding => Scale(1.5);

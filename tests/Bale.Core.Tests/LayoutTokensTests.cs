@@ -102,6 +102,27 @@ public sealed class LayoutTokensTests
         AssertSlots(layout.CalendarWide, 315, 177, [111, 456, 801, 1146, 1491], new(1836, 1824, 1920));
     }
 
+    [Theory]
+    [InlineData("xbox", 267, 693, 378.5)]
+    [InlineData("tvos", 526, 1394, 745)]
+    [InlineData("roku", 534, 1386, 753)]
+    public void BackdropStartsAtTheFirstScrimStopAndReachesTheScreenEdge(
+        string platform, double left, double width, double height)
+    {
+        var layout = new LayoutTokens(platform switch
+        {
+            "xbox" => LayoutPlatform.Xbox,
+            "tvos" => LayoutPlatform.TvOs,
+            "roku" => LayoutPlatform.Roku,
+            _ => throw new ArgumentOutOfRangeException(nameof(platform)),
+        });
+        Assert.Equal(left, layout.BackdropLeft);
+        Assert.Equal(width, layout.BackdropWidth);
+        Assert.Equal(height, layout.Backdrop.Height);
+        Assert.Equal(layout.Backdrop.OpaqueThroughX, layout.BackdropLeft);
+        Assert.Equal(layout.Platform.Width, layout.BackdropLeft + layout.BackdropWidth);
+    }
+
     [Fact]
     public void RokuGeometryScalesToWholePixelsAt720p()
     {
@@ -114,7 +135,7 @@ public sealed class LayoutTokensTests
             t.MenuPanelWidth, t.FocusLine, t.FocusOffset, t.FocusReach,
             t.CardRadius, t.PosterRadius, t.DialogRadius, t.PanelRadius, t.PillRadius, t.ButtonRadius,
             t.RingRadius, t.PosterRingRadius, t.BadgeMinimumTextSize, t.InfoBox.SynopsisWidth,
-            t.Backdrop.Height, t.Backdrop.OpaqueThroughX, t.Backdrop.MiddleScrimX, t.Backdrop.ClearFromX,
+            t.BackdropLeft, t.BackdropWidth, t.Backdrop.Height, t.Backdrop.OpaqueThroughX, t.Backdrop.MiddleScrimX, t.Backdrop.ClearFromX,
             t.Backdrop.ClearThroughY, t.Backdrop.RowScrimY,
         ];
         Assert.All(positionsAndSizes, AssertRokuStep);
@@ -179,7 +200,6 @@ public sealed class LayoutTokensTests
         Assert.Equal(358.5, tokens.FirstRowLine + tokens.TabHeight + tokens.SeasonRailGap + tokens.FocusReach);
         Assert.Equal(tokens.Rows.Episodes, tokens.TabHeight + tokens.SeasonRailGap + tokens.EpisodeRailHeight);
         Assert.Equal(340.5, tokens.LogoMaxWidth);
-        Assert.Equal(672, tokens.BackdropWidth);
         // The row reserves Resume's band: a 48 epx Resume in a 40 epx row was clipped on the console, so the row is 48 epx and
         // the gap below it is what is left of L. The first row keeps its line.
         Assert.Equal(48, tokens.ActionBoxHeight);
