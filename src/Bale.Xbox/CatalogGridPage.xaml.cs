@@ -52,6 +52,8 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
         _grid.DownFromEnd = _ => MoreErrorPanel.Visibility == Visibility.Visible && MoreRetryButton.Focus(FocusState.Keyboard);
         _grid.CardFocused += (index, _) => _lastFocusedIndex = index;
         _grid.ViewChanged += QueuePagingCheck;
+        _grid.ViewChanged += QueueSectionArtwork;
+        Cards.LayoutUpdated += (_, _) => QueueSectionArtwork();
         MoreRetryButton.PreviewKeyDown += OnRetryPreviewKeyDown;
         Cards.Loaded += (_, _) => { if (_entry is not null) SyncCards(); };
         Cards.ContainerContentChanging += (_, _) => QueuePagingCheck();
@@ -85,6 +87,7 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
         _grid.CancelFocus();
         // Do not cancel the page lifetime here: a nested grid must still load pages after Back.
         _entry?.Results.StopLoading();
+        if (IsSectionGrid) _ = ReleaseSectionArtworkAsync();
     }
 
     // Source-specific chrome lives in a partial, not in the section/grid renderer. ToolbarSlot and
@@ -116,6 +119,7 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
         if (e.Parameter is not CatalogGridEntry entry) return;
         _entry = entry;
         _active = true;
+        _prepareSectionArtwork = IsSectionGrid && Frame is PageFrame frame && !frame.WhenTransitionSettledAsync().IsCompleted;
         _grid.Spec = GridSpec;
         ConfigureSource();
         PageTitle.Text = UnavailableTitle.Text = entry.Source.Title;
@@ -128,7 +132,8 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
 
         if (!entry.Results.HasLoaded)
         {
-            await LoadAsync(entry.Results.Begin());
+            _initialRead = LoadAsync(entry.Results.Begin());
+            await _initialRead;
         }
         else if (IsPersonalGrid)
         {
@@ -152,7 +157,10 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
 #if DEBUG_SERVER
             if (_librarySource is { IsPersonal: false, IsCollection: false }) DebugServer.ThrowIfCatalogFaulted();
 #endif
-            var page = await _entry.Source.LoadPageAsync(_entry.Client.Browse, GridArtwork, request.Continuation, _lifetime.Token);
+            // A Section fits the same poster variant as Home. Keep its encoded disk keys
+            // shared with the originating row.
+            var artwork = IsSectionGrid ? ArtworkWidths.Tv1080 : GridArtwork;
+            var page = await _entry.Source.LoadPageAsync(_entry.Client.Browse, artwork, request.Continuation, _lifetime.Token);
             if (!_active || _lifetime.IsCancellationRequested || !_entry.IsCurrent(Session.Client) || !_entry.Results.Apply(request, page)) return;
             SyncCards();
             UpdateState();
@@ -203,7 +211,7 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
         MeasureGrid();
         foreach (var card in _entry.Results.Items.Skip(_cards.Count))
         {
-            _cards.Add(_grid.Card(card, _entry.Source.Title));
+            _cards.Add(_grid.Card(card, _entry.Source.Title, deferArtwork: IsSectionGrid));
         }
     }
 

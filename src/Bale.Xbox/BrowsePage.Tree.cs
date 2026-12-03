@@ -541,7 +541,7 @@ public sealed partial class BrowsePage
             foreach (var card in _rows[i].Cards.OfType<CardView>())
             {
                 if (card.Image is not { } image) continue;
-                if (keepArtwork && _homeArtworkWindow.Contains(card) && Artwork.TryParkHomeCard(image)) continue;
+                if (keepArtwork && _homeArtworkWindow.Contains(card) && Artwork.TryParkMenuCard(image)) continue;
                 if (Artwork.Track(image) is { } resource) released += resource.Release().Images;
             }
             _rows[i].LastFocused = null;

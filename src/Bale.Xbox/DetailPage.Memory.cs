@@ -10,9 +10,11 @@ public sealed partial class DetailPage
     private bool _playbackTreeTornDown;
     private DetailTreeView? _pendingDetailOffsets;
 
-    internal async Task PreparePlaybackArtworkAsync(CancellationToken cancellation)
+    internal async Task PrepareEntryArtworkAsync(CancellationToken cancellation)
     {
-        if (!_artworkOwner.PreparingFromDisk) return;
+        // Warm the first visible rows when the Detail models are already available during
+        // the transition. A slower Detail data read keeps its existing loading path.
+        if (_detail is null) return;
         try { await UiResidency.PrepareVisibleDiskArtworkAsync(this, cancellation); }
         finally { _artworkOwner.PreparingFromDisk = false; }
     }

@@ -201,6 +201,7 @@ public sealed partial class PageFrame : Frame
         try
         {
             await WhenLoadedAsync(page, cancellation);
+            if (page is CatalogGridPage section) await section.WaitForSectionReadAsync(Fade, cancellation);
 #if DEBUG_SERVER
             // The Home return breakdown's phases (docs/ui-memory.md); no-ops unless a root Back to the shell is timed.
             var timing = restoreFocus && page is ShellPage ? DebugHomeReturnTiming.Shared : null;
@@ -235,7 +236,8 @@ public sealed partial class PageFrame : Frame
             });
             await FocusRetry.WhenSettledAsync(page, cancellation);
             if (restoreFocus && page is ShellPage artworkShell) await artworkShell.PrepareReturnArtworkAsync(cancellation);
-            if (page is DetailPage artworkDetail) await artworkDetail.PreparePlaybackArtworkAsync(cancellation);
+            if (page is CatalogGridPage artworkGrid) await artworkGrid.PrepareSectionArtworkAsync(cancellation);
+            if (page is DetailPage artworkDetail) await artworkDetail.PrepareEntryArtworkAsync(cancellation);
             cancellation.ThrowIfCancellationRequested();
 #if DEBUG_SERVER
             if (page is DetailPage && generation == _generation)

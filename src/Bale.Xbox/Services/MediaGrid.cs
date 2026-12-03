@@ -112,24 +112,27 @@ internal sealed class MediaGrid
     }
 
     /// <summary>A card for <paramref name="card"/> at the measured slot width.</summary>
-    public CardView Card(MediaCard card, string rowTitle) =>
-        new(card, rowTitle, Slot.CardWidth, CardHeight(card), Spec.Kind);
+    public CardView Card(MediaCard card, string rowTitle, bool deferArtwork = false) =>
+        new(card, rowTitle, Slot.CardWidth, CardHeight(card), Spec.Kind, deferArtwork: deferArtwork);
 
     public IEnumerable<ContentControl> Containers() =>
         _view.ItemsPanelRoot?.Children.OfType<ContentControl>().Where(item => item.Content is CardView) ?? [];
 
     public ContentControl? Container(CardView view) => Containers().FirstOrDefault(item => ReferenceEquals(item.Content, view));
 
-    /// <summary>The last card whose container shows in the grid's viewport; -1 when none does (paging checks).</summary>
-    public int LastVisibleIndex()
+    internal IEnumerable<CardView> VisibleCards()
     {
-        if (Scroller is not { } scroller) return -1;
-        return Containers().Where(container =>
+        if (Scroller is not { ViewportHeight: > 0 } scroller) yield break;
+        foreach (var container in Containers())
         {
             var top = container.TransformToVisual(scroller).TransformPoint(new Point(0, 0)).Y;
-            return top < scroller.ViewportHeight && top + container.ActualHeight > 0;
-        }).Select(container => _items.IndexOf((CardView)container.Content)).DefaultIfEmpty(-1).Max();
+            if (top < scroller.ViewportHeight && top + container.ActualHeight > 0 && container.Content is CardView card)
+                yield return card;
+        }
     }
+
+    /// <summary>The last card whose container shows in the grid's viewport; -1 when none does (paging checks).</summary>
+    public int LastVisibleIndex() => VisibleCards().Select(_items.IndexOf).DefaultIfEmpty(-1).Max();
 
     /// <summary>
     /// Focuses the card at <paramref name="index"/> and brings it into view, realizing it first when needed. A later

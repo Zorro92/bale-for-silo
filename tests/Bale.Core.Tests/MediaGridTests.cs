@@ -256,6 +256,21 @@ public sealed class MediaGridTests
     }
 
     [Fact]
+    public void SectionWarmsOnlyItsVisibleCardsBeforeTheFade()
+    {
+        var frame = File.ReadAllText(Path.Combine(SrcRoot, "Services", "PageFrame.xaml.cs"));
+        var read = frame.IndexOf("await section.WaitForSectionReadAsync(", StringComparison.Ordinal);
+        var settle = frame.IndexOf("await FocusRetry.WhenSettledAsync(page, cancellation);", StringComparison.Ordinal);
+        var warm = frame.IndexOf("await artworkGrid.PrepareSectionArtworkAsync(", StringComparison.Ordinal);
+        var fade = frame.IndexOf("if (generation == _generation) StartFade();", StringComparison.Ordinal);
+        Assert.True(read >= 0 && read < settle && settle < warm && warm < fade);
+
+        var art = File.ReadAllText(Path.Combine(SrcRoot, "CatalogGridPage.Artwork.cs"));
+        Assert.Contains("_grid.VisibleCards()", art);
+        Assert.Contains("await Task.WhenAll(LoadSectionArtwork(diskOnly: true))", art);
+    }
+
+    [Fact]
     public void LibraryCollectionsRowsAreSharedGridRowsUnderMonoEyebrows()
     {
         var xaml = XDocument.Load(Path.Combine(XamlRoot, "LibraryCollectionsPage.xaml"));

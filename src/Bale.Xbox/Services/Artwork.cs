@@ -86,7 +86,7 @@ internal static class Artwork
         return image;
     }
 
-    internal static BitmapImage? LoadHomeCard(Uri uri, int width, int height, double scale, string kind, string? row, bool diskOnly)
+    internal static BitmapImage? LoadMenuCard(Uri uri, int width, int height, double scale, string kind, string? row, bool diskOnly)
     {
         var key = HomeCardKey.From(uri, width, height, scale);
         if (CanCacheCards && CardCache.TryTake(key, out var cached) && Images.TryGetValue(cached, out var resource))
@@ -100,10 +100,10 @@ internal static class Artwork
             return cached;
         }
 
-        return diskOnly && !HasDiskCopy(uri) ? null : DecodeHomeCard(uri, width, height, kind, row, key);
+        return diskOnly && !HasDiskCopy(uri) ? null : DecodeMenuCard(uri, width, height, kind, row, key);
     }
 
-    private static BitmapImage DecodeHomeCard(Uri uri, int width, int height, string kind, string? row, HomeCardKey key)
+    private static BitmapImage DecodeMenuCard(Uri uri, int width, int height, string kind, string? row, HomeCardKey key)
     {
         var image = Load(uri, width: width, height: height, kind: kind, row: row);
         if (Images.TryGetValue(image, out var resource)) resource.CacheKey = key;
@@ -173,7 +173,7 @@ internal static class Artwork
         ? resource.Pending : Task.CompletedTask;
 
     internal static Task WaitForVisibleDisk(IEnumerable<IUiResource> resources) =>
-        Task.WhenAll(resources.OfType<BitmapResource>().Where(resource => resource.WaitingForVisibleDisk)
+        Task.WhenAll(resources.OfType<BitmapResource>().Where(resource => resource.HasVisibleDiskArtwork)
             .Select(resource => resource.Pending));
 
     internal static string DescribeCardCache()
@@ -224,9 +224,9 @@ internal static class Artwork
         var parked = false;
         try
         {
-            image = DecodeHomeCard(uri, key.Width, key.Height, kind, row, key);
+            image = DecodeMenuCard(uri, key.Width, key.Height, kind, row, key);
             await CardReady(image);
-            parked = TryParkHomeCard(image, onlySpare: true);
+            parked = TryParkMenuCard(image, onlySpare: true);
         }
         finally
         {
@@ -241,7 +241,7 @@ internal static class Artwork
     }
 
     // A pending decode or a completed decode from a previous playback generation is never admitted.
-    internal static bool TryParkHomeCard(BitmapImage image, bool onlySpare = false)
+    internal static bool TryParkMenuCard(BitmapImage image, bool onlySpare = false)
     {
         if (!CanCacheCards || !Images.TryGetValue(image, out var resource) || resource.CacheKey is not { } key
             || resource.CacheGeneration != _cardCacheGeneration || !resource.IsDecoded) return false;
@@ -305,6 +305,7 @@ internal static class Artwork
         internal int CacheGeneration { get; private set; }
         internal Task Pending => _pending;
         internal bool WaitingForVisibleDisk => cardArt && owner?.PreparingFromDisk == true;
+        internal bool HasVisibleDiskArtwork => cardArt && HasDiskCopy(uri);
 #if DEBUG_SERVER
         // Never infer decoded residency from source dimensions. A package image discovered after
         // ImageOpened is conservatively omitted until an observed decode; model art is observed before loading.

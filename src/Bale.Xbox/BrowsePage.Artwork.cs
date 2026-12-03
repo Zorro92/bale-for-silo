@@ -103,7 +103,7 @@ public sealed partial class BrowsePage
         foreach (var departed in _homeArtworkWindow)
         {
             if (!nextWindow.Contains(departed) && departed.DetachViewportArtwork() is { } image
-                && !Artwork.TryParkHomeCard(image)) Artwork.Track(image)?.Release();
+                && !Artwork.TryParkMenuCard(image)) Artwork.Track(image)?.Release();
         }
         _homeArtworkWindow = nextWindow;
         if (!diskOnly) PlanHomePrefetch(plan.Prefetch, scale);
