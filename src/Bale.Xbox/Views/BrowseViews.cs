@@ -465,10 +465,13 @@ public sealed partial class BadgeView
 {
     public BadgeView(string text, double scale) : this(text, scale, null) { }
 
+    private readonly bool _usesLayoutTokens;
+
     internal BadgeView(string text, double scale, LayoutTokens? tokens, double? gapBefore = null)
     {
         Text = text;
         GapBefore = gapBefore;
+        _usesLayoutTokens = tokens is not null;
         FontSize = 11 * 0.86 * scale;
         Padding = new Thickness(8 * scale, 3 * scale, 8 * scale, 3 * scale);
         Border = new Thickness(scale);
@@ -499,8 +502,11 @@ public sealed partial class BadgeView
 
     public CornerRadius Radius { get; }
 
-    internal double? GapBefore { get; }
+    private double? GapBefore { get; }
 
     // Put the gap on the following badge so the stack has no leading or trailing spacing.
-    public Thickness StackMargin => new(0, GapBefore ?? 0, 0, 0);
+    public Thickness StackMargin => GetStackMargin();
+
+    internal Thickness GetStackMargin(double? overrideGap = null) =>
+        new(0, GapBefore.HasValue ? overrideGap ?? GapBefore.Value : 0, 0, _usesLayoutTokens ? 0 : 1);
 }

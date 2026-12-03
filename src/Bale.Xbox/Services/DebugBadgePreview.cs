@@ -1,4 +1,5 @@
 #if DEBUG_SERVER
+using System.Globalization;
 using Bale.Core.Layout;
 using Bale.Xbox.Views;
 using Windows.UI;
@@ -17,16 +18,23 @@ internal static class DebugBadgePreview
     private static readonly Brush PillStroke = new SolidColorBrush(Color.FromArgb(64, 255, 255, 255));
     private static readonly FontFamily Inter = new("ms-appx:///Assets/Fonts/InterVariable.ttf#Inter Variable");
 
-    internal static double? Minimum { get; private set; }
-    internal static bool Pill { get; private set; }
-
-    internal static void Set(double? minimum, bool pill)
+    internal readonly record struct Options(double? Minimum, bool Pill, double? Gap, double? BlockPaddingEm, bool Trim)
     {
-        if (Minimum == minimum && Pill == pill)
+        internal string Describe() =>
+            $"badge={Format(Minimum)} badge-shape={(Pill ? "pill" : "current")} badge-gap={Format(Gap)} " +
+            $"badge-pad={Format(BlockPaddingEm)} badge-trim={(Trim ? "on" : "off")}";
+
+        private static string Format(double? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "default";
+    }
+
+    internal static Options Current { get; private set; }
+
+    internal static void Set(Options options)
+    {
+        if (Current == options)
             return;
 
-        Minimum = minimum;
-        Pill = pill;
+        Current = options;
         if (Window.Current.Content is { } root)
             RefreshTree(root);
     }
@@ -42,7 +50,7 @@ internal static class DebugBadgePreview
 
     internal static bool NeedsApply(Border border) =>
         border.Tag is AppliedShape ||
-        ((Minimum.HasValue || Pill) && border.DataContext is BadgeView { PreviewScaledFontSize: not null });
+        (Current != default && border.DataContext is BadgeView { PreviewScaledFontSize: not null });
 
     internal static void Apply(Border border)
     {
@@ -51,18 +59,26 @@ internal static class DebugBadgePreview
 
         var wasPill = border.Tag is AppliedShape.Pill;
         var scaled = badge.PreviewScaledFontSize;
-        var usePill = Pill && scaled.HasValue;
+        var options = scaled.HasValue ? Current : default;
+        var usePill = options.Pill;
         if (usePill && !wasPill)
             border.SizeChanged += UpdatePillRadius;
         else if (!usePill && wasPill)
             border.SizeChanged -= UpdatePillRadius;
 
-        text.FontSize = scaled is { } size ? BadgePreview.FontSize(size, badge.FontSize, Minimum) : badge.FontSize;
+        text.FontSize = scaled is { } size ? BadgePreview.FontSize(size, badge.FontSize, options.Minimum) : badge.FontSize;
+        text.TextLineBounds = options.Trim ? TextLineBounds.TrimToCapHeight : TextLineBounds.Full;
+        border.Margin = badge.GetStackMargin(options.Gap);
+        var padding = badge.Padding;
+        if (options.BlockPaddingEm is { } em)
+        {
+            padding.Top = padding.Bottom = em * text.FontSize;
+        }
         if (usePill)
         {
             border.Tag = AppliedShape.Pill;
             var inline = BadgePreview.PillInlinePadding(text.FontSize);
-            var block = BadgePreview.PillBlockPadding(text.FontSize);
+            var block = options.BlockPaddingEm.HasValue ? padding.Top : BadgePreview.PillBlockPadding(text.FontSize);
             border.Padding = new Thickness(inline, block, inline, block);
             border.BorderThickness = new Thickness(BadgePreview.PillBorderThickness);
             border.BorderBrush = PillStroke;
@@ -72,8 +88,8 @@ internal static class DebugBadgePreview
         }
         else
         {
-            border.Tag = scaled.HasValue && Minimum.HasValue ? AppliedShape.Current : null;
-            border.Padding = badge.Padding;
+            border.Tag = options != default ? AppliedShape.Current : null;
+            border.Padding = padding;
             border.BorderThickness = badge.Border;
             border.CornerRadius = badge.Radius;
             if (wasPill)
