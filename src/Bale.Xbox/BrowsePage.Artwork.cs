@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Bale.Core.Browse;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
+using Windows.Graphics.Display;
 using Windows.UI.Core;
 using Windows.UI.Xaml.Controls;
 
@@ -11,6 +12,9 @@ public sealed partial class BrowsePage
 {
     private readonly ConditionalWeakTable<ScrollViewer, object> _artworkScrollers = new();
     private bool _homeArtworkQueued;
+#if DEBUG_SERVER
+    private readonly HashSet<CardView> _homeArtworkWindow = new();
+#endif
 
     private void QueueHomeArtwork()
     {
@@ -25,6 +29,10 @@ public sealed partial class BrowsePage
         if (!CanFocusHome || UiResidency.IsSuppressed || RowsScroller.ViewportHeight <= 0) return;
         try
         {
+#if DEBUG_SERVER
+            _homeArtworkWindow.Clear();
+#endif
+            var scale = RowsScroller.XamlRoot?.RasterizationScale ?? DisplayInformation.GetForCurrentView().RawPixelsPerViewPixel;
             var top = RowsScroller.VerticalOffset;
             var bottom = top + RowsScroller.ViewportHeight;
             var heading = LayoutV2.Enabled ? LayoutV2.Tokens.HeadingRailTop : HomeRowVirtualization.EstimateRailTop;
@@ -44,7 +52,10 @@ public sealed partial class BrowsePage
                 for (var slot = window.Start; slot < window.End; slot++)
                 {
                     if (row.Cards[slot] is not CardView card) continue;
-                    card.EnsureArtwork();
+#if DEBUG_SERVER
+                    _homeArtworkWindow.Add(card);
+#endif
+                    card.EnsureArtwork(scale);
                     if (card.Image is { } image) Artwork.Track(image)?.Restore();
                 }
             }

@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Bale.Core.Browse;
 using Windows.Foundation;
 using Windows.Graphics.Imaging;
 using Windows.Storage;
@@ -82,6 +83,62 @@ internal static class Artwork
         return image;
     }
 
+    internal static BitmapImage LoadHomeCard(Uri uri, int width, int height, double scale, string kind, string? row)
+    {
+#if DEBUG_SERVER
+        var key = new HomeCardKey(Key(uri), width, height, scale);
+        if (CardCacheEnabled && !UiResidency.IsSuppressed && CardCache.TryTake(key, out var cached))
+        {
+            var resource = Images.GetValue(cached, _ => throw new InvalidOperationException("Missing parked artwork recipe."));
+            resource.RefreshSource(uri);
+            resource.Row = row;
+            resource.Kind = kind;
+            DebugArtworkLoads.Current?.Count(DebugArtworkLoads.Counter.CardCacheHit);
+            return cached;
+        }
+#endif
+        var image = Load(uri, width: width, kind: kind, row: row);
+#if DEBUG_SERVER
+        if (CardCacheEnabled && Images.TryGetValue(image, out var pending)) pending.CacheKey = key;
+#endif
+        return image;
+    }
+
+#if DEBUG_SERVER
+    private readonly record struct HomeCardKey(string Identity, int Width, int Height, double Scale);
+    private static readonly DecodedArtworkCache<HomeCardKey, BitmapImage> CardCache =
+        new(DecodedArtworkCache<HomeCardKey, BitmapImage>.CardBudget, image => Track(image)?.Release());
+    private static int _cardCacheGeneration;
+    internal static bool CardCacheEnabled { get; private set; } = true;
+
+    internal static string DescribeCardCache() =>
+        $"image-cache={(CardCacheEnabled ? "on" : "off")} entries={CardCache.Count} bytes={CardCache.Bytes} cap={DecodedArtworkCache<HomeCardKey, BitmapImage>.CardBudget}\n";
+
+    internal static void SetCardCacheEnabled(bool enabled)
+    {
+        CardCacheEnabled = enabled;
+        if (!enabled) ClearCardCache();
+    }
+
+    internal static void ClearCardCache()
+    {
+        _cardCacheGeneration++;
+        CardCache.Clear();
+    }
+
+    // Transfer after the old rail has dropped its items. A pending decode never gets a cache entry.
+    internal static bool TryParkHomeCard(BitmapImage image)
+    {
+        if (!CardCacheEnabled || UiResidency.IsSuppressed || !Images.TryGetValue(image, out var resource)
+            || resource.CacheKey is not { } key || resource.CacheGeneration != _cardCacheGeneration
+            || !resource.IsDecoded) return false;
+
+        var bytes = DebugArtworkMemory.BitmapBytes(true, image.PixelWidth, image.PixelHeight,
+            image.DecodePixelWidth, image.DecodePixelHeight, logical: true, rasterScale: key.Scale);
+        return CardCache.Park(key, image, DecodedArtworkCache<HomeCardKey, BitmapImage>.CardCost(bytes));
+    }
+#endif
+
     private static readonly ConditionalWeakTable<BitmapImage, BitmapResource> Images = new();
 
     // Also include package/XAML brushes (avatars, backgrounds) without reading XAML resources
@@ -130,6 +187,9 @@ internal static class Artwork
         // Never infer decoded residency from source dimensions. A package image discovered after
         // ImageOpened is conservatively omitted until an observed decode; model art is observed before loading.
         private bool _decoded;
+        internal bool IsDecoded => _decoded && _resident && _decode is null;
+        internal HomeCardKey? CacheKey { get; set; }
+        internal int CacheGeneration { get; private set; }
         internal string Kind { get; set; } = "other";
         internal string? Row { get; set; }
         private readonly List<WeakReference<FrameworkElement>> _hosts = new();
@@ -211,6 +271,7 @@ internal static class Artwork
             if (_resident || UiResidency.IsSuppressed || owner?.IsClosed == true) return default;
             _resident = true;
 #if DEBUG_SERVER
+            CacheGeneration = _cardCacheGeneration;
             DebugUiMemory.State.Count(DebugUiCounter.BitmapFill);
 #endif
             var version = ++_version;
@@ -308,6 +369,9 @@ internal static class Artwork
     internal static int ReleaseMemoryCache()
     {
         var count = Kept.Count;
+#if DEBUG_SERVER
+        ClearCardCache();
+#endif
         _memoryGeneration++;
         Kept.Clear();
         KeptOrder.Clear();

@@ -55,6 +55,9 @@ internal static class UiResidency
         if (content is FrameworkElement page) TrackPage(page);
         if (ReferenceEquals(frame, _root))
         {
+#if DEBUG_SERVER
+            if (content is PlayerPage) Artwork.ClearCardCache();
+#endif
             PlaybackMenus.NavigationChanged(content is PlayerPage);
             if (content is not PlayerPage) Resume(UiResidencyReason.Playback);
         }

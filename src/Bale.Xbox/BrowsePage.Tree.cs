@@ -81,7 +81,7 @@ public sealed partial class BrowsePage
             Rows.LayoutUpdated -= OnRowsLayoutUpdated;
             _marqueeTimer.Stop();
             _logoGrace.Stop();
-            var released = ReleaseTreeRows();
+            var released = ReleaseTreeRows(keepArtwork: IsHome && !playback);
             if (playback) MarqueeLogo?.Source = null;
 #if DEBUG_SERVER
             DebugUiMemory.State.Count(playback ? DebugUiCounter.PlaybackBrowseDetached : DebugUiCounter.HomeTreeDetached);
@@ -527,7 +527,7 @@ public sealed partial class BrowsePage
         return row.KnownHeight;
     }
 
-    private int ReleaseTreeRows()
+    private int ReleaseTreeRows(bool keepArtwork = false)
     {
         var released = 0;
         for (var i = 0; i < _rows.Count; i++)
@@ -538,11 +538,20 @@ public sealed partial class BrowsePage
                 list.ItemsSource = null;
             }
             foreach (var card in _rows[i].Cards.OfType<CardView>())
-                if (card.Image is { } image && Artwork.Track(image) is { } resource) released += resource.Release().Images;
+            {
+                if (card.Image is not { } image) continue;
+#if DEBUG_SERVER
+                if (keepArtwork && _homeArtworkWindow.Contains(card) && Artwork.TryParkHomeCard(image)) continue;
+#endif
+                if (Artwork.Track(image) is { } resource) released += resource.Release().Images;
+            }
             _rows[i].LastFocused = null;
             _rows[i].PendingFocusKey = null;
             _rows[i].Cards.Clear();
         }
+#if DEBUG_SERVER
+        _homeArtworkWindow.Clear();
+#endif
         Rows.ItemsSource = null;
         _rows.Clear();
         _lastCard = null;
