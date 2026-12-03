@@ -150,7 +150,7 @@ public sealed partial class BrowsePage
                 }
             }
             reason = "offset-not-ready";
-            if (TreeRailList(index) is not { Tag: Rail rail } list || !rail.PlaceStoredOffset(position.Offset)) return false;
+            if (TreeRailList(index) is not { Tag: Rail rail } list || !rail.PlaceStoredOffset(position.Offset, returning: restoring)) return false;
             reason = "card-not-realized";
             if (LiveCard(list, card) is not { } container) return false;
             reason = "focus-rejected";

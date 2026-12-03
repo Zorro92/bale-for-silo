@@ -79,9 +79,26 @@ internal sealed class Rail
 #if DEBUG_SERVER
     internal Func<bool>? FocusMemoryEnabled { get; set; }
 
-    internal bool PlaceStoredOffset(double offset)
+    internal ItemsPanelTemplate? MeasuredItemsPanel { get; set; }
+
+    internal bool PlaceStoredOffset(double offset, bool returning = false)
     {
-        if (Scroller() is not { } scroller || !TrySetSlotOffset(scroller, offset)) return false;
+        if (Scroller() is not { } scroller) return false;
+        if (returning && _slotLayout is { } layout && offset > 0
+            && offset >= layout.MaxOffset(_list.Items.Count) - layout.Pitch
+            && (scroller.ViewportWidth <= 0 || Math.Abs(scroller.ExtentWidth -
+                layout.ExtentWidth(_list.Items.Count)) >= RailSlotLayout.OffsetTolerance))
+        {
+            // A Home rail is capped at twenty media cards plus Explore all. At its end, measure the
+            // actual items once instead of putting the incoming page on a virtual estimate.
+            if (MeasuredItemsPanel is { } panel && !ReferenceEquals(_list.ItemsPanel, panel))
+            {
+                ResetSlotPosition();
+                _list.ItemsPanel = panel;
+            }
+            return false;
+        }
+        if (!TrySetSlotOffset(scroller, offset)) return false;
         return Math.Abs(scroller.HorizontalOffset - offset) < RailSlotLayout.OffsetTolerance;
     }
 

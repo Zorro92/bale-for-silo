@@ -775,6 +775,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         if (IsHome)
         {
             rail.FocusMemoryEnabled = () => UsesHomeFocusMemory;
+            rail.MeasuredItemsPanel = shelf.MeasuredItemsPanel;
             shelf.SizeChanged += (_, args) =>
             {
                 if (UsesHomeFocusMemory) row.NoteMeasuredHeight(args.NewSize.Height);
