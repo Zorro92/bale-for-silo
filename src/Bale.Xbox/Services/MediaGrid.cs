@@ -18,7 +18,8 @@ namespace Bale.Xbox.Services;
 /// <item>the shared card focus (CardFocus: 1.05 lift, ring, caption brightening; TVCardFocusStyle.swift);</item>
 /// <item>exact column steps (CatalogGridNavigation): Left/Right stop at row ends and Up/Down never slide sideways, so a
 /// vertical key at a grid edge stays put unless the page hands it on (AGENTS.md, "Grids");</item>
-/// <item>containers found among ItemsPanelRoot.Children (ContainerFromIndex returns null under Native AOT).</item>
+/// <item>containers found among ItemsPanelRoot.Children (ContainerFromIndex returns null under Native AOT);</item>
+/// <item>in layout v2, the grid's edge fade (<see cref="EdgeFade"/>).</item>
 /// </list>
 /// The page keeps only what differs: Up from the first row, Right from a row end and Down past the last row.
 /// </summary>
@@ -45,6 +46,8 @@ internal sealed class MediaGrid
         view.PreviewKeyDown += OnPreviewKeyDown;
         view.Loaded += (_, _) => { ApplyPanel(); HookScroller(); };
         view.ContainerContentChanging += (_, _) => { ApplyPanel(); HookScroller(); };
+        // Layout v2 (ui-spec §2.3 rule 4): the grid fades across the top and bottom margins, from each safe line to the screen edge.
+        if (LayoutV2.Enabled) EdgeFade.Attach(view, vertical: true);
     }
 
     /// <summary>Attaches the shared grid behaviour and binds <paramref name="items"/> as the grid's ItemsSource.</summary>

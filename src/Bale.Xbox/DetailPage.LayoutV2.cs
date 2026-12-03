@@ -106,11 +106,11 @@ public sealed partial class DetailPage
         NoEpisodes.Height = double.NaN;
         ConfigureV2EpisodeSkeleton();
 
-        CastSection.UseLayoutV2(LayoutV2.Cast, tokens.Cast, setup: setup);
-        EpisodesSectionRail.UseLayoutV2(LayoutV2.Wide, tokens.Wide, hasHeading: false, setup: setup);
-        TrailersSection.UseLayoutV2(LayoutV2.Wide, tokens.Wide, setup: setup);
-        SimilarSection.UseLayoutV2(LayoutV2.Poster, tokens.Poster, setup: setup);
-        CollectionsSection.UseLayoutV2(LayoutV2.Poster, tokens.Poster, setup: setup);
+        CastSection.UseLayoutV2(LayoutV2.Cast, setup: setup);
+        EpisodesSectionRail.UseLayoutV2(LayoutV2.Wide, hasHeading: false, setup: setup);
+        TrailersSection.UseLayoutV2(LayoutV2.Wide, setup: setup);
+        SimilarSection.UseLayoutV2(LayoutV2.Poster, setup: setup);
+        CollectionsSection.UseLayoutV2(LayoutV2.Poster, setup: setup);
         SetSlots(_castRail, LayoutV2.Cast);
         SetSlots(_episodesRail, LayoutV2.Wide);
         SetSlots(_trailersRail, LayoutV2.Wide);

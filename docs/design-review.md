@@ -313,8 +313,18 @@ The follow-up still needs a console pass.
 - Focus the first and last full slot. The poster or wide card stays at its resting
   size. Its 2 epx ring is 4 epx away from the artwork and reaches x=48 or x=912.
   Move past a full slot and check that the row advances one 108.5 epx poster pitch
-  or one 217 epx wide pitch. The next slot starts at x=922 and fades along the
-  50%-at-x=912 to 0%-at-x=960 ramp. At the end of the list the peek disappears.
+  or one 217 epx wide pitch. The next slot starts at x=922. At the end of the list no hint card remains.
+- Edge fade (ui-spec §2.3 rule 4, `Services/EdgeFade.cs`): every row has one fixed mask, opaque from x=48 to x=912
+  and linear to 0 at x=0 and x=960. After a scroll the card before the first slot shows in the left margin (to x=38)
+  and fades exactly like the hint card on the right. Hold Right along a long Home row, the cast row and the episodes
+  row and watch cards cross x=912 and x=48 during the scroll animation: the fade must stay continuous (no line, step,
+  flicker or frozen frame) and no row may go blank. The rings of the first and last slot stay fully bright. Check a
+  1080p and, if available, a 4K output for a sharpness change at x=48/912 (the margins are drawn from a capture).
+- Grids under layout v2 (catalog, Library Browse, Library Collections, a collection, Person, Search, Watchlist): the
+  same static ramps on the top and bottom margins. The row in the bottom margin fades from y=513 to 0 at y=540, and
+  content scrolled into the top margin fades from y=27 to 0 at y=0. A grid under a fixed header (Watchlist's title)
+  has no top ramp: note any page whose content still reaches its top edge (ui-spec §2.3 rule 4, "watch for any").
+  `scripts/bale-debug.sh mem` counts up to 2 surfaces per loaded v2 row or grid (`EdgeFade`), released during playback.
 - Open Detail by pressing A from the title currently shown in the hero. Verify its
   logo and backdrop stay in place. Compare `scripts/bale-debug.sh mem` before opening,
   on Detail, and after Back. Expect `hero-layer-reuse` to increment for each handoff

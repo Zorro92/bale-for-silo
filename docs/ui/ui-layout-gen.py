@@ -113,14 +113,26 @@ def info(o, item, buttons=None, focus=None):
             tint=f" style='background-image:linear-gradient(to right,{PROGRESS_TINT} {edge},#fff {edge})'" if k=='p' and prog else ""
             bs+=f"<div class='btn {k}{' ic' if not l else ''}{' ring' if focus==i else ''}'{tint}>{ico(ic)}{f'<span>{E(l)}</span>' if l else ''}{f'<span style=font-weight:500;color:#555>{E(sub)}</span>' if sub else ''}</div>"
         o.append(f"<div class=row style='left:{L}px;top:{IB['buttons'][0]}px'>{bs}</div>")
-def peek_mask(x):
-    span = W - x
-    safe_offset = max(0, SR - x)
-    alpha = .5 * min(1, span / (W - SR))
-    return f"-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,{alpha}) {safe_offset}px,rgba(0,0,0,0) {span}px);"
+# Edge fade (ui-spec §2.3 rule 4): one fixed mask per scrolling row or grid, opaque inside the safe area (focus rings end on
+# the safe lines), linear to 0 across the margin to every screen edge, the same on all four sides. EdgeFadeMaskTests mirror
+# these numbers.
+def edge_fade():
+    return {'row': {'start': [SL, 0], 'end': [SR, W]},   # [opaque, clear] in canvas px
+            'grid': {'start': [T, 0], 'end': [B, H]}}
+def row_mask():
+    # The row's layer spans the canvas, so the stops are canvas positions; the cards move under it.
+    m={'peek':f"linear-gradient(90deg,rgba(0,0,0,0) 0,#000 {SL}px,#000 {SR}px,rgba(0,0,0,0) {W}px)",'cut':"none",
+       'safe':f"linear-gradient(90deg,rgba(0,0,0,0) {SL}px,#000 {SL}px,#000 {SR}px,rgba(0,0,0,0) {SR}px)"}.get(MODE,"none")
+    return f"-webkit-mask-image:{m};"
+def grid_mask():
+    # The grid's layer spans the canvas too: opaque from the safe top line to the safe bottom line, linear to 0 at both edges.
+    return f"-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,0) 0,#000 {T}px,#000 {B}px,rgba(0,0,0,0) {H}px);"
+def masked(o, parts, mask):
+    o.append(f"<div class=a style='left:0;top:0;width:{W}px;height:{H}px;{mask}'>{''.join(parts)}</div>")
 
-def cards(o,kind,heading,items,y,focus=None,prog=None,checks=(),numbered=False,remaining=None):
-    n,w,xs=fit(MINW[kind]); h=fl(w*1.5) if kind=='poster' else fl(w*9/16)
+def cards(o,kind,heading,items,y,focus=None,prog=None,checks=(),numbered=False,remaining=None,scroll=0):
+    # `scroll` whole pitches: the row has moved left, so the card before the first slot shows in the left margin.
+    n,w,xs=fit(MINW[kind]); h=fl(w*1.5) if kind=='poster' else fl(w*9/16); pitch=w+G_M
     if heading: o.append(f"<div class='a h' style='left:{L}px;top:{y}px'>{E(heading)}</div>"); y+=TXT['head'][1]+G_M
     def caption(i):
         text = E(items[i % len(items)]["title"])
@@ -130,10 +142,12 @@ def cards(o,kind,heading,items,y,focus=None,prog=None,checks=(),numbered=False,r
             return f"{text} <span style=color:#8a8e96>· {E(remaining)}</span>"
         return text
 
-    for i in range(n):
-        x=xs[i]; im=items[i % len(items)].get("image")
-        o.append(f"{artwork(im, f"left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:{RAD if kind!='poster' else POSTER_RAD}px;object-fit:cover", f"a{' ring' if focus==i else ''}")}")
-        if kind=='poster' and BADGES!='none' and (BADGES=='all' or focus==i):
+    row=o; o=[]
+    slots=range(-1 if PEEK and scroll else 0, n+1 if PEEK and len(items)>n+scroll else n)  # the next card sits in its slot past the content edge
+    for j in slots:
+        i=j+scroll; x=xs[0]+j*pitch; im=items[i % len(items)].get("image")
+        o.append(f"{artwork(im, f"left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:{RAD if kind!='poster' else POSTER_RAD}px;object-fit:cover", f"a{' ring' if focus==j else ''}")}")
+        if kind=='poster' and BADGES!='none' and (BADGES=='all' or focus==j):
             top,bot=PB[i%len(PB)]; top=list(map(E, top)); bot=E(bot); ch=6*u; fs=BADGE_FS; ins=2*u
             if FLOOR: fs=TXT['cap'][0]; ch=7*u           # readability floor: badge text never below the caption token (5u)
             if BSTYLE=='pill':                  # Silo "Pill": capsule, rgba(20,20,30,.7), 1px white/15 border, padding = font / 0.4 font, gap 0.4 font
@@ -162,11 +176,8 @@ def cards(o,kind,heading,items,y,focus=None,prog=None,checks=(),numbered=False,r
         if prog and prog[i%len(prog)]: o.append(f"<div class=a style='left:{x+G_M}px;top:{y+h-G_M}px;width:{w-2*G_M}px;height:{1.5*u}px;border-radius:{u}px;background:rgba(255,255,255,.3)'><div style='width:{prog[i%len(prog)]*100:.0f}%;height:100%;background:#fff;border-radius:{u}px'></div></div>")
         if i in checks: o.append(f"<div class=a style='left:{x+w-G_M-10*u}px;top:{y+G_M}px;width:{10*u}px;height:{10*u}px;border-radius:50%;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center'>{ico('check',6*u)}</div>")
         t=caption(i)
-        o.append(f"<div class='a t' style='left:{x}px;top:{y+h+G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;{'' if focus==i else 'color:#c8ccd2'}'>{t}</div>")
-    if PEEK and len(items)>n:                 # next card sits in its slot past the content edge and fades out from the safe line to the screen edge
-        x=xs[-1]+w+G_M
-        m={'peek':peek_mask(x),'cut':"",'safe':f"clip-path:inset(0 {max(0,x+w-SR)}px 0 0);" if SR>x else "display:none;"}[MODE]
-        o.append(f"<div class=a style='left:{x}px;top:{y}px;width:{w}px;height:{h+G_S+TXT['body'][1]}px;{m}'>{artwork(items[n].get("image"), f"width:{w}px;height:{h}px;border-radius:{RAD if kind!='poster' else POSTER_RAD}px;object-fit:cover;display:block")}<div class=t style='margin-top:{G_S}px;color:#c8ccd2;white-space:nowrap'>{caption(n)}</div></div>")
+        o.append(f"<div class='a t' style='left:{x}px;top:{y+h+G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;{'' if focus==j else 'color:#c8ccd2'}'>{t}</div>")
+    masked(row, o, row_mask())
     return y+h+G_S+TXT['body'][1]
 def guides(o):
     o.append(f"<div class=a style='left:{SL}px;top:{T}px;width:{SR-SL}px;height:{B-T}px;outline:{max(1,u/2)}px dashed rgba(255,70,70,.9)'></div>")
@@ -207,18 +218,23 @@ def library(g):
     cards(o,'poster',sample("poster_heading", "Featured Titles"),POST,LINE,focus=0)
     if g: guides(o)
     return o
+def library_scrolled(g):
+    # One pitch past the last slot: focus on the last slot, the card before the first slot fades in the left margin.
+    o=[]; backdrop(o,MOVIE); topbar(o,'Movies'); info(o,MOVIE)
+    n,_,_=fit(MINW['poster'])
+    cards(o,'poster',sample("poster_heading", "Featured Titles"),POST,LINE,focus=n-1,scroll=1)
+    if g: guides(o)
+    return o
 def movie(g):
     o=[]; backdrop(o,MOVIE); info(o,MOVIE,[('p','Resume','play',MOVIE["remaining"],.46),('','Restart','restart',None,0),('','Trailer','trailer',None,0),('','Watchlist','plus',None,0),('','','more',None,0)],focus=0)
     n,w,xs=fit(MINW['cast']); p=fl(sn(w)); y=LINE
     o.append(f"<div class='a h' style='left:{L}px;top:{y}px'>Cast &amp; Crew<span style='margin-left:{G_S}px;font-size:{TXT['body'][0]}px;font-weight:500;color:#8a8e96'>24</span></div>"); y+=TXT['head'][1]+G_M
-    for i in range(n):
-        x=xs[i]; c=CAST[i%len(CAST)]
-        o.append(f"{artwork(c.get("image"), f"left:{x+fl((w-p)/2)}px;top:{y}px;width:{p}px;height:{p}px;border-radius:50%;object-fit:cover;object-position:center 20%", "a")}")
-        o.append(f"<div class='a t' style='left:{x}px;top:{y+p+G_S}px;width:{w}px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>{E(c["name"])}</div><div class='a cap' style='left:{x}px;top:{y+p+G_S+TXT['body'][1]}px;width:{w}px;text-align:center'>{E(c["role"])}</div>")
-    if PEEK:
-        x=xs[-1]+w+G_M; c=CAST[n%len(CAST)]
-        m={'peek':peek_mask(x),'cut':"",'safe':"display:none;"}[MODE]
-        o.append(f"<div class=a style='left:{x}px;top:{y}px;width:{w}px;{m}'>{artwork(c.get("image"), f"display:block;margin-left:{fl((w-p)/2)}px;width:{p}px;height:{p}px;border-radius:50%;object-fit:cover;object-position:center 20%")}<div class=t style='margin-top:{G_S}px;text-align:center;white-space:nowrap'>{E(c["name"])}</div></div>")
+    row=[]
+    for i in range(n+1 if PEEK else n):        # the next cast card sits in its slot past the content edge
+        x=xs[0]+i*(w+G_M); c=CAST[i%len(CAST)]
+        row.append(f"{artwork(c.get("image"), f"left:{x+fl((w-p)/2)}px;top:{y}px;width:{p}px;height:{p}px;border-radius:50%;object-fit:cover;object-position:center 20%", "a")}")
+        row.append(f"<div class='a t' style='left:{x}px;top:{y+p+G_S}px;width:{w}px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>{E(c["name"])}</div><div class='a cap' style='left:{x}px;top:{y+p+G_S+TXT['body'][1]}px;width:{w}px;text-align:center'>{E(c["role"])}</div>")
+    masked(o, row, row_mask())
     if g: guides(o)
     return o
 def series(g):
@@ -229,17 +245,18 @@ def series(g):
     if g: guides(o)
     return o
 def main():
-    pages={'home':home,'library':library,'movie':movie,'series':series}
+    pages={'home':home,'library':library,'library-scrolled':library_scrolled,'movie':movie,'series':series}
     for p,fn in pages.items():
         for g in (False,True):
             open(f"{name}-{p}{'-g' if g else ''}{('-'+MODE) if PEEK else ''}{TAG}.html",'w').write(f"<html><head><meta charset=utf-8><style>{css()}</style></head><body><div id=c>{''.join(fn(g))}</div></body></html>")
     if name=='roku':                          # Roku authors FHD and scales to HD by 2/3: every position must be a multiple of 3
-        vals={'L':L,'R':R,'line':LINE,'backdrop_left':BACKDROP_LEFT,'backdrop_width':BACKDROP_WIDTH,'backdrop_bottom':BACKDROP_BOTTOM,**{k+str(i):v for k,t in IB.items() for i,v in enumerate(t)}}
+        vals={'L':L,'R':R,'line':LINE,'backdrop_left':BACKDROP_LEFT,'backdrop_width':BACKDROP_WIDTH,'backdrop_bottom':BACKDROP_BOTTOM,**{k+str(i):v for k,t in IB.items() for i,v in enumerate(t)},
+              **{f'fade_{a}_{e}{i}':v for a,d in edge_fade().items() for e,pair in d.items() for i,v in enumerate(pair)}}
         for k,m in {**MINW, 'calendar': CALENDAR_MIN}.items():
             n,w,xs=fit(m); vals[k+'_w']=w; vals[k+'_h']=fl(w*1.5) if k=='poster' else fl(sn(w)) if k=='cast' else fl(w*9/16); vals.update({f'{k}_x{i}':x for i,x in enumerate(xs)})
         bad={k:v for k,v in vals.items() if abs(v/3-round(v/3))>1e-9}
         print('roku HD whole-pixel check:', 'all multiples of 3' if not bad else bad)
-    print(json.dumps({'platform':name,'u':u,'content':[L,R],'line':LINE,'backdrop':[BACKDROP_LEFT,BACKDROP_WIDTH,BACKDROP_BOTTOM],'rows':rows(),'info':IB,'counts':{k:fit(v)[:2] for k,v in MINW.items()}}))
+    print(json.dumps({'platform':name,'u':u,'content':[L,R],'line':LINE,'backdrop':[BACKDROP_LEFT,BACKDROP_WIDTH,BACKDROP_BOTTOM],'rows':rows(),'info':IB,'counts':{k:fit(v)[:2] for k,v in MINW.items()},'edge_fade':edge_fade()}))
 
 
 if __name__ == "__main__":

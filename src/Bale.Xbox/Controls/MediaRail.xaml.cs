@@ -1,10 +1,5 @@
 using System.Globalization;
-using System.Numerics;
 using Bale.Core.Browse;
-using Bale.Core.Layout;
-using Windows.UI;
-using Windows.UI.Composition;
-using Windows.UI.Xaml.Hosting;
 using Bale.Xbox.Services;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -21,12 +16,10 @@ public sealed partial class MediaRail : UserControl
 
     private RailSlotLayout? _v2Slots;
     private Style? _v2ItemStyle;
-    private CompositionVisualSurface? _peekSurface;
-    private SpriteVisual? _peek;
 
     public MediaRail() => InitializeComponent();
 
-    internal void UseLayoutV2(RailSlotLayout slots, CardSlots geometry, bool hasHeading = true, LayoutV2Setup? setup = null)
+    internal void UseLayoutV2(RailSlotLayout slots, bool hasHeading = true, LayoutV2Setup? setup = null)
     {
         var firstConfiguration = _v2Slots is null;
         var tokens = LayoutV2.Tokens;
@@ -62,21 +55,15 @@ public sealed partial class MediaRail : UserControl
         if (firstConfiguration)
         {
             _v2ItemStyle.Setters.Add(new Setter(MarginProperty, new Thickness(0, 0, slots.Gap, 0)));
-            void FadeOnLoad(object sender, RoutedEventArgs args) => ApplyRowFade(geometry.Fade);
-            void FadeOnSizeChanged(object sender, SizeChangedEventArgs args) => ApplyRowFade(geometry.Fade);
-            void StopFade(object sender, RoutedEventArgs args) => ReleaseRowFade();
+            // ui-spec §2.3 rule 4: one fixed mask over the row, opaque between the safe lines and linear to 0 at both screen edges.
+            var fade = EdgeFade.Attach(Cards, vertical: false);
             setup?.OnRollback(() =>
             {
                 Cards.ContainerContentChanging -= PrepareV2Container;
-                Loaded -= FadeOnLoad;
-                Unloaded -= StopFade;
-                CardViewport.SizeChanged -= FadeOnSizeChanged;
+                fade.Dispose();
                 _v2ItemStyle = null;
             });
             Cards.ContainerContentChanging += PrepareV2Container;
-            Loaded += FadeOnLoad;
-            Unloaded += StopFade;
-            CardViewport.SizeChanged += FadeOnSizeChanged;
         }
         Cards.ItemContainerStyle = _v2ItemStyle;
 
@@ -86,7 +73,6 @@ public sealed partial class MediaRail : UserControl
             if (Cards.ContainerFromIndex(i) is ContentControl { ContentTemplateRoot: FrameworkElement root })
                 LayoutV2.PrepareCard(root, slots);
         }
-        if (IsLoaded) ApplyRowFade(geometry.Fade);
     }
 
     private void PrepareV2Container(ListViewBase sender, ContainerContentChangingEventArgs args)
@@ -96,50 +82,6 @@ public sealed partial class MediaRail : UserControl
             LayoutV2.PrepareCard(root, slots);
         else if (args.Phase == 0)
             args.RegisterUpdateCallback(PrepareV2Container);
-    }
-
-    private void ApplyRowFade(RowEndFade fade)
-    {
-        if (!IsLoaded || CardViewport.ActualHeight <= 0 || CardViewport.ActualWidth <= fade.FadeStart) return;
-        var viewport = ElementCompositionPreview.GetElementVisual(CardViewport);
-        if (_peekSurface is null)
-        {
-            // Clip the parent so the scroll viewport still measures at full width. A live capture of the
-            // unclipped child supplies the same scrolling card in the gutter, with a true alpha fade.
-            var compositor = viewport.Compositor;
-            _peekSurface = compositor.CreateVisualSurface();
-            _peekSurface.SourceVisual = ElementCompositionPreview.GetElementVisual(Cards);
-            var mask = compositor.CreateLinearGradientBrush();
-            mask.EndPoint = Vector2.UnitX;
-            mask.ColorStops.Add(compositor.CreateColorGradientStop(0, Color.FromArgb(
-                (byte)Math.Round(255 * RowEndFade.StartOpacity), 255, 255, 255)));
-            mask.ColorStops.Add(compositor.CreateColorGradientStop(1, Colors.Transparent));
-            var brush = compositor.CreateMaskBrush();
-            brush.Source = compositor.CreateSurfaceBrush(_peekSurface);
-            brush.Mask = mask;
-            _peek = compositor.CreateSpriteVisual();
-            _peek.Brush = brush;
-            ElementCompositionPreview.SetElementChildVisual(CardPeek, _peek);
-        }
-
-        viewport.Clip = viewport.Compositor.CreateInsetClip((float)LayoutV2.Tokens.SafeLeft, 0,
-            (float)(CardViewport.ActualWidth - fade.FadeStart), 0);
-        var size = new Vector2((float)(fade.FadeEnd - fade.FadeStart), (float)CardViewport.ActualHeight);
-        _peekSurface.SourceOffset = new Vector2((float)fade.FadeStart, 0);
-        _peekSurface.SourceSize = size;
-        _peek!.Offset = new Vector3((float)fade.FadeStart, 0, 0);
-        _peek.Size = size;
-    }
-
-    private void ReleaseRowFade()
-    {
-        if (_peekSurface is null) return;
-        ElementCompositionPreview.SetElementChildVisual(CardPeek, null);
-        _peek?.Dispose();
-        _peek = null;
-        _peekSurface.Dispose();
-        _peekSurface = null;
-        ElementCompositionPreview.GetElementVisual(CardViewport).Clip = null;
     }
 
     internal ListView List => Cards;

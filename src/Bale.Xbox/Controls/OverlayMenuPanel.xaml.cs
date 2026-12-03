@@ -243,14 +243,12 @@ public sealed partial class OverlayMenuPanel : UserControl
         return label;
     }
 
+    // The hint fades linearly from opaque to 0 at the panel's edge (ui-spec §2.2 Edge fade). The panel is one flat colour,
+    // so its fill laid over the rows, opaque at the edge and clear at the whole rows, is that opacity mask exactly.
     private static LinearGradientBrush Fade(bool top)
     {
         var fill = new LinearGradientBrush { StartPoint = new Point(0, top ? 0 : 1), EndPoint = new Point(0, top ? 1 : 0) };
         fill.GradientStops.Add(new GradientStop { Offset = 0, Color = FillColor });
-        fill.GradientStops.Add(new GradientStop
-        {
-            Offset = 0.5, Color = Color.FromArgb((byte)Math.Round(255 * (1 - RowEndFade.StartOpacity)), FillColor.R, FillColor.G, FillColor.B),
-        });
         fill.GradientStops.Add(new GradientStop { Offset = 1, Color = Color.FromArgb(0, FillColor.R, FillColor.G, FillColor.B) });
         return fill;
     }

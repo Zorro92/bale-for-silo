@@ -42,6 +42,19 @@ public sealed class MediaRailWiringTests
     }
 
     [Fact]
+    public void LayoutV2RowsAndGridsShareOneEdgeFade()
+    {
+        // ui-spec §2.3 rule 4: one fixed mask per scrolling row and grid, from the one EdgeFade service.
+        Assert.Contains("EdgeFade.Attach(Cards, vertical: false);", Source("Controls/MediaRail.xaml.cs"));
+        Assert.Contains("if (LayoutV2.Enabled) EdgeFade.Attach(view, vertical: true);", Source("Services/MediaGrid.cs"));
+        Assert.Contains("if (LayoutV2.Enabled) EdgeFade.Attach(Scroller, vertical: true);", Source("LibraryCollectionsPage.xaml.cs"));
+        // The row's list sits directly in the control: no per-card or per-row peek layer is left over.
+        var rail = Document("Controls/MediaRail.xaml");
+        Assert.DoesNotContain(rail.Descendants(), element => (string?)element.Attribute(Xaml + "Name") is "CardPeek" or "CardViewport");
+        Assert.DoesNotContain("RowEndFade", Source("Controls/MediaRail.xaml.cs"));
+    }
+
+    [Fact]
     public void HomeKeepsTheWaitingRowAndRoutesBothAttachmentPathsThroughTheSameRail()
     {
         var home = Document("BrowsePage.xaml").Descendants(RailControl).Single();

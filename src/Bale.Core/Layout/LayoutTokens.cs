@@ -20,15 +20,9 @@ public readonly record struct LayoutBand(double Top, double Bottom)
 public readonly record struct InfoBoxLayout(
     LayoutBand Logo, LayoutBand Metadata, LayoutBand Synopsis, LayoutBand Details, LayoutBand Buttons, double SynopsisWidth);
 
-/// <summary>Fade stops in canvas coordinates, for the next card on the right.</summary>
-public readonly record struct RowEndFade(double CardLeft, double FadeStart, double FadeEnd)
-{
-    public const double StartOpacity = 0.5;
-}
-
 public readonly record struct CardSlots(
     double MinimumWidth, double Width, double Height, double Pitch, double ArtworkWidth, double ArtworkLeftOffset,
-    IReadOnlyList<double> LeftPositions, RowEndFade Fade)
+    IReadOnlyList<double> LeftPositions)
 {
     public int Count => LeftPositions.Count;
 }
@@ -255,8 +249,6 @@ public sealed class LayoutTokens
             positions[i] = left + i * pitch;
         }
 
-        double nextLeft = left + count * pitch;
-        return new CardSlots(minimum, width, height, pitch, artworkWidth, artworkLeftOffset, Array.AsReadOnly(positions),
-            new RowEndFade(nextLeft, SafeRight, Platform.Width));
+        return new CardSlots(minimum, width, height, pitch, artworkWidth, artworkLeftOffset, Array.AsReadOnly(positions));
     }
 }

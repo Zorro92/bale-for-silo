@@ -34,14 +34,14 @@ def pills(o,items,sel,y,x=None,right=False):
     pos=f"right:{C.W-C.R}px" if right else f"left:{x if x is not None else C.L}px"
     o.append(f"<div class=row style='{pos};top:{y}px'>{p}</div>")
 def grid(o,items,rows,badges=True,focus=0,fade=True):
-    # bottom-anchored: the last full row's title ends one M gap above the safe bottom, so the next row starts on it
+    # bottom-anchored: the last full row's title ends one M gap above the safe bottom, so the next row starts on it and fades
+    # across the bottom margin under the grid's one fixed mask (C.grid_mask)
     n,w,xs=C.fit(C.MINW['poster']); h=C.fl(w*1.5)
     pitch=h+C.G_S+C.TXT['body'][1]+C.G_M; top=C.B-rows*pitch
+    g=o; o=[]
     for r in range(rows+(1 if fade else 0)):
         for c in range(n):
             i=r*n+c; x=xs[c]; y=top+r*pitch
-            if r==rows:   # hint row below the safe line, fading out to the screen edge
-                o.append(f"<div class=a style='left:{x}px;top:{y}px;width:{w}px;height:{h}px;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.5) 0,rgba(0,0,0,0) {C.H-y}px)'>{C.artwork(items[i%len(items)].get("image"), f"width:{w}px;height:{h}px;border-radius:{C.POSTER_RAD}px;object-fit:cover")}</div>"); continue
             o.append(f"{C.artwork(items[i%len(items)].get("image"), f"left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:{C.POSTER_RAD}px;object-fit:cover", f"a{' ring' if i==focus else ''}")}")
             if badges:
                 top_b,bot=C.PB[i%len(C.PB)]; f=C.BADGE_FS; pb=0.4*f; hh=f+2*pb; ins=2*C.u
@@ -49,6 +49,7 @@ def grid(o,items,rows,badges=True,focus=0,fade=True):
                 o.append(f"<div class=a style='left:{x+ins}px;top:{y+ins}px;display:flex;flex-direction:column;gap:{pb}px;align-items:flex-start'>{''.join(pc(C.E(t)) for t in top_b)}</div>")
                 if bot: o.append(f"<div class=a style='left:{x+ins}px;top:{y+h-ins-hh}px'>{pc(C.E(bot))}</div>")
             o.append(f"<div class='a t' style='left:{x}px;top:{y+h+C.G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;{'' if i==focus else 'color:#c8ccd2'}'>{C.E(items[i%len(items)]["title"])}</div>")
+    C.masked(g, o, C.grid_mask() if fade else "")
     return top,n,w
 # ---------- Library browse (grid + A–Z rail) ----------
 def library_grid(g=False):
@@ -146,7 +147,8 @@ def calendar2():
         for i,(src,t,sub) in enumerate(items[:n]):
             oo.append(f"{C.artwork(src, f"left:{xs[i]}px;top:{y2}px;width:{w}px;height:{h}px;border-radius:{C.RAD}px;object-fit:cover", f"a{' ring' if (i==0 and not faded) else ''}")}")
             oo.append(f"<div class='a t' style='left:{xs[i]}px;top:{y2+h+C.G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>{C.E(t)}</div><div class='a cap' style='left:{xs[i]}px;top:{y2+h+C.G_S+C.TXT['body'][1]}px'>{C.E(sub)}</div>")
-        if faded: return f"<div class=a style='left:0;top:0;width:{C.W}px;height:{C.H}px;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,0) {C.B}px,rgba(0,0,0,.5) {C.B}px,rgba(0,0,0,0) {C.H}px)'>{''.join(oo)}</div>"
+        if faded:
+            mask=[]; C.masked(mask, oo, C.grid_mask()); return ''.join(mask)
         return ''.join(oo)
     o.append(dayrow(ry, 'Friday, December 5', CALENDAR["featured"]))
     o.append(dayrow(C.B, 'Sunday, December 7', CALENDAR["agenda"]["Sun"][:1], faded=True))
@@ -195,9 +197,8 @@ def dayrows(o,kind,days):
             else:
                 oo.append(f"{C.artwork(src, f"left:{xs[i]}px;top:{y2}px;width:{w}px;height:{h}px;border-radius:{C.POSTER_RAD}px;object-fit:cover", f"a{' ring' if (k==0 and i==0) else ''}")}")
                 oo.append(f"<div class='a t' style='left:{xs[i]}px;top:{y2+h+C.G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>{C.E(sub)}</div>")
-        html_=''.join(oo)
-        if fade: html_=f"<div class=a style='left:0;top:0;width:{C.W}px;height:{C.H}px;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,0) {C.B}px,rgba(0,0,0,.5) {C.B}px,rgba(0,0,0,0) {C.H}px)'>{html_}</div>"
-        o.append(html_)
+        if fade: C.masked(o, oo, C.grid_mask())   # the next day fades across the bottom margin
+        else: o.append(''.join(oo))
 def calendarA():
     o=[]; C.topbar(o,'Calendar'); title(o,'This Week'); daypills(o,'Fri')
     dayrows(o,'land',[('Friday, December 5 · Today',REL['Fri']),('Sunday, December 7',REL['Sun']),('Monday, December 8',REL['Mon'])])
@@ -220,12 +221,12 @@ def works_row(o,items,filters):
     p="".join(f"<div class=t style='height:{C.TAB_H}px;line-height:{C.TAB_H}px;padding:0 {C.G_M}px;border-radius:{C.TAB_H/2}px;{'background:#fff;color:#111;font-weight:600' if i==0 else 'background:rgba(255,255,255,.1);color:#d6d6d6'}'>{C.E(f)}</div>" for i,f in enumerate(filters))
     o.append(f"<div class=row style='left:{C.L}px;top:{C.LINE-(C.TAB_H-C.TXT['head'][1])/2}px'><div class=h style='margin-right:{C.G_M}px'>In Your Library</div>{p}</div>")
     n,w,xs=C.fit(C.MINW['poster']); h=C.fl(w*1.5); y=C.LINE+C.TXT['head'][1]+C.G_M
-    for i,(src,t,pos) in enumerate(items[:n]):
-        o.append(f"{C.artwork(src, f"left:{xs[i]}px;top:{y}px;width:{w}px;height:{h}px;border-radius:{C.POSTER_RAD}px;object-fit:cover;object-position:{C.E(pos)}", f"a{' ring' if i==0 else ''}")}")
-        o.append(f"<div class='a t' style='left:{xs[i]}px;top:{y+h+C.G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;{'' if i==0 else 'color:#c8ccd2'}'>{C.E(t)}</div>")
-    if len(items)>n:
-        i=n; x=xs[-1]+w+C.G_M; a=max(0,C.SR-x)
-        o.append(f"<div class=a style='left:{x}px;top:{y}px;width:{w}px;-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.5) {a}px,rgba(0,0,0,0) {C.W-x}px)'>{C.artwork(items[i][0], f"display:block;width:{w}px;height:{h}px;border-radius:{C.POSTER_RAD}px;object-fit:cover")}</div>")
+    row=[]
+    for i,(src,t,pos) in enumerate(items[:n+1]):   # the next card sits in its slot past the content edge
+        x=xs[0]+i*(w+C.G_M)
+        row.append(f"{C.artwork(src, f"left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:{C.POSTER_RAD}px;object-fit:cover;object-position:{C.E(pos)}", f"a{' ring' if i==0 else ''}")}")
+        row.append(f"<div class='a t' style='left:{x}px;top:{y+h+C.G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;{'' if i==0 else 'color:#c8ccd2'}'>{C.E(t)}</div>")
+    C.masked(o, row, C.row_mask())
 DJ = PERSON["library"]
 def personP1():
     o=[]; person_head(o); o.append(f"<div class='a t' style='left:{C.L}px;top:{C.IB['details'][0]}px;color:#8a8e96'>Actor &nbsp;·&nbsp; 2 titles in your library</div>")

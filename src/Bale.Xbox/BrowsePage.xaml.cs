@@ -722,8 +722,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 #endif
         if (LayoutV2.Enabled)
         {
-            var slots = LayoutV2.LandingSlots(row.Row.Shape);
-            shelf.UseLayoutV2(slots, slots == LayoutV2.Wide ? LayoutV2.Tokens.Wide : LayoutV2.Tokens.Poster);
+            shelf.UseLayoutV2(LayoutV2.LandingSlots(row.Row.Shape));
         }
         else if (row.SlotLayout is not null && shelf.SlotListStyle is { } slotStyle)
         {
