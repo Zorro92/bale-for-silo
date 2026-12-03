@@ -545,6 +545,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
             }
 
             _focusVersion++;
+            if (IsHome && !ReferenceEquals(_lastCard?.Card, view)) CancelHomePrefetch();
+            QueueHomeArtwork();
             if (_rowsAheadHeld) ReleaseRowsAhead();
             if (sender is ListView row)
             {

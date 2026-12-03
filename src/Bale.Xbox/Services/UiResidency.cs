@@ -39,6 +39,7 @@ internal static class UiResidency
     {
         if (_root is not null) _root.LayoutUpdated -= OnLayoutUpdated;
         _root = root;
+        Artwork.WatchCardMemory(root.Dispatcher);
         root.LayoutUpdated += OnLayoutUpdated;
     }
 
@@ -55,9 +56,7 @@ internal static class UiResidency
         if (content is FrameworkElement page) TrackPage(page);
         if (ReferenceEquals(frame, _root))
         {
-#if DEBUG_SERVER
-            if (content is PlayerPage) Artwork.ClearCardCache();
-#endif
+            Artwork.CardCachePlayback(content is PlayerPage);
             PlaybackMenus.NavigationChanged(content is PlayerPage);
             if (content is not PlayerPage) Resume(UiResidencyReason.Playback);
         }
@@ -185,6 +184,13 @@ internal static class UiResidency
                 }
             }
         });
+    }
+
+    internal static Task PrepareVisibleDiskArtworkAsync(FrameworkElement page, CancellationToken cancellation)
+    {
+        List<IUiResource> sources = [];
+        Visit(page, visibleOnly: true, sources);
+        return Artwork.WaitForVisibleDisk(sources).WaitAsync(cancellation);
     }
 
     private static void RestoreVisible()

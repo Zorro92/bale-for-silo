@@ -71,7 +71,7 @@ public sealed partial class DetailPage
         };
     }
 
-    private async Task RefreshAfterPlaybackAsync(PlaybackReturnFocus playback)
+    private async Task RefreshAfterPlaybackAsync(PlaybackReturnFocus playback, bool rebuilt)
     {
         if (_detail is not { } owner || Session.Client is not { } client) return;
         var profile = client.ProfileId;
@@ -102,6 +102,8 @@ public sealed partial class DetailPage
         }
         try
         {
+            if (rebuilt && Frame is PageFrame frame) await frame.WhenTransitionSettledAsync();
+            if (!Current()) return;
             // tvOS settlePendingWrites: the player's writes land before the page reads its choices again.
             if (tracks is not null) await client.Detail.WhenTrackChoicesSavedAsync(DetailFeed.TrackChoiceSettleTimeout);
             client.Detail.Forget(playback.ContentId);

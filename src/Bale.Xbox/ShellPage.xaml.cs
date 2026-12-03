@@ -386,6 +386,9 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
 #endif
 
     /// <summary>The outer PageFrame owns return timing; the selected root screen owns the target.</summary>
+    internal Task PreparePlaybackArtworkAsync(CancellationToken cancellation) =>
+        ContentFrame.Content is BrowsePage browse ? browse.PreparePlaybackArtworkAsync(cancellation) : Task.CompletedTask;
+
     public void RestoreFocus()
     {
         // A bar rebuilt while the cached shell was out of the tree has its tab buttons only once laid out (ShowRootTabs).

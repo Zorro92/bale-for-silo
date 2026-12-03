@@ -287,6 +287,7 @@ public sealed partial class DetailPage
     private void RestoreEntry(DetailReturnEntry saved)
     {
         var rebuilt = saved.TreeReturn?.TakeRebuild() == true;
+        _artworkOwner.PreparingFromDisk = rebuilt;
         _pendingDetailOffsets = rebuilt || CompactLayout ? saved.TreeView : null;
         _detail = saved.Detail;
         _contentId = saved.Detail.ContentId;
@@ -322,19 +323,11 @@ public sealed partial class DetailPage
             ShowEditorial(saved.Detail, ShowingSeriesOverview ? null : _playEpisode);
             SetEpisodesLoading(false);
             // Cast/related navigation is available while seasons load. Resume an unfinished rail, not an empty snapshot.
-            if (saved.EpisodesLoading && Session.Client is { } client)
-            {
-                var entry = saved.SelectedSeason is { } number
-                    ? new SeriesDetailEntry(saved.Detail.SeriesId ?? saved.Detail.ContentId, number, saved.PlayEpisodeId)
-                    : null;
-                _ = LoadSeasonsAsync(client.Detail, saved.Detail, entry, saved.SeriesOverview);
-            }
+            if (saved.EpisodesLoading) _ = ResumeSeasonsAsync();
         }
 
         LoadingRing.Visibility = Visibility.Collapsed;
-        if (!_similarLoaded) _ = LoadSimilarAsync(saved.Detail);
-        // TvItemDetailViewModel.refreshOnReturn: a collection edited elsewhere shows on return; a failure keeps the row.
-        _ = LoadCollectionsAsync(saved.Detail);
+        _ = RefreshRowsAsync();
         if (rebuilt)
         {
 #if DEBUG_SERVER
@@ -343,7 +336,26 @@ public sealed partial class DetailPage
             Log.Info("Detail: tree rebuilt (playback return)");
         }
         // PageFrame restores return focus after layout, before revealing this page.
-        if (saved.PlaybackFocus is { } playback) _ = RefreshAfterPlaybackAsync(playback);
+        if (saved.PlaybackFocus is { } playback) _ = RefreshAfterPlaybackAsync(playback, rebuilt);
+
+        async Task ResumeSeasonsAsync()
+        {
+            if (rebuilt && Frame is PageFrame frame) await frame.WhenTransitionSettledAsync();
+            if (!_active || Session.Client is not { } client) return;
+            var entry = saved.SelectedSeason is { } number
+                ? new SeriesDetailEntry(saved.Detail.SeriesId ?? saved.Detail.ContentId, number, saved.PlayEpisodeId)
+                : null;
+            await LoadSeasonsAsync(client.Detail, saved.Detail, entry, saved.SeriesOverview);
+        }
+
+        async Task RefreshRowsAsync()
+        {
+            if (rebuilt && Frame is PageFrame frame) await frame.WhenTransitionSettledAsync();
+            if (!_active) return;
+            if (!_similarLoaded) _ = LoadSimilarAsync(saved.Detail);
+            // TvItemDetailViewModel.refreshOnReturn: a collection edited elsewhere shows on return.
+            await LoadCollectionsAsync(saved.Detail);
+        }
     }
 
     private void RestoreSectionFocus()

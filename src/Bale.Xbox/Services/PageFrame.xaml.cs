@@ -226,6 +226,8 @@ public sealed partial class PageFrame : Frame
 #endif
             });
             await FocusRetry.WhenSettledAsync(page, cancellation);
+            if (page is ShellPage artworkShell) await artworkShell.PreparePlaybackArtworkAsync(cancellation);
+            if (page is DetailPage artworkDetail) await artworkDetail.PreparePlaybackArtworkAsync(cancellation);
             cancellation.ThrowIfCancellationRequested();
 #if DEBUG_SERVER
             if (page is DetailPage && generation == _generation)

@@ -8,6 +8,7 @@ internal sealed class UiResourceOwner(Action<Exception>? failure = null)
 {
     private readonly List<WeakReference<IUiResource>> _resources = new();
     public bool IsClosed { get; private set; }
+    internal bool PreparingFromDisk { get; set; }
 
     public void Register(IUiResource resource)
     {

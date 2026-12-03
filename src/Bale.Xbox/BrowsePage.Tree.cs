@@ -106,6 +106,7 @@ public sealed partial class BrowsePage
         try
         {
             // Home may have a new local section layout; other roots keep their exact rows as read.
+            _preparePlaybackArtwork = IsHome && saved.Playback;
             var shown = RebuildTreeRows(IsHome ? _homeState.Rows : saved.Rows, saved.View);
             Rows.ItemsSource = _rows;
             if (shown)
@@ -540,18 +541,14 @@ public sealed partial class BrowsePage
             foreach (var card in _rows[i].Cards.OfType<CardView>())
             {
                 if (card.Image is not { } image) continue;
-#if DEBUG_SERVER
                 if (keepArtwork && _homeArtworkWindow.Contains(card) && Artwork.TryParkHomeCard(image)) continue;
-#endif
                 if (Artwork.Track(image) is { } resource) released += resource.Release().Images;
             }
             _rows[i].LastFocused = null;
             _rows[i].PendingFocusKey = null;
             _rows[i].Cards.Clear();
         }
-#if DEBUG_SERVER
         _homeArtworkWindow.Clear();
-#endif
         Rows.ItemsSource = null;
         _rows.Clear();
         _lastCard = null;

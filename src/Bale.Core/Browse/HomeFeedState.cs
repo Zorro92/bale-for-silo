@@ -124,18 +124,6 @@ public sealed class HomeFeedState
         return true;
     }
 
-    /// <summary>
-    /// Rows read in the background after playback (Bale's HomePrefetch), applied as Home returns: they stand in for the
-    /// return refresh. Not before Home's first result, nor beside a read in flight, which stays the source of truth.
-    /// </summary>
-    public bool ApplyPrefetched(IReadOnlyList<MediaRow> rows)
-    {
-        if (!_hasResult || IsBusy) return false;
-        SetRows(rows);
-        _refreshPending = false;
-        return true;
-    }
-
     public bool Fail(HomeLoadRequest request, Exception error)
     {
         if (!IsCurrent(request)) return false;

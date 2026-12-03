@@ -10,6 +10,13 @@ public sealed partial class DetailPage
     private bool _playbackTreeTornDown;
     private DetailTreeView? _pendingDetailOffsets;
 
+    internal async Task PreparePlaybackArtworkAsync(CancellationToken cancellation)
+    {
+        if (!_artworkOwner.PreparingFromDisk) return;
+        try { await UiResidency.PrepareVisibleDiskArtworkAsync(this, cancellation); }
+        finally { _artworkOwner.PreparingFromDisk = false; }
+    }
+
     private IEnumerable<(string Key, ItemsControl List)> DetailLists() =>
         [(nameof(Seasons), Seasons), (nameof(Episodes), Episodes), (nameof(Cast), Cast),
          (nameof(Trailers), Trailers), (nameof(Similar), Similar), (nameof(CollectionsSection), CollectionsSection.List)];

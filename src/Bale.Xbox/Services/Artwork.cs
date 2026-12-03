@@ -3,6 +3,8 @@ using Bale.Core.Browse;
 using Windows.Foundation;
 using Windows.Graphics.Imaging;
 using Windows.Storage;
+using Windows.System;
+using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Media.Imaging;
 using Windows.Web.Http;
@@ -67,7 +69,8 @@ internal static class Artwork
             image.DecodePixelHeight = h;
         }
 
-        var resource = new BitmapResource(image, uri, priority, owner: owner, fitHeight: width is not null ? height : null);
+        var resource = new BitmapResource(image, uri, priority, owner: owner, fitHeight: width is not null ? height : null,
+            cardArt: kind != "logo");
 #if DEBUG_SERVER
         resource.Kind = kind ?? "other";
         resource.Row = row;
@@ -76,7 +79,7 @@ internal static class Artwork
         Images.Add(image, resource);
         UiResidency.Register(resource);
         owner?.Register(resource);
-        if (!UiResidency.IsSuppressed) resource.Restore();
+        if (!UiResidency.IsSuppressed && !resource.WaitingForVisibleDisk) resource.Restore();
 #if DEBUG_SERVER
         DebugHomeReturnTiming.Shared.RecordDecode(started);
 #endif
@@ -85,39 +88,109 @@ internal static class Artwork
 
     internal static BitmapImage LoadHomeCard(Uri uri, int width, int height, double scale, string kind, string? row)
     {
-#if DEBUG_SERVER
-        var key = new HomeCardKey(Key(uri), width, height, scale);
-        if (CardCacheEnabled && !UiResidency.IsSuppressed && CardCache.TryTake(key, out var cached))
+        var key = CardKey(uri, width, height, scale);
+        if (CanCacheCards && CardCache.TryTake(key, out var cached) && Images.TryGetValue(cached, out var resource))
         {
-            var resource = Images.GetValue(cached, _ => throw new InvalidOperationException("Missing parked artwork recipe."));
             resource.RefreshSource(uri);
+#if DEBUG_SERVER
             resource.Row = row;
             resource.Kind = kind;
             DebugArtworkLoads.Current?.Count(DebugArtworkLoads.Counter.CardCacheHit);
+#endif
             return cached;
         }
-#endif
-        var image = Load(uri, width: width, kind: kind, row: row);
-#if DEBUG_SERVER
-        if (CardCacheEnabled && Images.TryGetValue(image, out var pending)) pending.CacheKey = key;
-#endif
+
+        return DecodeHomeCard(uri, width, height, kind, row, key);
+    }
+
+    private static BitmapImage DecodeHomeCard(Uri uri, int width, int height, string kind, string? row, HomeCardKey key)
+    {
+        var image = Load(uri, width: width, height: height, kind: kind, row: row);
+        if (Images.TryGetValue(image, out var resource)) resource.CacheKey = key;
         return image;
     }
 
-#if DEBUG_SERVER
     private readonly record struct HomeCardKey(string Identity, int Width, int Height, double Scale);
+    private static HomeCardKey CardKey(Uri uri, int width, int height, double scale) =>
+        new(ArtworkIdentity.Of(uri), width, height, scale);
     private static readonly DecodedArtworkCache<HomeCardKey, BitmapImage> CardCache =
-        new(DecodedArtworkCache<HomeCardKey, BitmapImage>.CardBudget, image => Track(image)?.Release());
+        new(0, image => Track(image)?.Release());
+    private static CoreDispatcher? _memoryDispatcher;
+    private static long _lastLimit;
+    private static bool _limitDropped;
+    private static bool _inPlayback;
     private static int _cardCacheGeneration;
+    private static int _prefetchQueued, _prefetchDone, _prefetchCancelled;
     internal static bool CardCacheEnabled { get; private set; } = true;
+    private static bool CanCacheCards => CardCacheEnabled && !_inPlayback && !UiResidency.IsSuppressed;
 
-    internal static string DescribeCardCache() =>
-        $"image-cache={(CardCacheEnabled ? "on" : "off")} entries={CardCache.Count} bytes={CardCache.Bytes} cap={DecodedArtworkCache<HomeCardKey, BitmapImage>.CardBudget}\n";
+    internal static void WatchCardMemory(CoreDispatcher dispatcher)
+    {
+        if (_memoryDispatcher is not null) return;
+        _memoryDispatcher = dispatcher;
+        MemoryManager.AppMemoryUsageIncreased += OnCardMemoryLevelChanged;
+        MemoryManager.AppMemoryUsageDecreased += OnCardMemoryLevelChanged;
+        MemoryManager.AppMemoryUsageLimitChanging += OnCardLimitChanging;
+        UpdateCardBudget();
+    }
+
+    private static void OnCardMemoryLevelChanged(object? sender, object args) =>
+        _ = _memoryDispatcher?.RunAsync(CoreDispatcherPriority.Normal, () => UpdateCardBudget());
+
+    private static void OnCardLimitChanging(object? sender, AppMemoryUsageLimitChangingEventArgs args)
+    {
+        var limit = (long)Math.Min((ulong)long.MaxValue, args.NewLimit);
+        _ = _memoryDispatcher?.RunAsync(CoreDispatcherPriority.Normal, () => UpdateCardBudget(limit));
+    }
+
+    private static long UpdateCardBudget(long? newLimit = null)
+    {
+        var limit = newLimit ?? (long)Math.Min((ulong)long.MaxValue, MemoryManager.AppMemoryUsageLimit);
+        if (_lastLimit != 0 && _lastLimit != limit) _limitDropped = limit < _lastLimit;
+        _lastLimit = limit;
+        var pressure = MemoryManager.AppMemoryUsageLevel switch
+        {
+            AppMemoryUsageLevel.OverLimit => MenuArtworkPressure.OverLimit,
+            AppMemoryUsageLevel.High => MenuArtworkPressure.High,
+            _ => _limitDropped ? MenuArtworkPressure.High : MenuArtworkPressure.Normal,
+        };
+        var usage = (long)Math.Min((ulong)long.MaxValue, MemoryManager.AppMemoryUsage);
+        var room = MenuArtworkBudget.Headroom(limit, usage);
+        // Existing parked bytes are already in app usage. Evict only the parked cache under pressure.
+        var ceiling = Math.Max(0, limit - MenuArtworkBudget.Reserve);
+        var over = Math.Max(0, usage - ceiling);
+        var cap = MenuArtworkBudget.Capacity(limit, pressure);
+        CardCache.Resize(over > 0 ? Math.Min(cap, Math.Max(0, CardCache.Bytes - over)) : cap);
+        return room;
+    }
+
+    internal static bool HasDiskCopy(Uri uri) => IsRemote(uri) && File.Exists(Path.Combine(Folder, Key(uri)));
+
+    internal static Task CardReady(BitmapImage image) => Images.TryGetValue(image, out var resource)
+        ? resource.Pending : Task.CompletedTask;
+
+    internal static Task WaitForVisibleDisk(IEnumerable<IUiResource> resources) =>
+        Task.WhenAll(resources.OfType<BitmapResource>().Where(resource => resource.WaitingForVisibleDisk)
+            .Select(resource => resource.Pending));
+
+    internal static string DescribeCardCache()
+    {
+        UpdateCardBudget();
+        return $"image-cache={(CardCacheEnabled ? "on" : "off")} entries={CardCache.Count} bytes={CardCache.Bytes}"
+            + $" cap={CardCache.Budget} limit={_lastLimit} source=AppMemoryUsageLimit"
+            + $" prefetch-queued={_prefetchQueued} prefetch-done={_prefetchDone} prefetch-cancelled={_prefetchCancelled}\n";
+    }
 
     internal static void SetCardCacheEnabled(bool enabled)
     {
         CardCacheEnabled = enabled;
         if (!enabled) ClearCardCache();
+    }
+
+    internal static void CardCachePlayback(bool playback)
+    {
+        _inPlayback = playback;
+        if (playback) ClearCardCache();
     }
 
     internal static void ClearCardCache()
@@ -126,18 +199,37 @@ internal static class Artwork
         CardCache.Clear();
     }
 
-    // Transfer after the old rail has dropped its items. A pending decode never gets a cache entry.
-    internal static bool TryParkHomeCard(BitmapImage image)
-    {
-        if (!CardCacheEnabled || UiResidency.IsSuppressed || !Images.TryGetValue(image, out var resource)
-            || resource.CacheKey is not { } key || resource.CacheGeneration != _cardCacheGeneration
-            || !resource.IsDecoded) return false;
+    internal static void CountPrefetchQueued(int count) => _prefetchQueued += count;
+    internal static void CountPrefetchCancelled(int count) => _prefetchCancelled += count;
 
-        var bytes = DebugArtworkMemory.BitmapBytes(true, image.PixelWidth, image.PixelHeight,
-            image.DecodePixelWidth, image.DecodePixelHeight, logical: true, rasterScale: key.Scale);
-        return CardCache.Park(key, image, DecodedArtworkCache<HomeCardKey, BitmapImage>.CardCost(bytes));
+    internal static async Task PrefetchHomeCardAsync(Uri uri, int width, int height, double scale, string kind, string? row)
+    {
+        if (!CanCacheCards) return;
+        var key = CardKey(uri, width, height, scale);
+        var room = UpdateCardBudget();
+        var bytes = SurfaceCost(width * scale, height * scale);
+        if (CardCache.Contains(key) || bytes <= 0 || bytes > room || bytes > CardCache.Budget - CardCache.Bytes) return;
+
+        var image = DecodeHomeCard(uri, width, height, kind, row, key);
+        await CardReady(image);
+        if (TryParkHomeCard(image, onlySpare: true)) _prefetchDone++;
+        else Track(image)?.Release();
     }
-#endif
+
+    // A pending decode or a completed decode from a previous playback generation is never admitted.
+    internal static bool TryParkHomeCard(BitmapImage image, bool onlySpare = false)
+    {
+        if (!CanCacheCards || !Images.TryGetValue(image, out var resource) || resource.CacheKey is not { } key
+            || resource.CacheGeneration != _cardCacheGeneration || !resource.IsDecoded) return false;
+        var bytes = SurfaceCost(key.Width * key.Scale, key.Height * key.Scale);
+        return bytes <= UpdateCardBudget() && CardCache.Park(key, image, bytes, onlySpare);
+    }
+
+    private static long SurfaceCost(double width, double height)
+    {
+        var bytes = Math.Ceiling(width) * Math.Ceiling(height) * 4;
+        return bytes is > 0 and < long.MaxValue ? DecodedArtworkCache<HomeCardKey, BitmapImage>.CardCost((long)bytes) : 0;
+    }
 
     private static readonly ConditionalWeakTable<BitmapImage, BitmapResource> Images = new();
 
@@ -168,7 +260,7 @@ internal static class Artwork
     }
 
     private sealed class BitmapResource(BitmapImage image, Uri uri, bool priority, bool direct = false,
-        UiResourceOwner? owner = null, int? fitHeight = null) : IUiResource
+        UiResourceOwner? owner = null, int? fitHeight = null, bool cardArt = false) : IUiResource
 #if DEBUG_SERVER
         , IDebugArtworkMemory
 #endif
@@ -183,13 +275,16 @@ internal static class Artwork
         internal void RefreshSource(Uri source) => uri = source;
         public UiResourceCounts Registration => new(Images: 1);
         public UiResourceCounts Resident => new(Images: _resident ? 1 : 0);
+        private bool _streamDecoded;
+        internal bool IsDecoded => _streamDecoded && _resident && _decode is null;
+        internal HomeCardKey? CacheKey { get; set; }
+        internal int CacheGeneration { get; private set; }
+        internal Task Pending => _pending;
+        internal bool WaitingForVisibleDisk => cardArt && owner?.PreparingFromDisk == true;
 #if DEBUG_SERVER
         // Never infer decoded residency from source dimensions. A package image discovered after
         // ImageOpened is conservatively omitted until an observed decode; model art is observed before loading.
         private bool _decoded;
-        internal bool IsDecoded => _decoded && _resident && _decode is null;
-        internal HomeCardKey? CacheKey { get; set; }
-        internal int CacheGeneration { get; private set; }
         internal string Kind { get; set; } = "other";
         internal string? Row { get; set; }
         private readonly List<WeakReference<FrameworkElement>> _hosts = new();
@@ -244,6 +339,7 @@ internal static class Artwork
         {
             if (!_resident) return default;
             _resident = false;
+            _streamDecoded = false;
 #if DEBUG_SERVER
             _decoded = false;
 #endif
@@ -268,10 +364,11 @@ internal static class Artwork
 
         public UiResourceCounts Restore()
         {
-            if (_resident || UiResidency.IsSuppressed || owner?.IsClosed == true) return default;
+            if (_resident || UiResidency.IsSuppressed || owner?.IsClosed == true
+                || WaitingForVisibleDisk && !HasDiskCopy(uri)) return default;
             _resident = true;
-#if DEBUG_SERVER
             CacheGeneration = _cardCacheGeneration;
+#if DEBUG_SERVER
             DebugUiMemory.State.Count(DebugUiCounter.BitmapFill);
 #endif
             var version = ++_version;
@@ -328,6 +425,7 @@ internal static class Artwork
                     try
                     {
                         await _decode;
+                        _streamDecoded = IsCurrent(version);
 #if DEBUG_SERVER
                         stats?.Count(DebugArtworkLoads.Counter.DecodeComplete);
 #endif
@@ -369,9 +467,7 @@ internal static class Artwork
     internal static int ReleaseMemoryCache()
     {
         var count = Kept.Count;
-#if DEBUG_SERVER
         ClearCardCache();
-#endif
         _memoryGeneration++;
         Kept.Clear();
         KeptOrder.Clear();

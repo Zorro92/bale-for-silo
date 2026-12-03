@@ -157,7 +157,9 @@ public sealed partial class BrowsePage
             if (!FocusStoredCard(rail, card, container)) return false;
 
             _homeFocusMemory.Remember(VisibleFocusRows(), index, position.Index, position.Slot, slots);
+            if (!ReferenceEquals(_lastCard?.Card, card)) CancelHomePrefetch();
             _lastCard = (index, card);
+            QueueHomeArtwork();
             row.LastFocused = card;
             rail.Remembered = card;
             _homeFocusMoveRow = null;

@@ -244,6 +244,7 @@ public sealed partial class BrowsePage
 #if DEBUG_SERVER
         if (UsesHomeFocusMemory) CancelStoredHomeFocus();
 #endif
+        CancelHomePrefetch();
         _homeReturnPending |= restoringFocus;
         _homeReturnVersion++;
         StopHomeWatch();
@@ -375,28 +376,10 @@ public sealed partial class BrowsePage
         }
     }
 
-    /// <summary>
-    /// Rows read in the background after playback (<see cref="HomePrefetch"/>) replace the stale ones before return
-    /// focus is restored, so focus resolves to the title's new place and Back shows no reshuffle.
-    /// </summary>
-    private void ApplyPrefetchedHome()
-    {
-        if (Session.Client is not { } client || !ReferenceEquals(client, _homeClient) || client.ProfileId != _homeProfile
-            || HomePrefetch.TakeReady(client, client.ProfileId) is not { } rows || !_homeState.ApplyPrefetched(rows)) return;
-        Log.Info("Home: applied rows read after playback");
-        RememberHomeRows();
-        UpdateRows(_homeState.Rows, preserveFocus: false);
-        if (_rows.Count == 0) ShowEmpty(focus: false);
-        else
-        {
-            VisualStateManager.GoToState(this, UsesHomeFocusMemory ? "ContentState" : "Content", false);
-            ShowMarquee((_lastCard?.Card as CardView) ?? FirstCard(), refresh: true);
-        }
-    }
-
     private async Task RestoreHomeFocusAsync()
     {
         var version = ++_homeReturnVersion;
+        var returningFromPlayback = _preparePlaybackArtwork;
         try
         {
 #if DEBUG_SERVER
@@ -408,7 +391,6 @@ public sealed partial class BrowsePage
             // TvMainShell.kt restores the launch card before allowing resume refreshes. PageFrame
             // waits on these same FocusRetry moves while the incoming shell is still transparent.
             ApplyHomeSectionLayout();
-            ApplyPrefetchedHome();
             FocusContent();
 #if DEBUG_SERVER
             _debugSkipCardFocus = false;
@@ -416,6 +398,8 @@ public sealed partial class BrowsePage
             await FocusRetry.WhenSettledAsync(this, CancellationToken.None);
             // The return is prepared: the rows one beyond it build at low priority while the shell fades in.
             if (version == _homeReturnVersion) ReleaseRowsAhead();
+            if (returningFromPlayback && Window.Current.Content is PageFrame frame)
+                await frame.WhenTransitionSettledAsync();
             if (version != _homeReturnVersion || !_homeActive || !_isLoaded) return;
             _homeReturnPending = false;
             FocusPendingHomeEntry();

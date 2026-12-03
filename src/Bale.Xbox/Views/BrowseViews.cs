@@ -383,6 +383,15 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
     }
 
+    internal BitmapImage? DetachViewportArtwork()
+    {
+        var image = Image;
+        if (image is null) return null;
+        Image = null;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
+        return image;
+    }
+
     public double Width { get; private set; }
 
     public double Height { get; private set; }
