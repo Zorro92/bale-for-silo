@@ -31,9 +31,9 @@ public sealed class BadgePreviewTests
     [Theory]
     [InlineData(4.5, null, 8)]
     [InlineData(4.5, 6.5, 6.5)]
-    [InlineData(7, 4, 7)]
-    [InlineData(3, 2, 4)]
-    [InlineData(3, 12, 10)]
+    [InlineData(7, 4d, 7)]
+    [InlineData(3, 2d, 4)]
+    [InlineData(3, 12d, 10)]
     public void FontSizeUsesTheSelectedMinimum(double scaled, double? minimum, double expected)
     {
         Assert.Equal(expected, BadgePreview.FontSize(scaled, 8, minimum));
