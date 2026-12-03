@@ -215,6 +215,9 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         AttachLandingSynopsis(null);
+#if DEBUG_SERVER
+        ClearBottomHint();
+#endif
         ReleaseBrowsePresentation();
         // Deliberate Bale memory measure (owner trial 2026-12-01); retain data and exact return state.
         DetachHomeTree();

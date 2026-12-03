@@ -102,6 +102,9 @@ public sealed partial class BrowsePage
         }
         _homeArtworkWindow = nextWindow;
         if (!diskOnly) PlanHomePrefetch(plan.Prefetch, scale);
+#if DEBUG_SERVER
+        if (!diskOnly) RefreshBottomHint();
+#endif
         return pending;
     }
 

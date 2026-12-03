@@ -338,8 +338,17 @@ internal static class DebugLayoutPreview
         }
     }
 
+    internal static string BottomHint { get; private set; } = "off";
+
+    private static void SetBottomHint(string mode)
+    {
+        if (BottomHint == mode) return;
+        BottomHint = mode;
+        if (ShellPage.Current?.DebugContentPage is BrowsePage browse) browse.RefreshBottomHint();
+    }
+
     internal static string Describe() =>
-        $"layout active: margin={_activeMargin} landing-offset={_activeOffset} text={_activeText} detail-scrim={_activeDetailScrim} detail-layout={_activeDetailLayout} v2={(UseV2 ? "on" : "off")} {DebugBadgePreview.Current.Describe()}\n" +
+        $"layout active: margin={_activeMargin} landing-offset={_activeOffset} text={_activeText} detail-scrim={_activeDetailScrim} detail-layout={_activeDetailLayout} v2={(UseV2 ? "on" : "off")} {DebugBadgePreview.Current.Describe()} bottom-hint={BottomHint}\n" +
         $"layout next launch: margin={SavedMargin} landing-offset={SavedOffset} text={SavedText} detail-scrim={SavedDetailScrim} detail-layout={SavedDetailLayout} v2={SavedV2}\n";
 
     internal static bool TrySet(IReadOnlyDictionary<string, string> query)
@@ -354,6 +363,7 @@ internal static class DebugLayoutPreview
             values.Remove(DetailScrimKey);
             values.Remove(DetailLayoutKey);
             DebugBadgePreview.Set(default);
+            SetBottomHint("off");
             return true;
         }
 
@@ -369,6 +379,7 @@ internal static class DebugLayoutPreview
             "badge-gap" => option.Value is not ("0" or "0.5" or "1" or "1.5" or "2" or "3"),
             "badge-pad" => option.Value is not ("default" or "0" or "0.1" or "0.2" or "0.3" or "0.4"),
             "badge-trim" => option.Value is not ("on" or "off"),
+            "bottom-hint" => option.Value is not ("glow" or "ghost" or "off"),
             "v2" => option.Value is not ("on" or "off"),
             "margin" => option.Value is not ("tvos" or "48"),
             "landing-offset" => option.Value is not ("0" or "28"),
@@ -393,6 +404,7 @@ internal static class DebugLayoutPreview
             : preview.BlockPaddingEm;
         var trim = query.TryGetValue("badge-trim", out var trimValue) ? trimValue == "on" : preview.Trim;
         DebugBadgePreview.Set(new(badge, pill, gap, pad, trim));
+        if (query.TryGetValue("bottom-hint", out var hint)) SetBottomHint(hint);
         return true;
     }
 }
