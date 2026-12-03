@@ -50,6 +50,13 @@ internal sealed partial class DebugServer
         }
     }
 
+    /// <summary>A new Detail's first screen is shown (DebugDetailOpenTiming): where the opening spent its time.</summary>
+    internal static void RecordDetailOpen(string timing)
+    {
+        DebugNavigationHistory.Shared.Add("page", $"DetailOpen timing {timing}");
+        Log.Info($"Detail: opened | {timing}");
+    }
+
     internal static void RecordDetailReturn(long elapsedMs)
     {
         DebugNavigationHistory.Shared.Add("page", $"DetailPage return prepared ms={elapsedMs}");

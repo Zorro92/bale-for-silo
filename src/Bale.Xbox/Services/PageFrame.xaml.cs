@@ -50,6 +50,9 @@ public sealed partial class PageFrame : Frame
         ContentTransitions = new TransitionCollection();
         Navigating += OnNavigating;
         Navigated += OnNavigated;
+#if DEBUG_SERVER
+        DebugDetailOpenTiming.Shared.Completed ??= DebugServer.RecordDetailOpen;
+#endif
         NavigationStopped += (_, _) => FinishTransition();
         NavigationFailed += (_, _) => FinishTransition();
         Unloaded += (_, _) => FinishTransition();
@@ -112,6 +115,9 @@ public sealed partial class PageFrame : Frame
         {
             if (e.NavigationMode == NavigationMode.Back && e.SourcePageType == typeof(ShellPage)) DebugHomeReturnTiming.Shared.Begin();
             else DebugHomeReturnTiming.Shared.Cancel();
+            // DetailOpen breakdown: a new Detail from here to its first screen; any other navigation ends an unfinished one.
+            DebugDetailOpenTiming.Shared.Abandon();
+            if (e.NavigationMode == NavigationMode.New && e.SourcePageType == typeof(DetailPage)) DebugDetailOpenTiming.Shared.Begin();
         }
 #endif
         if (!e.Cancel && _current?.Child is not null)
@@ -300,6 +306,9 @@ public sealed partial class PageFrame : Frame
         }
         _transitionFinished?.TrySetResult(true);
         _transitionFinished = null;
+#if DEBUG_SERVER
+        if (_current?.Child is DetailPage) DebugDetailOpenTiming.Shared.MarkTransition();
+#endif
     }
 
     private static void SetOpacity(UIElement element, float opacity)

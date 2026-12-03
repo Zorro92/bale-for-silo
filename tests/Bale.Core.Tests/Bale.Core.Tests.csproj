@@ -38,6 +38,7 @@
     <Compile Include="../../src/Bale.Xbox/Services/BrowseTreeView.cs" Link="BrowseTreeView.cs" />
     <Compile Include="../../src/Bale.Xbox/Services/HomeRowVirtualization.cs" Link="HomeRowVirtualization.cs" />
     <Compile Include="../../src/Bale.Xbox/Services/DebugHomeReturnTiming.cs" Link="DebugHomeReturnTiming.cs" />
+    <Compile Include="../../src/Bale.Xbox/Services/DebugDetailOpenTiming.cs" Link="DebugDetailOpenTiming.cs" />
     <Compile Include="../../src/Bale.Xbox/Views/BrowseTreeRestore.cs" Link="BrowseTreeRestore.cs" />
     <Compile Include="../../src/Bale.Xbox/Services/UiResourceOwner.cs" Link="UiResourceOwner.cs" />
     <Compile Include="../../src/Bale.Xbox/Services/DebugReentrySwitches.cs" Link="DebugReentrySwitches.cs" />

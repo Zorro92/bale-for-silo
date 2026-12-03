@@ -102,6 +102,9 @@ public sealed partial class DetailPage
 
     private void OnLogoOpened(object sender, RoutedEventArgs args)
     {
+#if DEBUG_SERVER
+        DebugDetailOpenTiming.Shared.MarkArt(logo: true);
+#endif
         _logoGrace.Stop();
         TitleLogo.Opacity = 1;
         TextTitle.Opacity = 0;
@@ -109,6 +112,9 @@ public sealed partial class DetailPage
 
     private void OnLogoFailed(object sender, ExceptionRoutedEventArgs args)
     {
+#if DEBUG_SERVER
+        DebugDetailOpenTiming.Shared.MarkArt(logo: true);
+#endif
         _logoGrace.Stop();
         TextTitle.Opacity = 1;
     }

@@ -303,7 +303,14 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         {
             // Preloaded from Home when the card had focus, so this is usually instant.
             // Cancel this page's wait, not the shared data-only prefetch in DetailFeed.
+#if DEBUG_SERVER
+            var read = client.Detail.GetAsync(_contentId);
+            DebugDetailOpenTiming.Shared.MarkDataStart(preloaded: read.IsCompleted);
+            var detail = await read.WaitAsync(_pageCancellation);
+            DebugDetailOpenTiming.Shared.MarkDataReady();
+#else
             var detail = await client.Detail.GetAsync(_contentId).WaitAsync(_pageCancellation);
+#endif
             if (!_active) return;
             var entry = _routeEntry;
             if (detail.SeriesEntry is { } redirect)
@@ -332,6 +339,9 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             _detail = detail;
             ShowHero(detail);
             ShowCast(detail);
+#if DEBUG_SERVER
+            DebugWatchDetailOpen();
+#endif
             ShowSupportingSections(detail);
             // TvItemDetailViewModel loads recommendations after publishing the hero, never in its critical path.
             LoadingRing.Visibility = Visibility.Collapsed;
@@ -387,6 +397,9 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             {
                 TitleLogo.Source = Artwork.Load(logo, width: (int)TitleLogo.MaxWidth, height: (int)TitleLogo.MaxHeight,
                     priority: true, owner: _artworkOwner);
+#if DEBUG_SERVER
+                DebugDetailOpenTiming.Shared.ArtRequested(logo: true);
+#endif
                 _logoGrace.Start();
             }
 
@@ -403,6 +416,9 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
                 _art?.Show(backdrop);
                 _ = TintFromAsync(backdrop);
             }
+#if DEBUG_SERVER
+            DebugDetailOpenTiming.Shared.MarkHero();
+#endif
         }
 
         ShowPlayback();
@@ -427,6 +443,9 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         UpdateSynopsisReader(detail, episode, routedEpisode);
         hero.ShowDetail(detail, episode, routedEpisode,
             keepLandingArt: (Frame as PageFrame)?.KeepsLandingArt(this) == true);
+#if DEBUG_SERVER
+        DebugDetailOpenTiming.Shared.MarkHero();
+#endif
         RefreshSynopsisFocus();
         hero.ShowPlayback(_compactPlayback);
         UpdateCompactHeroScroll();

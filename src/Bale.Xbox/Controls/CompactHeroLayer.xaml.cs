@@ -36,11 +36,20 @@ public sealed partial class CompactHeroLayer : UserControl
         _logoGrace.Tick += (_, _) => ShowFallback();
         Editorial.Logo.ImageOpened += (_, _) =>
         {
+#if DEBUG_SERVER
+            DebugDetailOpenTiming.Shared.MarkArt(logo: true);
+#endif
             _logoGrace.Stop();
             Editorial.Logo.Opacity = 1;
             Editorial.HeadingGroup.Opacity = 0;
         };
-        Editorial.Logo.ImageFailed += (_, _) => ShowFallback();
+        Editorial.Logo.ImageFailed += (_, _) =>
+        {
+#if DEBUG_SERVER
+            DebugDetailOpenTiming.Shared.MarkArt(logo: true);
+#endif
+            ShowFallback();
+        };
     }
 
     internal void Configure(DetailFirstScreenLayout layout)
@@ -188,6 +197,9 @@ public sealed partial class CompactHeroLayer : UserControl
         Editorial.HeadingGroup.Opacity = logo is null ? 1 : 0;
         if (logo is null) return;
         _logoOwner = new(ex => Log.Info($"Hero art release hr=0x{unchecked((uint)ex.HResult):X8}"));
+#if DEBUG_SERVER
+        DebugDetailOpenTiming.Shared.ArtRequested(logo: true);
+#endif
         Editorial.Logo.Source = Artwork.Load(logo, width: (int)Editorial.Logo.MaxWidth,
             height: (int)Math.Ceiling(Editorial.Logo.MaxHeight), priority: true, owner: _logoOwner);
         _logoGrace.Start();

@@ -81,6 +81,9 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
     public MaskedArt(FrameworkElement host, bool detail = false, LayoutTokens? layoutV2 = null)
     {
         _host = host;
+#if DEBUG_SERVER
+        _debugDetail = detail;
+#endif
         _compositor = ElementCompositionPreview.GetElementVisual(host).Compositor;
         _maskUri = new Uri(detail ? "ms-appx:///Assets/ArtMaskDetail.png" : "ms-appx:///Assets/ArtMask.png");
         if (layoutV2 is { } tokens)
@@ -243,8 +246,16 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
         BeginShow(image, request);
     }
 
+#if DEBUG_SERVER
+    /// <summary>Detail art: its backdrop counts in the DetailOpen breakdown.</summary>
+    private readonly bool _debugDetail;
+#endif
+
     private void BeginShow(Uri image, int request)
     {
+#if DEBUG_SERVER
+        if (_debugDetail) DebugDetailOpenTiming.Shared.ArtRequested(logo: false);
+#endif
         _loading?.Cancel();
         _loading?.Dispose();
         _loading = new();
@@ -312,6 +323,8 @@ internal sealed partial class MaskedArt : IDisposable, IUiResource
         _pendingStream = null;
 #if DEBUG_SERVER
         UiResidency.ArtworkChanged();
+        // Drawn or failed: either way the first screen's backdrop has settled.
+        if (_debugDetail) DebugDetailOpenTiming.Shared.MarkArt(logo: false);
 #endif
         if (_disposed || UiResidency.IsSuppressed || _root is null || _mask is null
             || e.Status != LoadedImageSourceLoadStatus.Success)
