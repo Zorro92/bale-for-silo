@@ -410,6 +410,7 @@ Repeat these checks with the focus router on and off. Compare with layout v2 off
 - Use a list with enough subtitle tracks to cap the panel. Check the count, safe top edge, faded half-row hints
   at the start, middle and end, and row-by-row scrolling. Check entry on a selected track off the first screen.
 - Open card menus on the left, right and bottom of the content area. Check the M gap, side swap and safe-bottom
-  adjustment. Press Back and check the exact card regains focus without shifting its rail.
+  adjustment. On a landing page, check the scrim covers the top bar. Press Back and check the exact card regains
+  focus without shifting its rail.
 - Check that the page focus ring disappears behind each overlay. Use D-pad, keyboard and both a tap and a hold
   of Back to check that only the top overlay closes and its opener regains focus.

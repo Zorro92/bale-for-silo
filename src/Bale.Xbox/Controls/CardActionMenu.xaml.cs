@@ -20,11 +20,11 @@ public sealed partial class CardActionMenu : UserControl
     private readonly DispatcherTimer _statusTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private ContentControl? _origin;
     private Control? _focusedRow;
+    private OverlayMenuPanel? _activeV2Menu;
 
     public CardActionMenu()
     {
         InitializeComponent();
-        V2Menu.Dismissed += () => Dismissed?.Invoke();
         _statusTimer.Tick += (_, _) => ClearStatus();
         Unloaded += (_, _) => _statusTimer.Stop();
         SizeChanged += (_, _) => PositionMenu();
@@ -32,20 +32,23 @@ public sealed partial class CardActionMenu : UserControl
 
     public event Action<CardAction>? Chosen;
     public event Action? Dismissed;
-    public bool IsOpen => V2Menu.IsOpen || ModalLayer.Visibility == Visibility.Visible;
-    internal Control? FocusTarget => V2Menu.IsOpen ? V2Menu.FocusTarget
+    public bool IsOpen => _activeV2Menu?.IsOpen == true || ModalLayer.Visibility == Visibility.Visible;
+    internal Control? FocusTarget => _activeV2Menu is { IsOpen: true } menu ? menu.FocusTarget
         : _focusedRow is { Visibility: Visibility.Visible } ? _focusedRow : VisibleRows().FirstOrDefault();
 
-    public void Show(IReadOnlyList<CardMenuEntry> entries, ContentControl origin)
+    internal void Show(IReadOnlyList<CardMenuEntry> entries, ContentControl origin, OverlayMenuPanel? shellPanel)
     {
         ClearStatus();
         _origin = origin;
         _focusedRow = null;
         if (LayoutV2.Enabled)
         {
-            IsHitTestVisible = true;
-            V2Menu.Show(null, entries.Select(entry => new OverlayMenuRow(entry.Label, () => Chosen?.Invoke(entry.Action))).ToArray(),
-                () => CardAnchor(V2Menu, origin), cardAnchor: true);
+            var menu = shellPanel ?? V2Menu;
+            _activeV2Menu = menu;
+            menu.Dismissed += OnV2Dismissed;
+            IsHitTestVisible = shellPanel is null;
+            menu.Show(null, entries.Select(entry => new OverlayMenuRow(entry.Label, () => Chosen?.Invoke(entry.Action))).ToArray(),
+                () => CardAnchor(menu, origin), cardAnchor: true);
             return;
         }
         foreach (var button in Options.Children.OfType<Button>()) button.Visibility = Visibility.Collapsed;
@@ -79,12 +82,19 @@ public sealed partial class CardActionMenu : UserControl
 
     public void Hide()
     {
-        V2Menu.Hide();
+        if (_activeV2Menu is { } menu)
+        {
+            _activeV2Menu = null;
+            menu.Dismissed -= OnV2Dismissed;
+            menu.Hide();
+        }
         ModalLayer.Visibility = Visibility.Collapsed;
         IsHitTestVisible = false;
         _origin = null;
         _focusedRow = null;
     }
+
+    private void OnV2Dismissed() => Dismissed?.Invoke();
 
     public void ShowStatus(string message)
     {
@@ -102,9 +112,9 @@ public sealed partial class CardActionMenu : UserControl
 
     public void HandleNavigation(KeyRoutedEventArgs args)
     {
-        if (V2Menu.IsOpen)
+        if (_activeV2Menu is { IsOpen: true } menu)
         {
-            V2Menu.HandleNavigation(args);
+            menu.HandleNavigation(args);
             return;
         }
 
@@ -131,7 +141,7 @@ public sealed partial class CardActionMenu : UserControl
     }
 
 #if DEBUG_SERVER
-    internal XamlFocusRouter.Binding RouterZone() => V2Menu.IsOpen ? V2Menu.RouterZone("card-menu")
+    internal XamlFocusRouter.Binding RouterZone() => _activeV2Menu is { IsOpen: true } menu ? menu.RouterZone("card-menu")
         : XamlFocusRouter.Controls("card-menu", IsOpen ? VisibleRows() : [], layout: FocusZoneLayout.Vertical);
 #endif
 

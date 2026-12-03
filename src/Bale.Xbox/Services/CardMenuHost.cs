@@ -35,6 +35,7 @@ internal sealed class CardMenuHost
     private CancellationTokenSource? _opening;
     private ContentControl? _origin;
     private SkylineModalDialog? _reader;
+    private OverlayMenuPanel? _shellPanel;
     private Target? _target;
     private SiloClient? _client;
     private string? _profile;
@@ -222,7 +223,15 @@ internal sealed class CardMenuHost
             _surfaceHitTestVisible = _surface.IsHitTestVisible;
             _surfaceBlocked = true;
             _surface.IsHitTestVisible = false;
-            _menu.Show(target.Entries, origin);
+            // A landing page sits under the shell bar. Put its v2 scrim and panel above both while
+            // continuing to route hold-Select release and Menu/Back through this card host.
+            _shellPanel = LayoutV2.Enabled ? ShellPage.Current?.GetCardMenuOverlay(_page) : null;
+            if (_shellPanel is { } shellPanel)
+            {
+                shellPanel.PreviewKeyDown += OnKeyDown;
+                shellPanel.PreviewKeyUp += OnKeyUp;
+            }
+            _menu.Show(target.Entries, origin, _shellPanel);
         }
         catch (OperationCanceledException) when (opening.IsCancellationRequested)
         {
@@ -344,7 +353,7 @@ internal sealed class CardMenuHost
     {
         _reader = reader;
         reader.Dismissed += OnReaderDismissed;
-        _menu.Hide();
+        HideMenu();
         CardFocus.Release(origin, clearVisuals: !LayoutV2.Enabled);
         if (LayoutV2.Enabled) CardFocus.ApplyRingOnly(origin, focused: false);
         var generation = _generation;
@@ -380,13 +389,13 @@ internal sealed class CardMenuHost
 
     private bool Close(bool restore = true)
     {
-        if (!IsOpen) return false;
+        if (!IsOpen && _origin is null) return false;
         _generation++;
         _opening?.Cancel();
         _opening = null;
         var origin = _origin;
         var item = _target?.Item;
-        _menu.Hide();
+        HideMenu();
         if (_reader is { } reader)
         {
             _reader = null;
@@ -415,6 +424,17 @@ internal sealed class CardMenuHost
         }
 
         return true;
+    }
+
+    private void HideMenu()
+    {
+        if (_shellPanel is { } shellPanel)
+        {
+            shellPanel.PreviewKeyDown -= OnKeyDown;
+            shellPanel.PreviewKeyUp -= OnKeyUp;
+            _shellPanel = null;
+        }
+        _menu.Hide();
     }
 
     private void CancelPress()

@@ -358,6 +358,9 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
 #endif
     }
 
+    internal OverlayMenuPanel? GetCardMenuOverlay(Page page) =>
+        ReferenceEquals(ContentFrame.Content, page) ? ContentCardMenu : null;
+
     internal bool HasLandingPage(BrowsePage browse) => ReferenceEquals(ContentFrame.Content, browse);
 
     internal SkylineModalDialog? GetLandingReader(BrowsePage browse) =>
