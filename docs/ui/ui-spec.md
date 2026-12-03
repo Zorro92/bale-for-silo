@@ -463,8 +463,11 @@ symptoms. The fix is to stop reading position from the screen.
    zone the remembered item. UWP-free and unit-tested like `FocusRouter`.
 2. **Written as focus moves, never on leave.** The router writes the store on every focus change it makes or
    sees. Leaving a page reads nothing from the UI and captures nothing, so it can never be too late.
-3. **Keys are identities, not positions.** Zone = the row's stable id (section id / row kind), never its index on
-   the page. Item = content id, plus two hints: its index in the row, and its on-screen slot (0 … visible − 1).
+3. **Keys are identities, not positions.** Zone = the row's Silo id (`MediaRow.Id`), never its index on the page.
+   Item = the card's Silo content id (`MediaCard.ContentId`, the same id as the `/item/…` route, e.g.
+   `movie-imdb-tt…`; an episode card keeps the episode's id). The pair (row id, content id) is the key, since one
+   title can sit in several rows. Two hints are kept only as a fallback for a title that is gone: its index in the
+   row and its on-screen slot (0 … visible − 1).
 4. **Position is computed, never saved.** On return, for each remembered rail: find the item by id (else the
    index hint, clamped: the neighbour rule, §6.2 rule 5); offset = (index − slot) × pitch, clamped to the row's
    whole-slot range (§2.3). The focused zone goes on its anchor line (first-row line, §2.3 rule 3). The page lays out at
