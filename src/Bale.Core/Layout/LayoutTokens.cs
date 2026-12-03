@@ -190,6 +190,8 @@ public sealed class LayoutTokens
     public double FloatingSurfaceShadowOffsetY => Scale(6);
     public double FloatingSurfaceShadowBlur => Scale(20);
     public double PillRadius => Snap(PillHeight / 2);
+    // A tab pill's radius is exactly half its height: UWP turns a larger radius into an oval.
+    public double TabRadius => TabHeight / 2;
     public double ButtonRadius => Snap(ButtonHeight / 2);
     public double RingRadius => CardRadius + FocusOffset;
     public double PosterRingRadius => PosterRadius + FocusOffset;

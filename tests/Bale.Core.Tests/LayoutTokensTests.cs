@@ -316,4 +316,21 @@ public sealed class LayoutTokensTests
     }
 
     private static void AssertRokuStep(double value) => Assert.Equal(0, value % 3);
+
+    [Theory]
+    [InlineData("xbox")]
+    [InlineData("tvos")]
+    [InlineData("roku")]
+    public void TabPillIsACapsuleWithACentredLabel(string platform)
+    {
+        var t = new LayoutTokens(platform switch
+        {
+            "xbox" => LayoutPlatform.Xbox,
+            "tvos" => LayoutPlatform.TvOs,
+            _ => LayoutPlatform.Roku,
+        });
+        Assert.Equal(t.TabHeight, 2 * t.TabRadius);
+        Assert.Equal(t.TopBarHeight, t.TabHeight);
+        Assert.InRange(t.ButtonLabelMarginBottom, 2 * t.LabelBoxLift - 0.5, 2 * t.LabelBoxLift + 0.5);
+    }
 }
