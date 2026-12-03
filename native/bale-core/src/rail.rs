@@ -1,5 +1,5 @@
 //! Rail model (ui-spec §6.7 rule 10, docs/rust-port.md "Rail model"): the slot grid of TV card rails, which cards a
-//! rail loads, and the §6.7 focus-memory store. Nothing here reads a size
+//! rail shows, fades and loads, focus moves along a rail, and the §6.7 focus-memory store. Nothing here reads a size
 //! back from a UI toolkit: every position comes from the slot layout and the item count.
 //!
 //! Ported from `src/Bale.Core/Browse` (`RailSlotLayout`, `ArtworkWindow`, `MenuArtworkPlan`, `FocusMemory`,
@@ -8,10 +8,12 @@
 pub mod artwork;
 pub mod focus;
 pub mod layout;
+pub mod model;
 
 pub use artwork::{ArtworkPlan, ArtworkRow, ArtworkSlot, ArtworkWindow, MenuArtworkPressure};
 pub use focus::{FocusMemory, FocusMemoryItem, FocusPosition, Id, ReturnPosition, ReturnTarget};
 pub use layout::SlotLayout;
+pub use model::{RailModel, RailWindows, Step};
 
 /// .NET's `Math.Max` for doubles: NaN wins, unlike `f64::max`.
 pub(crate) fn net_max(a: f64, b: f64) -> f64 {

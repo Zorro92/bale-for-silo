@@ -2,9 +2,9 @@
 //! focus move and layout pass, so the calls take `#[repr(C)]` structs, numbers and UTF-16 ids (C#'s own strings,
 //! compared ordinally), never JSON; only the debug read-out of the focus store's zones comes back as JSON.
 //!
-//! Layout math is stateless: the caller passes its [`SlotLayout`] by pointer. The focus store lives behind a handle
-//! (`create`/`with`/`destroy` from `abi_meters`), a `Mutex`; a null handle or a caught panic returns the call's
-//! fallback (NaN, 0 or −1).
+//! Layout math is stateless: the caller passes its [`SlotLayout`] by pointer. The focus store and the per-rail model
+//! live behind handles (`create`/`with`/`destroy` from `abi_meters`), each a `Mutex`; a null handle or a caught panic
+//! returns the call's fallback (NaN, 0 or −1).
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Mutex;
@@ -16,8 +16,8 @@ use crate::rail::artwork::{self, MenuArtworkPressure};
 use crate::rail::focus::{self, Card, Row};
 use crate::rail::layout::{self, MeasureError, SlotMetrics};
 use crate::rail::{
-    ArtworkPlan, ArtworkRow, ArtworkSlot, ArtworkWindow, FocusMemory, FocusPosition, Id,
-    ReturnPosition, ReturnTarget, SlotLayout,
+    ArtworkPlan, ArtworkRow, ArtworkSlot, ArtworkWindow, FocusMemory, FocusPosition, Id, RailModel,
+    RailWindows, ReturnPosition, ReturnTarget, SlotLayout, Step,
 };
 
 /// A UTF-16 string: `len` code units at `chars` (dangling allowed when `len` is 0). A null `chars` with `len` −1 is
@@ -58,6 +58,24 @@ pub struct ReturnTargetArg {
     pub item_id: Utf16,
     pub section_index: i32,
     pub item_index: i32,
+}
+
+/// A rail's numbers that change only with its count or layout, read in one call.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct RailState {
+    pub count: i32,
+    /// −1 without an Explore all tile.
+    pub explore_all_index: i32,
+    pub focus: i32,
+    pub slot: i32,
+    pub pool_size: i32,
+    pub offset: f64,
+    pub extent: f64,
+    pub max_offset: f64,
+    pub pitch: f64,
+    pub card_width: f64,
+    pub card_height: f64,
 }
 
 // ---- reading arguments ----
@@ -645,12 +663,218 @@ unsafe fn give(bytes: Vec<u8>, output: *mut *mut u8, output_len: *mut usize) {
     }
 }
 
+// ---- rail model ----
+
+/// A rail of `cards` media cards (+ Explore all when `explore_all`), focused on its first item at offset 0. Null for
+/// a null layout.
+///
+/// # Safety
+/// `layout` null or readable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bale_core_rail_model_create(
+    layout: *const SlotLayout,
+    cards: i32,
+    explore_all: u8,
+) -> *mut Mutex<RailModel> {
+    match unsafe { layout_at(layout) } {
+        Some(layout) => create(RailModel::new(layout, cards, explore_all != 0)),
+        None => std::ptr::null_mut(),
+    }
+}
+
+/// # Safety
+/// A handle from `bale_core_rail_model_create`, released once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bale_core_rail_model_destroy(handle: *mut Mutex<RailModel>) {
+    unsafe { destroy(handle) }
+}
+
+/// # Safety
+/// A live handle; `out` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bale_core_rail_model_state(
+    handle: *mut Mutex<RailModel>,
+    out: *mut RailState,
+) -> u8 {
+    if out.is_null() {
+        return 0;
+    }
+    let state = unsafe {
+        with(handle, None, |rail| {
+            Some(RailState {
+                count: rail.count(),
+                explore_all_index: rail.explore_all_index().unwrap_or(-1),
+                focus: rail.focus(),
+                slot: rail.slot(),
+                pool_size: rail.pool_size(),
+                offset: rail.offset(),
+                extent: rail.extent(),
+                max_offset: rail.max_offset(),
+                pitch: rail.pitch(),
+                card_width: rail.card_width(),
+                card_height: rail.card_height(),
+            })
+        })
+    };
+    match state {
+        Some(state) => {
+            unsafe { out.write(state) };
+            1
+        }
+        None => 0,
+    }
+}
+
+/// # Safety
+/// A live handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bale_core_rail_model_set_count(
+    handle: *mut Mutex<RailModel>,
+    cards: i32,
+    explore_all: u8,
+) {
+    unsafe { with(handle, (), |rail| rail.set_count(cards, explore_all != 0)) }
+}
+
+/// # Safety
+/// A live handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bale_core_rail_model_x(handle: *mut Mutex<RailModel>, index: i32) -> f64 {
+    unsafe { with(handle, f64::NAN, |rail| rail.x(index)) }
+}
+
+/// # Safety
+/// A live handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bale_core_rail_model_offset_for(
+    handle: *mut Mutex<RailModel>,
+    index: i32,
+    slot: i32,
+) -> f64 {
+    unsafe { with(handle, f64::NAN, |rail| rail.offset_for(index, slot)) }
+}
+
+/// # Safety
+/// A live handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bale_core_rail_model_focus_at(
+    handle: *mut Mutex<RailModel>,
+    index: i32,
+    slot: i32,
+) -> f64 {
+    unsafe { with(handle, f64::NAN, |rail| rail.focus_at(index, slot)) }
+}
+
+/// # Safety
+/// A live handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bale_core_rail_model_focus_index(
+    handle: *mut Mutex<RailModel>,
+    index: i32,
+) -> f64 {
+    unsafe { with(handle, f64::NAN, |rail| rail.focus_index(index)) }
+}
+
+/// 1 when focus moved (`index` and `offset` written), 0 at an edge stop (or a null handle).
+///
+/// # Safety
+/// A live handle; `index` and `offset` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bale_core_rail_model_step(
+    handle: *mut Mutex<RailModel>,
+    direction: i32,
+    index: *mut i32,
+    offset: *mut f64,
+) -> u8 {
+    if index.is_null() || offset.is_null() {
+        return 0;
+    }
+    match unsafe { with(handle, Step::Edge, |rail| rail.step(direction)) } {
+        Step::Moved {
+            index: moved,
+            offset: to,
+        } => {
+            unsafe {
+                index.write(moved);
+                offset.write(to);
+            }
+            1
+        }
+        Step::Edge => 0,
+    }
+}
+
+/// The windows at `offset` (NaN: the model's own offset). 1 and `out` written, else 0.
+///
+/// # Safety
+/// A live handle; `out` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bale_core_rail_model_windows(
+    handle: *mut Mutex<RailModel>,
+    offset: f64,
+    out: *mut RailWindows,
+) -> u8 {
+    if out.is_null() {
+        return 0;
+    }
+    let windows = unsafe {
+        with(handle, None, |rail| {
+            Some(if offset.is_nan() {
+                rail.windows()
+            } else {
+                rail.windows_at(offset)
+            })
+        })
+    };
+    match windows {
+        Some(windows) => {
+            unsafe { out.write(windows) };
+            1
+        }
+        None => 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn utf16(text: &str) -> Vec<u16> {
         text.encode_utf16().collect()
+    }
+
+    #[test]
+    fn the_model_handle_walks_to_explore_all_and_stops() {
+        let layout = SlotLayout::home_poster();
+        unsafe {
+            let rail = bale_core_rail_model_create(&layout, 20, 1);
+            let mut state = RailState::default();
+            assert_eq!(bale_core_rail_model_state(rail, &mut state), 1);
+            assert_eq!(
+                (state.count, state.explore_all_index, state.pool_size),
+                (21, 20, 11)
+            );
+            assert_eq!(state.extent, 2364.0);
+            assert_eq!(bale_core_rail_model_focus_at(rail, 19, 7), 1296.0);
+            let (mut index, mut offset) = (0, 0.0);
+            assert_eq!(
+                bale_core_rail_model_step(rail, 1, &mut index, &mut offset),
+                1
+            );
+            assert_eq!((index, offset), (20, 1404.0));
+            assert_eq!(
+                bale_core_rail_model_step(rail, 1, &mut index, &mut offset),
+                0
+            );
+            let mut windows = RailWindows::default();
+            assert_eq!(
+                bale_core_rail_model_windows(rail, f64::NAN, &mut windows),
+                1
+            );
+            assert_eq!(windows.visible, ArtworkWindow { start: 13, end: 21 });
+            bale_core_rail_model_destroy(rail);
+            assert!(bale_core_rail_model_x(std::ptr::null_mut(), 0).is_nan());
+        }
     }
 
     #[test]
