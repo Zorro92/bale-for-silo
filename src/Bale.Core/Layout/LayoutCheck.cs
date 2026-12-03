@@ -346,8 +346,11 @@ public static class LayoutCheck
             + (exempt > 0 ? $", {exempt} in the faded next card skipped" : string.Empty));
     }
 
+    /// <summary>Left edge of the card after the row's last full slot, the one the right margin fades.</summary>
+    private static double NextCardLeft(CardSlots row) => row.LeftPositions[0] + row.Count * row.Pitch;
+
     private static bool InFadedSlot(Checker check, CardSlots row, LayoutElement element) =>
-        element.Bounds.X >= row.Fade.CardLeft - check.Tolerance && element.Bounds.Bottom > check.Tokens.FirstRowLine;
+        element.Bounds.X >= NextCardLeft(row) - check.Tolerance && element.Bounds.Bottom > check.Tokens.FirstRowLine;
 
     private static void CheckFocusRings(Checker check, List<LayoutElement> elements)
     {

@@ -126,7 +126,7 @@ public sealed class LayoutCheckTests
     {
         var slots = Tokens.Poster;
         var elements = Screen(LayoutCheckPage.Home, LayoutCardShape.Poster).ToList();
-        var next = slots.Fade.CardLeft;
+        var next = slots.LeftPositions[0] + slots.Count * slots.Pitch;
         var artTop = Tokens.FirstRowLine + Tokens.Heading.LineHeight + Tokens.GapMedium;
         elements.Add(new(LayoutPart.Card, "card 9", new(next, artTop - Tokens.FocusReach, slots.Width, 180)));
         elements.Add(new(LayoutPart.CardArt, "card 9", new(next, artTop, slots.Width, slots.Height)));
