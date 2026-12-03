@@ -86,6 +86,10 @@
 #                                               compare the resting page's layout v2 positions with LayoutTokens (info box, first-row line,
 #                                               card slots, content edges, button centre lines, nothing of the next section above 540);
 #                                               PASS/FAIL/MISS per check; exits 1 on any failure; "layout v2 is off" exits 0 (docs/debug-tools.md)
+#   scripts/bale-debug.sh scroll-row [offset=-4..4|slow=1..60|reset]
+#                                               the focused row or grid: no args describes it (offset, card pitch, offset in cards);
+#                                               offset=0.5 parks it half a card past its resting offset until the next key press or reset;
+#                                               slow=10 walks it one card over 10 s in 50 ms steps; reset returns to rest (docs/debug-tools.md)
 #   scripts/bale-debug.sh focus-router [on|off]       switch the landing and Detail focus router live and save for next launch; no args shows its state
 #   scripts/bale-debug.sh reentry [reset|<name>=on|off ...]   Home re-entry memory ablations (cached shell coming back on Back): each name=off drops one piece of the return work; art-reuse=off brings back the old signed-URL art comparison everywhere; shell-cache=off builds a fresh shell and Home on every Back instead of putting the cached one back; home-tree=off (default in every build) drops Home's rails while covered and rebuilds them on return; home-tree=on retains the old cached tree; playback-teardown=off keeps cached menu trees during video; memory only, home-tree off and all others on after a restart; reset = production defaults; no args = status; names: read apply notify art-reuse watch marquee backdrop tint shadows fade overlap focus rail residency shell-cache home-tree playback-teardown (docs/ui-memory.md, "Home re-entry bisect", "Fresh shell and Home tree")
 #   scripts/bale-debug.sh output-depth [display|source]   next engine mount's output: display (default, as in release) caps SDR P010 at HDMI depth (AV1 too since 11-26), keeps HDR passthrough at rgb10; source always gives P010 rgb10; NV12/unknown stay bgra; memory only; no args = status
@@ -627,6 +631,19 @@ case "${1:-}" in
     (( layout_check_status == 0 )) || exit "$layout_check_status"
     if [[ "$(head -n 1 <<<"$layout_check_out")" == 'layout v2 is off' ]]; then exit 0; fi
     [[ "$(tail -n 1 <<<"$layout_check_out")" == 'result: PASS'* ]] || exit 1
+    ;;
+  scroll-row)
+    scroll_row_usage='usage: scripts/bale-debug.sh scroll-row [offset=-4..4|slow=1..60|reset]'
+    if [[ $# -eq 1 ]]; then
+      curl --fail-with-body -sS --max-time 5 "$BASE/scroll-row"
+    elif [[ $# -eq 2 && "$2" == reset ]]; then
+      curl --fail-with-body -sS --max-time 5 -X POST -G "$BASE/scroll-row" --data-urlencode "action=reset"
+    elif [[ $# -eq 2 && "$2" =~ ^(offset=-?[0-9]+(\.[0-9]+)?|slow=[0-9]+(\.[0-9]+)?)$ ]]; then
+      curl --fail-with-body -sS --max-time 5 -X POST -G "$BASE/scroll-row" --data-urlencode "$2"
+    else
+      echo "$scroll_row_usage" >&2
+      exit 2
+    fi
     ;;
   focus-router)
     if [[ $# -eq 1 ]]; then

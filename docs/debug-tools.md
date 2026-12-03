@@ -90,3 +90,21 @@ Run it on a resting page: no menu open, rails not scrolled sideways (`wait loade
 works after moving down the rows, since it measures the row on the first-row line. The focused control
 is part of the check, since its ring must stay inside the safe area. A Detail page that fell back to layout v1,
 or a page without a first row yet, answers HTTP 409.
+
+`scroll-row [offset=-4..4|slow=1..60|reset]` holds the focused row between cards so the layout v2 edge fade can be
+checked in a console screenshot (~1 s) instead of mid-scroll (`DebugServer.ScrollRow.cs`, geometry in
+`Bale.Core.Layout.ScrollRowProbe`, through `GET`/`POST /scroll-row`). The row is the MediaRail that holds focus
+(scrolled sideways) or a MediaGrid's GridView (scrolled vertically). Only its ScrollViewer moves, with a
+non-animated `ChangeView`; focus and the edge fade are left alone, so the fade is seen as it really behaves.
+
+- No args: the row's title, offset and scroll range in epx, card pitch (a rail's layout v2 slot pitch; a grid's
+  row pitch as its wrap panel lays out the realized rows) and the offset in cards.
+- `offset=0.5`: park the row that many card pitches past its resting offset (`-0.25` goes back), clamped to the
+  scroll range. Further `offset=` calls measure from the same resting offset. It stays there until the next key
+  press (real or `press`/`key`), after which the page scrolls as usual.
+- `slow=10`: walk the row forward by exactly one card pitch in 50 ms steps over that many seconds, then rest there
+  (less than a card at the row's end). The call returns at once; a second call, a key press or `reset` cancels it.
+- `reset`: cancel a slow walk and return a parked row to its resting offset.
+
+Layout v2 off, no focus, or focus outside a row or grid answers HTTP 409. Screenshot with the console tools while
+the row is parked, then `scroll-row reset`.
