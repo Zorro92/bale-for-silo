@@ -15,7 +15,7 @@
     <DataTemplate x:Key="PersonTemplate" x:DataType="views:SearchPersonView">
       <StackPanel Width="100">
         <Grid x:Name="Art" Width="100" Height="100">
-          <Ellipse Fill="{StaticResource SkylineSurfaceElevated}" />
+          <Ellipse Fill="{StaticResource SkylineCardPlaceholder}" />
           <FontIcon Glyph="&#xE77B;" FontSize="40" Foreground="#99FFFFFF" Visibility="{x:Bind PlaceholderVisibility}" />
           <Ellipse>
             <Ellipse.Fill>

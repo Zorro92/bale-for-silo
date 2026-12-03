@@ -130,6 +130,8 @@ public sealed partial class DetailPage
     private void ConfigureV2EpisodeSkeleton()
     {
         var tokens = LayoutV2.Tokens;
+        var argb = LayoutColors.PanelSurface;
+        var surface = new SolidColorBrush(Color.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb));
         var skeleton = new StackPanel
         {
             Margin = new Thickness(tokens.ContentLeft, tokens.FocusReach, 0, 0),
@@ -140,7 +142,7 @@ public sealed partial class DetailPage
             skeleton.Children.Add(new Border
             {
                 Width = tokens.Wide.Width, Height = tokens.Wide.Height, VerticalAlignment = VerticalAlignment.Top,
-                CornerRadius = new CornerRadius(tokens.CardRadius), Background = V2ActionFill,
+                CornerRadius = new CornerRadius(tokens.CardRadius), Background = surface,
             });
         EpisodesLoading.Children.Clear();
         EpisodesLoading.Children.Add(skeleton);

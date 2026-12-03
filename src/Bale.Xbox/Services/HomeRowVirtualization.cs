@@ -1,4 +1,5 @@
 using Bale.Core.Browse;
+using Bale.Core.Layout;
 
 namespace Bale.Xbox.Services;
 
@@ -67,26 +68,41 @@ internal static class HomeRowVirtualization
     /// A built row's height without its bottom margin, from Skyline.xaml and MediaCards.xaml (BrowsePage's RowTemplate).
     /// Only for rows never measured: a measured height (BrowseTreeView.RowHeights) always wins.
     /// </summary>
-    internal static double EstimateInnerRowHeight(MediaRow row, bool useSlotLayout = true)
+    internal static double EstimateInnerRowHeight(MediaRow row, bool useSlotLayout = true) =>
+        RestingHeight(row, CardHeight(row, useSlotLayout));
+
+    private static double RestingHeight(MediaRow row, double art)
     {
-        var art = CardHeight(row, useSlotLayout);
         var captionSpacing = row.Shape == CardShape.Landscape ? LandscapeCaptionSpacing : PosterCaptionSpacing;
         var caption = CaptionTitleLineHeight + CaptionLineGap
             + (row.Cards.Any(card => !string.IsNullOrEmpty(card.Subtitle)) ? CaptionSubtitleLineHeight : 0);
         return EstimateRailTop + 2 * RailVerticalInset + art + captionSpacing + caption;
     }
 
-    /// <summary>Each row's height: the one measured when Home was left, else the estimate.</summary>
-    internal static double[] ResolveInnerRowHeights(IReadOnlyList<MediaRow> rows, IReadOnlyDictionary<string, double>? measured)
+    internal static HomeRowGeometry Geometry(MediaRow row, bool useSlotLayout = true, LayoutTokens? layout = null)
     {
-        var heights = new double[rows.Count];
-        for (var i = 0; i < rows.Count; i++)
+        if (layout is null)
         {
-            heights[i] = measured is not null && measured.TryGetValue(rows[i].Id, out var height) && height > 0
-                ? height
-                : EstimateInnerRowHeight(rows[i]);
+            var art = CardHeight(row, useSlotLayout);
+            return new(CardWidth(row.Shape, useSlotLayout), art, RestingHeight(row, art));
         }
-        return heights;
+
+        var wide = row.Shape == CardShape.Landscape;
+        var slots = wide ? layout.Wide : layout.Poster;
+        var height = layout.LandingRowInnerHeight(wide ? layout.Rows.Wide : layout.Rows.Poster);
+        return new(slots.Width, slots.Height, height);
+    }
+
+    /// <summary>Carry a measurement across a rebuild only while the row has the geometry it was measured with.</summary>
+    internal static double[] ResolveInnerRowHeights(IReadOnlyList<MediaRow> rows,
+        IReadOnlyDictionary<string, HomeRowHeight>? measured, LayoutTokens? layout = null)
+    {
+        return rows.Select(row =>
+        {
+            var geometry = Geometry(row, layout: layout);
+            return measured is not null && measured.TryGetValue(row.Id, out var previous) && previous.Geometry == geometry
+                ? Math.Max(geometry.InnerHeight, previous.Height) : geometry.InnerHeight;
+        }).ToArray();
     }
 
     /// <summary>From one row's top to the next one's.</summary>
@@ -169,6 +185,9 @@ internal static class HomeRowVirtualization
         return rows.OrderBy(i => Math.Abs(i - anchor)).ThenBy(i => i < anchor).ToList();
     }
 }
+
+internal readonly record struct HomeRowGeometry(double CardWidth, double CardHeight, double InnerHeight);
+internal readonly record struct HomeRowHeight(HomeRowGeometry Geometry, double Height);
 
 /// <summary>An inclusive range of row indices; <see cref="Empty"/> when End &lt; Start.</summary>
 internal readonly record struct RowRealizationWindow(int Start, int End)

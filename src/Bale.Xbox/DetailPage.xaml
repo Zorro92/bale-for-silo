@@ -14,7 +14,7 @@
     <DataTemplate x:Key="CastTemplate" x:DataType="views:CastView">
       <StackPanel Width="{x:Bind CardWidth}" Spacing="0">
         <Grid x:Name="Art" Width="{x:Bind CardWidth}" Height="{x:Bind CardWidth}">
-          <Ellipse Fill="{StaticResource SkylineSurfaceElevated}" />
+          <Ellipse Fill="{StaticResource SkylineCardPlaceholder}" />
           <FontIcon Glyph="&#xE77B;" FontSize="40" Foreground="#99FFFFFF" Visibility="{x:Bind PlaceholderVisibility}" />
           <Ellipse>
             <Ellipse.Fill>
@@ -33,7 +33,7 @@
       <Grid>
       <StackPanel x:Name="TrailerBody" Width="{x:Bind CardWidth}" Spacing="{StaticResource SkylineDetailPreviewTrailerGap}">
         <Grid Width="{x:Bind CardWidth}" Height="{x:Bind CardHeight}">
-          <Grid x:Name="CardSurface" CornerRadius="{StaticResource SkylineDetailCardRadius}" Background="{StaticResource SkylineSurfaceElevated}">
+          <Grid x:Name="CardSurface" CornerRadius="{StaticResource SkylineDetailCardRadius}" Background="{StaticResource SkylineCardPlaceholder}">
             <FontIcon Glyph="&#xE8B2;" Style="{StaticResource SkylineDetailTrailerPlaceholderStyle}" Visibility="{x:Bind PlaceholderVisibility}" />
             <!-- Centred: YouTube's hqdefault is 4:3 with black bands; an over-sized image pins top-left, showing the top band. -->
             <Image Source="{x:Bind Thumbnail}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />

@@ -185,9 +185,8 @@ public sealed partial class BrowsePage
 #if DEBUG_SERVER
         if (UsesHomeFocusMemory) focused = _homeFocusMemory.ResolveZone(shown);
 #endif
-        var heights = LayoutV2.Enabled
-            ? shown.Select(row => LayoutV2.Tokens.LandingRowInnerHeight(view.RowHeights?.GetValueOrDefault(row.Id) ?? 0)).ToArray()
-            : HomeRowVirtualization.ResolveInnerRowHeights(shown, view.RowHeights);
+        var heights = HomeRowVirtualization.ResolveInnerRowHeights(shown, view.RowHeights,
+            LayoutV2.Enabled ? LayoutV2.Tokens : null);
         _returnPinsRow = true;
 #if DEBUG_SERVER
         // Re-entry ablation "rail" (docs/ui-memory.md): nothing re-pins, so the page stays at the offset it was left at.
@@ -475,15 +474,15 @@ public sealed partial class BrowsePage
         if (UsesHomeFocusMemory)
         {
             // Heights keep deferred row placeholders sized. The focus store supplies all return positions.
-            var heightsByRow = new Dictionary<string, double>(StringComparer.Ordinal);
-            foreach (var row in _rows) heightsByRow[row.Row.Id] = row.KnownHeight;
+            var heightsByRow = new Dictionary<string, HomeRowHeight>(StringComparer.Ordinal);
+            foreach (var row in _rows) heightsByRow[row.Row.Id] = row.HeightHint;
             return new(null, new Dictionary<string, string>(), new Dictionary<string, double>(), 0, _shownMarquee?.Key, heightsByRow);
         }
         var focus = _departFocus ?? BrowseTreeRestore.Snapshot(_rows, _lastCard);
         _departFocus = null;
         var rowFocus = new Dictionary<string, string>(focus.RowFocus, StringComparer.Ordinal);
         var offsets = new Dictionary<string, double>(StringComparer.Ordinal);
-        var heights = new Dictionary<string, double>(StringComparer.Ordinal);
+        var heights = new Dictionary<string, HomeRowHeight>(StringComparer.Ordinal);
         for (var i = 0; i < _rows.Count; i++)
         {
             var row = _rows[i];
@@ -505,7 +504,8 @@ public sealed partial class BrowsePage
                     DebugNavigationHistory.Shared.Add("rail", $"row{i + 1} capture waiting saved={Rail.Epx(saved)}");
             }
 #endif
-            if (MeasureRowInnerHeight(i, row) is > 0 and var height) heights[id] = height;
+            MeasureRowInnerHeight(i, row);
+            heights[id] = row.HeightHint;
         }
 #if DEBUG_SERVER
         DebugNavigationHistory.Shared.Add("home", $"capture focus={DebugFocusAddress(focus.Focus)}");

@@ -32,7 +32,7 @@
   <SolidColorBrush x:Key="SkylineChromeSelectedBorder" Color="#1AFFFFFF" />
   <SolidColorBrush x:Key="SkylineChromeResting" Color="#14FFFFFF" />
   <SolidColorBrush x:Key="SkylineTabResting" Color="#9EEDEDED" />
-  <SolidColorBrush x:Key="SkylineCardPlaceholder" Color="#FF15171C" />
+  <SolidColorBrush x:Key="SkylineCardPlaceholder" Color="#FF1C1E23" />
   <SolidColorBrush x:Key="SkylineProgressTrack" Color="#33FFFFFF" />
   <!-- WatchProgressBar.kt (f65fe6917): a 4 dp capsule inset 10 dp from the sides and 8 dp from the bottom, a dark
        track with a keyline and soft shadow, a near-white fill with a hairline, so it reads on bright art.
@@ -652,9 +652,10 @@
     <Setter Property="CornerRadius" Value="3" /><Setter Property="HorizontalAlignment" Value="Left" />
   </Style>
   <Style x:Key="SkylineDetailEpisodeSkeletonStillStyle" TargetType="Border" BasedOn="{StaticResource SkylineDetailEpisodeSkeletonBarStyle}">
+    <Setter Property="Background" Value="{StaticResource SkylineCardPlaceholder}" />
     <Setter Property="Width" Value="{StaticResource SkylineDetailEpisodeWidth}" />
     <Setter Property="Height" Value="{StaticResource SkylineDetailEpisodeHeight}" />
-    <Setter Property="CornerRadius" Value="{StaticResource SkylineCardRadius}" />
+    <Setter Property="CornerRadius" Value="{StaticResource SkylineDetailCardRadius}" />
   </Style>
   <Style x:Key="SkylineDetailEpisodeSkeletonTitleStyle" TargetType="Border" BasedOn="{StaticResource SkylineDetailEpisodeSkeletonBarStyle}">
     <Setter Property="Width" Value="{StaticResource SkylineDetailEpisodeSkeletonTitleWidth}" />
@@ -702,9 +703,9 @@
     <Setter Property="Background" Value="Transparent" />
   </Style>
 
-  <!-- PosterSkeletons.swift:5-12: white 9% at the card radius (Library Browse's first load, TVLibraryGridView.swift:193-207). -->
+  <!-- Library Browse uses the same panel surface and radius before the card feed arrives (ui-spec §5). -->
   <Style x:Key="SkylineMediaGridSkeletonStyle" TargetType="Border">
-    <Setter Property="Background" Value="#17FFFFFF" /><Setter Property="CornerRadius" Value="{StaticResource SkylineCardRadius}" />
+    <Setter Property="Background" Value="{StaticResource SkylineCardPlaceholder}" /><Setter Property="CornerRadius" Value="{StaticResource SkylineCardRadius}" />
     <Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="VerticalAlignment" Value="Top" />
   </Style>
   <!-- Library Browse's placeholders sit where the first rows will (TVLibraryGridView.swift:193-208). -->
@@ -3133,7 +3134,7 @@
   </Style>
   <Style x:Key="SkylineCalendarPosterSurfaceStyle" TargetType="Grid">
     <Setter Property="CornerRadius" Value="{StaticResource SkylineCalendarPosterRadius}" />
-    <Setter Property="Background" Value="{StaticResource SkylineCalendarCapsuleFill}" />
+    <Setter Property="Background" Value="{StaticResource SkylineCardPlaceholder}" />
   </Style>
   <Style x:Key="SkylineCalendarFocusRingStyle" TargetType="Border">
     <Setter Property="Margin" Value="-2" /><Setter Property="CornerRadius" Value="8" />
@@ -4658,7 +4659,7 @@
     </Setter>
   </Style>
   <Style x:Key="SkylineRequestArtSurfaceStyle" TargetType="Grid">
-    <Setter Property="CornerRadius" Value="{StaticResource SkylineCardRadius}" /><Setter Property="Background" Value="#0FFFFFFF" />
+    <Setter Property="CornerRadius" Value="{StaticResource SkylineCardRadius}" /><Setter Property="Background" Value="{StaticResource SkylineCardPlaceholder}" />
   </Style>
   <Style x:Key="SkylineRequestCardTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource SkylineMediaCardTitleStyle}" />
   <Style x:Key="SkylineRequestFocusedTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource SkylineRequestCardTitleStyle}"><Setter Property="Opacity" Value="1" /></Style>

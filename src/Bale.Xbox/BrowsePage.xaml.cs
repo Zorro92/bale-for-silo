@@ -439,6 +439,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
                 if (Rows.ContainerFromIndex(i) is DependencyObject container && FindChild<ListView>(container) is { Tag: Rail rail } list)
                 {
                     rail.Remembered = _rows[i].LastFocused;
+                    if (rail.SlotLayout != _rows[i].SlotLayout && FindChild<MediaRail>(container) is { } shelf)
+                        ConfigureBrowseRail(shelf, _rows[i]);
                     rail.SlotLayout = _rows[i].SlotLayout;
                     if (UsesHomeFocusMemory) FinishRailSetup(list, _rows[i]);
                 }
@@ -726,6 +728,25 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
             ? container
             : null;
 
+    private void OnRailLoading(FrameworkElement sender, object args)
+    {
+        // Set the shape's slot style before the first layout of its card containers.
+        if (sender is MediaRail { DataContext: RowView row } shelf) ConfigureBrowseRail(shelf, row);
+    }
+
+    private void ConfigureBrowseRail(MediaRail shelf, RowView row)
+    {
+        if (LayoutV2.Enabled)
+        {
+            shelf.Margin = new Thickness(0, 0, 0, CompactRowBottomMargin);
+            shelf.UseLayoutV2(LayoutV2.LandingSlots(row.Row.Shape));
+        }
+        else if (row.SlotLayout is not null && shelf.SlotListStyle is { } slotStyle)
+        {
+            shelf.ListStyle = slotStyle;
+        }
+    }
+
     /// <summary>
     /// Each row is a <see cref="Rail"/>: Left/Right stop at its ends, the focused card pins to the
     /// start padding, and the row remembers its last card (kept on the RowView, which outlives its
@@ -735,8 +756,6 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     {
         // A Home row still waiting to be built gets its rail when RealizeRow builds it.
         if (sender is not MediaRail { DataContext: RowView row } shelf) return;
-        if (LayoutV2.Enabled)
-            shelf.Margin = new Thickness(0, 0, 0, CompactRowBottomMargin);
         if (shelf.List.Tag is null && row.IsRealized)
             AttachRail(shelf, row);
     }
@@ -748,14 +767,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         // A Browse row's rail is attached once per built ListView: more on a return means the rows were rebuilt.
         DebugUiMemory.State.Count(DebugUiCounter.RailAttach);
 #endif
-        if (LayoutV2.Enabled)
-        {
-            shelf.UseLayoutV2(LayoutV2.LandingSlots(row.Row.Shape));
-        }
-        else if (row.SlotLayout is not null && shelf.SlotListStyle is { } slotStyle)
-        {
-            shelf.ListStyle = slotStyle;
-        }
+        ConfigureBrowseRail(shelf, row);
         var rail = shelf.Attach();
 #if DEBUG_SERVER
         if (IsHome)

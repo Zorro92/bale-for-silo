@@ -1,4 +1,5 @@
 using Bale.Core.Browse;
+using Bale.Core.Layout;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
 using Windows.UI.Xaml;
@@ -42,8 +43,43 @@ public sealed class HomeRowVirtualizationTests
         Assert.Equal(175, HomeRowVirtualization.EstimateInnerRowHeight(square), 3);
 
         var resolved = HomeRowVirtualization.ResolveInnerRowHeights([landscape, poster, noSubtitle],
-            new Dictionary<string, double> { ["continue"] = 199.5, ["recent"] = 0 });
+            new Dictionary<string, HomeRowHeight>
+            {
+                ["continue"] = new(HomeRowVirtualization.Geometry(landscape), 199.5),
+                ["recent"] = new(HomeRowVirtualization.Geometry(poster), 0),
+            });
         Assert.Equal([199.5, 219, 206], resolved.Select(height => Math.Round(height, 2)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARebuiltRowKeepsItsCurrentShapeAndPitchWhenCardsRealize(bool v2)
+    {
+        var tokens = v2 ? LayoutTokens.Xbox : null;
+        var poster = Row("row", CardShape.Poster);
+        var wide = poster with { Shape = CardShape.Landscape };
+        var old = new Dictionary<string, HomeRowHeight>
+        {
+            ["row"] = new(HomeRowVirtualization.Geometry(poster, layout: tokens), 400),
+        };
+        var height = Assert.Single(HomeRowVirtualization.ResolveInnerRowHeights([wide], old, tokens));
+        var model = new RowView(wide, realize: false, placeholderHeight: height, layout: tokens);
+        var slots = tokens is null ? RailSlotLayout.HomeLandscape
+            : RailSlotLayout.FromTokens(tokens, tokens.Wide);
+        Assert.Equal(slots.CardWidth, model.CardWidth);
+        Assert.Equal(slots.CardHeight, model.CardHeight);
+        Assert.Equal(height, model.MinimumHeight);
+        Assert.True(height < 400);
+
+        model.Realize();
+        Assert.Equal(height, model.MinimumHeight);
+        Assert.All(model.Cards, tile =>
+        {
+            var card = Assert.IsType<CardView>(tile);
+            Assert.Equal(slots.CardWidth, card.Width);
+            Assert.Equal(slots.CardHeight, card.Height);
+        });
     }
 
     [Theory]

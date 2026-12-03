@@ -15,7 +15,7 @@
                           ListStyle="{StaticResource SkylineBrowseRailStyle}" SlotListStyle="{StaticResource SkylineBrowseSlotRailStyle}"
                           CardsVisibility="{x:Bind RailVisibility, Mode=OneWay}"
                           CardWidth="{x:Bind CardWidth, Mode=OneWay}" CardHeight="{x:Bind CardHeight, Mode=OneWay}"
-                          CardClick="OnCardClick" CardFocused="OnCardFocus" CardBlurred="OnCardBlur" Loaded="OnRailLoaded">
+                          CardClick="OnCardClick" CardFocused="OnCardFocus" CardBlurred="OnCardBlur" Loading="OnRailLoading" Loaded="OnRailLoaded">
         <controls:MediaRail.LeadingContent>
           <Grid Style="{StaticResource SkylineBrowseProgressIconStyle}" Visibility="{x:Bind IconVisibility, Mode=OneWay}">
             <Viewbox>

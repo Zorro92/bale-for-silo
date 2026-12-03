@@ -14,7 +14,7 @@ internal sealed record BrowseTreeView(
     IReadOnlyDictionary<string, double> RowOffsets,
     double VerticalOffset,
     string? MarqueeKey,
-    IReadOnlyDictionary<string, double>? RowHeights = null,
+    IReadOnlyDictionary<string, HomeRowHeight>? RowHeights = null,
     IReadOnlyList<string>? RowOrder = null);
 
 /// <summary>Detail playback-return offsets, alongside its existing data-only season/episode/focus journal entry.</summary>

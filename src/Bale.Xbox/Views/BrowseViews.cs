@@ -17,6 +17,7 @@ public sealed partial class RowView : INotifyPropertyChanged
     private readonly LayoutTokens? _layout;
     private readonly RailSlotLayout? _posterSlots;
     private readonly RailSlotLayout? _wideSlots;
+    private Services.HomeRowGeometry _geometry;
     private double _placeholderHeight;
     private double _measuredHeight;
 
@@ -36,7 +37,8 @@ public sealed partial class RowView : INotifyPropertyChanged
             _posterSlots = RailSlotLayout.FromTokens(layout, layout.Poster);
             _wideSlots = RailSlotLayout.FromTokens(layout, layout.Wide);
         }
-        _placeholderHeight = placeholderHeight > 0 ? placeholderHeight : EstimateHeight(row);
+        _geometry = Services.HomeRowVirtualization.Geometry(row, _useSlotLayout, _layout);
+        _placeholderHeight = Math.Max(placeholderHeight, _geometry.InnerHeight);
         IsRealized = realize;
         if (realize)
         {
@@ -48,10 +50,6 @@ public sealed partial class RowView : INotifyPropertyChanged
         }
     }
 
-    private double EstimateHeight(MediaRow row) => _layout is { } layout
-        ? layout.LandingRowInnerHeight(row.Shape == CardShape.Landscape ? layout.Rows.Wide : layout.Rows.Poster)
-        : Services.HomeRowVirtualization.EstimateInnerRowHeight(row, _useSlotLayout);
-
     public MediaRow Row { get; private set; } = null!;
 
     /// <summary>The row has its cards (every row outside a rebuilt Home's waiting ones).</summary>
@@ -59,8 +57,9 @@ public sealed partial class RowView : INotifyPropertyChanged
 
     public Visibility RailVisibility => IsRealized ? Visibility.Visible : Visibility.Collapsed;
 
-    /// <summary>The rail's minimum height keeps its extent while deferred and reserves the v2 gap while built.</summary>
-    public double MinimumHeight => IsRealized ? _layout?.LandingRowInnerHeight(0) ?? 0 : _placeholderHeight;
+    /// <summary>Hold the same footprint before and after the rail realizes its cards.</summary>
+    public double MinimumHeight => IsRealized && !_useSlotLayout && _layout is null ? 0 : _placeholderHeight;
+    internal Services.HomeRowHeight HeightHint => new(_geometry, KnownHeight);
 
     /// <summary>The height last measured while built, else the one it holds while waiting.</summary>
     public double KnownHeight => _measuredHeight > 0 ? _measuredHeight : _placeholderHeight;
@@ -72,8 +71,8 @@ public sealed partial class RowView : INotifyPropertyChanged
     {
         if (height > 0)
         {
-            _measuredHeight = height;
-            _placeholderHeight = height;
+            _measuredHeight = Math.Max(height, _geometry.InnerHeight);
+            _placeholderHeight = _measuredHeight;
         }
     }
 
@@ -99,8 +98,8 @@ public sealed partial class RowView : INotifyPropertyChanged
     internal RailSlotLayout? SlotLayout => _layout is not null
         ? Row.Shape == CardShape.Landscape ? _wideSlots : _posterSlots
         : _useSlotLayout ? Services.HomeRowVirtualization.SlotLayout(Row.Shape) : null;
-    public double CardWidth => SlotLayout?.CardWidth ?? Services.HomeRowVirtualization.CardWidth(Row.Shape, _useSlotLayout);
-    public double CardHeight => _layout is not null && SlotLayout is { } slots ? slots.CardHeight : Services.HomeRowVirtualization.CardHeight(Row, _useSlotLayout);
+    public double CardWidth => _geometry.CardWidth;
+    public double CardHeight => _geometry.CardHeight;
 
     /// <summary>Progress rows (Continue Watching, Next Up) get the play glyph before their title.</summary>
     public Visibility IconVisibility => Row.Shape == CardShape.Landscape ? Visibility.Visible : Visibility.Collapsed;
@@ -118,14 +117,17 @@ public sealed partial class RowView : INotifyPropertyChanged
 #if DEBUG_SERVER
         Services.DebugUiMemory.State.Count(Services.DebugUiCounter.RowUpdate);
 #endif
+        var geometry = Services.HomeRowVirtualization.Geometry(row, _useSlotLayout, _layout);
+        if (_geometry != geometry)
+        {
+            _geometry = geometry;
+            _measuredHeight = 0;
+            _placeholderHeight = geometry.InnerHeight;
+        }
+
         Row = row;
         if (!IsRealized)
         {
-            // A waiting row takes the new data only; a height measured while built stays the better guess.
-            if (_measuredHeight <= 0)
-            {
-                _placeholderHeight = EstimateHeight(row);
-            }
 #if DEBUG_SERVER
             if (Services.DebugReentry.SilentBindings) return;
 #endif
