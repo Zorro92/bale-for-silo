@@ -287,29 +287,51 @@ public class HomeFeedStateTests
     }
 
     [Fact]
-    public void PlaybackReturnKeepsTheExistingRowsUntilTheVisibleRefresh()
+    public void RowsReadAfterPlaybackStandInForTheReturnRefresh()
     {
-        var state = Loaded(Row("before"));
+        var state = Loaded(Row());
         state.OnHidden();
+        // Detail return: the refresh waits for focus restoration; prefetched rows replace it.
         Assert.Null(state.OnShown(deferUntilFocusRestored: true));
-        Assert.Null(state.RequestRefresh());
-        Assert.Equal("before", Assert.Single(state.Rows).Id);
-        var refresh = Assert.IsType<HomeLoadRequest>(state.OnFocusRestored());
-        Assert.True(refresh.Quiet);
-        Assert.True(state.Apply(refresh, [Row("after")]));
-        Assert.Equal("after", Assert.Single(state.Rows).Id);
+        Assert.True(state.ApplyPrefetched([Row("continue")]));
+        Assert.Equal("continue", Assert.Single(state.Rows).Id);
+        Assert.Null(state.OnFocusRestored());
+        // A later freshness signal (the events socket) still reads.
+        Assert.NotNull(state.RequestRefresh());
     }
 
     [Fact]
-    public void HomeWaitsForPlaybackArtworkBeforeFadeAndRefreshesOnlyAfterTransition()
+    public void PrefetchedRowsNeverReplaceTheFirstLoadOrARunningRead()
+    {
+        var fresh = new HomeFeedState();
+        Assert.False(fresh.ApplyPrefetched([Row()]));
+        var state = Loaded(Row());
+        var read = state.RequestRefresh()!;
+        Assert.False(state.ApplyPrefetched([Row("continue")]));
+        Assert.True(state.Apply(read, [Row()]));
+    }
+
+    [Fact]
+    public void ThePlayerStartsTheReadAfterItsStopAndHomeAppliesItBeforeFocus()
     {
         string Source(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", name));
-        Assert.DoesNotContain("HomePrefetch.Start", Source("PlayerPage.xaml.cs"));
+        var player = Source("PlayerPage.xaml.cs");
+        Assert.True(player.IndexOf("Reporter.StopAsync(attempt.SessionId!", StringComparison.Ordinal)
+            < player.IndexOf("HomePrefetch.Start(Session.Client);", StringComparison.Ordinal));
         var home = Source("BrowsePage.Home.cs");
-        Assert.Contains("ApplyHomeSectionLayout();\n            FocusContent();", home);
-        Assert.True(home.IndexOf("await frame.WhenTransitionSettledAsync();", StringComparison.Ordinal)
-            < home.IndexOf("StartHomeLoad(_homeState.OnFocusRestored());", StringComparison.Ordinal));
-        var frame = Source(Path.Combine("Services", "PageFrame.xaml.cs"));
-        Assert.Contains("await artworkShell.PreparePlaybackArtworkAsync(cancellation);", frame);
+        Assert.Contains("ApplyHomeSectionLayout();\n            ApplyPrefetchedHome();\n            FocusContent();", home);
+        var prefetch = Source(Path.Combine("Services", "HomePrefetch.cs"));
+        Assert.Contains("entry.Rows.IsCompletedSuccessfully ? entry.Rows.Result : null", prefetch);
+        Assert.Contains("Interlocked.Exchange(ref _entry, null)", prefetch);
+    }
+
+    [Fact]
+    public void PlaybackArtworkWarmsTheRestoredViewportBeforeTheReturnFade()
+    {
+        var frame = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", "Services", "PageFrame.xaml.cs"));
+        var restore = frame.IndexOf("restores.RestoreFocus()", StringComparison.Ordinal);
+        var settle = frame.IndexOf("await FocusRetry.WhenSettledAsync(page, cancellation);", StringComparison.Ordinal);
+        var warm = frame.IndexOf("await artworkShell.PreparePlaybackArtworkAsync(cancellation);", StringComparison.Ordinal);
+        Assert.True(restore >= 0 && restore < settle && settle < warm);
     }
 }
