@@ -411,6 +411,40 @@ list (measured panel swap, extent waits, drift repair, slot-offset retries). The
 `FocusMemory` tests become the port's differential tests. This is the first UI-logic slice; the XAML layer
 stays until a Rust UI (FerroUI) is proven on the console.
 
+#### Rail model (phase 1) (2026-12-03)
+
+Phase 1 builds the model and changes no behaviour: no XAML, `Rail.cs` and the pages are untouched. Phase 2 puts a thin
+rail control on it in Home rows.
+
+- **Moved to Rust** (`native/bale-core/src/rail/`): `RailSlotLayout` (measure, metrics, snap/max/extent,
+  `ScrollOffset`, `RestoreOffset`, focus-lift bounds; `layout.rs`), `ArtworkWindow`, `MenuArtworkBudget` and
+  `MenuArtworkPlan` (`artwork.rs`), `FocusMemory` and `BrowseFocus.Resolve` (`focus.rs`). The C# types keep their
+  public API and forward. `BrowseFocus.CardKey` stays C# (it reads `CardMenu.IsProgressRow` and the C# card records);
+  C# passes each card's key across. Ids cross as UTF-16 code units, so comparisons stay .NET's ordinal ones; the
+  zones read-out (`FocusMemory.Zones`, debug only) comes back as JSON, where an unpaired surrogate turns into U+FFFD.
+- **New: the rail model** (`model.rs`, C# `Bale.Core.Browse.RailModel`): created from a slot layout, a card count
+  and whether Explore all follows. It answers an item's x, card size, pitch, the exact extent (side inset + count ×
+  pitch + trailing inset), the end offset, the offset for an index in a slot (§6.7 rule 4, `FocusAt`/`OffsetFor`), a
+  reveal (`FocusIndex`), Left/Right steps with edge stops (`Step`), count changes (`SetCount`: focus clamps to the new
+  end, offset snaps into range and keeps focus shown), the windows at any offset (visible, on screen, with edges +
+  one ahead = `ArtworkWindow.ForRail`, prefetch two more) and the view's pool size (cards that can meet the canvas + 1;
+  11 on Home's poster rows). Step rules are `Rail.cs`'s, unchanged: steps start from the offset the rail chose, walk
+  the visible slots without scrolling, scroll one pitch past the first/last slot, index 0 goes to 0, short rows never
+  scroll, Left on the first and Right on the last item stop.
+- **Not ported**: `RailSlotHold`, `RailSlotPlace`, drift repair and `RailScrollState`'s held-key pacing. The first
+  three exist because the stock list estimates its extent; with an exact extent they go away in phase 2 (§6.7 rule
+  8). Pacing is input timing for the view, not geometry.
+- **ABI** (`abi_rail.rs`, version stays 2, exports only added): stateless layout calls take a `#[repr(C)]`
+  `SlotLayout` by pointer; the focus store and the rail model are handles (`SafeHandle` in C#, `Mutex` in Rust);
+  rows cross as `RowsArg` (UTF-16 id lists, per-row card counts and Explore-all flags). C# side:
+  `src/Bale.Core/Native/BaleCoreRail.cs`.
+- **Tests**: Rust unit tests in each `rail/` file and `abi_rail.rs` (20 cards + Explore all: index 19/20, offset
+  1410.5 and extent 2370.5 on Home's v2 poster layout; count changes on return; Explore all as a remembered target;
+  the pool covers every offset). C#: `RustPortRailDifferentialTests` runs the originals in `tests/Bale.Core.Tests/Reference`
+  against the Rust-backed types on random inputs (measure incl. its errors, every layout method, windows, budget, plan,
+  Browse's return, random focus-store sequences); `RailModelTests` covers the model through the wrapper; the existing
+  `RailSlotLayout`, `FocusMemory`, `BrowseFocus`, `ArtworkWindow` and `MenuArtworkPlan` tests pass unchanged.
+
 ### Stays in C#
 
 - The XAML app (`src/Bale.Xbox`) and anything that drives XAML objects.
