@@ -86,7 +86,9 @@ public sealed partial class DetailPage
         Hero.Spacing = 0;
         PlaybackBlock.Visibility = Visibility.Collapsed;
         ActionsRow.Margin = new Thickness(0);
-        Actions.Height = tokens.InfoBox.Buttons.Height;
+        // The row reserves Resume's band: UWP clips a child taller than its slot (0.2.905 console check), so a 48 epx Resume
+        // needs a 48 epx row. ActionsRow and Hero take the row's height, so no ancestor is smaller than the button.
+        Actions.Height = tokens.ActionBoxHeight;
         ActionsRow.Children.Remove(ActionStatus);
         ActionStatus.Margin = new Thickness(tokens.ContentLeft, tokens.InfoBox.Buttons.Bottom, tokens.Platform.Width - tokens.ContentRight, 0);
         LayoutV2.TextLine(ActionStatus, tokens.Caption, setup);
@@ -95,10 +97,10 @@ public sealed partial class DetailPage
         ActionStatus.IsHitTestVisible = false;
         Root.Children.Insert(Root.Children.IndexOf(PageScroller) + 1, ActionStatus);
 
-        SupportingSections.Margin = LayoutV2.TopGap(tokens.DetailLeadGap);
+        SupportingSections.Margin = LayoutV2.TopGap(tokens.DetailLeadGapBelowActions);
         SupportingSections.Spacing = 0;
         DetailsSection.Margin = new Thickness(tokens.ContentLeft, 0, tokens.Platform.Width - tokens.ContentRight, 0);
-        EpisodesSection.Margin = LayoutV2.TopGap(tokens.DetailLeadGap);
+        EpisodesSection.Margin = LayoutV2.TopGap(tokens.DetailLeadGapBelowActions);
         EpisodesSection.MinHeight = tokens.PinnedRowMinimumHeight;
         SeasonBand.Height = tokens.TabHeight;
         EpisodeRailBand.Margin = LayoutV2.TopGap(tokens.SeasonRailGap);
@@ -307,7 +309,7 @@ public sealed partial class DetailPage
             section.Margin = new Thickness(inset, first ? 0 : tokens.GapMedium, inset, 0);
             first = false;
         }
-        SupportingSections.Margin = LayoutV2.TopGap(episodesFirst ? tokens.GapMedium : tokens.DetailLeadGap);
+        SupportingSections.Margin = LayoutV2.TopGap(episodesFirst ? tokens.GapMedium : tokens.DetailLeadGapBelowActions);
     }
 
     private DetailMoreAction[] V2PlaybackActions()

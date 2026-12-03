@@ -180,10 +180,12 @@ public sealed class LayoutTokensTests
         Assert.Equal(tokens.Rows.Episodes, tokens.TabHeight + tokens.SeasonRailGap + tokens.EpisodeRailHeight);
         Assert.Equal(340.5, tokens.LogoMaxWidth);
         Assert.Equal(672, tokens.BackdropWidth);
-        // Resume's band extends 8 epx into the L gap below the 40 epx button row; the first-row line stays where it is.
-        var resumeBandBottom = tokens.InfoBox.Buttons.Top + tokens.ButtonHeight + tokens.ButtonProgressBandHeight;
-        Assert.Equal(298.5, resumeBandBottom);
-        Assert.InRange(resumeBandBottom, tokens.InfoBox.Buttons.Bottom, tokens.FirstRowLine);
+        // The row reserves Resume's band: a 48 epx Resume in a 40 epx row was clipped on the console, so the row is 48 epx and
+        // the gap below it is what is left of L. The first row keeps its line.
+        Assert.Equal(48, tokens.ActionBoxHeight);
+        Assert.Equal(16, tokens.DetailLeadGapBelowActions);
+        Assert.Equal(314.5, tokens.InfoBox.Buttons.Top + tokens.ActionBoxHeight + tokens.DetailLeadGapBelowActions);
+        Assert.True(tokens.ButtonHeight + tokens.ButtonProgressBandHeight <= tokens.ActionBoxHeight);
     }
 
     [Fact]
