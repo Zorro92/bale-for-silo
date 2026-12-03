@@ -93,7 +93,7 @@ coverage. The BALE wordmark is artwork, not UI text. Mixed-case labels next to i
 | Use | Value |
 |---|---|
 | Page background | #0C0D10 |
-| Text primary / secondary / tertiary / quaternary | #FFFFFF / #D6D6D6 / #C8CCD2 / #8A8E96 |
+| Text primary / secondary / tertiary (also picker details) / quaternary | #FFFFFF / #D6D6D6 / #C8CCD2 / #8A8E96 |
 | Accent (selection check, release dot) | #2BB3E8 |
 | Destructive | #D22F3F on light, #FF6B78 on dark |
 | Surfaces: dialog / panel | #1B1D22 / #1C1E23 |
@@ -102,7 +102,7 @@ coverage. The BALE wordmark is artwork, not UI text. Mixed-case labels next to i
 | Progress tint (watched share inside the white primary button) | #C9CCD2 |
 | Scrims: dialog / menu | black 62 % / 40 % |
 | Badge ground | the style's own fill; bare-text styles get the edge scrim (black 85 % → 60 % → 0 over 3 badge heights) |
-| Row-end fade | 50 % → 0 |
+| Edge fade | one fixed mask per row/grid (§2.3 rule 4): opaque inside the content edges, linear to 0 at the screen edge; a grid under a fixed header fades from its own viewport top over the same ramp length (W − R); a capped menu's half-row hint fades linearly from opaque to 0 across that half row |
 
 ### 2.3 Formulas
 
@@ -296,7 +296,7 @@ included) is not focusable; only Detail's synopsis opens the reader.
    audio, subtitles, quality): a panel 128u wide, right-anchored on the content edge, as tall as its rows, bottom level with the button
    that opened it; capped so it never rises past the safe top from there (owner 12-02: long lists must not take
    the screen), showing whole rows plus a faded half row as the more-above/below hint; the header shows the count;
-   focus scrolls the list row by row (render v18-long-list), rows 24u in two lines, the choice on top (body) and its details below (caption, never cut off unless longer than the row; owner 12-03, option C) or one line 20u when a row has no details, with › or ✓ on the right, drill-in with a "‹ Title" header, 40% scrim.
+   focus scrolls the list row by row (render v18-long-list), rows 24u in two lines, the choice on top (body) and its details below (caption, tertiary colour, never cut off unless longer than the row; owner 12-03, option C) or one line 20u when a row has no details, with › or ✓ on the right; a focused row's corner radius is half its height, like every pill, drill-in with a "‹ Title" header, 40% scrim.
    The card menu (Menu on a card) is the same panel, anchored to the focused card instead of a button: its left
    edge one M gap right of the card (or its right edge one M gap left of the card when that side has no room inside
    the content edges), its top level with the card's top, moved up only as far as needed to end on the safe bottom,
