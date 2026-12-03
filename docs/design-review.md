@@ -419,10 +419,15 @@ After closing each overlay, run `scripts/bale-debug.sh layout-check` to confirm 
   buttons stay inside the card, and the longest action label is readable. Move focus to each destructive button
   and check the two reds. Check safe focus in HTTP consent, server removal and profile deletion.
 - Open Detail's **More** and drill into Audio, Subtitles, Quality and Edition when available. Check the 40% scrim,
-  content-right alignment, bottom at the opener, 256 epx panel width, 40 epx rows, values and accent check.
-  Back from a picker should focus its row in More. Back from More should focus the More button.
-- Use a list with enough subtitle tracks to cap the panel. Check the count, safe top edge, faded half-row hints
-  at the start, middle and end, and row-by-row scrolling. Check entry on a selected track off the first screen.
+  content-right alignment, bottom at the opener, 256 epx panel width and accent check. A row with details is 48 epx in
+  two lines (the choice in body text over its details in caption size, #C8CCD2 at rest, #555555 focused), a row
+  without is one 40 epx line; the focused pill's radius is 24 or 20 epx. Long details end in an ellipsis only past the
+  row. Back from a picker should focus its row in More. Back from More should focus the More button.
+- Capping with two-line rows (ui-spec §B.3): between the opener (y=290.5) and the safe top a Detail list holds four
+  two-line rows, so More with three playback values, Audio with four tracks or Subtitles with Off and four tracks now
+  scroll (renders `o-more`, `o-audio`, `o-subs`). Use a list with enough subtitle tracks to cap the panel. Check the
+  count, safe top edge, row-by-row scrolling, entry on a selected track off the first screen, and the hints at the
+  start, middle and end: each is half of the row it cuts (24 epx for a track, 20 for Off) and fades linearly to 0.
 - Open card menus on the left, right and bottom of the content area. Check the M gap, side swap and safe-bottom
   adjustment. On a landing page, check the scrim covers the top bar. Press Back and check the exact card regains
   focus without shifting its rail.

@@ -156,7 +156,14 @@ public sealed class LayoutTokens
     public LayoutText PageTitle => new(Scale(12), Scale(14));
     public LayoutText DialogTitle => new(Scale(10), Scale(12));
     public double ButtonHeight => Scale(20);
+    // Menu and picker rows (ui-spec §B.3): one line, 20u, without details; two lines, 24u, with the choice over its details.
     public double MenuRowHeight => ButtonHeight;
+    public double MenuDetailRowHeight => Scale(24);
+    public double MenuRowHeightFor(bool hasDetails) => hasDetails ? MenuDetailRowHeight : MenuRowHeight;
+    // A focused row is a pill: its radius is half its height.
+    public double MenuRowRadius(double rowHeight) => Snap(rowHeight / 2);
+    // A capped list's hint is half of the row it cuts.
+    public double MenuHint(double cutRowHeight) => Snap(cutRowHeight / 2);
     public double TabHeight => Scale(14);
     public double PillHeight => TabHeight;
     public double TopBarHeight => TabHeight;
@@ -190,7 +197,6 @@ public sealed class LayoutTokens
     public double MenuPanelWidth => Scale(128);
     public double MenuPanelPadding => GapSmall;
     public double MenuHeaderHeight => Heading.LineHeight + GapMedium;
-    public double MenuHalfRow => Snap(MenuRowHeight / 2);
     public double MenuPanelLeft => ContentRight - MenuPanelWidth;
     public double MenuPanelBottom => InfoBox.Buttons.Bottom;
     public double SafeLeft { get; }

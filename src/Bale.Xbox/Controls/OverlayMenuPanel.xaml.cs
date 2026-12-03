@@ -23,12 +23,15 @@ public sealed partial class OverlayMenuPanel : UserControl
     private static readonly Color FillColor = Color.FromArgb(255, 28, 30, 35);
     private static readonly SolidColorBrush Fill = new(FillColor);
     private static readonly SolidColorBrush FocusText = new(Color.FromArgb(255, 17, 17, 17));
-    private static readonly SolidColorBrush RestValue = new(Color.FromArgb(255, 138, 142, 150));
-    private static readonly SolidColorBrush FocusValue = new(Color.FromArgb(255, 85, 85, 85));
+    private static readonly SolidColorBrush CountText = new(Color.FromArgb(255, 138, 142, 150));
+    // ui-spec §2.2: picker details use the tertiary text colour at rest; on the white focused row they darken.
+    private static readonly SolidColorBrush RestDetails = new(Color.FromArgb(255, 200, 204, 210));
+    private static readonly SolidColorBrush FocusDetails = new(Color.FromArgb(255, 85, 85, 85));
     private static readonly SolidColorBrush Transparent = new(Colors.Transparent);
     private static readonly SolidColorBrush Accent = new(Color.FromArgb(255, 43, 179, 232));
 
     private readonly List<Button> _buttons = [];
+    private readonly List<double> _rowHeights = [];
     private UIElement? _root;
     private Func<Rect>? _anchor;
     private Control? _focusTarget;
@@ -78,11 +81,10 @@ public sealed partial class OverlayMenuPanel : UserControl
         LayoutV2.TextLine(Count, tokens.Body);
         Title.FontFamily = Count.FontFamily = LayoutV2.Inter;
         Title.Foreground = LayoutV2.White;
-        Count.Foreground = RestValue;
+        Count.Foreground = CountText;
         Count.Text = rows.Count.ToString(CultureInfo.CurrentCulture);
         AutomationProperties.SetName(Panel, title ?? "Card actions");
 
-        TopFade.Height = BottomFade.Height = tokens.MenuHalfRow;
         TopFade.Fill = Fade(top: true);
         BottomFade.Fill = Fade(top: false);
         for (var index = 0; index < rows.Count; index++) AddRow(rows[index], index);
@@ -108,6 +110,7 @@ public sealed partial class OverlayMenuPanel : UserControl
         UiShadow.Detach(ShadowHost);
         Rows.Children.Clear();
         _buttons.Clear();
+        _rowHeights.Clear();
         _anchor = null;
         _focusTarget = null;
         _firstRow = 0;
@@ -122,8 +125,8 @@ public sealed partial class OverlayMenuPanel : UserControl
             var tokens = LayoutV2.Tokens;
             var anchor = _anchor();
             _layout = _cardAnchor
-                ? OverlayMenuLayout.ForCard(tokens, anchor.Left, anchor.Top, anchor.Width, _buttons.Count)
-                : OverlayMenuLayout.ForDetail(tokens, anchor.Bottom, _buttons.Count, hasHeader: true,
+                ? OverlayMenuLayout.ForCard(tokens, anchor.Left, anchor.Top, anchor.Width, _rowHeights)
+                : OverlayMenuLayout.ForDetail(tokens, anchor.Bottom, _rowHeights, hasHeader: true,
                     dividerHeight: _dividerBefore > 0 ? tokens.GapSmall : 0);
             Header.Visibility = _title is not null || _layout.IsCapped ? Visibility.Visible : Visibility.Collapsed;
             Count.Visibility = _layout.IsCapped ? Visibility.Visible : Visibility.Collapsed;
@@ -149,13 +152,16 @@ public sealed partial class OverlayMenuPanel : UserControl
     private void UpdateViewport(LayoutTokens tokens)
     {
         if (_layout.Width <= 0) return;
-        var window = _layout.Viewport(tokens, _buttons.Count, _firstRow, _focusedRow);
+        var window = _layout.Viewport(tokens, _rowHeights, _firstRow, _focusedRow);
         _firstRow = window.FirstRow;
         double width = _layout.Width - 2 * tokens.MenuPanelPadding;
         Viewport.Height = window.Height;
         Viewport.Clip = new RectangleGeometry { Rect = new Rect(0, 0, width, window.Height) };
         Canvas.SetTop(Rows, -window.Offset);
+        // Each hint is half of the row it cuts, so rows of mixed heights give hints of different heights.
         var fadeInset = (_layout.RowsHeight - window.Height) / 2;
+        TopFade.Height = window.HintAbove;
+        BottomFade.Height = window.HintBelow;
         TopFade.Margin = LayoutV2.TopGap(fadeInset);
         BottomFade.Margin = new Thickness(0, 0, 0, fadeInset);
         TopFade.Visibility = window.ShowAbove ? Visibility.Visible : Visibility.Collapsed;
@@ -184,22 +190,34 @@ public sealed partial class OverlayMenuPanel : UserControl
             });
         }
 
-        var button = new Button { Height = tokens.MenuRowHeight, Width = width, IsEnabled = row.Enabled };
-        var label = RowText(row.Label, LayoutV2.White);
-        var value = RowText(row.Value ?? string.Empty, RestValue);
+        // ui-spec §B.3 (owner 12-03, option C): a row with details shows the choice on top (body) and its details below
+        // (caption) in a 24u row, each line cut with an ellipsis only when longer than the row; a row without stays one 20u line.
+        var details = string.IsNullOrWhiteSpace(row.Value) ? null : row.Value;
+        var height = tokens.MenuRowHeightFor(details is not null);
+        _rowHeights.Add(height);
+        var button = new Button { Height = height, Width = width, IsEnabled = row.Enabled };
         var mark = RowText(row.Selected ? "✓" : row.DrillIn ? "›" : string.Empty, row.Selected ? Accent : LayoutV2.White);
         mark.TextAlignment = TextAlignment.Center;
         mark.FontWeight = row.Selected ? FontWeights.Bold : FontWeights.Normal;
+        TextBlock label;
+        TextBlock? detail = null;
+        FrameworkElement textColumn;
+        if (details is null)
+        {
+            textColumn = label = RowText(row.Label, LayoutV2.White);
+        }
+        else
+        {
+            label = LineText(row.Label, tokens.Body, LayoutV2.White);
+            detail = LineText(details, tokens.Caption, RestDetails);
+            textColumn = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { label, detail } };
+        }
+        textColumn.Margin = new Thickness(0, 0, tokens.GapSmall, 0);
         var rowBody = new Grid { Opacity = row.Enabled ? 1 : 0.4 };
         rowBody.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        rowBody.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         rowBody.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(tokens.ButtonIconSize) });
-        value.MaxWidth = (width - 2 * tokens.GapMedium) / 2;
-        value.Margin = new Thickness(tokens.GapSmall, 0, 0, 0);
-        Grid.SetColumn(value, 1);
-        Grid.SetColumn(mark, 2);
-        rowBody.Children.Add(label);
-        rowBody.Children.Add(value);
+        Grid.SetColumn(mark, 1);
+        rowBody.Children.Add(textColumn);
         rowBody.Children.Add(mark);
         button.MinWidth = button.MinHeight = 0;
         button.Template = TemplateSource.Template;
@@ -207,7 +225,8 @@ public sealed partial class OverlayMenuPanel : UserControl
         var chrome = new Border
         {
             Child = rowBody,
-            CornerRadius = new CornerRadius(tokens.ButtonRadius),
+            // A focused row is a pill, like every pill: its radius is half its height.
+            CornerRadius = new CornerRadius(tokens.MenuRowRadius(height)),
             Padding = new Thickness(tokens.GapMedium, 0, tokens.GapMedium, 0),
             Background = Transparent,
         };
@@ -219,7 +238,7 @@ public sealed partial class OverlayMenuPanel : UserControl
             chrome.Background = focused ? LayoutV2.White : Transparent;
             label.Foreground = focused ? FocusText : LayoutV2.White;
             label.FontWeight = focused ? FontWeights.SemiBold : FontWeights.Normal;
-            value.Foreground = focused ? FocusValue : RestValue;
+            if (detail is not null) detail.Foreground = focused ? FocusDetails : RestDetails;
             if (!row.Selected) mark.Foreground = label.Foreground;
         }
         button.GotFocus += (_, _) =>
@@ -241,6 +260,14 @@ public sealed partial class OverlayMenuPanel : UserControl
         LayoutV2.CenterButtonLabel(label);
         label.TextTrimming = TextTrimming.CharacterEllipsis;
         return label;
+    }
+
+    // One line of a two-line row on its own line box (8u), so the pair is centred in the row as a block.
+    private static TextBlock LineText(string text, LayoutText type, Brush foreground)
+    {
+        var line = new TextBlock { Text = text, Foreground = foreground, FontFamily = LayoutV2.Inter };
+        LayoutV2.TextLine(line, type);
+        return line;
     }
 
     // The hint fades linearly from opaque to 0 at the panel's edge (ui-spec §2.2 Edge fade). The panel is one flat colour,

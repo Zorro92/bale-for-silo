@@ -39,7 +39,7 @@ public class OverlayLayoutTests
     public void DetailMenuAnchorsToContentRightAndOpenerBottom()
     {
         var tokens = LayoutTokens.Xbox;
-        var layout = OverlayMenuLayout.ForDetail(tokens, tokens.MenuPanelBottom, 5, hasHeader: true,
+        var layout = OverlayMenuLayout.ForDetail(tokens, tokens.MenuPanelBottom, OneLine(tokens, 5), hasHeader: true,
             dividerHeight: tokens.GapSmall);
 
         Assert.Equal(650, layout.Left);
@@ -61,7 +61,7 @@ public class OverlayLayoutTests
     public void CardMenuUsesAvailableSideAndStaysInsideSafeHeight(double x, double y, double width, double left, double top)
     {
         var tokens = LayoutTokens.Xbox;
-        var layout = OverlayMenuLayout.ForCard(tokens, x, y, width, 5);
+        var layout = OverlayMenuLayout.ForCard(tokens, x, y, width, OneLine(tokens, 5));
 
         Assert.Equal(left, layout.Left);
         Assert.Equal(top, layout.Top);
@@ -73,7 +73,7 @@ public class OverlayLayoutTests
     public void LongCardMenuAddsTheCountHeaderAndCapsToSafeHeight()
     {
         var tokens = LayoutTokens.Xbox;
-        var layout = OverlayMenuLayout.ForCard(tokens, 813, 350, 93, 20);
+        var layout = OverlayMenuLayout.ForCard(tokens, 813, 350, 93, OneLine(tokens, 20));
 
         Assert.True(layout.IsCapped);
         Assert.Equal(10, layout.WholeRows);
@@ -86,18 +86,122 @@ public class OverlayLayoutTests
     public void LongDetailListMovesTheWindowWithFocusAndKeepsHintsOnCutEdges()
     {
         var tokens = LayoutTokens.Xbox;
-        var layout = OverlayMenuLayout.ForDetail(tokens, tokens.MenuPanelBottom, 14, hasHeader: true);
+        var rows = OneLine(tokens, 14);
+        var layout = OverlayMenuLayout.ForDetail(tokens, tokens.MenuPanelBottom, rows, hasHeader: true);
 
         Assert.True(layout.IsCapped);
         Assert.Equal(4, layout.WholeRows);
         Assert.Equal(58.5, layout.Top);
         Assert.Equal(290.5, layout.Bottom);
         Assert.Equal(180, layout.RowsHeight);
-        Assert.Equal(new OverlayMenuViewport(0, 0, 180, false, true), layout.Viewport(tokens, 14, 0, 0));
-        Assert.Equal(new OverlayMenuViewport(2, 60, 160, true, true), layout.Viewport(tokens, 14, 0, 4));
-        Assert.Equal(new OverlayMenuViewport(3, 100, 160, true, true), layout.Viewport(tokens, 14, 2, 5));
-        Assert.Equal(new OverlayMenuViewport(8, 300, 160, true, true), layout.Viewport(tokens, 14, 3, 10));
-        Assert.Equal(new OverlayMenuViewport(10, 380, 180, true, false), layout.Viewport(tokens, 14, 8, 13));
-        Assert.Equal(new OverlayMenuViewport(9, 340, 160, true, true), layout.Viewport(tokens, 14, 10, 9));
+        Assert.Equal(new OverlayMenuViewport(0, 0, 180, 0, 20), layout.Viewport(tokens, rows, 0, 0));
+        Assert.Equal(new OverlayMenuViewport(2, 60, 160, 20, 20), layout.Viewport(tokens, rows, 0, 4));
+        Assert.Equal(new OverlayMenuViewport(3, 100, 160, 20, 20), layout.Viewport(tokens, rows, 2, 5));
+        Assert.Equal(new OverlayMenuViewport(8, 300, 160, 20, 20), layout.Viewport(tokens, rows, 3, 10));
+        Assert.Equal(new OverlayMenuViewport(10, 380, 180, 20, 0), layout.Viewport(tokens, rows, 8, 13));
+        Assert.Equal(new OverlayMenuViewport(9, 340, 160, 20, 20), layout.Viewport(tokens, rows, 10, 9));
     }
+
+    [Theory]
+    [InlineData("xbox", 40, 48, 20, 24)]
+    [InlineData("tvos", 80, 96, 40, 48)]
+    [InlineData("roku", 78, 96, 39, 48)]
+    public void RowsWithDetailsTakeTwoLinesAt24uAndOthersOneLineAt20u(string platform, double oneLine, double twoLines,
+        double oneLineHalf, double twoLinesHalf)
+    {
+        var tokens = Tokens(platform);
+        Assert.Equal(oneLine, tokens.MenuRowHeight);
+        Assert.Equal(oneLine, tokens.MenuRowHeightFor(hasDetails: false));
+        Assert.Equal(twoLines, tokens.MenuDetailRowHeight);
+        Assert.Equal(twoLines, tokens.MenuRowHeightFor(hasDetails: true));
+        Assert.Equal([twoLines, oneLine], OverlayMenuLayout.RowHeights(tokens, [true, false]));
+        // The two lines (body over caption) fit the row with at least an S gap above and below (exactly, where nothing snaps).
+        Assert.InRange(twoLines - tokens.Body.LineHeight - tokens.Caption.LineHeight, 2 * tokens.GapSmall, 2 * tokens.GapMedium);
+        // A focused row is a pill, and a capped list's hint is half of the row it cuts.
+        Assert.Equal(oneLineHalf, tokens.MenuRowRadius(oneLine));
+        Assert.Equal(twoLinesHalf, tokens.MenuRowRadius(twoLines));
+        Assert.Equal(oneLineHalf, tokens.MenuHint(oneLine));
+        Assert.Equal(twoLinesHalf, tokens.MenuHint(twoLines));
+    }
+
+    // Generator numbers: docs/ui/ui-layout-overlays.py, "o-subs-long-top" and "o-subs-long-mid" (Off plus 13 tracks with details).
+    [Fact]
+    public void AMixedLongListCapsOnItsOpeningWindowAndHintsWithHalfOfEachRowItCuts()
+    {
+        var tokens = LayoutTokens.Xbox;
+        var rows = OverlayMenuLayout.RowHeights(tokens, [false, .. Enumerable.Repeat(true, 13)]);
+        var layout = OverlayMenuLayout.ForDetail(tokens, tokens.MenuPanelBottom, rows, hasHeader: true);
+
+        Assert.True(layout.IsCapped);
+        Assert.Equal(4, layout.WholeRows); // Off and three tracks, then half of the fourth track
+        Assert.Equal(208, layout.RowsHeight);
+        Assert.Equal(30.5, layout.Top);
+        Assert.Equal(260, layout.Height);
+        Assert.Equal(tokens.MenuPanelBottom, layout.Bottom);
+        Assert.InRange(layout.Top, tokens.SafeTop, layout.Bottom);
+
+        Assert.Equal(new OverlayMenuViewport(0, 0, 208, 0, 24), layout.Viewport(tokens, rows, 0, 0));
+        Assert.Equal(new OverlayMenuViewport(5, 208, 192, 24, 24), layout.Viewport(tokens, rows, 5, 7));
+        // The one-line Off row cut above leaves a 20 epx hint, a two-line track 24.
+        Assert.Equal(new OverlayMenuViewport(1, 20, 188, 20, 24), layout.Viewport(tokens, rows, 1, 1));
+        Assert.Equal(new OverlayMenuViewport(2, 64, 192, 24, 24), layout.Viewport(tokens, rows, 0, 4));
+        // The end: the last track sits at the bottom with no hint below, and Up comes back to the top row by row.
+        Assert.Equal(new OverlayMenuViewport(11, 496, 168, 24, 0), layout.Viewport(tokens, rows, 5, 13));
+        Assert.Equal(new OverlayMenuViewport(10, 448, 192, 24, 24), layout.Viewport(tokens, rows, 11, 10));
+        Assert.Equal(new OverlayMenuViewport(0, 0, 208, 0, 24), layout.Viewport(tokens, rows, 11, 0));
+        foreach (var (first, focused) in new[] { (0, 0), (0, 4), (5, 7), (5, 13), (11, 10), (1, 1) })
+        {
+            var window = layout.Viewport(tokens, rows, first, focused);
+            Assert.InRange(window.Height, 0, layout.RowsHeight);
+            Assert.InRange(focused, window.FirstRow, rows.Length - 1);
+        }
+    }
+
+    // Generator numbers: docs/ui/ui-layout-overlays.py, "o-more" (three playback rows with values, a separator, two actions).
+    [Fact]
+    public void DetailMoreWithValuesCapsOnceItsTwoLineRowsPassTheSafeTop()
+    {
+        var tokens = LayoutTokens.Xbox;
+        var rows = OverlayMenuLayout.RowHeights(tokens, [true, true, true, false, false]);
+        var layout = OverlayMenuLayout.ForDetail(tokens, tokens.MenuPanelBottom, rows, hasHeader: true,
+            dividerHeight: tokens.GapSmall);
+
+        Assert.True(layout.IsCapped);
+        Assert.Equal(4, layout.WholeRows);
+        Assert.Equal(204, layout.RowsHeight);
+        Assert.Equal(34.5, layout.Top);
+        Assert.Equal(new OverlayMenuViewport(0, 0, 204, 0, 20), layout.Viewport(tokens, rows, 0, 0));
+        Assert.Equal(new OverlayMenuViewport(1, 24, 200, 24, 0), layout.Viewport(tokens, rows, 0, 4));
+
+        // With two playback rows it still fits whole, separator included, as before.
+        var fits = OverlayMenuLayout.ForDetail(tokens, tokens.MenuPanelBottom,
+            OverlayMenuLayout.RowHeights(tokens, [true, true, false, false]), hasHeader: true, dividerHeight: tokens.GapSmall);
+        Assert.False(fits.IsCapped);
+        Assert.Equal(2 * 48 + 2 * 40 + tokens.GapSmall, fits.RowsHeight);
+        Assert.Equal(new OverlayMenuViewport(0, 0, fits.RowsHeight, 0, 0), fits.Viewport(tokens, [48, 48, 40, 40], 0, 3));
+    }
+
+    [Fact]
+    public void RokuMenuRowsAndHintsStayOnWholePixelsAt720p()
+    {
+        var tokens = Tokens("roku");
+        var rows = OverlayMenuLayout.RowHeights(tokens, [false, .. Enumerable.Repeat(true, 13)]);
+        var layout = OverlayMenuLayout.ForDetail(tokens, tokens.MenuPanelBottom, rows, hasHeader: true);
+        Assert.All(new[] { layout.Top, layout.Height, layout.RowsHeight }, value => Assert.Equal(0, value % 3));
+        for (var focused = 0; focused < rows.Length; focused++)
+        {
+            var window = layout.Viewport(tokens, rows, 0, focused);
+            Assert.All(new[] { window.Offset, window.Height, window.HintAbove, window.HintBelow }, value => Assert.Equal(0, value % 3));
+        }
+    }
+
+    private static double[] OneLine(LayoutTokens tokens, int count) => Enumerable.Repeat(tokens.MenuRowHeight, count).ToArray();
+
+    private static LayoutTokens Tokens(string platform) => new(platform switch
+    {
+        "xbox" => LayoutPlatform.Xbox,
+        "tvos" => LayoutPlatform.TvOs,
+        "roku" => LayoutPlatform.Roku,
+        _ => throw new ArgumentOutOfRangeException(nameof(platform)),
+    });
 }
