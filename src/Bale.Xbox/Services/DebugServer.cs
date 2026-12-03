@@ -84,6 +84,7 @@ namespace Bale.Xbox.Services;
 ///                         action=reset cancels a slow walk and returns to the resting offset
 ///   GET  /focus-router    show whether the shared landing and Detail focus router is enabled
 ///   POST /focus-router?mode=on|off  switch live and save for the next launch
+///   GET  /artwork-loads   image I/O and stream decode counts for recent page loads
 ///   GET  /focus-memory    show the Home entry and its remembered row/item ids and hints
 ///   GET  /reentry         Home re-entry memory ablations, each on|off (docs/ui-memory.md, "Home re-entry bisect")
 ///   POST /reentry?read=off&fade=on…  change any of them (memory only; all on after a restart); reset=1 turns all on
@@ -478,6 +479,10 @@ internal sealed partial class DebugServer
 
             case ("GET" or "POST", "/scroll-row"):
                 return await OnUiScrollRowAsync(method, query);
+
+            case ("GET", "/artwork-loads"):
+                if (query.Count != 0) return ("400 Bad Request", "usage: GET /artwork-loads\n");
+                return ("200 OK", await OnUiAsync(DebugArtworkLoads.Describe));
 
             case ("GET", "/focus-memory"):
                 if (query.Count != 0) return ("400 Bad Request", "usage: GET /focus-memory\n");

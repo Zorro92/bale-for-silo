@@ -110,6 +110,16 @@ public sealed partial class PageFrame : Frame
         FinishTransition();
 #if DEBUG_SERVER
         _debugNavigatingAt = Environment.TickCount64;
+        if (!e.Cancel)
+        {
+            var page = e.SourcePageType == typeof(BrowsePage) ? e.Parameter switch
+            {
+                BrowsePage.HomeParameter => "Home",
+                BrowsePage.ForYouParameter => "ForYou",
+                _ => "LibraryLanding",
+            } : e.SourcePageType?.Name ?? "Unknown";
+            DebugArtworkLoads.Begin($"{page}/{e.NavigationMode}");
+        }
         // Home return breakdown (docs/ui-memory.md, "Virtualized Home return"): the root frame's Back to the shell only;
         // the shell's own content frame navigates during some returns and must not cancel it.
         if (ReferenceEquals(Window.Current?.Content, this))

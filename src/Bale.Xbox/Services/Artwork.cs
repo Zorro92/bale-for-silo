@@ -218,6 +218,9 @@ internal static class Artwork
 
         private async Task FillAfterAsync(Task previous, int version, CancellationToken cancellation)
         {
+#if DEBUG_SERVER
+            var stats = DebugArtworkLoads.Current;
+#endif
             // A cancelled WinRT decode can finish late. Serialize per bitmap so an old decode
             // cannot repopulate a suspended source or erase a newer foreground restore.
             await previous;
@@ -229,7 +232,11 @@ internal static class Artwork
             {
                 // An abandoned image must not keep its wrapper/WinRT listeners alive while a
                 // shared download waits for a network timeout. Only cancel this bitmap's wait.
-                if (!_direct && IsRemote(uri) && await FileAsync(uri, priority).WaitAsync(cancellation) is { } path)
+                if (!_direct && IsRemote(uri) && await FileAsync(uri, priority
+#if DEBUG_SERVER
+                    , stats
+#endif
+                    ).WaitAsync(cancellation) is { } path)
                 {
                     if (!IsCurrent(version)) return;
                     var file = await StorageFile.GetFileFromPathAsync(path).AsTask(cancellation);
@@ -247,8 +254,17 @@ internal static class Artwork
                         image.DecodePixelHeight = size.Height;
                         stream.Seek(0);
                     }
+#if DEBUG_SERVER
+                    stats?.Count(DebugArtworkLoads.Counter.DecodeStart);
+#endif
                     _decode = image.SetSourceAsync(stream);
-                    try { await _decode; }
+                    try
+                    {
+                        await _decode;
+#if DEBUG_SERVER
+                        stats?.Count(DebugArtworkLoads.Counter.DecodeComplete);
+#endif
+                    }
                     finally
                     {
                         _decode = null;
@@ -258,13 +274,21 @@ internal static class Artwork
                 }
                 // A fitted logo requires its header. On a failed download keep the text-title
                 // fallback rather than asking XAML to perform an unfitted network decode.
-                if (IsCurrent(version) && fitHeight is null) image.UriSource = uri;
+                if (IsCurrent(version) && fitHeight is null) LoadUri();
             }
             catch (Exception ex)
             {
                 if (!IsCurrent(version)) return;
                 Log.Info($"Artwork decode hr=0x{unchecked((uint)ex.HResult):X8}");
-                if (fitHeight is null) image.UriSource = uri;
+                if (fitHeight is null) LoadUri();
+            }
+
+            void LoadUri()
+            {
+#if DEBUG_SERVER
+                stats?.Count(DebugArtworkLoads.Counter.XamlUri);
+#endif
+                image.UriSource = uri;
             }
         }
     }
@@ -295,6 +319,9 @@ internal static class Artwork
         if (Kept.TryGetValue(key, out var kept) && Images.TryGetValue(kept, out var resource)
             && resource.Resident.Images != 0 && !UiResidency.IsSuppressed)
         {
+#if DEBUG_SERVER
+            DebugArtworkLoads.Current?.Count(DebugArtworkLoads.Counter.KeptLogo);
+#endif
             ready = true;
             return kept;
         }
@@ -396,35 +423,59 @@ internal static class Artwork
     private static bool IsRemote(Uri uri) => uri.Scheme is "https" or "http";
 
     /// <summary>The cached file's path, downloading it first if needed; null when it can't be had.</summary>
-    private static Task<string?> FileAsync(Uri uri, bool priority = false)
+    private static Task<string?> FileAsync(Uri uri, bool priority = false
+#if DEBUG_SERVER
+        , DebugArtworkLoads? stats = null
+#endif
+        )
     {
+#if DEBUG_SERVER
+        stats ??= DebugArtworkLoads.Current;
+#endif
         var path = Path.Combine(Folder, Key(uri));
         if (File.Exists(path))
         {
+#if DEBUG_SERVER
+            stats?.Count(DebugArtworkLoads.Counter.DiskHit);
+#endif
             Touch(path);
             return Task.FromResult<string?>(path);
         }
 
+#if DEBUG_SERVER
+        stats?.Count(DebugArtworkLoads.Counter.DiskMiss);
+#endif
         lock (Gate)
         {
-            if (!InFlight.TryGetValue(path, out var download))
+            if (InFlight.TryGetValue(path, out var download))
             {
-                download = DownloadAsync(uri, path, priority ? PriorityDownloads : Downloads);
-                InFlight[path] = download;
-                _ = download.ContinueWith(_ =>
-                {
-                    lock (Gate)
-                    {
-                        InFlight.Remove(path);
-                    }
-                }, TaskScheduler.Default);
+#if DEBUG_SERVER
+                stats?.Count(DebugArtworkLoads.Counter.JoinedDownload);
+#endif
+                return download;
             }
-
+            download = DownloadAsync(uri, path, priority ? PriorityDownloads : Downloads
+#if DEBUG_SERVER
+                , stats
+#endif
+                );
+            InFlight[path] = download;
+            _ = download.ContinueWith(_ =>
+            {
+                lock (Gate)
+                {
+                    InFlight.Remove(path);
+                }
+            }, TaskScheduler.Default);
             return download;
         }
     }
 
-    private static async Task<string?> DownloadAsync(Uri uri, string path, SemaphoreSlim slots)
+    private static async Task<string?> DownloadAsync(Uri uri, string path, SemaphoreSlim slots
+#if DEBUG_SERVER
+        , DebugArtworkLoads? stats
+#endif
+        )
     {
         await slots.WaitAsync().ConfigureAwait(false);
         try
@@ -434,7 +485,18 @@ internal static class Artwork
                 TimeSpan wait;
                 try
                 {
+#if DEBUG_SERVER
+                    stats?.Count(DebugArtworkLoads.Counter.HttpGet);
+#endif
                     using var response = await Client.GetAsync(uri).AsTask().ConfigureAwait(false);
+#if DEBUG_SERVER
+                    stats?.Count(response.Source switch
+                    {
+                        HttpResponseMessageSource.Cache => DebugArtworkLoads.Counter.HttpCache,
+                        HttpResponseMessageSource.Network => DebugArtworkLoads.Counter.Network,
+                        _ => DebugArtworkLoads.Counter.UnknownHttpSource,
+                    });
+#endif
                     if (response.IsSuccessStatusCode)
                     {
                         var buffer = await response.Content.ReadAsBufferAsync().AsTask().ConfigureAwait(false);
