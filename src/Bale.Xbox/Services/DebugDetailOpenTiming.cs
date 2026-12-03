@@ -12,6 +12,9 @@ namespace Bale.Xbox.Services;
 /// "-"), castRail (the cast row's first card laid out, "none" without one) and transition (the fade finished). total is
 /// the last of those. data is the detail read's own wait (preloaded: answered from the card-focus preload without waiting).
 /// The line is printed once all figures that apply are in, or when the page is left first ("incomplete"). UI thread only.
+/// After a "|" the line lists the steps in order: "@" points (ms from the start: page constructed, OnNavigatedTo, its
+/// load starting, page Loaded, the fade's low-priority prepare, the fade starting) and spans (ms each: ctor,
+/// InitializeComponent, layout v2 setup, ShowHero, ShowCast + supporting sections, the fade itself).
 /// Pure C#, so the arithmetic and the line are tested on Linux.
 /// </summary>
 internal sealed class DebugDetailOpenTiming(Func<long>? clock = null, long frequency = 0)
@@ -24,6 +27,7 @@ internal sealed class DebugDetailOpenTiming(Func<long>? clock = null, long frequ
     private long _begin, _dataStart, _data, _hero, _firstLayout, _logo, _backdrop, _cast, _transition;
     private bool? _preloaded;
     private bool _logoDue, _backdropDue, _castKnown, _castNone;
+    private readonly List<(string Name, long Ms, bool Span)> _steps = new();
 
     /// <summary>Receives the finished line (set once by the app; tests read the return values instead).</summary>
     internal Action<string>? Completed { get; set; }
@@ -38,6 +42,23 @@ internal sealed class DebugDetailOpenTiming(Func<long>? clock = null, long frequ
         _dataStart = _data = _hero = _firstLayout = _logo = _backdrop = _cast = _transition = 0;
         _preloaded = null;
         _logoDue = _backdropDue = _castKnown = _castNone = false;
+        _steps.Clear();
+    }
+
+    /// <summary>A timestamp for <see cref="Span"/> (cheap; taken whether or not an opening is timed).</summary>
+    internal long Now() => _clock();
+
+    /// <summary>A step reached (first one of each name counts), in ms from the start.</summary>
+    internal void At(string name)
+    {
+        if (_active && !_steps.Exists(step => step.Name == name && !step.Span)) _steps.Add((name, Since(_clock()), false));
+    }
+
+    /// <summary>A step that ran from <paramref name="started"/> until now (first one of each name counts).</summary>
+    internal void Span(string name, long started)
+    {
+        if (_active && !_steps.Exists(step => step.Name == name && step.Span))
+            _steps.Add((name, Ms(Math.Max(0, _clock() - started)), true));
     }
 
     /// <summary>The detail read is requested; <paramref name="preloaded"/> when it was already answered.</summary>
@@ -116,7 +137,7 @@ internal sealed class DebugDetailOpenTiming(Func<long>? clock = null, long frequ
             CastNone: _castNone,
             CastMs: At(_cast),
             TransitionMs: At(_transition),
-            Complete: complete));
+            Complete: complete)) + FormatSteps(_steps);
         Completed?.Invoke(line);
         return line;
     }
@@ -128,6 +149,10 @@ internal sealed class DebugDetailOpenTiming(Func<long>? clock = null, long frequ
         $"total={V(s.TotalMs)} data={V(s.DataMs)}(preloaded={(s.Preloaded is { } p ? p ? "yes" : "no" : "-")}) " +
         $"hero={V(s.HeroMs)} firstLayout={V(s.FirstLayoutMs)} art={V(s.ArtMs)}(logo={V(s.LogoMs)},backdrop={V(s.BackdropMs)}) " +
         $"castRail={(s.CastNone ? "none" : V(s.CastMs))} transition={V(s.TransitionMs)}" + (s.Complete ? string.Empty : " incomplete");
+
+    internal static string FormatSteps(IReadOnlyList<(string Name, long Ms, bool Span)> steps) => steps.Count == 0 ? string.Empty
+        : " | " + string.Join(" ", steps.Select(step => (step.Span ? step.Name + "=" : step.Name + "@")
+            + step.Ms.ToString(CultureInfo.InvariantCulture) + "ms"));
 
     private static string V(long? ms) => ms is { } value ? value.ToString(CultureInfo.InvariantCulture) + "ms" : "-";
 

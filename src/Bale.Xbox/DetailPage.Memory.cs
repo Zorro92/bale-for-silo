@@ -79,6 +79,9 @@ public sealed partial class DetailPage
 
     private void OnDetailLoaded(object sender, RoutedEventArgs args)
     {
+#if DEBUG_SERVER
+        DebugDetailOpenTiming.Shared.At("loaded");
+#endif
         if (_artworkOwner.IsClosed) return;
         if (CompactLayout)
         {

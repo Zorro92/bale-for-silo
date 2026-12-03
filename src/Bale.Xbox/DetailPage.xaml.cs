@@ -88,8 +88,14 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
 
     public DetailPage()
     {
+#if DEBUG_SERVER
+        var debugStarted = DebugDetailOpenTiming.Shared.Now();
+#endif
         _pageCancellation = _pageWork.Token;
         InitializeComponent();
+#if DEBUG_SERVER
+        DebugDetailOpenTiming.Shared.Span("init", debugStarted);
+#endif
         PlaybackMenus.Register(this);
         _cardMenu = new CardMenuHost(this, PageScroller, item =>
         {
@@ -131,7 +137,13 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         _collectionsRail.Entered += () => AnchorSection(CollectionsSection);
         // The section joins the page only once it has a row (PlaceCollectionsSection).
         SupportingSections.Children.Remove(CollectionsSection);
+#if DEBUG_SERVER
+        var debugV2 = DebugDetailOpenTiming.Shared.Now();
+#endif
         UsesLayoutV2 = LayoutV2.Enabled && TryConfigureLayoutV2();
+#if DEBUG_SERVER
+        DebugDetailOpenTiming.Shared.Span("v2setup", debugV2);
+#endif
         if (!UsesLayoutV2 && CompactDetail is { } compact)
         {
             _castRail.SlotLayout = RailSlotLayout.HomePoster;
@@ -218,6 +230,9 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         PageScroller.PreviewKeyDown += OnPagePreviewKeyDown;
         MorePopover.ActionSelected += OnMoreActionSelected;
         MorePopover.Dismissed += () => HideMorePopover(restoreFocus: true);
+#if DEBUG_SERVER
+        DebugDetailOpenTiming.Shared.Span("ctor", debugStarted);
+#endif
     }
 
     /// <summary>
@@ -258,6 +273,9 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
+#if DEBUG_SERVER
+        DebugDetailOpenTiming.Shared.At("navigatedTo");
+#endif
         _active = true;
         // The TV may have changed since launch: refresh before any selector or readout picks a version.
         PlaybackClaims.RefreshVersionMatch();
@@ -288,6 +306,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         LoadingRing.Visibility = Visibility.Visible;
 #if DEBUG_SERVER
         _debugLoadState = "loading";
+        DebugDetailOpenTiming.Shared.At("loadStart");
 #endif
         ErrorPanel.Visibility = Visibility.Collapsed;
         PageScroller.Visibility = Visibility.Visible;
@@ -337,12 +356,20 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             }
 
             _detail = detail;
+#if DEBUG_SERVER
+            var debugStep = DebugDetailOpenTiming.Shared.Now();
+            ShowHero(detail);
+            DebugDetailOpenTiming.Shared.Span("showHero", debugStep);
+            debugStep = DebugDetailOpenTiming.Shared.Now();
+            ShowCast(detail);
+            DebugWatchDetailOpen();
+            ShowSupportingSections(detail);
+            DebugDetailOpenTiming.Shared.Span("sections", debugStep);
+#else
             ShowHero(detail);
             ShowCast(detail);
-#if DEBUG_SERVER
-            DebugWatchDetailOpen();
-#endif
             ShowSupportingSections(detail);
+#endif
             // TvItemDetailViewModel loads recommendations after publishing the hero, never in its critical path.
             LoadingRing.Visibility = Visibility.Collapsed;
             _ = LoadSimilarAsync(detail);

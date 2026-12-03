@@ -35,6 +35,7 @@ public sealed partial class PageFrame : Frame
     private bool _debugCut;
     // When navigation began, for shell/Detail return timing in navlog (docs/ui-memory.md).
     private long _debugNavigatingAt;
+    private long _debugFadeStarted;
 #endif
 
     internal Task WhenTransitionSettledAsync() => _transitionFinished?.Task ?? Task.CompletedTask;
@@ -189,10 +190,14 @@ public sealed partial class PageFrame : Frame
 #endif
             // Let Windows make its initial focus pick before restoring the remembered card. Nothing
             // in the incoming page is visible yet, including focus rings and focus-driven scrolling.
+#if DEBUG_SERVER
+            if (page is DetailPage) DebugDetailOpenTiming.Shared.At("frameLoaded");
+#endif
             await Dispatcher.RunAsync(CoreDispatcherPriority.Low, () =>
             {
                 if (cancellation.IsCancellationRequested) return;
 #if DEBUG_SERVER
+                if (page is DetailPage) DebugDetailOpenTiming.Shared.At("prepare");
                 timing?.MarkPrepareStart();
                 var layout = DebugHomeReturnTiming.Shared.Now();
 #endif
@@ -213,6 +218,11 @@ public sealed partial class PageFrame : Frame
             await FocusRetry.WhenSettledAsync(page, cancellation);
             cancellation.ThrowIfCancellationRequested();
 #if DEBUG_SERVER
+            if (page is DetailPage && generation == _generation)
+            {
+                DebugDetailOpenTiming.Shared.At("fadeStart");
+                _debugFadeStarted = DebugDetailOpenTiming.Shared.Now();
+            }
             // Back until the returning shell is ready to fade in, cached or built anew ("shell-cache", docs/ui-memory.md).
             if (generation == _generation && restoreFocus && page is ShellPage shell)
                 DebugServer.RecordShellReturn(fresh: !shell.DebugIsReentry, Environment.TickCount64 - _debugNavigatingAt);
@@ -307,7 +317,12 @@ public sealed partial class PageFrame : Frame
         _transitionFinished?.TrySetResult(true);
         _transitionFinished = null;
 #if DEBUG_SERVER
-        if (_current?.Child is DetailPage) DebugDetailOpenTiming.Shared.MarkTransition();
+        if (_current?.Child is DetailPage)
+        {
+            if (_debugFadeStarted != 0) DebugDetailOpenTiming.Shared.Span("fade", _debugFadeStarted);
+            _debugFadeStarted = 0;
+            DebugDetailOpenTiming.Shared.MarkTransition();
+        }
 #endif
     }
 

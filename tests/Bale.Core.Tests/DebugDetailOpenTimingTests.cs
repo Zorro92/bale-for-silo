@@ -77,4 +77,28 @@ public class DebugDetailOpenTimingTests
             timing.Abandon());
         Assert.False(timing.IsActive);
     }
+
+    [Fact]
+    public void StepsFollowTheFiguresInTheOrderReached()
+    {
+        var now = 0L;
+        var timing = new DebugDetailOpenTiming(() => now, frequency: 1000);
+        timing.Begin();
+        var ctor = timing.Now();
+        now = 60;
+        timing.Span("ctor", ctor);
+        timing.At("navigatedTo");
+        now = 70;
+        timing.At("navigatedTo");
+        timing.MarkHero();
+        timing.RecordLayoutPass();
+        timing.MarkCastRail(none: true);
+        now = 300;
+        timing.At("fadeStart");
+        var fade = timing.Now();
+        now = 540;
+        timing.Span("fade", fade);
+        Assert.Equal("total=540ms data=-(preloaded=-) hero=70ms firstLayout=70ms art=-(logo=-,backdrop=-) castRail=none transition=540ms"
+            + " | ctor=60ms navigatedTo@60ms fadeStart@300ms fade=240ms", timing.MarkTransition());
+    }
 }
