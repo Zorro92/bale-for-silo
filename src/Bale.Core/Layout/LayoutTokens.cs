@@ -41,7 +41,7 @@ public readonly record struct FirstRowHeights(double Poster, double Wide, double
 public readonly record struct BackdropLayout(
     double Height, double OpaqueThroughX, double MiddleScrimX, double ClearFromX, double ClearThroughY, double RowScrimY);
 
-/// <summary>Foundation tokens and first-screen TV geometry from docs/ui-spec.md, Parts A and B.1.</summary>
+/// <summary>Foundation tokens and first-screen TV geometry from docs/ui/ui-spec.md, Parts A and B.1.</summary>
 public sealed class LayoutTokens
 {
     public const int SynopsisLines = 2;

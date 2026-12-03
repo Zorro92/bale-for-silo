@@ -294,10 +294,10 @@ and cast and trailers headings show a body-size count when the row exceeds its v
 This requests twelve titles with no total, so it shows no count.
 Button labels sit on their optical centre (ui-spec §B.1), on the same line as their 12 epx icons.
 When Resume shows progress, the button grows downward by its 8 epx band, with the 3 epx bar at the top of it. Its label, remaining time, and icon keep the
-centre of the other buttons, and the bar sits in the extra band (docs/ui-spec.md §B.1).
+centre of the other buttons, and the bar sits in the extra band (docs/ui/ui-spec.md §B.1).
 The follow-up still needs a console pass.
 
-- Generate the reference pages with `uv run python -I docs/ui-layout-gen.py xbox peek`.
+- Generate the reference pages with `uv run python -I docs/ui/ui-layout-gen.py xbox peek`.
   Measure screenshots in 960×540 effective pixels (halve the coordinates on a 1080p capture).
   On Home, Recommended library landings and movie/series Detail, check x=54–906.
   Check the hero logo slot at y=72.5–138.5, metadata y=154.5, the two-line 426-wide

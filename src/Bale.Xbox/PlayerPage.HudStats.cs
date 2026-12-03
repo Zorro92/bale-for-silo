@@ -65,7 +65,7 @@ public sealed partial class PlayerPage
             if (media.Player is { } player)
             {
                 var smoothness = player.ReadSmoothness(stats.FrameRate);
-                // The engine's own drop count. MediaPlayer does not measure drops (AGENTS.md, Player diagnostics).
+                // The engine's own drop count. MediaPlayer does not measure drops (docs/playback/diagnostics.md).
                 stats = stats with { Smoothness = smoothness, DroppedFrames = player is EngineBackend ? (long)smoothness.DroppedFrames : null };
             }
         }

@@ -15,9 +15,9 @@ Code follows this file. When the two disagree, one is a bug: fix the code, or ch
 ## 0. How to change the UI (owner rule 2026-12-02)
 
 1. **Spec first.** A UI change starts here: change a token or rule, never a number in XAML.
-2. **Render.** Re-render with the generators (`docs/ui-layout-gen.py` for Home, library and Detail,
-   `docs/ui-layout-pages.py` for the other pages, `docs/ui-layout-overlays.py` for dialogs and menus;
-   `uv run python -I docs/ui-layout-gen.py xbox|tvos|roku [peek]`, with Python 3.12 or later). The generators
+2. **Render.** Re-render with the generators (`docs/ui/ui-layout-gen.py` for Home, library and Detail,
+   `docs/ui/ui-layout-pages.py` for the other pages, `docs/ui/ui-layout-overlays.py` for dialogs and menus;
+   `uv run python -I docs/ui/ui-layout-gen.py xbox|tvos|roku [peek]`, with Python 3.12 or later). The generators
    write HTML to the current directory. Set `BALE_MOCK_DATA` to a private JSON file containing the sample
    artwork, titles, captions and other content. Artwork and font paths may be relative to that file.
    Keep the data and renders containing it out of Git. With the variable unset, the scripts draw neutral
@@ -265,7 +265,7 @@ included) is not focusable; only Detail's synopsis opens the reader.
 
 ## B.2 Pages
 
-1. Other pages (renders v12-grids, v12-other; generator docs/ui-layout-pages.py imports the tokens):
+1. Other pages (renders v12-grids, v12-other; generator docs/ui/ui-layout-pages.py imports the tokens):
    page header = title (12u on a 14u line) one L gap under the top bar, with the page's controls (sort/filter pills,
    Play all, search filters) right-aligned on the same line; grids use the rail's card size (8×92.5 posters, badges
    on) and are bottom-anchored so the last full row ends one M gap above the safe bottom and the next row fades in
@@ -283,7 +283,7 @@ included) is not focusable; only Detail's synopsis opens the reader.
 
 ## B.3 Overlays
 
-1. Overlays (render v16-overlays; generator docs/ui-layout-overlays.py): the page behind shows no focus ring.
+1. Overlays (render v16-overlays; generator docs/ui/ui-layout-overlays.py): the page behind shows no focus ring.
    Dialogs (reader, confirmations): 62% scrim, card half the content width, centred on the safe area, padding L,
    corner 8u, title 10u on a 12u line, body text left-aligned for long text; buttons split the inner width (a single
    button is half of it, centred), the safe choice focused first, destructive text red. Reader = title, facts line,
@@ -354,7 +354,7 @@ disabled, loading, empty) and focus rules.
 
 Goal: one shared set of D-pad and Back rules instead of each page hand-rolling them. Every page declares a
 **focus map**; one shared **focus router** applies the rules. Rules live in Bale.Core and are unit-tested, so CI
-checks them instead of the console finding them. Sources: AGENTS.md "Focus building blocks", owner rules in
+checks them instead of the console finding them. Sources: docs/ui/focus-building-blocks.md, owner rules in
 memory (vertical never horizontal, Calendar focus, player map), tvOS `silo-apple/docs/tvos-focus.md`, upstream
 guide §7.
 

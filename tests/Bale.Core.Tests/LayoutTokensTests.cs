@@ -7,7 +7,7 @@ namespace Bale.Core.Tests;
 
 public sealed class LayoutTokensTests
 {
-    // Expected values from docs/ui-layout-gen.py with the settled defaults.
+    // Expected values from docs/ui/ui-layout-gen.py with the settled defaults.
     [Fact]
     public void XboxMatchesGenerator()
     {

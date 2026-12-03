@@ -80,7 +80,7 @@ public static class SubtitleAppearanceOptions
 
     /// <summary>
     /// The Settings preview's text size (TvSettingsSubtitlePreview: SubtitleFontSizePreset.pointSize × 0.36 sp), at the TV
-    /// app's 0.86 text scale (AGENTS.md "Unit mapping").
+    /// app's 0.86 text scale (docs/parity.md, "Unit mapping").
     /// </summary>
     public static double PreviewFontSize(SubtitleFontSize size) => Math.Round(PointSize(size) * 0.36 * 0.86, 2);
 

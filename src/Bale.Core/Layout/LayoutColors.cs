@@ -1,6 +1,6 @@
 namespace Bale.Core.Layout;
 
-/// <summary>Shared palette as ARGB values and scrim/fill opacities from docs/ui-spec.md.</summary>
+/// <summary>Shared palette as ARGB values and scrim/fill opacities from docs/ui/ui-spec.md.</summary>
 public static class LayoutColors
 {
     public const uint PageBackground = 0xFF0C0D10;

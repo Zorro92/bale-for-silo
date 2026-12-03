@@ -21,7 +21,7 @@
   <SolidColorBrush x:Key="SkylinePrimary" Color="#FFEDEDED" />
   <SolidColorBrush x:Key="SkylineSecondary" Color="#BFEDEDED" />
   <SolidColorBrush x:Key="SkylineTertiary" Color="#B3FFFFFF" />
-  <!-- docs/ui-spec.md §2.2: text tertiary, the same value as the v2 card captions. -->
+  <!-- docs/ui/ui-spec.md §2.2: text tertiary, the same value as the v2 card captions. -->
   <SolidColorBrush x:Key="SkylineLayoutV2RowCount" Color="#FFC8CCD2" />
   <SolidColorBrush x:Key="SkylineCaptionTitle" Color="#C7FFFFFF" />
   <SolidColorBrush x:Key="SkylineCaptionSubtitle" Color="#B3FFFFFF" />
