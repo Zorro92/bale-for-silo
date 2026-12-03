@@ -331,6 +331,7 @@ public sealed class LayoutTokensTests
         });
         Assert.Equal(t.TabHeight, 2 * t.TabRadius);
         Assert.Equal(t.TopBarHeight, t.TabHeight);
-        Assert.InRange(t.ButtonLabelMarginBottom, 2 * t.LabelBoxLift - 0.5, 2 * t.LabelBoxLift + 0.5);
+        Assert.Equal(t.Snap(2 * t.LabelBoxLift), t.ButtonLabelMarginBottom);
+        Assert.InRange(t.ButtonLabelMarginBottom, 0, t.TabHeight / 2);
     }
 }
