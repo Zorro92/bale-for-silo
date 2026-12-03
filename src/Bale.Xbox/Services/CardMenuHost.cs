@@ -355,15 +355,14 @@ internal sealed class CardMenuHost
 
         try
         {
-            // CatalogItem carries overview but omits tagline. Reuse the same in-flight or cached
-            // Detail request as the landing hero, showing loading only while it is pending.
+            // Reuse the landing hero's in-flight or cached Detail request for missing reader facts and tagline.
             var load = client.Detail.GetAsync(card.ContentId);
             if (!load.IsCompleted)
                 reader.ShowReader(content with { Synopsis = "Loading details…" });
 
             var detail = await load;
             if (!StillReading()) return;
-            content = SynopsisReaderContent.FromCard(card, detail);
+            content = SynopsisReaderContent.FromCard(card, detail, fillPartialFacts: LayoutV2.Enabled);
             if (reader.IsOpen) reader.SetReaderContent(content);
             else reader.ShowReader(content);
         }

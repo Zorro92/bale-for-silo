@@ -46,6 +46,26 @@ public sealed record HeroMetadata(
             (series is null ? null : TmdbRating(series)) ?? TmdbRating(episode),
             SourceTokens("episode", series?.Genres ?? episode.Genres));
 
+    internal HeroMetadata FillMissing(HeroMetadata loaded)
+    {
+        // Facts() emits a year or air date, then a runtime or season count. A different value for a
+        // fact already on the card is not a second fact.
+        var leading = new List<string>(Leading);
+        if (!leading.Any(fact => !IsLength(fact)) && loaded.Leading.FirstOrDefault(fact => !IsLength(fact)) is { } date)
+            leading.Insert(0, date);
+        if (!leading.Any(IsLength) && loaded.Leading.FirstOrDefault(IsLength) is { } length)
+            leading.Add(length);
+
+        var type = Trailing.FirstOrDefault() ?? loaded.Trailing.FirstOrDefault();
+        var genres = Trailing.Skip(1).Concat(loaded.Trailing.Skip(1)).Distinct(StringComparer.OrdinalIgnoreCase).Take(2);
+        return new(ContentRating ?? loaded.ContentRating, leading, Tmdb ?? loaded.Tmdb,
+            type is null ? [] : [type, .. genres]);
+    }
+
+    private static bool IsLength(string fact) => fact.EndsWith(" min", StringComparison.Ordinal)
+        || fact.EndsWith('m') || fact.EndsWith(" Season", StringComparison.Ordinal)
+        || fact.EndsWith(" Seasons", StringComparison.Ordinal);
+
     public static string EpisodeSynopsis(string? title, string? overview) =>
         string.Join(" · ", new[] { title, overview }.Where(part => !string.IsNullOrWhiteSpace(part)));
 

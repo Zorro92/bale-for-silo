@@ -41,6 +41,32 @@ public class SynopsisReaderContentTests
     }
 
     [Fact]
+    public void CardReaderAddsSeasonCountRatingAndMissingGenreToPartialFacts()
+    {
+        var card = Card with
+        {
+            Type = "series",
+            CompactMetadata = new(null, ["2025"], null, ["TV Show", "Genre A"]),
+        };
+        var detail = Detail with
+        {
+            Type = "series",
+            Facts = ["2026", "2 Seasons"],
+            SourceTokens = ["TV Show", "Genre A", "Genre B"],
+        };
+
+        Assert.Equal("2025 · 2 Seasons · PG · Genre A · Genre B · ★ 7.5", SynopsisReaderContent.FromCard(card, detail).Facts);
+        Assert.Equal("2025 · Genre A", SynopsisReaderContent.FromCard(card, detail, fillPartialFacts: false).Facts);
+    }
+
+    [Fact]
+    public void CardReaderInsertsMissingYearAndKeepsTheExistingRuntime()
+    {
+        var card = Card with { CompactMetadata = new("PG", ["50 min"], Rating, ["Movie"]) };
+        Assert.Equal("2026 · 50 min · PG · Genre A · Genre B · ★ 7.5", SynopsisReaderContent.FromCard(card, Detail).Facts);
+    }
+
+    [Fact]
     public void EpisodeReaderUsesTheEpisodeTitleAndNeverBorrowsASeriesTagline()
     {
         var series = Detail with { Type = "series", Title = "Series" };

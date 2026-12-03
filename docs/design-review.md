@@ -393,3 +393,23 @@ from Person/playback.
 
 Check Library Browse's partial last grid row and Calendar's Back behavior with both switch settings.
 Those pages still use their existing handlers.
+
+## Layout v2 overlays
+
+Repeat these checks with the focus router on and off. Compare with layout v2 off.
+
+- Open the Detail synopsis reader and a series reader from a landing card's **Details** action. Check the 62% scrim,
+  safe-area centering, 426 epx card, facts, italic tagline when present, left-aligned synopsis and centered Close
+  button. Use Up and Down on a long synopsis. When the card reader finishes loading, verify the season count appears.
+- Open Sign Out with one and with multiple accounts on the server. Check that Cancel takes focus, the equal-width
+  buttons stay inside the card, and the longest action label is readable. Move focus to each destructive button
+  and check the two reds. Check safe focus in HTTP consent, server removal and profile deletion.
+- Open Detail's **More** and drill into Audio, Subtitles, Quality and Edition when available. Check the 40% scrim,
+  content-right alignment, bottom at the opener, 256 epx panel width, 40 epx rows, values and accent check.
+  Back from a picker should focus its row in More. Back from More should focus the More button.
+- Use a list with enough subtitle tracks to cap the panel. Check the count, safe top edge, faded half-row hints
+  at the start, middle and end, and row-by-row scrolling. Check entry on a selected track off the first screen.
+- Open card menus on the left, right and bottom of the content area. Check the M gap, side swap and safe-bottom
+  adjustment. Press Back and check the exact card regains focus without shifting its rail.
+- Check that the page focus ring disappears behind each overlay. Use D-pad, keyboard and both a tap and a hold
+  of Back to check that only the top overlay closes and its opener regains focus.
