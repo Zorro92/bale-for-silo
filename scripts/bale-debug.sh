@@ -82,6 +82,10 @@
 #   scripts/bale-debug.sh engine-target [auto|bgra|rgb10|fp16]   next engine attempt's swap-chain format (MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT): auto (default, follows output-depth policy) | force bgra | rgb10 | fp16; wins over output-depth; memory only; no args = status
 #   scripts/bale-debug.sh layout [margin=tvos|48] [landing-offset=0|28] [text=tvos|floor|default] [detail-scrim=default|art] [detail-layout=default|compact] [v2=on|off]  save layout previews for the next launch; no args shows active and saved values
 #   scripts/bale-debug.sh layout reset         restore the default layout on next launch
+#   scripts/bale-debug.sh layout-check [page=auto|home|library|detail-movie|detail-series] [tolerance=0..4]
+#                                               compare the resting page's layout v2 positions with LayoutTokens (info box, first-row line,
+#                                               card slots, content edges, button centre lines, nothing of the next section above 540);
+#                                               PASS/FAIL/MISS per check; exits 1 on any failure; "layout v2 is off" exits 0 (docs/debug-tools.md)
 #   scripts/bale-debug.sh focus-router [on|off]       switch the landing and Detail focus router live and save for next launch; no args shows its state
 #   scripts/bale-debug.sh reentry [reset|<name>=on|off ...]   Home re-entry memory ablations (cached shell coming back on Back): each name=off drops one piece of the return work; art-reuse=off brings back the old signed-URL art comparison everywhere; shell-cache=off builds a fresh shell and Home on every Back instead of putting the cached one back; home-tree=off (default in every build) drops Home's rails while covered and rebuilds them on return; home-tree=on retains the old cached tree; playback-teardown=off keeps cached menu trees during video; memory only, home-tree off and all others on after a restart; reset = production defaults; no args = status; names: read apply notify art-reuse watch marquee backdrop tint shadows fade overlap focus rail residency shell-cache home-tree playback-teardown (docs/ui-memory.md, "Home re-entry bisect", "Fresh shell and Home tree")
 #   scripts/bale-debug.sh output-depth [display|source]   next engine mount's output: display (default, as in release) caps SDR P010 at HDMI depth (AV1 too since 11-26), keeps HDR passthrough at rgb10; source always gives P010 rgb10; NV12/unknown stay bgra; memory only; no args = status
@@ -602,6 +606,27 @@ case "${1:-}" in
       done
       curl --fail-with-body -sS --max-time 5 -X POST -G "$BASE/layout" "${layout_args[@]}"
     fi
+    ;;
+  layout-check)
+    layout_check_usage='usage: scripts/bale-debug.sh layout-check [page=auto|home|library|detail-movie|detail-series] [tolerance=0..4]'
+    layout_check_args=()
+    declare -A layout_check_seen=()
+    for option in "${@:2}"; do
+      name=${option%%=*}
+      if [[ ! "$option" =~ ^(page=(auto|home|library|detail-movie|detail-series)|tolerance=([0-3](\.[0-9]{1,3})?|4(\.0{1,3})?))$ || -n "${layout_check_seen[$name]+seen}" ]]; then
+        echo "$layout_check_usage" >&2
+        exit 2
+      fi
+      layout_check_seen[$name]=1
+      layout_check_args+=(--data-urlencode "$option")
+    done
+    layout_check_status=0
+    layout_check_out="$(curl --fail-with-body -sS --max-time 10 -G "$BASE/layout-check" "${layout_check_args[@]}")" \
+      || layout_check_status=$?
+    printf '%s\n' "$layout_check_out"
+    (( layout_check_status == 0 )) || exit "$layout_check_status"
+    if [[ "$(head -n 1 <<<"$layout_check_out")" == 'layout v2 is off' ]]; then exit 0; fi
+    [[ "$(tail -n 1 <<<"$layout_check_out")" == 'result: PASS'* ]] || exit 1
     ;;
   focus-router)
     if [[ $# -eq 1 ]]; then

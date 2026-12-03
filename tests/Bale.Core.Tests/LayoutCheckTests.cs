@@ -325,6 +325,14 @@ public sealed class LayoutCheckTests
             LayoutCheck.Run(Tokens, LayoutCheckPage.Home, LayoutCardShape.Poster, [], tolerance));
 
     [Fact]
+    public void DebugScriptAndDocsNameTheCommand()
+    {
+        var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "bale-debug.sh"));
+        Assert.Contains("#   scripts/bale-debug.sh layout-check [page=", script);
+        Assert.Contains("layout v2 is off", script);
+    }
+
+    [Fact]
     public void DebugServerRoutesTheCheckThroughCore()
     {
         var server = Source("Services/DebugServer.cs");
