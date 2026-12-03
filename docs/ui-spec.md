@@ -272,8 +272,8 @@ plain details line + "…" menu).
 
 1. `LayoutTokens` in Bale.Core: platform inputs → every token and derived value above, with tests that match the
    generator's numbers for Xbox, tvOS and Roku. No visible change.
-2. Pages move onto it one at a time behind a debug switch (Home and Detail first, then grids, Calendar, Person,
-   Settings, overlays), each console-checked against its render.
+2. Home and Detail built behind layout v2 (`1d71e28a`), including library landings and movie/series Detail.
+   Console comparison is pending. Grids, Calendar, Person, Settings and overlays follow in later previews.
 3. A build check fails on literal layout sizes in XAML once every page reads `LayoutTokens`.
 
 ## 3. Information architecture (TV) (draft)
