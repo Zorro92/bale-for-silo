@@ -293,9 +293,8 @@ language and channels, subtitle language or `Subtitles off`, and HD or 4K where 
 and cast and trailers headings show a body-size count when the row exceeds its visible slots. More Like
 This requests twelve titles with no total, so it shows no count.
 Button labels sit on their optical centre (ui-spec §B.1), on the same line as their 12 epx icons.
-When Resume shows progress, the button grows downward by its 8 epx band, with the 3 epx bar at the top of it. Its label, remaining time, and icon keep the
-centre of the other buttons, and the bar sits in the extra band (docs/ui/ui-spec.md §B.1).
-The follow-up still needs a console pass.
+When Resume shows progress, the button keeps the standard 40 epx height; the watched share is a #C9CCD2 tint
+inside the white fill, from the left edge (docs/ui/ui-spec.md §B.1, "Resume progress"). Verified on the console in 0.2.913.
 
 - Run `scripts/bale-debug.sh layout-check` on resting Home, a Recommended library landing, movie Detail
   and series Detail (after `wait loaded`). It must end `result: PASS`; report any `FAIL`/`MISS` line with
