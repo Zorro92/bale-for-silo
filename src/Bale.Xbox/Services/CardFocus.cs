@@ -42,6 +42,13 @@ internal static class CardFocus
         Apply(item, false);
     }
 
+    internal static void ApplyRingOnly(ContentControl item, bool focused)
+    {
+        if ((!focused && IsRetained(item)) || item.ContentTemplateRoot is not FrameworkElement root) return;
+        SetOpacity(root, "FocusRing", focused ? 1 : 0);
+        SetOpacity(root, "EpisodeFocusRing", focused ? 1 : 0);
+    }
+
     public static void Apply(ContentControl item, bool focused, float artScale = ArtScale, double? horizontalGlowOutset = null)
     {
         if (!focused && IsRetained(item)) return;

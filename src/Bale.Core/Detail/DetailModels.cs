@@ -70,6 +70,7 @@ public sealed record ItemDetail(
     /// end-of-title threshold. Keep that raw position separate from ResumeSeconds (PlayLabel).
     /// </summary>
     public double? PlaybackPositionSeconds { get; init; }
+    public double? DurationSeconds { get; init; }
 
     /// <summary>Server-resolved subtitle preferences take precedence over profile defaults (TvItemDetailViewModel.kt).</summary>
     public string? EffectiveSubtitleLanguage { get; init; }
@@ -161,6 +162,7 @@ public sealed record EpisodeCard(
     private static readonly System.Globalization.CultureInfo English = System.Globalization.CultureInfo.GetCultureInfo("en-US");
 
     public double? ResumeSeconds { get; init; }
+    public double? DurationSeconds { get; init; }
 
     public bool IsInProgress { get; init; }
 

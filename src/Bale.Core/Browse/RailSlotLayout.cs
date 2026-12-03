@@ -1,3 +1,5 @@
+using Bale.Core.Layout;
+
 namespace Bale.Core.Browse;
 
 /// <summary>
@@ -48,6 +50,11 @@ public sealed record RailSlotLayout(
     /// <summary>Every Xbox rail preset sized by this rule.</summary>
     public static IReadOnlyList<RailSlotLayout> XboxPresets { get; } = [Calendar, HomePoster, HomeLandscape];
 
+    /// <summary>Use the token grid directly, including the platform's rounding.</summary>
+    public static RailSlotLayout FromTokens(LayoutTokens tokens, CardSlots slots) =>
+        new(tokens.Platform.Width, tokens.SafeLeft, slots.Count, tokens.GapMedium, tokens.FocusReach,
+            slots.Width, slots.Height, slots.LeftPositions[0] - tokens.SafeLeft);
+
     public double SafeWidth => CanvasWidth - 2 * SafeInset;
     public double FrameWidth => VisibleSlots * CardWidth + (VisibleSlots - 1) * Gap;
     public double SideInset => SafeInset + Breathing;
@@ -56,7 +63,7 @@ public sealed record RailSlotLayout(
     /// Right padding on a ListView whose item containers already carry a trailing <see cref="Gap"/> margin
     /// (SkylineCardItemGap), so ScrollableWidth equals (itemCount - VisibleSlots) * Pitch exactly.
     /// </summary>
-    public double TrailingInset => Math.Max(0, SideInset - Gap);
+    public double TrailingInset => Math.Max(0, CanvasWidth - FrameEnd - Gap);
 
     public double FrameStart => SideInset;
     public double FrameEnd => SideInset + FrameWidth;

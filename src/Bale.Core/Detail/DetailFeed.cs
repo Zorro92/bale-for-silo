@@ -197,6 +197,7 @@ public sealed partial class DetailFeed
             Ratings(item))
         {
             MarqueeLine = MarqueeLine(item),
+            DurationSeconds = item.DurationSeconds ?? item.UserData?.DurationSeconds,
             Genres = (item.Genres ?? []).Where(genre => !string.IsNullOrWhiteSpace(genre)).ToList(),
             CompactEpisodeFacts = isEpisode
                 ? HeroMetadata.Facts(type, item.Year, item.Runtime, airDate: item.AirDate ?? item.ReleaseDate) : null,
@@ -352,6 +353,7 @@ public sealed partial class DetailFeed
             progress,
             data?.Played == true)
         {
+            DurationSeconds = data?.DurationSeconds,
             ResumeSeconds = PlayLabel.ResumePosition(data?.PositionSeconds, data?.DurationSeconds),
             IsInProgress = data?.IsInProgress == true,
         };

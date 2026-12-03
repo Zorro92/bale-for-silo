@@ -276,6 +276,43 @@ episode title leads the synopsis. Episode codes stay on the cards and the Play a
   Check `layout detail-layout=default` and `layout reset` on relaunch, and press Up from the actions to
   confirm the synopsis takes focus (any non-empty one, cut off or not).
 
+## Layout v2 preview
+
+Save with `scripts/bale-debug.sh layout v2=on` and relaunch. The status command
+`layout` shows the active and next-launch values. Use `layout v2=off` to return to
+the selected v1 layout or `layout reset` to clear all saved layout previews. V2
+takes precedence over `detail-layout=compact` while active.
+
+- Generate the reference pages with `uv run python -I docs/ui-layout-gen.py xbox peek`.
+  Measure screenshots in 960×540 effective pixels (halve the coordinates on a 1080p capture).
+  On Home, Recommended library landings and movie/series Detail, check x=54–906.
+  Check the hero logo slot at y=72.5–138.5, metadata y=154.5, the two-line 426-wide
+  synopsis at y=178.5–210.5, and the details line at y=218.5. The button band at
+  y=250.5–290.5 is reserved on all four surfaces and populated on Detail.
+- Verify the first heading at y=314.5 and art at y=350.5. Check eight 92.5×138.5
+  posters or four 201×113 thumbnails, with one caption line. Movie cast uses eight
+  92.5-wide slots with a round 92×92 photo, name and role. On all poster slots with
+  overlay data, inspect the badge text on its dark ground at 8 epx or larger.
+- Focus the first and last full slot. The poster or wide card stays at its resting
+  size. Its 2 epx ring is 4 epx away from the artwork and reaches x=48 or x=912.
+  Move past a full slot and check that the row advances one 108.5 epx poster pitch
+  or one 217 epx wide pitch. The next slot starts at x=922 and fades along the
+  50%-at-x=912 to 0%-at-x=960 ramp. At the end of the list the peek disappears.
+- Open Detail by pressing A from the title currently shown in the hero. Verify its
+  logo and backdrop stay in place. Compare `scripts/bale-debug.sh mem` before opening,
+  on Detail, and after Back. Expect `hero-layer-reuse` to increment for each handoff
+  and no new `hero-layer-rebuild` for the same title. Check Home and a library landing.
+- Follow the series tabs at y=314.5, height 28, to the four wide episode stills at
+  y=358.5. Check the episode number and title, watched check, in-progress bar,
+  selection when changing seasons, and focus when returning from an episode.
+- Check Detail metadata and plain playback details. With a resumable title, check
+  remaining time and the progress bar inside Resume, then try Restart and Trailer.
+  Open More and exercise the available playback selectors and existing actions.
+  Open and dismiss the synopsis reader from Home, a library landing, and Detail.
+- Repeat the directional, Back, and reader checks with `focus-router off` and
+  `focus-router on`. Relaunch with v2 off and confirm the v1 default and compact
+  previews still behave as before.
+
 ## Related open decisions
 
 - Text below Microsoft's minimum sizes (`docs/store-readiness.md`, "Decisions for the owner").

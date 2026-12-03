@@ -1,5 +1,6 @@
 using Bale.Core.Browse;
 using Bale.Core.Detail;
+using Bale.Core.Layout;
 using Bale.Xbox.Services;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -24,6 +25,9 @@ public sealed partial class CompactHeroLayer : UserControl
     private string? _landingCredit;
     private bool _loaded;
     private bool _detail;
+    private LayoutTokens? _layoutV2;
+    private string? _detailCredit;
+    private string? _detailQuality;
     private PlaybackSummaryValues? _playback;
 
     public CompactHeroLayer()
@@ -49,6 +53,19 @@ public sealed partial class CompactHeroLayer : UserControl
         VideoDetails.Height = layout.Type.VideoDetails;
     }
 
+    internal void ConfigureV2(LayoutTokens tokens)
+    {
+        _layoutV2 = tokens;
+        UseLayoutRounding = false;
+        Editorial.UseLayoutV2(tokens);
+        Info.Margin = new Thickness(tokens.ContentLeft, tokens.InfoBox.Logo.Top, 0, 0);
+        Info.RenderTransform = _scroll;
+        VideoDetails.Visibility = Visibility.Collapsed;
+        Wash.Fill = LayoutV2.Surface;
+        ArtBox.Width = tokens.BackdropWidth;
+        ArtBox.Height = tokens.Backdrop.Height;
+    }
+
     internal TitleBlock EditorialBlock => Editorial;
 
     internal string? ContentId { get; private set; }
@@ -60,14 +77,14 @@ public sealed partial class CompactHeroLayer : UserControl
             _landingMetadata = null;
             _landingCredit = null;
         }
-        if (_detail || _landingCard is null || !_landingCard.SpecBadges.SequenceEqual(card.SpecBadges))
+        if (_layoutV2 is null && (_detail || _landingCard is null || !_landingCard.SpecBadges.SequenceEqual(card.SpecBadges)))
             VideoDetails.ShowBadges(card.SpecBadges);
         _detail = false;
         _playback = null;
         _landingCard = card;
         Editorial.SetTitle(card.Title);
         Editorial.SetOverview(card.Type == "episode" ? HeroMetadata.EpisodeSynopsis(card.EpisodeTitle, card.Overview) : card.Overview);
-        Editorial.SetCredit(_landingCredit);
+        UpdateLandingDetails();
         SetMetadata(_landingMetadata ?? card.CompactMetadata);
         SetArtwork(card.ContentId, card.LogoUrl, card.BackdropUrl);
     }
@@ -78,8 +95,11 @@ public sealed partial class CompactHeroLayer : UserControl
         _landingMetadata = metadata;
         _landingCredit = credit;
         SetMetadata(metadata ?? _landingCard?.CompactMetadata);
-        Editorial.SetCredit(credit);
+        UpdateLandingDetails();
     }
+
+    private void UpdateLandingDetails() => Editorial.SetCredit(_layoutV2 is null ? _landingCredit :
+        LayoutV2Editorial.Join(_landingCredit, _landingCard?.SpecBadges is { Count: > 0 } badges ? string.Join(" · ", badges) : null));
 
     internal void ReturnToLanding()
     {
@@ -94,24 +114,29 @@ public sealed partial class CompactHeroLayer : UserControl
             SetArtwork(detail.ContentId, detail.LogoUrl, detail.BackdropUrl);
         if (!keepLandingArt || detail.ContentId == ContentId)
             Editorial.SetTitle(detail.Title);
-        Editorial.SetCredit(detail.CreditLine);
+        _detailCredit = detail.CreditLine;
+        if (_layoutV2 is null) Editorial.SetCredit(_detailCredit);
         ShowEditorial(detail, episode, routedEpisode);
     }
 
     internal void ShowEditorial(ItemDetail detail, EpisodeCard? episode, ItemDetail? routedEpisode)
     {
-        SetMetadata(routedEpisode is null ? HeroMetadata.FromDetail(detail, episode)
-            : HeroMetadata.FromEpisode(routedEpisode, detail));
+        SetMetadata(_layoutV2 is not null ? HeroMetadata.FromDetail(detail)
+            : routedEpisode is null ? HeroMetadata.FromDetail(detail, episode) : HeroMetadata.FromEpisode(routedEpisode, detail));
         Editorial.SetOverview(episode?.HeroSynopsis ??
             (routedEpisode is not null ? HeroMetadata.EpisodeSynopsis(routedEpisode.Subtitle, routedEpisode.Overview)
                 : detail.Type == "episode" ? HeroMetadata.EpisodeSynopsis(detail.Subtitle, detail.Overview) : detail.Overview));
     }
 
-    internal void ShowPlayback(PlaybackSummaryValues values)
+    internal void ShowPlayback(PlaybackSummaryValues values, string? quality = null)
     {
-        if (_playback == values) return;
+        var changed = _playback != values || _detailQuality != quality;
         _playback = values;
-        VideoDetails.ShowPlayback(values);
+        _detailQuality = quality;
+        if (_layoutV2 is not null)
+            Editorial.SetCredit(LayoutV2Editorial.Details(_detailCredit, values, quality));
+        else if (changed)
+            VideoDetails.ShowPlayback(values);
     }
 
     internal void SetScrollOffset(double offset) => _scroll.Y = -offset;
@@ -177,8 +202,8 @@ public sealed partial class CompactHeroLayer : UserControl
         try
         {
             Editorial.AttachTitleShadows();
-            _wash = new AmbientTint.WashAnimation(Wash);
-            _art = new MaskedArt(ArtBox, detail: true);
+            if (_layoutV2 is null) _wash = new AmbientTint.WashAnimation(Wash);
+            _art = new MaskedArt(ArtBox, detail: true, layoutV2: _layoutV2);
             ShowBackdrop();
         }
         catch (Exception ex) { Log.Error("Compact hero art", ex); }
@@ -189,7 +214,7 @@ public sealed partial class CompactHeroLayer : UserControl
     {
         if (_backdrop is { } backdrop) _art?.Show(backdrop);
         else _art?.Hide();
-        AmbientTint.Apply(Wash, _backdrop, tint => _wash?.Show(tint));
+        if (_wash is not null) AmbientTint.Apply(Wash, _backdrop, tint => _wash?.Show(tint));
     }
 
     private void ShowFallback()

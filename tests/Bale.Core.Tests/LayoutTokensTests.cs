@@ -1,3 +1,4 @@
+using Bale.Core.Browse;
 using Bale.Core.Layout;
 
 namespace Bale.Core.Tests;
@@ -13,10 +14,10 @@ public sealed class LayoutTokensTests
         AssertFrame(layout, 2, 54, 906, 314.5, new(198.5, 173, 181, 168),
             new(new(72.5, 138.5), new(154.5, 170.5), new(178.5, 210.5), new(218.5, 234.5),
                 new(250.5, 290.5), 426));
-        AssertSlots(layout.Poster, 92.5, 138.5, [54, 162.5, 271, 379.5, 488, 596.5, 705, 813.5], new(922, 922, 960));
-        AssertSlots(layout.Wide, 201, 113, [54, 271, 488, 705], new(922, 922, 960));
-        AssertSlots(layout.Cast, 92.5, 92, [54, 162.5, 271, 379.5, 488, 596.5, 705, 813.5], new(922, 922, 960));
-        AssertSlots(layout.CalendarWide, 157.5, 88.5, [54, 227.5, 401, 574.5, 748], new(921.5, 921.5, 960));
+        AssertSlots(layout.Poster, 92.5, 138.5, [54, 162.5, 271, 379.5, 488, 596.5, 705, 813.5], new(922, 912, 960));
+        AssertSlots(layout.Wide, 201, 113, [54, 271, 488, 705], new(922, 912, 960));
+        AssertSlots(layout.Cast, 92.5, 92, [54, 162.5, 271, 379.5, 488, 596.5, 705, 813.5], new(922, 912, 960));
+        AssertSlots(layout.CalendarWide, 157.5, 88.5, [54, 227.5, 401, 574.5, 748], new(921.5, 912, 960));
 
         Assert.Equal(new LayoutText(10, 16), layout.Caption);
         Assert.Equal(new LayoutText(12, 16), layout.Body);
@@ -37,10 +38,10 @@ public sealed class LayoutTokensTests
 
         AssertFrame(layout, 4, 92, 1828, 617, new(403, 350, 366, 340),
             new(new(149, 265), new(297, 329), new(345, 409), new(425, 457), new(489, 569), 868));
-        AssertSlots(layout.Poster, 189, 283, [92, 313, 534, 755, 976, 1197, 1418, 1639], new(1860, 1860, 1920));
-        AssertSlots(layout.Wide, 410, 230, [92, 534, 976, 1418], new(1860, 1860, 1920));
-        AssertSlots(layout.Cast, 189, 188, [92, 313, 534, 755, 976, 1197, 1418, 1639], new(1860, 1860, 1920));
-        AssertSlots(layout.CalendarWide, 321, 180, [93, 446, 799, 1152, 1505], new(1858, 1858, 1920));
+        AssertSlots(layout.Poster, 189, 283, [92, 313, 534, 755, 976, 1197, 1418, 1639], new(1860, 1840, 1920));
+        AssertSlots(layout.Wide, 410, 230, [92, 534, 976, 1418], new(1860, 1840, 1920));
+        AssertSlots(layout.Cast, 189, 188, [92, 313, 534, 755, 976, 1197, 1418, 1639], new(1860, 1840, 1920));
+        AssertSlots(layout.CalendarWide, 321, 180, [93, 446, 799, 1152, 1505], new(1858, 1840, 1920));
     }
 
     [Fact]
@@ -50,10 +51,10 @@ public sealed class LayoutTokensTests
 
         AssertFrame(layout, 4, 108, 1812, 633, new(393, 339, 354, 327),
             new(new(141, 297), new(327, 357), new(372, 432), new(447, 477), new(507, 585), 852));
-        AssertSlots(layout.Poster, 186, 279, [111, 327, 543, 759, 975, 1191, 1407, 1623], new(1839, 1839, 1920));
-        AssertSlots(layout.Wide, 402, 225, [111, 543, 975, 1407], new(1839, 1839, 1920));
-        AssertSlots(layout.Cast, 186, 183, [111, 327, 543, 759, 975, 1191, 1407, 1623], new(1839, 1839, 1920));
-        AssertSlots(layout.CalendarWide, 315, 177, [111, 456, 801, 1146, 1491], new(1836, 1836, 1920));
+        AssertSlots(layout.Poster, 186, 279, [111, 327, 543, 759, 975, 1191, 1407, 1623], new(1839, 1824, 1920));
+        AssertSlots(layout.Wide, 402, 225, [111, 543, 975, 1407], new(1839, 1824, 1920));
+        AssertSlots(layout.Cast, 186, 183, [111, 327, 543, 759, 975, 1191, 1407, 1623], new(1839, 1824, 1920));
+        AssertSlots(layout.CalendarWide, 315, 177, [111, 456, 801, 1146, 1491], new(1836, 1824, 1920));
     }
 
     [Fact]
@@ -99,6 +100,41 @@ public sealed class LayoutTokensTests
     public void AndroidTvSuppliesSameCanvasInputsAsXbox()
     {
         Assert.Equal(LayoutPlatform.Xbox, LayoutPlatform.AndroidTv);
+    }
+
+    [Fact]
+    public void XboxSlotScrollAndFocusUseTheRenderGrid()
+    {
+        var tokens = LayoutTokens.Xbox;
+        foreach (var cards in new[] { tokens.Poster, tokens.Wide, tokens.Cast })
+        {
+            var rail = RailSlotLayout.FromTokens(tokens, cards);
+            Assert.Equal(cards.Pitch, rail.Pitch);
+            Assert.Equal(54, rail.FrameStart);
+            Assert.Equal(906, rail.FrameEnd);
+            Assert.Equal(48, rail.FocusedStart(1, tokens.FocusReach));
+            Assert.Equal(912, rail.FocusedEnd(1, tokens.FocusReach));
+            Assert.Equal(cards.Fade.CardLeft, rail.FrameStart + rail.VisibleSlots * rail.Pitch);
+            Assert.Equal(tokens.SafeRight, cards.Fade.FadeStart);
+            Assert.Equal(tokens.Platform.Width, cards.Fade.FadeEnd);
+            Assert.Equal(0.5, RowEndFade.StartOpacity);
+            var count = rail.VisibleSlots + 3;
+            Assert.Equal(rail.Pitch, rail.ScrollOffset(rail.VisibleSlots, count, 0));
+            Assert.Equal(3 * rail.Pitch, rail.ScrollOffset(count - 1, count, 0));
+            Assert.Equal(rail.MaxOffset(count), rail.ExtentWidth(count) - tokens.Platform.Width);
+        }
+    }
+
+    [Fact]
+    public void XboxPageSpacingReachesTheSameInfoAndFirstRowBands()
+    {
+        var tokens = LayoutTokens.Xbox;
+        Assert.Equal(314.5, tokens.InfoBox.Buttons.Bottom + tokens.DetailLeadGap);
+        Assert.Equal(350.5, tokens.FirstRowLine + tokens.HeadingRailTop + tokens.FocusReach);
+        Assert.Equal(358.5, tokens.FirstRowLine + tokens.TabHeight + tokens.SeasonRailGap + tokens.FocusReach);
+        Assert.Equal(tokens.Rows.Episodes, tokens.TabHeight + tokens.SeasonRailGap + tokens.EpisodeRailHeight);
+        Assert.Equal(340.5, tokens.LogoMaxWidth);
+        Assert.Equal(672, tokens.BackdropWidth);
     }
 
     private static void AssertFrame(LayoutTokens layout, double unit, double left, double right, double line,

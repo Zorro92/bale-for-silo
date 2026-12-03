@@ -175,7 +175,10 @@ public sealed partial class BrowsePage
         var shown = rows.Where(row => row.Cards.Count > 0).ToList();
         if (shown.Count == 0) return false;
         var focused = BrowseFocus.Resolve(shown, view.Focus)?.SectionIndex;
-        var heights = HomeRowVirtualization.ResolveInnerRowHeights(shown, view.RowHeights);
+        var heights = LayoutV2.Enabled
+            ? shown.Select(row => view.RowHeights?.GetValueOrDefault(row.Id) is > 0 and var saved
+                ? saved : LayoutV2.LandingRowHeight(row.Shape)).ToArray()
+            : HomeRowVirtualization.ResolveInnerRowHeights(shown, view.RowHeights);
         _returnPinsRow = true;
 #if DEBUG_SERVER
         // Re-entry ablation "rail" (docs/ui-memory.md): nothing re-pins, so the page stays at the offset it was left at.
@@ -187,13 +190,14 @@ public sealed partial class BrowsePage
         var focusedLeadGap = focused is { } index && index >= 0 && index < shown.Count ? CompactRowLeadGap(shown[index]) : 0;
         _pendingVerticalOffset = HomeRowVirtualization.ReturnVerticalOffset(heights, focused, view.VerticalOffset,
             !_returnPinsRow, rowBottomMargin, topPadding, focusedLeadGap);
-        var railTops = Enumerable.Repeat(HomeRowVirtualization.EstimateRailTop, shown.Count).ToArray();
+        var railTops = Enumerable.Repeat(LayoutV2.Enabled ? LayoutV2.Tokens.HeadingRailTop : HomeRowVirtualization.EstimateRailTop, shown.Count).ToArray();
         var build = HomeRowVirtualization.RowsToBuild(heights, railTops,
             _pendingVerticalOffset, RowsViewportHeight, focused, buffer: 0, rowBottomMargin, topPadding);
         _updatingRows = true;
         try
         {
-            for (var i = 0; i < shown.Count; i++) _rows.Add(new RowView(shown[i], realize: build.Contains(i), placeholderHeight: heights[i]));
+            for (var i = 0; i < shown.Count; i++) _rows.Add(new RowView(shown[i], realize: build.Contains(i), placeholderHeight: heights[i],
+                layout: LayoutV2.Enabled ? LayoutV2.Tokens : null));
         }
         finally
         {
@@ -407,7 +411,7 @@ public sealed partial class BrowsePage
         for (var i = 0; i < _rows.Count; i++)
         {
             heights[i] = MeasureRowInnerHeight(i, _rows[i]);
-            railTops[i] = HomeRowVirtualization.EstimateRailTop;
+            railTops[i] = LayoutV2.Enabled ? LayoutV2.Tokens.HeadingRailTop : HomeRowVirtualization.EstimateRailTop;
         }
         // Until RestoreTreeOffsets runs, the page is still where the dropped tree left it: plan for where it is going.
         var offset = verticalOffset ?? (_pendingTreeOffsets is not null ? _pendingVerticalOffset : RowsScroller.VerticalOffset);
@@ -416,13 +420,13 @@ public sealed partial class BrowsePage
     }
 
     /// <summary>SkylineRowGap's bottom margin: the compact preview's keeps the next row's heading off the first screen.</summary>
-    private double CompactRowBottomMargin => CompactDetail?.LandingRowGap ?? HomeRowVirtualization.RowBottomMargin;
+    private double CompactRowBottomMargin => LayoutV2.Enabled ? LayoutV2.Tokens.GapMedium : CompactDetail?.LandingRowGap ?? HomeRowVirtualization.RowBottomMargin;
 
     /// <summary>
     /// The compact preview's gap from the rows' viewport top to a row on the landing line (DetailPreviewLayout.LandingLeadGap);
     /// 0 in the default layout, where a pinned row sits at the viewport top.
     /// </summary>
-    private double CompactRowLeadGap(MediaRow row) => CompactDetail?.LandingLeadGap(row) ?? 0;
+    private double CompactRowLeadGap(MediaRow row) => LayoutV2.Enabled ? 0 : CompactDetail?.LandingLeadGap(row) ?? 0;
 
     private double CompactRowLeadGap(int index) =>
         index >= 0 && index < _rows.Count ? CompactRowLeadGap(_rows[index].Row) : 0;
@@ -440,6 +444,7 @@ public sealed partial class BrowsePage
         RowTop(index) is { } top ? Math.Max(0, top - CompactRowLeadGap(index)) : null;
 
     private double RowsViewportHeight => RowsScroller.ViewportHeight > 0 ? RowsScroller.ViewportHeight
+        : LayoutV2.Enabled ? LayoutV2.Tokens.Platform.Height - LayoutV2.Tokens.FirstRowLine
         : CompactMarqueeLayout is { } layout ? layout.CanvasHeight - layout.LandingRowsTop : HomeRowVirtualization.DefaultViewportHeight;
 
     /// <summary>A row's top in the Rows stack once laid out (what PinRow scrolls to).</summary>

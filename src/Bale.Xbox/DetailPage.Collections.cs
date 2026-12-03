@@ -22,7 +22,8 @@ public sealed partial class DetailPage
     private double DetailPosterHeight => CollectionsSection.CardHeight;
 
     private CardView DetailPoster(MediaCard card, string title, bool hasCardMenu = true) =>
-        new(card, title, DetailPosterWidth, DetailPosterHeight, MediaCardKind.DetailPoster, owner: _artworkOwner) { HasCardMenu = hasCardMenu };
+        new(card, title, DetailPosterWidth, DetailPosterHeight, MediaCardKind.DetailPoster, owner: _artworkOwner,
+            layout: LayoutV2.Enabled ? LayoutV2.Tokens : null) { HasCardMenu = hasCardMenu };
 
     private readonly Rail _collectionsRail;
     private readonly ObservableCollection<BrowseTileView> _collectionTiles = new();

@@ -21,9 +21,13 @@ public sealed partial class DetailPage
 
     private async void OnTrailerClick(object sender, ItemClickEventArgs e)
     {
+        if (e.ClickedItem is TrailerView view) await PlayTrailerAsync(view.Card);
+    }
+
+    private async Task PlayTrailerAsync(TrailerCard card)
+    {
         try
         {
-            if (e.ClickedItem is not TrailerView { Card: var card }) return;
             switch (TrailerLaunch.For(card))
             {
                 case ExtraPlayback extra:

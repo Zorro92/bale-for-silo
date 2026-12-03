@@ -1,0 +1,149 @@
+using Bale.Core.Browse;
+using Bale.Core.Layout;
+using Windows.UI;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Controls.Primitives;
+using Windows.UI.Xaml.Media;
+using Windows.UI.Xaml.Shapes;
+
+namespace Bale.Xbox.Services;
+
+internal static class LayoutV2
+{
+    internal static bool Enabled =>
+#if DEBUG_SERVER
+        DebugLayoutPreview.UseV2;
+#else
+        false;
+#endif
+
+    internal static LayoutTokens Tokens => LayoutTokens.Xbox;
+    internal static RailSlotLayout Poster { get; } = RailSlotLayout.FromTokens(Tokens, Tokens.Poster);
+    internal static RailSlotLayout Wide { get; } = RailSlotLayout.FromTokens(Tokens, Tokens.Wide);
+    internal static RailSlotLayout Cast { get; } = RailSlotLayout.FromTokens(Tokens, Tokens.Cast);
+
+    internal static SolidColorBrush Surface { get; } = new(Color.FromArgb(255, 12, 13, 16));
+    internal static SolidColorBrush White { get; } = new(Colors.White);
+    private static readonly SolidColorBrush CaptionForeground = new(Color.FromArgb(255, 200, 204, 210));
+    private static readonly string[] CardCaptionNames = ["CaptionTitle", "CastName", "TrailerTitle"];
+    private static readonly SolidColorBrush WatchedFill = new(Color.FromArgb(153, 0, 0, 0));
+
+    internal static RailSlotLayout LandingSlots(CardShape shape) => shape == CardShape.Landscape ? Wide : Poster;
+    internal static double LandingRowHeight(CardShape shape) =>
+        shape == CardShape.Landscape ? Tokens.Rows.Wide : Tokens.Rows.Poster;
+
+    internal static void TextLine(TextBlock text, LayoutText type)
+    {
+        text.FontSize = type.Size;
+        text.Height = type.LineHeight;
+        text.LineHeight = type.LineHeight;
+        text.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+        text.MaxLines = 1;
+        text.TextWrapping = TextWrapping.NoWrap;
+        text.TextTrimming = TextTrimming.CharacterEllipsis;
+    }
+
+    internal static Thickness TopGap(double gap) => new(0, gap, 0, 0);
+
+    internal static void Ring(Border ring, double corner)
+    {
+        ring.Margin = new Thickness(-Tokens.FocusReach);
+        ring.BorderThickness = new Thickness(Tokens.FocusLine);
+        ring.CornerRadius = new CornerRadius(corner + Tokens.FocusReach);
+        ring.BorderBrush = White;
+    }
+
+    internal static Border Button(ButtonBase button, UIElement content, double radius, Brush? fill, Thickness padding)
+    {
+        button.MinWidth = button.MinHeight = 0;
+        button.Padding = new Thickness(0);
+        button.UseSystemFocusVisuals = false;
+        button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        button.VerticalContentAlignment = VerticalAlignment.Stretch;
+        button.Template = (ControlTemplate)Application.Current.Resources["SkylineLayoutV2ButtonTemplate"];
+        var chrome = new Border { Background = fill, CornerRadius = new CornerRadius(radius), Child = content, Padding = padding };
+        var ring = new Border { Opacity = 0, IsHitTestVisible = false };
+        Ring(ring, radius);
+        var layout = new Grid { Background = new SolidColorBrush(Colors.Transparent) };
+        layout.Children.Add(chrome);
+        layout.Children.Add(ring);
+        button.Content = layout;
+        button.GotFocus += (_, _) => ring.Opacity = 1;
+        button.LostFocus += (_, _) => ring.Opacity = 0;
+        return chrome;
+    }
+
+    internal static void PrepareCard(FrameworkElement root, RailSlotLayout slots)
+    {
+        var tokens = Tokens;
+        var radius = slots == Poster ? tokens.PosterRadius : tokens.CardRadius;
+        if (root.FindName("CardSurface") is Grid surface)
+            surface.CornerRadius = new CornerRadius(radius);
+        if (root.FindName("FocusRing") is Border ring)
+            Ring(ring, radius);
+        if (root.FindName("EpisodeFocusRing") is Border episodeRing)
+            Ring(episodeRing, radius);
+        if (root.FindName("TrailerFocusRing") is Border trailerRing)
+            Ring(trailerRing, radius);
+        if (root.FindName("FocusRing") is Ellipse roundRing)
+        {
+            roundRing.Margin = new Thickness(-tokens.FocusReach);
+            roundRing.StrokeThickness = tokens.FocusLine;
+            roundRing.Stroke = White;
+        }
+        if (root.FindName("Art") is Grid art && slots == Cast)
+        {
+            art.Width = art.Height = tokens.Cast.ArtworkWidth;
+            art.HorizontalAlignment = HorizontalAlignment.Left;
+            art.Margin = new Thickness(tokens.Cast.ArtworkLeftOffset, 0, 0, 0);
+        }
+        if (root.FindName("ProgressTrack") is Grid progress)
+        {
+            progress.Margin = new Thickness(tokens.ProgressInset, 0, tokens.ProgressInset, tokens.ProgressInset - tokens.ProgressHeight);
+            progress.Height = tokens.ProgressHeight;
+            progress.Children[0].Visibility = progress.Children[1].Visibility = Visibility.Collapsed;
+        }
+        if (root.FindName("EpisodeWatched") is Border watched)
+        {
+            watched.Margin = new Thickness(tokens.GapMedium);
+            watched.Width = watched.Height = tokens.WatchBadgeSize;
+            watched.CornerRadius = new CornerRadius(tokens.WatchBadgeSize / 2);
+            watched.Background = WatchedFill;
+            watched.BorderThickness = new Thickness(0);
+            if (watched.Child is FontIcon icon) icon.FontSize = tokens.WatchCheckSize;
+        }
+        if (root.FindName("FocusGlow") is UIElement glow)
+            glow.Visibility = Visibility.Collapsed;
+
+        foreach (var name in CardCaptionNames)
+        {
+            if (root.FindName(name) is TextBlock caption)
+            {
+                TextLine(caption, tokens.Body);
+                caption.Foreground = CaptionForeground;
+                caption.Opacity = 1;
+            }
+        }
+        if (root.FindName("CastRole") is TextBlock role)
+        {
+            TextLine(role, tokens.Caption);
+            role.Margin = new Thickness(0);
+            role.TextAlignment = TextAlignment.Center;
+        }
+        if (root.FindName("CastName") is TextBlock castName)
+        {
+            castName.Margin = TopGap(tokens.GapSmall);
+            castName.TextAlignment = TextAlignment.Center;
+        }
+        if (root.FindName("SecondaryCaption") is UIElement secondary)
+            secondary.Visibility = Visibility.Collapsed;
+        if (root.FindName("TrailerBody") is StackPanel trailer)
+            trailer.Spacing = tokens.GapSmall;
+        if (root is StackPanel stack && root.FindName("CaptionBlock") is StackPanel captionBlock)
+        {
+            stack.Spacing = tokens.GapSmall;
+            captionBlock.Spacing = 0;
+        }
+    }
+}

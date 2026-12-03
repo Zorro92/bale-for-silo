@@ -21,6 +21,10 @@ public enum DetailMoreAction
     ToggleSeasonWatched,
     GoToSeason,
     GoToSeries,
+    Quality,
+    Audio,
+    Subtitles,
+    Edition,
 }
 
 public sealed record DetailMoreState(
@@ -45,6 +49,7 @@ public sealed partial class DetailActionPopover : UserControl
     private Button? _anchor;
     private UIElement? _focusRoot;
     private bool _backPressed;
+    private int _playbackRowCount;
 
     public DetailActionPopover()
     {
@@ -57,10 +62,12 @@ public sealed partial class DetailActionPopover : UserControl
     public event Action<DetailMoreAction>? ActionSelected;
     public event Action? Dismissed;
 
-    public void Show(DetailMoreState state, Button anchor)
+    public void Show(DetailMoreState state, Button anchor, IReadOnlyList<DetailMoreAction>? playbackActions = null)
     {
         Hide();
         _anchor = anchor;
+        foreach (var action in playbackActions ?? [])
+            InsertPlaybackRow(action);
         ShowSeriesInfoItem.Visibility = state.ShowSeriesInfo ? Visibility.Visible : Visibility.Collapsed;
         FavoriteLabel.Text = state.IsFavorite ? "Remove from Favorites" : "Add to Favorites";
         FavoriteOutline.Visibility = state.IsFavorite ? Visibility.Collapsed : Visibility.Visible;
@@ -90,6 +97,10 @@ public sealed partial class DetailActionPopover : UserControl
     public void Hide()
     {
         ModalLayer.Visibility = Visibility.Collapsed;
+        while (_playbackRowCount > 0)
+        {
+            Options.Children.RemoveAt(--_playbackRowCount);
+        }
         IsHitTestVisible = false;
         _backPressed = false;
         _anchor = null;
@@ -237,6 +248,29 @@ public sealed partial class DetailActionPopover : UserControl
         if (!IsOpen) return;
         Hide();
         ActionSelected?.Invoke(action);
+    }
+
+    private void InsertPlaybackRow(DetailMoreAction action)
+    {
+        var (label, glyph) = action switch
+        {
+            DetailMoreAction.Quality => ("Quality", "\uE8B2"),
+            DetailMoreAction.Audio => ("Audio", "\uE767"),
+            DetailMoreAction.Subtitles => ("Subtitles", "\uE8C2"),
+            DetailMoreAction.Edition => ("Edition", "\uE81E"),
+            _ => throw new ArgumentOutOfRangeException(nameof(action)),
+        };
+        var row = new Button { Style = FavoriteItem.Style };
+        var content = new Grid();
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 14, HorizontalAlignment = HorizontalAlignment.Left });
+        var text = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(text, 1);
+        content.Children.Add(text);
+        row.Content = content;
+        row.Click += (_, _) => Select(action);
+        Options.Children.Insert(_playbackRowCount++, row);
     }
 
     private void OnShowSeriesInfoClick(object sender, RoutedEventArgs e) => Select(DetailMoreAction.ShowSeriesInfo);

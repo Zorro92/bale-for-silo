@@ -25,15 +25,15 @@
           <Ellipse x:Name="FocusRing" Margin="-3" Stroke="{StaticResource SkylineCardFocusOutline}" StrokeThickness="2" Opacity="0" IsHitTestVisible="False" />
         </Grid>
         <TextBlock x:Name="CastName" Text="{x:Bind Name}" Margin="0,8,0,0" Style="{StaticResource SkylineDetailCastCardNameStyle}" />
-        <TextBlock Text="{x:Bind Role}" Margin="0,2,0,0" Style="{StaticResource SkylineDetailCastRoleStyle}" Visibility="{x:Bind RoleVisibility}" />
+        <TextBlock x:Name="CastRole" Text="{x:Bind Role}" Margin="0,2,0,0" Style="{StaticResource SkylineDetailCastRoleStyle}" Visibility="{x:Bind RoleVisibility}" />
       </StackPanel>
     </DataTemplate>
     <DataTemplate x:Key="TrailerTemplate" x:DataType="views:TrailerView">
       <!-- The trailer shows a focus ring and keeps its resting size (TVTrailersRail.swift). -->
       <Grid>
-      <StackPanel Width="{x:Bind CardWidth}" Spacing="{StaticResource SkylineDetailPreviewTrailerGap}">
+      <StackPanel x:Name="TrailerBody" Width="{x:Bind CardWidth}" Spacing="{StaticResource SkylineDetailPreviewTrailerGap}">
         <Grid Width="{x:Bind CardWidth}" Height="{x:Bind CardHeight}">
-          <Grid CornerRadius="{StaticResource SkylineDetailCardRadius}" Background="{StaticResource SkylineSurfaceElevated}">
+          <Grid x:Name="CardSurface" CornerRadius="{StaticResource SkylineDetailCardRadius}" Background="{StaticResource SkylineSurfaceElevated}">
             <FontIcon Glyph="&#xE8B2;" Style="{StaticResource SkylineDetailTrailerPlaceholderStyle}" Visibility="{x:Bind PlaceholderVisibility}" />
             <!-- Centred: YouTube's hqdefault is 4:3 with black bands; an over-sized image pins top-left, showing the top band. -->
             <Image Source="{x:Bind Thumbnail}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -43,7 +43,7 @@
           <Border x:Name="TrailerFocusRing" Style="{StaticResource SkylineDetailTrailerRingStyle}" />
         </Grid>
         <TextBlock x:Name="TrailerTitle" Text="{x:Bind Title}" Style="{StaticResource SkylineDetailTrailerTitleStyle}" />
-        <TextBlock Text="{x:Bind Secondary}" Visibility="{x:Bind SecondaryVisibility}" Style="{StaticResource SkylineDetailTrailerSecondaryStyle}" />
+        <TextBlock x:Name="SecondaryCaption" Text="{x:Bind Secondary}" Visibility="{x:Bind SecondaryVisibility}" Style="{StaticResource SkylineDetailTrailerSecondaryStyle}" />
       </StackPanel>
       </Grid>
     </DataTemplate>
@@ -97,7 +97,7 @@
             <!-- rail-layout: non-card — TvItemDetailScreen.kt's horizontal hero actions, not media cards. -->
             <ItemsControl x:Name="Actions" HorizontalAlignment="Left" IsTabStop="False" XYFocusKeyboardNavigation="Enabled">
               <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="{StaticResource SkylineDetailActionGap}" /></ItemsPanelTemplate>
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="{StaticResource SkylineDetailActionGap}" Loaded="OnActionPanelLoaded" /></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <Button x:Name="PlayButton" Style="{StaticResource SkylinePlayButtonStyle}" Click="OnPlayClick">
                 <StackPanel Orientation="Horizontal" Spacing="9">
@@ -189,7 +189,7 @@
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                   <!-- TvSeasonPicker.kt: scroll to screen edges, with room for the outward focus ring. -->
-                  <StackPanel Orientation="Horizontal" Spacing="6" Margin="{StaticResource SkylineDetailSeasonInset}" />
+                  <StackPanel Orientation="Horizontal" Spacing="6" Margin="{StaticResource SkylineDetailSeasonInset}" Loaded="OnSeasonPanelLoaded" />
                 </ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>

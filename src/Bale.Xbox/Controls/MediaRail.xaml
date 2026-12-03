@@ -21,7 +21,10 @@
                    MaxLines="1" TextTrimming="CharacterEllipsis" />
       </Grid>
     </StackPanel>
-    <ListView x:Name="Cards" Grid.Row="1" Style="{StaticResource SkylineCardRailStyle}" />
+    <Grid x:Name="CardViewport" Grid.Row="1">
+      <ListView x:Name="Cards" Style="{StaticResource SkylineCardRailStyle}" />
+    </Grid>
+    <Border x:Name="CardPeek" Grid.Row="1" IsHitTestVisible="False" />
     <Border x:Name="Empty" Grid.Row="2" />
   </Grid>
 </UserControl>

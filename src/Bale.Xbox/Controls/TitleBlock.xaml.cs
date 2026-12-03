@@ -1,4 +1,5 @@
 using Bale.Core.Detail;
+using Bale.Core.Layout;
 using Bale.Xbox.Services;
 using Windows.UI;
 using Windows.UI.Xaml;
@@ -14,6 +15,7 @@ public sealed partial class TitleBlock : UserControl
     private const int CompactTitleWidth = 440;
     private const int CompactSynopsisWidth = 390;
     private bool _defaultLanding;
+    private bool _layoutV2;
 
     public TitleBlock() => InitializeComponent();
 
@@ -53,6 +55,43 @@ public sealed partial class TitleBlock : UserControl
         Synopsis.MaxHeight = layout.SynopsisHeight;
         CreditLine.Margin = TopGap(layout.Unit);
         CreditLine.Height = layout.Type.Credit;
+    }
+
+    internal void UseLayoutV2(LayoutTokens tokens)
+    {
+        _layoutV2 = true;
+        var info = tokens.InfoBox;
+        Width = tokens.ContentWidth;
+        TitleSlot.Height = info.Logo.Height;
+        TitleSlot.MaxWidth = tokens.LogoMaxWidth;
+        TitleLogo.MaxHeight = info.Logo.Height;
+        TitleLogo.MaxWidth = tokens.LogoMaxWidth;
+        LayoutV2.TextLine(TitleText, tokens.PageTitle);
+        TitleText.Height = double.NaN;
+        TitleText.TextWrapping = TextWrapping.Wrap;
+        TitleText.MaxLines = 2;
+        LayoutV2.TextLine(SubtitleText, tokens.Heading);
+        TextTitle.Spacing = 0;
+
+        MetadataRow.Margin = TopGap(info.Metadata.Top - info.Logo.Bottom);
+        MetadataRow.Height = info.Metadata.Height;
+        Metadata.Visibility = Visibility.Collapsed;
+        CompactMetadata.Visibility = Visibility.Visible;
+        LayoutV2.TextLine(MetadataTail, tokens.Body);
+
+        SynopsisButton.Margin = TopGap(info.Synopsis.Top - info.Metadata.Bottom);
+        SynopsisButton.Width = info.SynopsisWidth;
+        SynopsisButton.Height = info.Synopsis.Height;
+        SynopsisButton.HorizontalAlignment = HorizontalAlignment.Left;
+        SynopsisButton.Content = null;
+        LayoutV2.Button(SynopsisButton, Synopsis, tokens.PosterRadius, fill: null, new Thickness(0));
+        Synopsis.Width = info.SynopsisWidth;
+        Synopsis.FontSize = tokens.Body.Size;
+        Synopsis.LineHeight = tokens.Body.LineHeight;
+        Synopsis.MaxLines = LayoutTokens.SynopsisLines;
+
+        CreditLine.Margin = TopGap(info.Details.Top - info.Synopsis.Bottom);
+        LayoutV2.TextLine(CreditLine, tokens.Body);
     }
 
     private static Thickness TopGap(double gap) => new(0, gap, 0, 0);
@@ -113,6 +152,12 @@ public sealed partial class TitleBlock : UserControl
     /// </summary>
     internal void SetMetadata(HeroMetadata? metadata)
     {
+        if (_layoutV2)
+        {
+            MetadataTail.Text = LayoutV2Editorial.Metadata(metadata);
+            return;
+        }
+
         var textColor = Color.FromArgb(0xE0, 0xFF, 0xFF, 0xFF);
         var dotColor = Color.FromArgb(0x73, 0xFF, 0xFF, 0xFF);
         MetadataLead.Children.Clear();
@@ -162,7 +207,7 @@ public sealed partial class TitleBlock : UserControl
         }
 
         SubtitleSlot.Visibility = SubtitleText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        if (_compact is not null)
+        if (_compact is not null || _layoutV2)
         {
             // The compact slot holds two title lines: one, then the subtitle line, when the title has one.
             TitleText.MaxLines = SubtitleSlot.Visibility == Visibility.Visible ? 1 : 2;

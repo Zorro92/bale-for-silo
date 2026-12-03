@@ -21,7 +21,7 @@ namespace Bale.Xbox;
 /// (TvSkylineSectionFeed): a passive marquee previews the focused card above the server's rows, over
 /// a wash tinted from that card's art.
 /// </summary>
-public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
+public sealed partial class BrowsePage : Page, IBackHandler, IRestoresFocus, IPlaybackMenuTree
 {
     public const string HomeParameter = "home";
 
@@ -77,11 +77,18 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 
     private DetailFirstScreenLayout? CompactMarqueeLayout => CompactDetail?.Screen;
 
-    private bool CompactMarquee => CompactMarqueeLayout is not null;
+    private bool CompactMarquee => LayoutV2.Enabled || CompactMarqueeLayout is not null;
 
     public BrowsePage()
     {
         InitializeComponent();
+        if (LayoutV2.Enabled)
+        {
+            UseLayoutRounding = false;
+            LandingContent.Margin = new Thickness(0);
+            RowsScroller.Margin = LayoutV2.TopGap(LayoutV2.Tokens.FirstRowLine);
+            Rows.Padding = new Thickness(0, 0, 0, LayoutV2.Tokens.Platform.Height - LayoutV2.Tokens.FirstRowLine);
+        }
         if (CompactMarquee)
         {
             Background = null;
@@ -121,6 +128,12 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         };
         EmptyPanel.PreviewKeyDown += OnStateKeyDown;
         ErrorPanel.PreviewKeyDown += OnStateKeyDown;
+        if (LayoutV2.Enabled)
+        {
+            _landingSynopsisReader = new SkylineModalDialog();
+            _landingSynopsisReader.Dismissed += () => LandingSynopsisButton?.Focus(FocusState.Keyboard);
+            BrowseRoot.Children.Add(_landingSynopsisReader);
+        }
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
         _marqueeTimer.Tick += (_, _) =>
@@ -197,6 +210,11 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        if (LayoutV2.Enabled)
+        {
+            _landingSynopsisReader?.Hide();
+            AttachLandingSynopsis(null);
+        }
         ReleaseBrowsePresentation();
         // Deliberate Bale memory measure (owner trial 2026-12-01); retain data and exact return state.
         DetachHomeTree();
@@ -366,7 +384,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
                 if (existing is null)
                 {
                     // The compact preview puts For You's rows on the landing pages' 58 epx slot frame too.
-                    _rows.Insert(index, new RowView(row, realize: !deferNew, useSlotLayout: !_forYou || CompactMarquee));
+                    _rows.Insert(index, new RowView(row, realize: !deferNew, useSlotLayout: !_forYou || CompactMarquee,
+                        layout: LayoutV2.Enabled ? LayoutV2.Tokens : null));
                 }
                 else
                 {
@@ -561,7 +580,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         var targetIndex = index + step;
         if (targetIndex < 0)
         {
-            ShellPage.Current?.FocusSelectedTab();
+            if (LandingSynopsisButton?.Focus(FocusState.Keyboard) != true)
+                ShellPage.Current?.FocusSelectedTab();
             return;
         }
 
@@ -708,7 +728,13 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         // A Browse row's rail is attached once per built ListView: more on a return means the rows were rebuilt.
         DebugUiMemory.State.Count(DebugUiCounter.RailAttach);
 #endif
-        if (row.SlotLayout is not null && shelf.SlotListStyle is { } slotStyle)
+        if (LayoutV2.Enabled)
+        {
+            var slots = LayoutV2.LandingSlots(row.Row.Shape);
+            shelf.UseLayoutV2(slots, slots == LayoutV2.Wide ? LayoutV2.Tokens.Wide : LayoutV2.Tokens.Poster);
+            shelf.Margin = new Thickness(0, 0, 0, LayoutV2.Tokens.GapMedium);
+        }
+        else if (row.SlotLayout is not null && shelf.SlotListStyle is { } slotStyle)
         {
             shelf.ListStyle = slotStyle;
         }
@@ -751,7 +777,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         double? glowOutset = rail is ListView { DataContext: RowView { SlotLayout: { } layout } }
             ? layout == RailSlotLayout.HomeLandscape ? CardRailMetrics.HomeLandscapeGlowOutset : CardRailMetrics.GlowOutset
             : null;
-        CardFocus.Apply(item, focused, horizontalGlowOutset: glowOutset);
+        if (LayoutV2.Enabled) CardFocus.ApplyRingOnly(item, focused);
+        else CardFocus.Apply(item, focused, horizontalGlowOutset: glowOutset);
         if (item.ContentTemplateRoot is FrameworkElement root && root.FindName("ExploreAll") is Control surface)
         {
             VisualStateManager.GoToState(surface, focused ? "Focused" : "Resting", false);
@@ -1061,7 +1088,11 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         var card = view.Card;
         if (CompactMarquee)
         {
-            LandingHero(create: true)?.ShowLanding(card);
+            if (LandingHero(create: true) is { } hero)
+            {
+                hero.ShowLanding(card);
+                AttachLandingSynopsis(hero);
+            }
             _ = ShowDetailLineAsync(view.Key, card);
             return;
         }
@@ -1177,14 +1208,21 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 
     private void EnsureLandingHero()
     {
-        if (_shownMarquee is not { } shown || LandingHero() is not null) return;
+        if (_shownMarquee is not { } shown) return;
+        if (LandingHero() is { } existing)
+        {
+            AttachLandingSynopsis(existing);
+            return;
+        }
         if (LandingHero(create: true) is not { } hero) return;
         hero.ShowLanding(shown.Card);
+        AttachLandingSynopsis(hero);
         _ = ShowDetailLineAsync(shown.Key, shown.Card);
     }
 
     private void ClearMarquee()
     {
+        AttachLandingSynopsis(null);
         if (CompactMarquee) (ShellPage.Current?.Frame as PageFrame)?.ClearLandingHero(this);
         _focusFirstRow = false;
         Rows.LayoutUpdated -= OnRowsLayoutUpdated;

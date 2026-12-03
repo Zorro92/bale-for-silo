@@ -21,7 +21,10 @@ public readonly record struct InfoBoxLayout(
     LayoutBand Logo, LayoutBand Metadata, LayoutBand Synopsis, LayoutBand Details, LayoutBand Buttons, double SynopsisWidth);
 
 /// <summary>Fade stops in canvas coordinates, for the next card on the right.</summary>
-public readonly record struct RowEndFade(double CardLeft, double FadeStart, double FadeEnd);
+public readonly record struct RowEndFade(double CardLeft, double FadeStart, double FadeEnd)
+{
+    public const double StartOpacity = 0.5;
+}
 
 public readonly record struct CardSlots(
     double MinimumWidth, double Width, double Height, double Pitch, double ArtworkWidth, double ArtworkLeftOffset,
@@ -107,6 +110,26 @@ public sealed class LayoutTokens
 
     public LayoutPlatform Platform { get; }
     public double Unit { get; }
+    public static LayoutTokens Xbox { get; } = new(LayoutPlatform.Xbox);
+
+    public double LogoMaxWidth => Snap(ContentWidth * 0.4);
+    public double BackdropWidth => Snap(Platform.Width * 0.7);
+    public double BadgeInset => Scale(2);
+    public double BadgeGap => Scale(1);
+    public double BadgePadding => Scale(1.5);
+    public double ProgressHeight => Scale(1.5);
+    public double ProgressInset => GapMedium;
+    public double ButtonProgressBottom => Scale(2);
+    public double ButtonIconSize => Scale(8);
+    public double WatchBadgeSize => Scale(10);
+    public double WatchCheckSize => Body.Size;
+    public double ButtonGap => GapSmall;
+    public double SeasonRailGap => GapMedium - FocusReach;
+    public double HeadingRailTop => Heading.LineHeight + RowHeaderToViewport;
+    public double DetailLeadGap => FirstRowLine - InfoBox.Buttons.Bottom;
+    public double EpisodeRailHeight => FocusReach + Wide.Height + GapSmall + Body.LineHeight;
+    public double RowHeaderToViewport => GapMedium - FocusReach;
+
     public double GapSmall => Scale(4);
     public double GapMedium => Scale(8);
     public double GapLarge => Scale(12);
@@ -189,6 +212,6 @@ public sealed class LayoutTokens
 
         double nextLeft = left + count * pitch;
         return new CardSlots(minimum, width, height, pitch, artworkWidth, artworkLeftOffset, Array.AsReadOnly(positions),
-            new RowEndFade(nextLeft, Math.Max(SafeRight, nextLeft), Platform.Width));
+            new RowEndFade(nextLeft, SafeRight, Platform.Width));
     }
 }

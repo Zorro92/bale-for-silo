@@ -18,7 +18,7 @@ public sealed partial class PageFrame
     private void PrepareCompactHero(NavigationEventArgs navigation)
     {
 #if DEBUG_SERVER
-        if (!DebugLayoutPreview.UseCompactDetail || !ReferenceEquals(Window.Current?.Content, this)) return;
+        if (!DebugLayoutPreview.UseSharedHero || !ReferenceEquals(Window.Current?.Content, this)) return;
 
         Background ??= new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Colors.Black);
         var previous = _current?.Child;
@@ -30,6 +30,7 @@ public sealed partial class PageFrame
                 && HeroLayerHandoff.CanReuse(_heroLayer?.ContentId, entry.ContentId,
                     fromVisibleLanding: previous is ShellPage shell && shell.HasLandingPage(browse)))
             {
+                browse.DetachLandingSynopsisForHandoff();
                 _heroLanding = new(browse);
                 _heroOwner = detail;
                 DebugUiMemory.State.Count(DebugUiCounter.HeroLayerReuse);
@@ -92,10 +93,11 @@ public sealed partial class PageFrame
     private CompactHeroLayer? GetCompactHero(bool create)
     {
 #if DEBUG_SERVER
-        if (create && _heroLayer is null && _heroHost is { } host && DebugLayoutPreview.CompactDetail is { } compact)
+        if (create && _heroLayer is null && _heroHost is { } host && DebugLayoutPreview.UseSharedHero)
         {
             _heroLayer = new CompactHeroLayer();
-            _heroLayer.Configure(compact.Screen);
+            if (LayoutV2.Enabled) _heroLayer.ConfigureV2(LayoutV2.Tokens);
+            else if (DebugLayoutPreview.CompactDetail is { } compact) _heroLayer.Configure(compact.Screen);
             host.Child = _heroLayer;
         }
 #endif

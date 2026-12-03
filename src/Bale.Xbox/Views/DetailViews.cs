@@ -34,7 +34,7 @@ public sealed partial class EpisodeView : INotifyPropertyChanged
         CardWidth = width;
         CardHeight = height;
         Episode = episode;
-        CurrentVisibility = isCurrent ? Visibility.Visible : Visibility.Collapsed;
+        CurrentVisibility = isCurrent && !LayoutV2.Enabled ? Visibility.Visible : Visibility.Collapsed;
         if (episode.StillUrl is not null)
         {
             Still = Services.Artwork.Load(episode.StillUrl, width: (int)CardWidth, owner: owner);
@@ -52,7 +52,8 @@ public sealed partial class EpisodeView : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
     }
 
-    public string Caption => Episode.Caption;
+    public string Caption => LayoutV2.Enabled && Episode.EpisodeNumber > 0
+        ? $"{Episode.EpisodeNumber}  {Episode.Title}" : Episode.Caption;
 
     public string CaptionMeta => Episode.CaptionMeta;
 
@@ -63,7 +64,7 @@ public sealed partial class EpisodeView : INotifyPropertyChanged
 
     public void SetCurrent(bool current)
     {
-        var visibility = current ? Visibility.Visible : Visibility.Collapsed;
+        var visibility = current && !LayoutV2.Enabled ? Visibility.Visible : Visibility.Collapsed;
         if (CurrentVisibility != visibility)
         {
             CurrentVisibility = visibility;
@@ -73,10 +74,11 @@ public sealed partial class EpisodeView : INotifyPropertyChanged
 
     public BitmapImage? Still { get; }
 
-    public Visibility ProgressVisibility => Episode.Progress is > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility ProgressVisibility => (!LayoutV2.Enabled || !Episode.Played) && Episode.Progress is > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     // The keyline bar is inset 10 on each side (SkylineWatchProgressStyle).
-    public double ProgressFillWidth => Math.Max(0, (CardWidth - 20) * Math.Clamp(Episode.Progress ?? 0, 0, 1));
+    public double ProgressFillWidth => Math.Max(0, (CardWidth - 2 * (LayoutV2.Enabled ? LayoutV2.Tokens.ProgressInset : 10))
+        * Math.Clamp(Episode.Progress ?? 0, 0, 1));
 
     public Visibility WatchedVisibility => Episode.Played ? Visibility.Visible : Visibility.Collapsed;
 }

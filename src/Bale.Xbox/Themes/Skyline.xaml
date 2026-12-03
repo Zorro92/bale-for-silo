@@ -1531,6 +1531,11 @@
     ("Watchlist", "More"). Content is an icon plus a TextBlock title; Services/ActionButton shows the
     title and recolors path icons, which a template can't reach.
   -->
+  <ControlTemplate x:Key="SkylineLayoutV2ButtonTemplate" TargetType="ButtonBase">
+    <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                      HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+  </ControlTemplate>
+
   <Style x:Key="SkylineActionButtonStyle" TargetType="Button">
     <Setter Property="Height" Value="{StaticResource SkylineDetailActionHeight}" />
     <Setter Property="MinWidth" Value="{StaticResource SkylineDetailActionHeight}" />

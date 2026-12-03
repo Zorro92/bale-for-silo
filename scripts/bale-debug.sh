@@ -80,7 +80,7 @@
 #   scripts/bale-debug.sh media-fault [outage=0..600] [empty-tail=0..20]  outage: every Rust media request (range opens and blocks, HLS playlists and segments, progressive open) and open body read fails as a network error for that many seconds (0 ends it); empty-tail: the next HLS mount answers that many of a complete playlist's last segments itself with no media, as Silo does past a transcode's real end (0 disarms); memory only; no args = status + the Rust streams' recovery counters
 #   scripts/bale-debug.sh player-backend [mediaplayer|engine]   next playback attempt's player: engine (default, as in release) = IMFMediaEngine with Bale's controls, MediaPlayer only if it cannot open the stream; mediaplayer = Windows MediaPlayer; memory only; no args = status
 #   scripts/bale-debug.sh engine-target [auto|bgra|rgb10|fp16]   next engine attempt's swap-chain format (MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT): auto (default, follows output-depth policy) | force bgra | rgb10 | fp16; wins over output-depth; memory only; no args = status
-#   scripts/bale-debug.sh layout [margin=tvos|48] [landing-offset=0|28] [text=tvos|floor|default] [detail-scrim=default|art] [detail-layout=default|compact]  save layout previews for the next launch; no args shows active and saved values
+#   scripts/bale-debug.sh layout [margin=tvos|48] [landing-offset=0|28] [text=tvos|floor|default] [detail-scrim=default|art] [detail-layout=default|compact] [v2=on|off]  save layout previews for the next launch; no args shows active and saved values
 #   scripts/bale-debug.sh layout reset         restore the default layout on next launch
 #   scripts/bale-debug.sh focus-router [on|off]       switch the landing and Detail focus router live and save for next launch; no args shows its state
 #   scripts/bale-debug.sh reentry [reset|<name>=on|off ...]   Home re-entry memory ablations (cached shell coming back on Back): each name=off drops one piece of the return work; art-reuse=off brings back the old signed-URL art comparison everywhere; shell-cache=off builds a fresh shell and Home on every Back instead of putting the cached one back; home-tree=off (default in every build) drops Home's rails while covered and rebuilds them on return; home-tree=on retains the old cached tree; playback-teardown=off keeps cached menu trees during video; memory only, home-tree off and all others on after a restart; reset = production defaults; no args = status; names: read apply notify art-reuse watch marquee backdrop tint shadows fade overlap focus rail residency shell-cache home-tree playback-teardown (docs/ui-memory.md, "Home re-entry bisect", "Fresh shell and Home tree")
@@ -580,7 +580,7 @@ case "${1:-}" in
     curl --fail-with-body -sS --max-time 120 "$BASE/rust"
     ;;
   layout)
-    layout_usage='usage: scripts/bale-debug.sh layout [margin=tvos|48] [landing-offset=0|28] [text=tvos|floor|default] [detail-scrim=default|art] [detail-layout=default|compact] | layout reset'
+    layout_usage='usage: scripts/bale-debug.sh layout [margin=tvos|48] [landing-offset=0|28] [text=tvos|floor|default] [detail-scrim=default|art] [detail-layout=default|compact] [v2=on|off] | layout reset'
     if [[ "$#" -eq 1 ]]; then
       curl --fail-with-body -sS --max-time 5 "$BASE/layout"
     elif [[ "$#" -eq 2 && "$2" == reset ]]; then
@@ -590,7 +590,7 @@ case "${1:-}" in
       declare -A layout_seen=()
       for option in "${@:2}"; do
         name=${option%%=*}
-        if [[ ! "$option" =~ ^(margin=(tvos|48)|landing-offset=(0|28)|text=(tvos|floor|default)|detail-scrim=(default|art)|detail-layout=(default|compact))$ || -n "${layout_seen[$name]+seen}" ]]; then
+        if [[ ! "$option" =~ ^(margin=(tvos|48)|landing-offset=(0|28)|text=(tvos|floor|default)|detail-scrim=(default|art)|detail-layout=(default|compact)|v2=(on|off))$ || -n "${layout_seen[$name]+seen}" ]]; then
           echo "$layout_usage" >&2
           exit 2
         fi

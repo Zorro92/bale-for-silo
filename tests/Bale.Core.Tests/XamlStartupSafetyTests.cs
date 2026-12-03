@@ -538,7 +538,8 @@ public sealed class XamlStartupSafetyTests
         Assert.Equal("1", (string?)Find(titleXaml, "MetadataTail").Attribute("Grid.Column"));
 
         var landing = Source("BrowsePage.xaml.cs");
-        Assert.Contains("LandingHero(create: true)?.ShowLanding(card);", landing);
+        Assert.Contains("if (LandingHero(create: true) is { } hero)", landing);
+        Assert.Contains("hero.ShowLanding(card);", landing);
         Assert.Contains("OpenLandingDetail(card.ContentId);", landing);
         Assert.Contains("useSlotLayout: !_forYou || CompactMarquee", landing);
         Assert.Contains("RowPinOffset(index)", landing);

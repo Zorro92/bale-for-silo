@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Bale.Core.Browse;
+using Bale.Core.Layout;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Media.Imaging;
 
@@ -13,6 +14,9 @@ namespace Bale.Xbox.Views;
 public sealed partial class RowView : INotifyPropertyChanged
 {
     private readonly bool _useSlotLayout;
+    private readonly LayoutTokens? _layout;
+    private readonly RailSlotLayout? _posterSlots;
+    private readonly RailSlotLayout? _wideSlots;
     private double _placeholderHeight;
     private double _measuredHeight;
 
@@ -20,13 +24,19 @@ public sealed partial class RowView : INotifyPropertyChanged
     /// A row Home's return does not show yet (<paramref name="realize"/> false) has no cards: its rail is collapsed and
     /// it holds <paramref name="placeholderHeight"/> until <see cref="Realize"/> (docs/ui-memory.md, "Virtualized Home return").
     /// </summary>
-    public RowView(MediaRow row, bool realize = true, double placeholderHeight = 0, bool useSlotLayout = true)
+    public RowView(MediaRow row, bool realize = true, double placeholderHeight = 0, bool useSlotLayout = true, LayoutTokens? layout = null)
     {
 #if DEBUG_SERVER
         Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.Row);
 #endif
         _useSlotLayout = useSlotLayout;
-        _placeholderHeight = placeholderHeight > 0 ? placeholderHeight : Services.HomeRowVirtualization.EstimateInnerRowHeight(row, _useSlotLayout);
+        _layout = layout;
+        if (layout is not null)
+        {
+            _posterSlots = RailSlotLayout.FromTokens(layout, layout.Poster);
+            _wideSlots = RailSlotLayout.FromTokens(layout, layout.Wide);
+        }
+        _placeholderHeight = placeholderHeight > 0 ? placeholderHeight : EstimateHeight(row);
         IsRealized = realize;
         if (realize)
         {
@@ -37,6 +47,10 @@ public sealed partial class RowView : INotifyPropertyChanged
             Row = row;
         }
     }
+
+    private double EstimateHeight(MediaRow row) => _layout is { } layout
+        ? row.Shape == CardShape.Landscape ? layout.Rows.Wide : layout.Rows.Poster
+        : Services.HomeRowVirtualization.EstimateInnerRowHeight(row, _useSlotLayout);
 
     public MediaRow Row { get; private set; } = null!;
 
@@ -82,9 +96,11 @@ public sealed partial class RowView : INotifyPropertyChanged
     public string Title => Row.Title;
 
     // The shared rail layout follows the same dimensions as its cards, including quiet refreshes.
-    internal RailSlotLayout? SlotLayout => _useSlotLayout ? Services.HomeRowVirtualization.SlotLayout(Row.Shape) : null;
-    public double CardWidth => Services.HomeRowVirtualization.CardWidth(Row.Shape, _useSlotLayout);
-    public double CardHeight => Services.HomeRowVirtualization.CardHeight(Row, _useSlotLayout);
+    internal RailSlotLayout? SlotLayout => _layout is not null
+        ? Row.Shape == CardShape.Landscape ? _wideSlots : _posterSlots
+        : _useSlotLayout ? Services.HomeRowVirtualization.SlotLayout(Row.Shape) : null;
+    public double CardWidth => SlotLayout?.CardWidth ?? Services.HomeRowVirtualization.CardWidth(Row.Shape, _useSlotLayout);
+    public double CardHeight => _layout is not null && SlotLayout is { } slots ? slots.CardHeight : Services.HomeRowVirtualization.CardHeight(Row, _useSlotLayout);
 
     /// <summary>Progress rows (Continue Watching, Next Up) get the play glyph before their title.</summary>
     public Visibility IconVisibility => Row.Shape == CardShape.Landscape ? Visibility.Visible : Visibility.Collapsed;
@@ -108,7 +124,7 @@ public sealed partial class RowView : INotifyPropertyChanged
             // A waiting row takes the new data only; a height measured while built stays the better guess.
             if (_measuredHeight <= 0)
             {
-                _placeholderHeight = Services.HomeRowVirtualization.EstimateInnerRowHeight(row, _useSlotLayout);
+                _placeholderHeight = EstimateHeight(row);
             }
 #if DEBUG_SERVER
             if (Services.DebugReentry.SilentBindings) return;
@@ -134,12 +150,13 @@ public sealed partial class RowView : INotifyPropertyChanged
         // TvMediaRow.kt deduplicates by its card key (contentId, or the series on a progress row) before displaying the rail.
         foreach (var card in row.Cards.DistinctBy(card => BrowseFocus.CardKey(row, card)))
         {
-            var artHeight = landscape ? height : width / card.PosterAspectRatio;
+            var artHeight = landscape || _layout is not null ? height : width / card.PosterAspectRatio;
             var key = BrowseFocus.CardKey(row, card);
             var existing = Cards.Skip(index).OfType<CardView>().FirstOrDefault(view => view.Key == key);
             if (existing is null)
             {
-                Cards.Insert(index, new CardView(card, row.Title, width, artHeight, landscape) { FocusKey = key });
+                Cards.Insert(index, new CardView(card, row.Title, width, artHeight,
+                    landscape ? MediaCardKind.HomeLandscape : MediaCardKind.HomePoster, owner: null, layout: _layout) { FocusKey = key });
             }
             else
             {
@@ -207,6 +224,7 @@ public enum MediaCardKind
 public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
 {
     private readonly Services.UiResourceOwner? _artworkOwner;
+    private readonly LayoutTokens? _layout;
     /// <summary>The row's identity for this card (<see cref="BrowseFocus.CardKey"/>); the content id elsewhere.</summary>
     public string? FocusKey { get; init; }
     public override string Key => FocusKey ?? Card.ContentId;
@@ -218,9 +236,10 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
     public CardView(MediaCard card, string rowTitle, double width, double height, MediaCardKind kind)
         : this(card, rowTitle, width, height, kind, null) { }
 
-    internal CardView(MediaCard card, string rowTitle, double width, double height, MediaCardKind kind, Services.UiResourceOwner? owner)
+    internal CardView(MediaCard card, string rowTitle, double width, double height, MediaCardKind kind, Services.UiResourceOwner? owner, LayoutTokens? layout = null)
     {
         _artworkOwner = owner;
+        _layout = layout;
 #if DEBUG_SERVER
         Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.Card);
         if (owner is not null) Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.DetailModel);
@@ -251,12 +270,12 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
         RowTitle = rowTitle;
         Width = width;
         Height = height;
-        CaptionSpacing = kind switch
+        CaptionSpacing = _layout?.GapSmall ?? (kind switch
         {
             MediaCardKind.HomePoster or MediaCardKind.GridHomePoster => 11,
             MediaCardKind.HomeLandscape => 7,
             _ => 8,
-        };
+        });
         CaptionAlignment = kind is MediaCardKind.GridPoster or MediaCardKind.DetailPoster
             ? TextAlignment.Center
             : TextAlignment.Left;
@@ -276,13 +295,16 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
         CollectionFallbackVisibility = card.ImageUrl is null && card.IsCollection ? Visibility.Visible : Visibility.Collapsed;
         OverlayCode = landscape ? card.EpisodeCode?.Replace(" ", " · ") ?? string.Empty : string.Empty;
         OverlayVisibility = OverlayCode.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        SubtitleVisibility = string.IsNullOrEmpty(card.Subtitle) ? Visibility.Collapsed : Visibility.Visible;
+        SubtitleVisibility = _layout is not null || string.IsNullOrEmpty(card.Subtitle) ? Visibility.Collapsed : Visibility.Visible;
 
         // CardOverlays: posters scale their badges by width / 185; wide cards by TvCardOverlayScale (0.7).
         var scale = landscape ? 0.7 : width / 185;
-        CornerTop = card.CornerTop.Select(text => new BadgeView(text, scale)).ToList();
-        CornerBottom = card.CornerBottom.Select(text => new BadgeView(text, scale)).ToList();
-        CornerInset = new Thickness(8 * scale, 8 * scale, 0, (landscape ? 12 : 8) * scale);
+        var badgeTokens = landscape ? null : _layout;
+        CornerTop = card.CornerTop.Select(text => new BadgeView(text, scale, badgeTokens)).ToList();
+        CornerBottom = card.CornerBottom.Select(text => new BadgeView(text, scale, badgeTokens)).ToList();
+        CornerInset = badgeTokens is null ? new Thickness(8 * scale, 8 * scale, 0, (landscape ? 12 : 8) * scale)
+            : new Thickness(badgeTokens.BadgeInset);
+        if (_layout is not null) CaptionAlignment = TextAlignment.Left;
         CornerGap = 4 * scale;
 
         if (imageChanged)
@@ -361,7 +383,7 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
 
     /// <summary>The progress fill spans the bottom edge of the art.</summary>
     // The keyline bar is inset 10 on each side (SkylineWatchProgressStyle).
-    public double ProgressFillWidth => Math.Max(0, (Width - 20) * ProgressPercent / 100);
+    public double ProgressFillWidth => Math.Max(0, (Width - 2 * (_layout?.ProgressInset ?? 10)) * ProgressPercent / 100);
 
     public Visibility ProgressVisibility { get; private set; }
 
@@ -442,13 +464,22 @@ public sealed partial class LibraryChoiceView
 /// </summary>
 public sealed partial class BadgeView
 {
-    public BadgeView(string text, double scale)
+    public BadgeView(string text, double scale) : this(text, scale, null) { }
+
+    internal BadgeView(string text, double scale, LayoutTokens? tokens)
     {
         Text = text;
         FontSize = 11 * 0.86 * scale;
         Padding = new Thickness(8 * scale, 3 * scale, 8 * scale, 3 * scale);
         Border = new Thickness(scale);
         Radius = new CornerRadius((FontSize * 1.33 + 6 * scale) / 2);
+        if (tokens is not null)
+        {
+            FontSize = Math.Max(FontSize, tokens.BadgeMinimumTextSize);
+            Padding = new Thickness(tokens.BadgePadding, 0, tokens.BadgePadding, 0);
+            Border = new Thickness(0);
+            Radius = new CornerRadius(tokens.BadgePadding);
+        }
     }
 
     public string Text { get; }

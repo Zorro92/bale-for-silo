@@ -239,6 +239,10 @@ builds that opt in with `-p:BaleDebugServer=true`: CI's debug-server package (th
 and `scripts/check-cswinrt.sh`. The default build is the shipping one (no debug server, no `inputInjectionBrokered`,
 channel `release`); never install a debug-server build on someone else's console. Store items: docs/store-readiness.md.
 
+Debug `layout v2=on|off` previews the token-based Home, library landing and Detail layout on the
+next launch. It defaults to off. `layout` shows the active and saved values, and `layout reset` clears
+the saved preview switches.
+
 ## Focus building blocks (use them on every page)
 
 Most focus bugs so far were the same few, re-solved page by page. Don't hand-roll these:

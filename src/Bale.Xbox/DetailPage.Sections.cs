@@ -29,7 +29,7 @@ public sealed partial class DetailPage
     private void ShowSupportingSections(ItemDetail detail)
     {
         Trailers.ItemsSource = detail.Trailers.Select(card => new TrailerView(card, _artworkOwner,
-            TrailersSection.CardWidth, CompactLayout ? RailSlotLayout.HomeLandscape.CardHeight : 132)).ToList();
+            TrailersSection.CardWidth, LayoutV2.Enabled ? LayoutV2.Wide.CardHeight : CompactLayout ? RailSlotLayout.HomeLandscape.CardHeight : 132)).ToList();
         TrailersSection.Visibility = detail.ShowsSupportingSections && detail.Trailers.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         DetailFacts.ItemsSource = detail.Details.Select((fact, index) => new DetailFactView(fact, index)).ToList();
         DetailsSection.Visibility = detail.ShowsSupportingSections && detail.Details.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -85,6 +85,11 @@ public sealed partial class DetailPage
 
     private void UpdateCompactSupportingGaps()
     {
+        if (LayoutV2.Enabled)
+        {
+            UpdateV2SupportingGaps();
+            return;
+        }
         if (CompactDetail is not { } compact || _detail is not { } detail) return;
 
         // StackPanel.Spacing counts collapsed sections. Apply it only between visible rows. A series page opens on its

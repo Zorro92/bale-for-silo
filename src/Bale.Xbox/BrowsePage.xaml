@@ -27,7 +27,7 @@
     </DataTemplate>
   </Page.Resources>
 
-  <Grid>
+  <Grid x:Name="BrowseRoot">
     <VisualStateManager.VisualStateGroups>
       <VisualStateGroup x:Name="Landing">
         <!-- Owner deviation (2026-11-17): TvHomeScreen.kt drops Home's foreground by 28 (contentVerticalOffset), which
@@ -78,7 +78,7 @@
       </Rectangle.Fill>
     </Rectangle>
 
-    <Grid Margin="{StaticResource SkylineLandingOffset}">
+    <Grid x:Name="LandingContent" Margin="{StaticResource SkylineLandingOffset}">
       <!--
         TvFocusMarquee: passive, never focusable, anchored just above the rows. Rows of 6: the logo
         slot (84), the facts line (content-rating chip, then year · length · rating · genre), two lines

@@ -27,7 +27,7 @@ public sealed partial class DetailPage
     // The hero row's memory for this page (TVDetailActions.swift lastFocusedAction, Apple 067e6cee): null is Play.
     private DetailHeroAction? _heroAction;
 
-    private Button HeroButton(DetailHeroAction action) => action switch
+    private Button? HeroButton(DetailHeroAction action) => action switch
     {
         DetailHeroAction.StartOver => StartOverButton,
         DetailHeroAction.Edition => EditionSelector,
@@ -36,20 +36,21 @@ public sealed partial class DetailPage
         DetailHeroAction.Subtitles => SubtitleSelector,
         DetailHeroAction.Watchlist => WatchlistButton,
         DetailHeroAction.More => MoreButton,
+        DetailHeroAction.Trailer => _v2Trailer,
         _ => PlayButton,
     };
 
     private static readonly DetailHeroAction[] HeroActions =
     [
         DetailHeroAction.Play, DetailHeroAction.StartOver, DetailHeroAction.Edition, DetailHeroAction.Version,
-        DetailHeroAction.Audio, DetailHeroAction.Subtitles, DetailHeroAction.Watchlist, DetailHeroAction.More,
+        DetailHeroAction.Audio, DetailHeroAction.Subtitles, DetailHeroAction.Watchlist, DetailHeroAction.More, DetailHeroAction.Trailer,
     ];
 
     private DetailHeroAction? HeroActionOf(object? source)
     {
         foreach (var action in HeroActions)
         {
-            if (ReferenceEquals(source, HeroButton(action))) return action;
+            if (HeroButton(action) is { } button && ReferenceEquals(source, button)) return action;
         }
 
         return null;
@@ -57,7 +58,7 @@ public sealed partial class DetailPage
 
     /// <summary>Where entering the hero row lands: the remembered action when it can take focus (DetailHeroFocus).</summary>
     private Button HeroEntry() => HeroButton(DetailHeroFocus.Entry(_heroAction,
-        action => HeroButton(action) is { Visibility: Visibility.Visible, IsEnabled: true }));
+        action => HeroButton(action) is { Visibility: Visibility.Visible, IsEnabled: true })) ?? PlayButton;
 
     private void OnEditionSelectorClick(object sender, RoutedEventArgs e) => OpenSelectorMenu(PlaybackSelectorKind.Edition, EditionSelector, "Edition");
     private void OnVersionSelectorClick(object sender, RoutedEventArgs e) => OpenSelectorMenu(PlaybackSelectorKind.Version, VersionSelector, "Version");
@@ -219,7 +220,7 @@ public sealed partial class DetailPage
                 editionValue = PlaybackEditions.Current(editions, version)?.Label;
         }
 
-        EditionSelector.Visibility = editionValue is null ? Visibility.Collapsed : Visibility.Visible;
+        EditionSelector.Visibility = LayoutV2.Enabled || editionValue is null ? Visibility.Collapsed : Visibility.Visible;
         if (!versionChoice && SelectorMenu.IsOpen && _selectorOpener == VersionSelector) CloseSelectorMenu();
         if (!versionChoice && VersionSelector.FocusState != FocusState.Unfocused) FocusAction(AudioSelector, FocusState.Keyboard);
         VersionSelector.IsEnabled = versionChoice;

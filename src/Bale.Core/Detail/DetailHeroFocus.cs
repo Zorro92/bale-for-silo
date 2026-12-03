@@ -11,6 +11,7 @@ public enum DetailHeroAction
     Subtitles,
     Watchlist,
     More,
+    Trailer,
 }
 
 /// <summary>

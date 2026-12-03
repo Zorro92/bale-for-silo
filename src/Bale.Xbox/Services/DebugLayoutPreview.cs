@@ -11,6 +11,7 @@ namespace Bale.Xbox.Services;
 /// <summary>Persists the layout comparison switches and applies them before the first page loads.</summary>
 internal static class DebugLayoutPreview
 {
+    private const string V2Key = "debug.layout.v2";
     private const string MarginKey = "debug.layout.margin";
     private const string LandingOffsetKey = "debug.layout.landingOffset";
     private const string TextKey = "debug.layout.text";
@@ -22,7 +23,9 @@ internal static class DebugLayoutPreview
     private static string _activeText = "default";
     private static string _activeDetailScrim = "default";
     private static string _activeDetailLayout = "default";
-    internal static bool UseCompactDetail => CompactDetail is not null;
+    internal static bool UseV2 { get; private set; }
+    internal static bool UseSharedHero => UseV2 || CompactDetail is not null;
+    private static string SavedV2 => ReadSaved(V2Key, "off");
     internal static DetailPreviewLayout? CompactDetail { get; private set; }
     internal static bool UseArtDetailScrim => _activeDetailScrim == "art";
     private static string SavedMargin => ReadSaved(MarginKey, "default");
@@ -36,6 +39,7 @@ internal static class DebugLayoutPreview
 
     internal static void ApplySaved(Func<ResourceDictionary> getResources)
     {
+        UseV2 = SavedV2 == "on";
         var margin = SavedMargin;
         var offset = SavedOffset;
         var text = SavedText;
@@ -285,7 +289,7 @@ internal static class DebugLayoutPreview
             }
 
             DetailPreviewLayout? compact = null;
-            if (detailLayout == "compact")
+            if (detailLayout == "compact" && !UseV2)
             {
                 compact = new DetailPreviewLayout(key => (double)(preview.TryGetValue(key, out var value) ? value : resources[key]));
                 var screen = compact.Screen;
@@ -323,8 +327,8 @@ internal static class DebugLayoutPreview
             _activeOffset = offset;
             _activeText = text == "floor" ? "floor" : "default";
             _activeDetailScrim = detailScrim == "art" ? "art" : "default";
-            _activeDetailLayout = detailLayout == "compact" ? "compact" : "default";
-            Log.Info($"Debug layout preview applied: margin={_activeMargin} landing-offset={_activeOffset} text={_activeText} detail-scrim={_activeDetailScrim} detail-layout={_activeDetailLayout}");
+            _activeDetailLayout = compact is not null ? "compact" : "default";
+            Log.Info($"Debug layout preview applied: margin={_activeMargin} landing-offset={_activeOffset} text={_activeText} detail-scrim={_activeDetailScrim} detail-layout={_activeDetailLayout} v2={(UseV2 ? "on" : "off")}");
         }
         catch (Exception ex)
         {
@@ -333,14 +337,15 @@ internal static class DebugLayoutPreview
     }
 
     internal static string Describe() =>
-        $"layout active: margin={_activeMargin} landing-offset={_activeOffset} text={_activeText} detail-scrim={_activeDetailScrim} detail-layout={_activeDetailLayout}\n" +
-        $"layout next launch: margin={SavedMargin} landing-offset={SavedOffset} text={SavedText} detail-scrim={SavedDetailScrim} detail-layout={SavedDetailLayout}\n";
+        $"layout active: margin={_activeMargin} landing-offset={_activeOffset} text={_activeText} detail-scrim={_activeDetailScrim} detail-layout={_activeDetailLayout} v2={(UseV2 ? "on" : "off")}\n" +
+        $"layout next launch: margin={SavedMargin} landing-offset={SavedOffset} text={SavedText} detail-scrim={SavedDetailScrim} detail-layout={SavedDetailLayout} v2={SavedV2}\n";
 
     internal static bool TrySet(IReadOnlyDictionary<string, string> query)
     {
         var values = ApplicationData.Current.LocalSettings.Values;
         if (query.Count == 1 && query.GetValueOrDefault("reset") == "1")
         {
+            values.Remove(V2Key);
             values.Remove(MarginKey);
             values.Remove(LandingOffsetKey);
             values.Remove(TextKey);
@@ -351,6 +356,7 @@ internal static class DebugLayoutPreview
 
         if (query.Count == 0 || query.Any(option => option.Key switch
         {
+            "v2" => option.Value is not ("on" or "off"),
             "margin" => option.Value is not ("tvos" or "48"),
             "landing-offset" => option.Value is not ("0" or "28"),
             "text" => option.Value is not ("tvos" or "floor" or "default"),
@@ -360,6 +366,7 @@ internal static class DebugLayoutPreview
         }))
             return false;
 
+        if (query.TryGetValue("v2", out var v2)) values[V2Key] = v2;
         if (query.TryGetValue("margin", out var margin)) values[MarginKey] = margin;
         if (query.TryGetValue("landing-offset", out var offset)) values[LandingOffsetKey] = offset;
         if (query.TryGetValue("text", out var text)) values[TextKey] = text;

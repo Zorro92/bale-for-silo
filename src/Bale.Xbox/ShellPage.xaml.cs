@@ -41,14 +41,23 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
     {
         InitializeComponent();
 #if DEBUG_SERVER
-        if (DebugLayoutPreview.UseCompactDetail)
+        if (DebugLayoutPreview.UseSharedHero)
         {
             Background = null;
+            var barMargin = TopBar.Margin;
+            var barHeight = TopBar.Height;
             ContentFrame.Navigated += (_, _) =>
             {
                 if (_compactLanding is { } old && !HasLandingPage(old))
                     (Frame as PageFrame)?.ClearLandingHero(old);
                 _compactLanding = ContentFrame.Content as BrowsePage;
+                if (LayoutV2.Enabled)
+                {
+                    var tokens = LayoutV2.Tokens;
+                    TopBar.Margin = _compactLanding is null ? barMargin : new Thickness(tokens.ContentLeft, tokens.SafeTop,
+                        tokens.Platform.Width - tokens.ContentRight, 0);
+                    TopBar.Height = _compactLanding is null ? barHeight : tokens.TopBarHeight;
+                }
             };
         }
 #endif

@@ -109,6 +109,12 @@ def info(o, item, buttons=None, focus=None):
             bar=f"<div style='position:absolute;left:{8*u}px;right:{8*u}px;bottom:{2*u}px;height:{1.5*u}px;border-radius:{u}px;background:rgba(0,0,0,.15)'><div style='width:{prog*100:.0f}%;height:100%;border-radius:{u}px;background:#111'></div></div>" if prog else ""
             bs+=f"<div class='btn {k}{' ic' if not l else ''}{' ring' if focus==i else ''}' style='position:relative'>{ico(ic)}{f'<span>{E(l)}</span>' if l else ''}{f'<span style=font-weight:500;color:#555>{E(sub)}</span>' if sub else ''}{bar}</div>"
         o.append(f"<div class=row style='left:{L}px;top:{IB['buttons'][0]}px'>{bs}</div>")
+def peek_mask(x):
+    span = W - x
+    safe_offset = max(0, SR - x)
+    alpha = .5 * min(1, span / (W - SR))
+    return f"-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,{alpha}) {safe_offset}px,rgba(0,0,0,0) {span}px);"
+
 def cards(o,kind,heading,items,y,focus=None,prog=None,checks=(),numbered=False,remaining=None):
     n,w,xs=fit(MINW[kind]); h=fl(w*1.5) if kind=='poster' else fl(w*9/16)
     if heading: o.append(f"<div class='a h' style='left:{L}px;top:{y}px'>{E(heading)}</div>"); y+=TXT['head'][1]+G_M
@@ -154,8 +160,8 @@ def cards(o,kind,heading,items,y,focus=None,prog=None,checks=(),numbered=False,r
         t=caption(i)
         o.append(f"<div class='a t' style='left:{x}px;top:{y+h+G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;{'' if focus==i else 'color:#c8ccd2'}'>{t}</div>")
     if PEEK and len(items)>n:                 # next card sits in its slot past the content edge and fades out from the safe line to the screen edge
-        x=xs[-1]+w+G_M; a=max(0,SR-x); span=W-x
-        m={'peek':f"-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.5) {a}px,rgba(0,0,0,0) {span}px);",'cut':"",'safe':f"clip-path:inset(0 {max(0,x+w-SR)}px 0 0);" if SR>x else "display:none;"}[MODE]
+        x=xs[-1]+w+G_M
+        m={'peek':peek_mask(x),'cut':"",'safe':f"clip-path:inset(0 {max(0,x+w-SR)}px 0 0);" if SR>x else "display:none;"}[MODE]
         o.append(f"<div class=a style='left:{x}px;top:{y}px;width:{w}px;height:{h+G_S+TXT['body'][1]}px;{m}'>{artwork(items[n].get("image"), f"width:{w}px;height:{h}px;border-radius:{RAD if kind!='poster' else POSTER_RAD}px;object-fit:cover;display:block")}<div class=t style='margin-top:{G_S}px;color:#c8ccd2;white-space:nowrap'>{caption(n)}</div></div>")
     return y+h+G_S+TXT['body'][1]
 def guides(o):
@@ -206,8 +212,8 @@ def movie(g):
         o.append(f"{artwork(c.get("image"), f"left:{x+fl((w-p)/2)}px;top:{y}px;width:{p}px;height:{p}px;border-radius:50%;object-fit:cover;object-position:center 20%", "a")}")
         o.append(f"<div class='a t' style='left:{x}px;top:{y+p+G_S}px;width:{w}px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>{E(c["name"])}</div><div class='a cap' style='left:{x}px;top:{y+p+G_S+TXT['body'][1]}px;width:{w}px;text-align:center'>{E(c["role"])}</div>")
     if PEEK:
-        x=xs[-1]+w+G_M; a=max(0,SR-x); span=W-x; c=CAST[n%len(CAST)]
-        m={'peek':f"-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.5) {a}px,rgba(0,0,0,0) {span}px);",'cut':"",'safe':"display:none;"}[MODE]
+        x=xs[-1]+w+G_M; c=CAST[n%len(CAST)]
+        m={'peek':peek_mask(x),'cut':"",'safe':"display:none;"}[MODE]
         o.append(f"<div class=a style='left:{x}px;top:{y}px;width:{w}px;{m}'>{artwork(c.get("image"), f"display:block;margin-left:{fl((w-p)/2)}px;width:{p}px;height:{p}px;border-radius:50%;object-fit:cover;object-position:center 20%")}<div class=t style='margin-top:{G_S}px;text-align:center;white-space:nowrap'>{E(c["name"])}</div></div>")
     if g: guides(o)
     return o

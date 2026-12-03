@@ -48,7 +48,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
 
     private CompactHeroLayer? SharedHero(bool create = false) => (Frame as PageFrame)?.GetDetailHero(this, create);
 
-    private bool CompactLayout => CompactDetail is not null;
+    private bool CompactLayout => LayoutV2.Enabled || CompactDetail is not null;
 
     private bool UsesSeriesLayout(ItemDetail detail) => CompactLayout ? detail.PlaysEpisodes : detail.IsSeries;
 
@@ -142,7 +142,8 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         _collectionsRail.Entered += () => AnchorSection(CollectionsSection);
         // The section joins the page only once it has a row (PlaceCollectionsSection).
         SupportingSections.Children.Remove(CollectionsSection);
-        if (CompactDetail is { } compact)
+        if (LayoutV2.Enabled) ConfigureLayoutV2();
+        else if (CompactDetail is { } compact)
         {
             _castRail.SlotLayout = RailSlotLayout.HomePoster;
             _episodesRail.SlotLayout = RailSlotLayout.HomeLandscape;
@@ -180,13 +181,16 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             SupportingSections.Spacing = 0;
         }
 
-        ActionButton.Attach(StartOverButton);
-        ActionButton.Attach(EditionSelector);
-        ActionButton.Attach(VersionSelector);
-        ActionButton.Attach(AudioSelector);
-        ActionButton.Attach(SubtitleSelector);
-        ActionButton.Attach(WatchlistButton);
-        ActionButton.Attach(MoreButton);
+        if (!LayoutV2.Enabled)
+        {
+            ActionButton.Attach(StartOverButton);
+            ActionButton.Attach(EditionSelector);
+            ActionButton.Attach(VersionSelector);
+            ActionButton.Attach(AudioSelector);
+            ActionButton.Attach(SubtitleSelector);
+            ActionButton.Attach(WatchlistButton);
+            ActionButton.Attach(MoreButton);
+        }
         SynopsisReader.Dismissed += RestoreSynopsisFocus;
         SelectorMenu.Chosen += OnPlaybackOptionChosen;
         SelectorMenu.Dismissed += CloseSelectorMenu;
@@ -402,7 +406,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
 
         ShowPlayback();
         // TvItemDetailScreen.kt reserves 170dp so episode labels never shift the round actions.
-        PlayButton.Width = detail.IsSeries ? 170 : double.NaN;
+        if (!LayoutV2.Enabled) PlayButton.Width = detail.IsSeries ? 170 : double.NaN;
         ShowFlags(detail.Flags);
     }
 
@@ -423,7 +427,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         hero.ShowDetail(detail, episode, routedEpisode,
             keepLandingArt: (Frame as PageFrame)?.KeepsLandingArt(this) == true);
         RefreshSynopsisFocus();
-        hero.ShowPlayback(_compactPlayback);
+        hero.ShowPlayback(_compactPlayback, _v2Quality);
         UpdateCompactHeroScroll();
     }
 
@@ -467,7 +471,8 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             return;
         }
 
-        PlayLabel.Text = Core.Detail.PlayLabel.For(detail, _playEpisode);
+        if (LayoutV2.Enabled) ShowV2Play(detail);
+        else PlayLabel.Text = Core.Detail.PlayLabel.For(detail, _playEpisode);
         StartOverButton.Visibility = Core.Detail.PlayLabel.ResumeFor(detail, _playEpisode) is > 0 ? Visibility.Visible : Visibility.Collapsed;
         var targetId = detail.PlaysEpisodes ? _playEpisode?.ContentId : null;
         if (_nextUpPlaybackTargetId != targetId)
@@ -533,7 +538,12 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         if (CompactLayout)
         {
             _compactPlayback = values;
-            SharedHero()?.ShowPlayback(values);
+            if (LayoutV2.Enabled)
+            {
+                _v2Quality = LayoutV2Editorial.Quality(version);
+                SharedHero()?.ShowPlayback(values, _v2Quality);
+            }
+            else SharedHero()?.ShowPlayback(values);
         }
         else _defaultVideoDetails!.ShowPlayback(values);
         ShowSelectorDescriptions(values);
@@ -542,7 +552,11 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     private void ShowFlags(ItemFlags flags)
     {
         // Bookmark outline, filled once it's on the watchlist.
-        WatchlistIcon.Fill = flags.InWatchlist ? new SolidColorBrush(WatchlistButton.FocusState == FocusState.Unfocused ? Colors.White : Colors.Black) : null;
+        if (LayoutV2.Enabled)
+        {
+            if (_v2WatchlistIcon is { } icon) icon.Glyph = flags.InWatchlist ? "\uE73E" : "\uE710";
+        }
+        else WatchlistIcon.Fill = flags.InWatchlist ? new SolidColorBrush(WatchlistButton.FocusState == FocusState.Unfocused ? Colors.White : Colors.Black) : null;
         AutomationProperties.SetName(WatchlistButton, flags.InWatchlist ? "Remove from watchlist" : "Add to watchlist");
     }
 
@@ -887,6 +901,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     {
         if (sender is ToggleButton { DataContext: SeasonView view } tab)
         {
+            if (LayoutV2.Enabled && tab.Content is string) ConfigureV2SeasonTab(tab, view.Title);
             tab.IsChecked = ReferenceEquals(view, _selectedTab);
         }
     }
@@ -940,7 +955,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         CastSection.Visibility = detail.ShowsSupportingSections && detail.Cast.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         // TvCastCrewSection.kt caps the rail at 24 people, preserving the server's cast order.
         Cast.ItemsSource = detail.Cast.Take(24).Select(member => new CastView(member, _artworkOwner, CastSection.CardWidth, CompactLayout)).ToList();
-        VisualStateManager.GoToState(this, UsesSeriesLayout(detail) ? "SeriesBody" : "LeafBody", useTransitions: false);
+        if (!LayoutV2.Enabled) VisualStateManager.GoToState(this, UsesSeriesLayout(detail) ? "SeriesBody" : "LeafBody", useTransitions: false);
     }
 
     private async void OnSeasonFocus(object sender, RoutedEventArgs e)
@@ -1013,6 +1028,15 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         if (!focused && item is not null && CardFocus.IsRetained(item)) return;
         if (item?.ContentTemplateRoot is not FrameworkElement root)
         {
+            return;
+        }
+
+        if (LayoutV2.Enabled)
+        {
+            if (item.Content is TrailerView) ApplyTrailerFocus(root, focused);
+            else CardFocus.ApplyRingOnly(item, focused);
+            if (root.FindName("ExploreAll") is Control surface)
+                VisualStateManager.GoToState(surface, focused ? "Focused" : "Resting", false);
             return;
         }
 
@@ -1113,14 +1137,29 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             ShowGoToSeries: hasSeries);
         _lastFocused = MoreButton;
         PageScroller.IsEnabled = false;
-        MorePopover.Show(state, MoreButton);
+        if (LayoutV2.Enabled) MorePopover.Show(state, MoreButton, V2PlaybackActions());
+        else MorePopover.Show(state, MoreButton);
     }
 
     private void OnMoreActionSelected(Controls.DetailMoreAction action)
     {
-        HideMorePopover(restoreFocus: action is not (Controls.DetailMoreAction.GoToSeason or Controls.DetailMoreAction.GoToSeries));
+        HideMorePopover(restoreFocus: action is not (Controls.DetailMoreAction.GoToSeason or Controls.DetailMoreAction.GoToSeries
+            or Controls.DetailMoreAction.Quality or Controls.DetailMoreAction.Audio
+            or Controls.DetailMoreAction.Subtitles or Controls.DetailMoreAction.Edition));
         switch (action)
         {
+            case Controls.DetailMoreAction.Quality:
+                OpenSelectorMenu(PlaybackSelectorKind.Version, MoreButton, "Quality");
+                break;
+            case Controls.DetailMoreAction.Audio:
+                OpenSelectorMenu(PlaybackSelectorKind.Audio, MoreButton, "Audio");
+                break;
+            case Controls.DetailMoreAction.Subtitles:
+                OpenSelectorMenu(PlaybackSelectorKind.Subtitles, MoreButton, "Subtitles");
+                break;
+            case Controls.DetailMoreAction.Edition:
+                OpenSelectorMenu(PlaybackSelectorKind.Edition, MoreButton, "Edition");
+                break;
             case Controls.DetailMoreAction.ShowSeriesInfo:
                 _ = ShowSeriesInfoAsync();
                 break;
