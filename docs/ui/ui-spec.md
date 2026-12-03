@@ -418,7 +418,7 @@ guide §7.
 
 | Page | Zones | Notes |
 |---|---|---|
-| Home / library landing | top bar → rows (each a rail; remembered) | Up from the first row → top bar |
+| Home / library landing | top bar → rows (each a rail; remembered) | Up from the first row → top bar. Entry: the first card of the first row, whatever its shape (Continue Watching when present; owner 12-03). Until the viewer's first key press, a row that arrives above the focused one takes entry focus |
 | Detail (movie) | synopsis (when it has text) → actions (last/Play) → first row → further rows | no top bar on Detail; Back pops |
 | Detail (series/episode) | synopsis (when it has text) → actions → season tabs (selected season) → episodes (remembered, else next-up) → further rows | first screen pinned (design-review #4) |
 | Calendar | top bar → filter pills (selected) → week strip (selected day) → day rows (remembered) | owner deviation (memory: Calendar focus) |
