@@ -24,7 +24,7 @@ public static partial class PlaybackFormatting
         var language = LanguageDisplayName(track.Language);
         var layout = CompactAudioLayout(track);
         var channels = layout == "Atmos" ? CompactAudioLayout(track, includeAtmos: false) : layout;
-        editorial = string.Join(" ", new[] { language, channels }.OfType<string>());
+        editorial = DetailsLine.Audio(language, channels);
         var tokens = new[] { language, NormalizedAudioCodec(track.Codec), layout }.OfType<string>().ToList();
         var summary = tokens.Count > 0 ? string.Join(" · ", tokens)
             : UsefulAudioTitle(track.Title) ?? $"Track {ordinal + 1}";
@@ -161,22 +161,26 @@ public static partial class PlaybackFormatting
         var value => value.ToUpperInvariant(),
     };
 
-    private static string? CompactAudioLayout(AudioTrack track, bool includeAtmos = true)
+    private static string? CompactAudioLayout(AudioTrack track, bool includeAtmos = true) =>
+        CompactLayout(track.Layout, track.Channels, includeAtmos);
+
+    /// <summary>The channel label from a layout name ("5.1(side)", "Stereo") or, without one, from the channel count.</summary>
+    internal static string? CompactLayout(string? layout, long? channels, bool includeAtmos = true)
     {
-        if (NonEmpty(track.Layout) is { } layout)
+        if (NonEmpty(layout) is { } known)
         {
-            return layout.ToLowerInvariant() switch
+            return known.ToLowerInvariant() switch
             {
                 var value when includeAtmos && value.Contains("atmos") => "Atmos",
                 var value when value.Contains("7.1") => "7.1",
                 var value when value.Contains("5.1") => "5.1",
                 var value when value.Contains("stereo") => "Stereo",
-                var value when value.Contains("atmos") => CompactChannelCount(track.Channels),
-                _ => layout,
+                var value when value.Contains("atmos") => CompactChannelCount(channels),
+                _ => known,
             };
         }
 
-        return CompactChannelCount(track.Channels);
+        return CompactChannelCount(channels);
     }
 
     private static string? CompactChannelCount(long? channels) => channels switch

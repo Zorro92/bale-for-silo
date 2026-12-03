@@ -6,7 +6,11 @@ namespace Bale.Core.Detail;
 public sealed record PlaybackSummaryValues(string? Version, string? Audio, string? Subtitles)
 {
     public static PlaybackSummaryValues Empty { get; } = new(null, null, null);
-    internal string? EditorialDetails { get; init; }
+
+    // The details line's parts for the selection (DetailsLine); null when the page doesn't know one.
+    internal string? EditorialAudio { get; init; }
+    internal string? EditorialSubtitles { get; init; }
+    internal string? EditorialQuality { get; init; }
 
     public static PlaybackSummaryValues For(ItemDetail? playbackDetail, string? selectedFileId = null,
         int? selectedAudioTrackIndex = null, int? selectedSubtitleTrackIndex = null, string? preferredQuality = null,
@@ -29,11 +33,11 @@ public sealed record PlaybackSummaryValues(string? Version, string? Audio, strin
             automaticAudioTrackOrdinal, subtitleAutoContext);
         var subtitleValue = PlaybackFormatting.SubtitleValueLabel(version, selectedSubtitleTrackIndex, context, out var editorialSubtitles)
             .Replace("Auto - ", "Auto · ");
-        var editorial = LayoutV2Editorial.Join(editorialAudio,
-            editorialSubtitles is not null ? "Subtitles " + editorialSubtitles : null, LayoutV2Editorial.Quality(version));
         return new PlaybackSummaryValues(versionValue, audioValue, subtitleValue)
         {
-            EditorialDetails = editorial.Length > 0 ? editorial : null,
+            EditorialAudio = NonBlank(editorialAudio),
+            EditorialSubtitles = NonBlank(editorialSubtitles),
+            EditorialQuality = LayoutV2Editorial.Quality(version),
         };
     }
 

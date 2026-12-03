@@ -97,8 +97,8 @@ public sealed partial class CompactHeroLayer : UserControl
         UpdateLandingDetails();
     }
 
-    private void UpdateLandingDetails() => Editorial.SetCredit(_layoutV2 is null ? _landingCredit :
-        LayoutV2Editorial.Join(_landingCredit, _landingCard?.SpecBadges is { Count: > 0 } badges ? string.Join(" · ", badges) : null));
+    private void UpdateLandingDetails() => Editorial.SetCredit(_layoutV2 is null ? _landingCredit
+        : DetailsLine.Landing(_landingCredit, _landingCard?.OverlayResolution, _landingCard?.OverlayAudioChannels));
 
     internal void ReturnToLanding()
     {

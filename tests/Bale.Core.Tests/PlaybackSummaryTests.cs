@@ -10,7 +10,7 @@ public class PlaybackSummaryTests
     {
         var movie = Item("m");
         Assert.Equal(new PlaybackSummaryValues("Auto · 4K · HDR", "Auto", "English · SRT")
-            { EditorialDetails = "Subtitles English · 4K" }, PlaybackSummaryValues.For(movie));
+            { EditorialSubtitles = "English", EditorialQuality = "4K" }, PlaybackSummaryValues.For(movie));
         movie.Versions[0].EffectiveAudioTrackIndex = 0;
         Assert.Equal("Auto", PlaybackSummaryValues.For(movie).Audio);
     }
@@ -29,7 +29,7 @@ public class PlaybackSummaryTests
     {
         var values = PlaybackSummaryValues.For(Item("m"), "file", 0, -1);
         Assert.Equal(new PlaybackSummaryValues("4K · HDR", "English · EAC3 · 5.1", "Off")
-            { EditorialDetails = "English 5.1 · Subtitles off · 4K" }, values);
+            { EditorialAudio = "English 5.1", EditorialSubtitles = "off", EditorialQuality = "4K" }, values);
         Assert.Equal("Auto · 4K · HDR", PlaybackSummaryValues.For(Item("m"), "missing").Version);
     }
 

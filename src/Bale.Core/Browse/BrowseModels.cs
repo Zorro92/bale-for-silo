@@ -92,6 +92,12 @@ public sealed record MediaCard(
     /// <summary>The marquee's format badges under the cast line: "4K", "DOLBY VISION", "EAC3 5.1" (specLine).</summary>
     public IReadOnlyList<string> SpecBadges { get; init; } = [];
 
+    /// <summary>The overlay's resolution ("1080p") for a landing's details line (<see cref="Detail.DetailsLine"/>).</summary>
+    public string? OverlayResolution { get; init; }
+
+    /// <summary>The overlay's channel layout ("5.1") for a landing's details line; the codec is never used there.</summary>
+    public string? OverlayAudioChannels { get; init; }
+
     /// <summary>Card overlay badges, top-left stack: resolution, HDR, audio codec (OverlayRegistry defaults).</summary>
     public IReadOnlyList<string> CornerTop { get; init; } = [];
 

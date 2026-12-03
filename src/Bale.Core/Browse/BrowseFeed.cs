@@ -502,6 +502,8 @@ public sealed partial class BrowseFeed
             Rating = isEpisode ? null : Detail.DetailFeed.OutOfTen("imdb", "IMDb", item.RatingImdb) ?? Detail.DetailFeed.OutOfTen("tmdb", "TMDB", item.RatingTmdb),
             Genre = isEpisode ? null : (item.Genres ?? []).FirstOrDefault(genre => !string.IsNullOrWhiteSpace(genre)),
             SpecBadges = SpecBadges(item.OverlaySummary),
+            OverlayResolution = item.OverlaySummary?.Resolution,
+            OverlayAudioChannels = item.OverlaySummary?.AudioChannels,
             CornerTop = new[] { PrettyResolution(item.OverlaySummary?.Resolution), Upper(item.OverlaySummary?.Hdr), Upper(item.OverlaySummary?.Audio) }.OfType<string>().ToList(),
             CornerBottom = new[] { Upper(item.OverlaySummary?.ReleaseType) }.OfType<string>().ToList(),
         };
