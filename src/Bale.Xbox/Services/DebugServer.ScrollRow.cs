@@ -191,11 +191,16 @@ internal sealed partial class DebugServer
     {
         if (IsParked(row.Scroller)) return _scrollRowResting;
         _scrollRowParked = new(row.Scroller);
+        Rail.DebugParkedScroller = _scrollRowParked;
         _scrollRowResting = row.Offset;
         return _scrollRowResting;
     }
 
-    private static void ForgetParkedRow() => _scrollRowParked = null;
+    private static void ForgetParkedRow()
+    {
+        _scrollRowParked = null;
+        Rail.DebugParkedScroller = null;
+    }
 
     private static bool StopSlowScroll()
     {

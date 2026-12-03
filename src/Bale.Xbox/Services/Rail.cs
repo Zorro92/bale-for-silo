@@ -665,6 +665,10 @@ internal sealed class Rail
         _heldQuietPasses = 0;
         _scrollState.ViewChanged(e.IsIntermediate, Environment.TickCount64);
         if (e.IsIntermediate || _slotLayout is null || sender is not ScrollViewer scroller || !_list.IsLoaded) return;
+#if DEBUG_SERVER
+        // bale-debug.sh scroll-row parks this row off its slot on purpose; don't repair that drift.
+        if (DebugParkedScroller is { } parked && parked.TryGetTarget(out var held) && ReferenceEquals(held, scroller)) return;
+#endif
         // The panel moved the row off the slot the rail put it at (its estimated extent changed as focus came or went):
         // put it back once the extent allows, as a return's hold does, so the row stays on its grid. Ignored while the
         // page leaves (RailSlotPlace.Rested): its snapshot is already taken.
@@ -758,6 +762,11 @@ internal sealed class Rail
         return false;
     }
 
+#if DEBUG_SERVER
+    /// <summary>The scroller bale-debug.sh scroll-row has parked between cards (DebugServer.ScrollRow.cs), or null.</summary>
+    internal static WeakReference<ScrollViewer>? DebugParkedScroller { get; set; }
+
+#endif
     internal static T? FindChild<T>(DependencyObject parent) where T : DependencyObject
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
