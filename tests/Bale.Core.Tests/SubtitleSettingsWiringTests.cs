@@ -188,7 +188,6 @@ public class SubtitleSettingsWiringTests
         Assert.Equal(["PrimaryButton", "SecondaryButton", "DestructiveButton", "AdditionalDestructiveButton"],
             Named(dialog, "Actions").Elements(Ui + "Button").Select(element => (string?)element.Attribute(Xaml + "Name")));
         Assert.Equal("{StaticResource SkylineDialogDestructiveButtonStyle}", Named(dialog, "DestructiveButton").Attribute("Style")?.Value);
-        // SurfaceShadow finds these by name.
         Assert.Equal("Rectangle", Named(dialog, "ShadowMask").Name.LocalName);
         Assert.Equal("ShadowHost", Named(dialog, "ShadowMask").Parent!.Attribute(Xaml + "Name")?.Value);
         Assert.Contains("focusTarget.Focus(FocusState.Programmatic)", Read("SkylineModalDialog.cs.txt"));

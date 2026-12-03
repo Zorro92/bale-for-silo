@@ -17,6 +17,18 @@ public class OverlayLayoutTests
     }
 
     [Theory]
+    [InlineData(false, 12, 40)]
+    [InlineData(true, 24, 78)]
+    public void FloatingSurfaceShadowUsesSharedTokens(bool roku, double offset, double blur)
+    {
+        var tokens = roku ? new LayoutTokens(LayoutPlatform.Roku) : LayoutTokens.Xbox;
+        Assert.Equal(offset, tokens.FloatingSurfaceShadowOffsetY);
+        Assert.Equal(blur, tokens.FloatingSurfaceShadowBlur);
+        Assert.Equal(0xFF000000u, LayoutColors.FloatingSurfaceShadow);
+        Assert.Equal(0.50, LayoutColors.FloatingSurfaceShadowOpacity);
+    }
+
+    [Theory]
     [InlineData(1, 189)]
     [InlineData(2, 181)]
     [InlineData(3, 115)]

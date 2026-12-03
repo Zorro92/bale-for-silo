@@ -8,7 +8,7 @@
   <Grid x:Name="ModalLayer" Background="{StaticResource SkylineDialogScrim}" Visibility="Collapsed"
         PreviewKeyDown="OnPreviewKeyDown" PreviewKeyUp="OnPreviewKeyUp" Tapped="OnBackgroundTapped">
     <Grid x:Name="DialogCard" Style="{StaticResource SkylineDialogCardStyle}">
-      <!-- SurfaceShadow finds its host and mask by these names. -->
+      <!-- Keep the shadow behind the rounded surface so the blur can extend outside the card. -->
       <Border x:Name="ShadowHost" IsHitTestVisible="False">
         <Rectangle x:Name="ShadowMask" Style="{StaticResource SkylineDialogShadowMaskStyle}" />
       </Border>

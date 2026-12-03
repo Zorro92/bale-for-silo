@@ -1,6 +1,7 @@
 using Bale.Core.Detail;
 using Bale.Xbox.Services;
 using Windows.System;
+using Windows.UI;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation;
@@ -32,6 +33,9 @@ public sealed partial class SkylineModalDialog : UserControl
 
     public static readonly DependencyProperty BodyContentProperty = DependencyProperty.Register(
         nameof(BodyContent), typeof(object), typeof(SkylineModalDialog), new PropertyMetadata(null, OnBodyContentChanged));
+
+    // Preserve the TvDialog.kt elevation used by the legacy dialog (30dp → 60 blur, 15 offset).
+    private static readonly UiShadow.Settings LegacyShadow = new(Colors.Black, 0.5f, 60, 15);
 
     private readonly Rail _actions;
     private LayoutV2Setup? _layoutV2;
@@ -195,6 +199,7 @@ public sealed partial class SkylineModalDialog : UserControl
         _focusRoot = Window.Current.Content;
         if (_focusRoot is not null) _focusRoot.GettingFocus += OnRootGettingFocus;
         ModalLayer.Visibility = Visibility.Visible;
+        SurfaceShadow.Attach(ShadowHost, ShadowMask, v2 ? LayoutV2.FloatingSurfaceShadow : LegacyShadow);
         IsHitTestVisible = true;
 
         var focusTarget = CustomInitialFocus ?? _initialFocusButton;
@@ -204,6 +209,7 @@ public sealed partial class SkylineModalDialog : UserControl
     public void Hide()
     {
         ModalLayer.Visibility = Visibility.Collapsed;
+        UiShadow.Detach(ShadowHost);
         IsHitTestVisible = false;
         _backPressed = false;
         _scrollMessageWithDirections = false;

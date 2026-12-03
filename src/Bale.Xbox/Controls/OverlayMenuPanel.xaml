@@ -5,6 +5,9 @@
     Visibility="Collapsed" IsTabStop="False">
   <Grid x:Name="Scrim" Tapped="OnScrimTapped" PreviewKeyDown="OnPreviewKeyDown" PreviewKeyUp="OnPreviewKeyUp">
     <Grid x:Name="Panel" HorizontalAlignment="Left" VerticalAlignment="Top">
+      <Border x:Name="ShadowHost" IsHitTestVisible="False">
+        <Rectangle x:Name="ShadowMask" Fill="Black" />
+      </Border>
       <Border x:Name="Surface" />
       <StackPanel x:Name="Contents">
         <StackPanel x:Name="Header" Orientation="Horizontal">

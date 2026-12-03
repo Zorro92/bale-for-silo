@@ -13,6 +13,7 @@ public static class LayoutColors
     public const uint DestructiveOnDark = 0xFFFF6B78;
     public const uint DialogSurface = 0xFF1B1D22;
     public const uint PanelSurface = 0xFF1C1E23;
+    public const uint FloatingSurfaceShadow = 0xFF000000;
     public const uint FillOnDark = TextPrimary;
     public const uint FocusedFill = TextPrimary;
     public const uint FocusedText = 0xFF111111;
@@ -25,6 +26,7 @@ public static class LayoutColors
     public const double SelectedTabFillOpacity = 0.14;
     public const double DialogScrimOpacity = 0.62;
     public const double MenuScrimOpacity = 0.40;
+    public const double FloatingSurfaceShadowOpacity = 0.50;
     public const double BadgeScrimStartOpacity = 0.85;
     public const double BadgeScrimMiddleOpacity = 0.60;
     public const double BadgeScrimEndOpacity = 0;

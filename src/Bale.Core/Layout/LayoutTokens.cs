@@ -186,6 +186,8 @@ public sealed class LayoutTokens
 
     public double DialogRadius => Scale(8);
     public double PanelRadius => DialogRadius;
+    public double FloatingSurfaceShadowOffsetY => Scale(6);
+    public double FloatingSurfaceShadowBlur => Scale(20);
     public double PillRadius => Snap(PillHeight / 2);
     public double ButtonRadius => Snap(ButtonHeight / 2);
     public double RingRadius => CardRadius + FocusOffset;

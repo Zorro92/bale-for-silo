@@ -19,6 +19,18 @@ internal static class LayoutV2
 #endif
 
     internal static LayoutTokens Tokens => LayoutTokens.Xbox;
+
+    internal static UiShadow.Settings FloatingSurfaceShadow
+    {
+        get
+        {
+            uint argb = LayoutColors.FloatingSurfaceShadow;
+            return new(Color.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb),
+                (float)LayoutColors.FloatingSurfaceShadowOpacity,
+                (float)Tokens.FloatingSurfaceShadowBlur, (float)Tokens.FloatingSurfaceShadowOffsetY);
+        }
+    }
+
     // The feeds request artwork in 1080p device pixels; layout tokens are in 540p effective pixels.
     internal static ArtworkWidths LandingArtwork => Enabled
         ? ArtworkWidths.Tv1080 with { Backdrop = (int)Math.Ceiling(Tokens.BackdropWidth * 2) }

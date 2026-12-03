@@ -64,6 +64,7 @@ public sealed partial class OverlayMenuPanel : UserControl
         Scrim.Background = new SolidColorBrush(Colors.Black) { Opacity = LayoutTokens.MenuScrimOpacity };
         Surface.Background = Fill;
         Surface.CornerRadius = new CornerRadius(tokens.PanelRadius);
+        ShadowMask.RadiusX = ShadowMask.RadiusY = tokens.PanelRadius;
         Contents.Margin = new Thickness(tokens.MenuPanelPadding);
         var inset = tokens.MenuPanelPadding + tokens.GapMedium;
         Header.Margin = new Thickness(tokens.GapMedium, 0, tokens.GapMedium, 0);
@@ -90,6 +91,7 @@ public sealed partial class OverlayMenuPanel : UserControl
             ? chosen : _buttons.FirstOrDefault(button => button.IsEnabled);
         _focusedRow = _focusTarget is Button button ? _buttons.IndexOf(button) : 0;
         Visibility = Visibility.Visible;
+        SurfaceShadow.Attach(ShadowHost, ShadowMask, LayoutV2.FloatingSurfaceShadow);
         _root = Window.Current.Content;
         if (_root is not null) _root.GettingFocus += OnRootGettingFocus;
         var generation = _generation;
@@ -103,6 +105,7 @@ public sealed partial class OverlayMenuPanel : UserControl
         if (_root is not null) _root.GettingFocus -= OnRootGettingFocus;
         _root = null;
         Visibility = Visibility.Collapsed;
+        UiShadow.Detach(ShadowHost);
         Rows.Children.Clear();
         _buttons.Clear();
         _anchor = null;

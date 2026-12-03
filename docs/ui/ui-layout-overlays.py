@@ -8,6 +8,8 @@ C = import_module("ui-layout-gen")
 # Dialogs and menus use the shared TV layout tokens.
 SCRIM="<div class=a style='inset:0;background:rgba(0,0,0,.62)'></div>"
 CARD_W=C.fl((C.R-C.L)/2); PAD=C.G_L; CARD_R=C.fl(8*C.u)
+FLOATING_SHADOW=f"0 {C.fl(6*C.u)}px {C.fl(20*C.u)}px rgba(0,0,0,.5)"
+
 def page(body,name):
     open(name+'.html','w').write(f"<html><head><meta charset=utf-8><style>{C.css()}</style></head><body><div id=c>{body}</div></body></html>")
 def base():
@@ -16,9 +18,9 @@ def base():
 
 def dialog(title,body_html,buttons,focus=0):
     # centred on the safe area; width = half the content width; buttons split the inner width (one button = half)
-    iw=CARD_W-2*PAD; nb=len(buttons); bw=(iw-(nb-1)*C.G_M)/nb if nb>1 else (iw-C.G_M)/2
+    iw=CARD_W-2*PAD; nb=len(buttons); bw=C.fl((iw-(nb-1)*C.G_M)/nb) if nb>1 else C.fl(iw/2)
     bs="".join(f"<div class='t{' ring' if i==focus else ''}' style='width:{bw}px;height:{C.BTN_H}px;line-height:{C.BTN_H}px;border-radius:{C.BTN_H/2}px;text-align:center;font-weight:600;{('background:#fff;color:'+('#d22f3f' if k=='danger' else '#111')) if i==focus else 'background:rgba(255,255,255,.1);color:'+('#ff6b78' if k=='danger' else '#fff')}'>{C.E(l)}</div>" for i,(l,k) in enumerate(buttons))
-    return (SCRIM+f"<div class=a style='left:{C.W/2-CARD_W/2}px;top:{(C.T+C.B)/2}px;transform:translateY(-50%);width:{CARD_W}px;padding:{PAD}px;border-radius:{CARD_R}px;background:#1b1d22;box-shadow:0 {6*C.u}px {20*C.u}px rgba(0,0,0,.5);text-align:center'>"
+    return (SCRIM+f"<div class=a style='left:{C.W/2-CARD_W/2}px;top:{(C.T+C.B)/2}px;transform:translateY(-50%);width:{CARD_W}px;padding:{PAD}px;border-radius:{CARD_R}px;background:#1b1d22;box-shadow:{FLOATING_SHADOW};text-align:center'>"
             f"<div class=h style='font-size:{C.fl(10*C.u)}px;line-height:{C.fl(12*C.u)}px'>{C.E(title)}</div>{body_html}"
             f"<div style='display:flex;justify-content:center;gap:{C.G_M}px;margin-top:{C.G_L}px'>{bs}</div></div>")
 def panel(header,rows,focus=0,back=False):
@@ -28,7 +30,7 @@ def panel(header,rows,focus=0,back=False):
     hh=(C.TXT['head'][1]+C.G_M) if header else 0
     ph=min(C.B-C.T, hh+sum(C.G_S if r is None else rh for r in rows)+2*pad)
     x=C.R-pw; y=min(max(C.T, C.IB['buttons'][1]-ph), C.B-ph)
-    o=[f"<div class=a style='inset:0;background:rgba(0,0,0,.4)'></div><div class=a style='left:{x}px;top:{y}px;width:{pw}px;height:{ph}px;border-radius:{CARD_R}px;background:#1c1e23;box-shadow:0 {6*C.u}px {20*C.u}px rgba(0,0,0,.55)'></div>"]
+    o=[f"<div class=a style='inset:0;background:rgba(0,0,0,.4)'></div><div class=a style='left:{x}px;top:{y}px;width:{pw}px;height:{ph}px;border-radius:{CARD_R}px;background:#1c1e23;box-shadow:{FLOATING_SHADOW}'></div>"]
     yy=y+pad
     if header:
         o.append(f"<div class='a h' style='left:{x+pad+C.G_M}px;top:{yy+C.G_S/2}px'>{('‹&nbsp; ' if back else '')+C.E(header)}</div>"); yy+=hh
@@ -48,7 +50,7 @@ def scroll_panel(header,rows,focus,first):
     n=int((cap-hh-2*pad-rh/2)//rh)
     ph=hh+2*pad+n*rh+rh/2
     x=C.R-pw; y=C.IB['buttons'][1]-ph
-    o=[f"<div class=a style='inset:0;background:rgba(0,0,0,.4)'></div><div class=a style='left:{x}px;top:{y}px;width:{pw}px;height:{ph}px;border-radius:{CARD_R}px;background:#1c1e23;box-shadow:0 {6*C.u}px {20*C.u}px rgba(0,0,0,.55);overflow:hidden'>"]
+    o=[f"<div class=a style='inset:0;background:rgba(0,0,0,.4)'></div><div class=a style='left:{x}px;top:{y}px;width:{pw}px;height:{ph}px;border-radius:{CARD_R}px;background:#1c1e23;box-shadow:{FLOATING_SHADOW};overflow:hidden'>"]
     o.append(f"<div class='a h' style='left:{pad+C.G_M}px;top:{pad+C.G_S/2}px'>‹&nbsp; {C.E(header)}<span class=cap style='margin-left:{C.G_S}px;font-size:{C.TXT['body'][0]}px;font-weight:500'>{len(rows)}</span></div>")
     vt=pad+hh; vh=ph-vt-pad
     top_fade='rgba(0,0,0,0) 0,#000 %spx,'%(rh/2) if first>0 else ''

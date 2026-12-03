@@ -17,7 +17,7 @@ public sealed partial class SurfaceShadow : DependencyObject
     public static void SetElevation(DependencyObject element, double value) => element.SetValue(ElevationProperty, value);
 
     // TvHeroActionPill.kt / TvProfileAccessControls.kt use white, centered elevation on focus.
-    // Existing Marquee buttons/dialogs retain the same black, 50%, half-elevation-offset defaults.
+    // Existing Marquee buttons retain the same black, 50%, half-elevation-offset defaults.
     public static readonly DependencyProperty ColorProperty = DependencyProperty.RegisterAttached(
         "Color", typeof(Color), typeof(SurfaceShadow), new PropertyMetadata(Colors.Black));
     public static Color GetColor(DependencyObject element) => (Color)element.GetValue(ColorProperty);
@@ -32,6 +32,18 @@ public sealed partial class SurfaceShadow : DependencyObject
         "OffsetScale", typeof(double), typeof(SurfaceShadow), new PropertyMetadata(0.5d));
     public static double GetOffsetScale(DependencyObject element) => (double)element.GetValue(OffsetScaleProperty);
     public static void SetOffsetScale(DependencyObject element, double value) => element.SetValue(OffsetScaleProperty, value);
+
+    internal static void Attach(FrameworkElement host, Shape mask, UiShadow.Settings settings)
+    {
+        try
+        {
+            UiShadow.Attach(host, mask, settings);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Surface shadow", ex);
+        }
+    }
 
     private static void OnElevationChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
     {
@@ -55,7 +67,7 @@ public sealed partial class SurfaceShadow : DependencyObject
             if (root.FindName("ShadowHost") is not FrameworkElement host || root.FindName("ShadowMask") is not Shape mask
                 || ElementCompositionPreview.GetElementChildVisual(host) is not null) return;
 
-            // TvMarquee.kt and TvDialog.kt use Android elevation (12dp buttons, 30dp dialog).
+            // TvMarquee.kt uses Android elevation (12dp buttons).
             // UWP has no equivalent: approximate that elevation with a masked blur/offset.
             // Skyline.xaml also owns focus-glow color/opacity/offset; no resource lookup or implicit transition.
             // A shared template can serve pills of different heights (SkylineProfileSubmitStyle and
