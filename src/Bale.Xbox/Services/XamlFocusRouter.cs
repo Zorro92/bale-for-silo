@@ -1,4 +1,5 @@
 #if DEBUG_SERVER
+using System.Text;
 using Bale.Core.Browse;
 using Windows.Storage;
 using Windows.UI.Xaml;
@@ -14,6 +15,33 @@ internal static class XamlFocusRouter
     private const string SettingsKey = "DebugFocusRouter";
     private static bool? _enabled;
     private static int _inputGeneration;
+    private static WeakReference<FocusMemory>? _homeMemory;
+    private static WeakReference<Bale.Core.SiloClient>? _homeClient;
+    private static string? _homeProfile;
+
+    internal static void TrackHome(FocusMemory memory)
+    {
+        _homeMemory = new(memory);
+        _homeClient = Session.Client is { } client ? new(client) : null;
+        _homeProfile = Session.Client?.ProfileId;
+    }
+
+    internal static string DescribeMemory()
+    {
+        if (_homeMemory?.TryGetTarget(out var memory) != true
+            || _homeClient?.TryGetTarget(out var client) != true
+            || !ReferenceEquals(client, Session.Client) || client.ProfileId != _homeProfile)
+            return "focus-memory: no Home entry\n";
+
+        var output = new StringBuilder();
+        output.AppendLine($"Home focused-zone={(memory.FocusedZone is { } zoneId ? DebugNavigationHistory.Identity(zoneId) : "-")} input={(memory.HasInput ? "yes" : "no")}");
+        foreach (var (zone, item) in memory.Zones)
+        {
+            var itemId = item.ItemId == BrowseFocus.ExploreAllKey ? "<explore-all>" : DebugNavigationHistory.Identity(item.ItemId);
+            output.AppendLine($"  zone={DebugNavigationHistory.Identity(zone)} item={itemId} index={item.IndexHint} slot={item.SlotHint}");
+        }
+        return output.ToString();
+    }
 
     internal static bool Enabled => _enabled ??=
         ApplicationData.Current.LocalSettings.Values.TryGetValue(SettingsKey, out var value) && value is true;
@@ -22,9 +50,11 @@ internal static class XamlFocusRouter
 
     internal static void SetEnabled(bool enabled)
     {
+        var changed = Enabled != enabled;
         ApplicationData.Current.LocalSettings.Values[SettingsKey] = enabled;
         _enabled = enabled;
         _inputGeneration++;
+        if (changed) ShellPage.Current?.LandingFocusSwitchChanged();
     }
 
     internal static bool Applies(Frame frame) => Enabled &&
@@ -54,6 +84,7 @@ internal static class XamlFocusRouter
     internal static FocusRouteKind? TryBack(Frame frame)
     {
         if (!Applies(frame)) return null;
+        if (frame.Content is ShellPage shell) shell.NoteLandingFocusInput();
         try
         {
             return Route(frame, FocusManager.GetFocusedElement() as DependencyObject, FocusInput.Back, repeat: false)?.Kind;

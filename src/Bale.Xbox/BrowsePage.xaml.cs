@@ -128,7 +128,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         RowsScroller.GettingFocus += OnRowsGettingFocus;
         RowsScroller.LostFocus += (_, _) =>
         {
-            if (!_updatingRows && !_returning && !IsInRows(FocusManager.GetFocusedElement() as DependencyObject))
+            if (!UsesHomeFocusMemory && !_updatingRows && !_returning && !IsInRows(FocusManager.GetFocusedElement() as DependencyObject))
             {
                 _focusVersion++;
             }
@@ -263,6 +263,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 
         VisualStateManager.GoToState(this, _forYou ? "ForYou" : _libraryId is null ? "Home" : "Library", false);
 #if DEBUG_SERVER
+        if (IsHome && ShellPage.Current is { } shell) _homeFocusMemory = shell.HomeFocusMemory;
         // Re-entry experiment "shell-cache" (docs/ui-memory.md): a fresh shell's Home starts from the dropped Home's rows.
         if (DebugSeedHome()) return;
 #endif
@@ -370,9 +371,12 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         var focused = FocusManager.GetFocusedElement() as DependencyObject;
         var restoreFocus = preserveFocus && IsInPage(focused);
         var last = _lastCard;
-        var remembered = RememberedTarget();
+        var remembered = UsesHomeFocusMemory ? null : RememberedTarget();
         // While Home has rows waiting to be built, a new row waits too; what the viewport shows is built below.
         var deferNew = IsHome && !AllRowsBuilt();
+#if DEBUG_SERVER
+        if (UsesHomeFocusMemory) CancelStoredHomeFocus();
+#endif
         _updatingRows = true;
         try
         {
@@ -412,7 +416,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
                 _rows.RemoveAt(_rows.Count - 1);
             }
 
-            if (_rows.Count == 0)
+            if (UsesHomeFocusMemory || _rows.Count == 0)
             {
                 _lastCard = null;
             }
@@ -432,10 +436,11 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
             // Existing rails outlive a refresh too; don't let their entry targets retain deleted cards.
             for (var i = 0; i < _rows.Count; i++)
             {
-                if (Rows.ContainerFromIndex(i) is DependencyObject container && FindChild<ListView>(container)?.Tag is Rail rail)
+                if (Rows.ContainerFromIndex(i) is DependencyObject container && FindChild<ListView>(container) is { Tag: Rail rail } list)
                 {
                     rail.Remembered = _rows[i].LastFocused;
                     rail.SlotLayout = _rows[i].SlotLayout;
+                    if (UsesHomeFocusMemory) FinishRailSetup(list, _rows[i]);
                 }
             }
         }
@@ -444,6 +449,9 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
             _updatingRows = false;
         }
 
+#if DEBUG_SERVER
+        if (UsesHomeFocusMemory) _homeFocusMemory.ObserveRows(VisibleFocusRows());
+#endif
         UpdateCompactLandingPadding();
         if (deferNew)
         {
@@ -508,6 +516,11 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     {
         if (e.OriginalSource is ContentControl { Content: BrowseTileView view } item)
         {
+            if (UsesHomeFocusMemory)
+            {
+                if (Rail.HasFocusWithin(item)) ApplyTileFocus(item, sender, focused: true);
+                return;
+            }
             ApplyTileFocus(item, sender, focused: true);
             if (!_returnFocus.Accepts(view))
             {
@@ -602,7 +615,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 
     private void FocusRow(int index, Func<bool>? stillCurrent = null)
     {
-        if (index < 0 || index >= _rows.Count) return;
+        if (UsesHomeFocusMemory || index < 0 || index >= _rows.Count) return;
         // A Home row still waiting (docs/ui-memory.md, "Virtualized Home return") is built now and entered once laid out.
         RealizeRow(index, "focus");
         QueueRowsAhead();
@@ -659,7 +672,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     {
         try
         {
-            if (_updatingRows || _lastCard is not { } last || IsInRows(args.OldFocusedElement) || !IsInRows(args.NewFocusedElement)
+            if (UsesHomeFocusMemory || _updatingRows || _lastCard is not { } last || IsInRows(args.OldFocusedElement) || !IsInRows(args.NewFocusedElement)
                 || Rows.ContainerFromIndex(last.Row) is not DependencyObject rowContainer
                 || FindChild<ListView>(rowContainer) is not { } list)
             {
@@ -745,13 +758,14 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         }
         var rail = shelf.Attach();
 #if DEBUG_SERVER
+        if (IsHome) rail.FocusMemoryEnabled = () => UsesHomeFocusMemory;
         rail.DebugName = "row" + (_rows.IndexOf(row) + 1);
 #endif
         rail.SlotLayout = row.SlotLayout;
         rail.Remembered = row.LastFocused;
         rail.ItemFocused += (_, item) =>
         {
-            if (!_updatingRows && !_returning && _returnFocus.Accepts(item))
+            if (!UsesHomeFocusMemory && !_updatingRows && !_returning && _returnFocus.Accepts(item))
             {
                 row.LastFocused = item as BrowseTileView;
             }
@@ -773,7 +787,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     {
         if (e.OriginalSource is ContentControl { Content: BrowseTileView } item)
         {
-            ApplyTileFocus(item, sender, focused: false);
+            if (!UsesHomeFocusMemory || !Rail.HasFocusWithin(item)) ApplyTileFocus(item, sender, focused: false);
         }
     }
 
@@ -885,7 +899,12 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         }
 
         ShowMarquee((_lastCard?.Card as CardView) ?? _shownMarquee ?? FirstCard(), refresh: true);
-        if (restore) RestoreCardFocus();
+        if (!restore) return;
+#if DEBUG_SERVER
+        if (UsesHomeFocusMemory) RestoreStoredHomeFocus();
+        else
+#endif
+            RestoreCardFocus();
     }
 
     /// <summary>TvHomeScreen.kt defers its resume refresh until the shell has restored return focus.</summary>
@@ -932,6 +951,13 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         }
         else if (_rows.Count > 0)
         {
+#if DEBUG_SERVER
+            if (UsesHomeFocusMemory)
+            {
+                if (!_debugSkipCardFocus) RestoreStoredHomeFocus();
+                return;
+            }
+#endif
             if (_lastCard is null)
             {
                 RealizeRow(0, "focus");
@@ -951,6 +977,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 
     private void RestoreCardFocus(bool preserveScroll = false)
     {
+        if (UsesHomeFocusMemory) return;
 #if DEBUG_SERVER
         if (_debugSkipCardFocus) return;
         // Re-entry ablation "rail" (docs/ui-memory.md): restore the card without re-pinning its rail or the page.
@@ -972,7 +999,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         bool TryRestore()
         {
             // Don't steal focus if the user has moved again while containers were being laid out.
-            if (version != _focusVersion || (IsHome && _isLoaded && !CanFocusHome) || _lastCard is not { } last)
+            if (UsesHomeFocusMemory || version != _focusVersion || (IsHome && _isLoaded && !CanFocusHome) || _lastCard is not { } last)
             {
                 return true;
             }

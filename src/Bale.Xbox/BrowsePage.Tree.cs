@@ -154,14 +154,17 @@ public sealed partial class BrowsePage
             _pendingVerticalOffset = view.VerticalOffset;
         }
         VisualStateManager.GoToState(this, "ContentState", false);
-        _lastCard = BrowseTreeRestore.Restore(_rows, view);
+        if (!UsesHomeFocusMemory)
+        {
+            _lastCard = BrowseTreeRestore.Restore(_rows, view);
 #if DEBUG_SERVER
-        DebugNavigationHistory.Shared.Add("home", $"rebuild focus={(_lastCard is { } restored ? $"row{restored.Row + 1} card{_rows[restored.Row].Cards.IndexOf(restored.Card)}" : "-")}"
-            + $" saved={DebugFocusAddress(view.Focus)} rows={(_rows.Select(row => row.Row.Id).SequenceEqual(view.RowOrder ?? []) ? "same" : "changed")}");
+            DebugNavigationHistory.Shared.Add("home", $"rebuild focus={(_lastCard is { } restored ? $"row{restored.Row + 1} card{_rows[restored.Row].Cards.IndexOf(restored.Card)}" : "-")}"
+                + $" saved={DebugFocusAddress(view.Focus)} rows={(_rows.Select(row => row.Row.Id).SequenceEqual(view.RowOrder ?? []) ? "same" : "changed")}");
 #endif
-        _returning = _lastCard is not null;
-        _pendingTreeOffsets = view;
-        _pendingRowOffsets = new Dictionary<string, double>(view.RowOffsets, StringComparer.Ordinal);
+            _returning = _lastCard is not null;
+            _pendingTreeOffsets = view;
+            _pendingRowOffsets = new Dictionary<string, double>(view.RowOffsets, StringComparer.Ordinal);
+        }
 #if DEBUG_SERVER
         DebugHomeReturnTiming.Shared.RecordRowsRebuilt(started, _rows.Count(row => row.IsRealized), _rows.Count,
             _rows.Sum(row => row.Cards.Count));
@@ -179,6 +182,9 @@ public sealed partial class BrowsePage
         var shown = rows.Where(row => row.Cards.Count > 0).ToList();
         if (shown.Count == 0) return false;
         var focused = BrowseFocus.Resolve(shown, view.Focus)?.SectionIndex;
+#if DEBUG_SERVER
+        if (UsesHomeFocusMemory) focused = _homeFocusMemory.ResolveZone(shown);
+#endif
         var heights = LayoutV2.Enabled
             ? shown.Select(row => LayoutV2.Tokens.LandingRowInnerHeight(view.RowHeights?.GetValueOrDefault(row.Id) ?? 0)).ToArray()
             : HomeRowVirtualization.ResolveInnerRowHeights(shown, view.RowHeights);
@@ -214,7 +220,7 @@ public sealed partial class BrowsePage
     /// <summary>Before return focus, put the built rails and the page back without animating; rows built later restore their own.</summary>
     private void RestoreTreeOffsets()
     {
-        if (_pendingTreeOffsets is not { } view) return;
+        if (UsesHomeFocusMemory || _pendingTreeOffsets is not { } view) return;
         _pendingTreeOffsets = null;
 #if DEBUG_SERVER
         var started = DebugHomeReturnTiming.Shared.Now();
@@ -315,9 +321,16 @@ public sealed partial class BrowsePage
     /// The rail's offset is back. A slot rail must also show it laid out (Rail.SlotSettled, asked for again if something
     /// moved the row): a row the return does not focus has nothing else to put it back once its extent is measured.
     /// </summary>
-    private bool RailSettled(ListView list, RowView row, bool force) =>
-        TryRestoreRailOffset(row, list, force)
-        && (row.SlotLayout is null || list.Tag is not Rail rail || rail.SlotSettled(row.LastFocused));
+    private bool RailSettled(ListView list, RowView row, bool force)
+    {
+#if DEBUG_SERVER
+        if (UsesHomeFocusMemory)
+            return ReferenceEquals(row, _homeFocusMoveRow) || list.Tag is not Rail storedRail
+                || storedRail.PlaceStoredOffset(StoredRowItem(row).Offset);
+#endif
+        return TryRestoreRailOffset(row, list, force)
+            && (row.SlotLayout is null || list.Tag is not Rail rail || rail.SlotSettled(row.LastFocused));
+    }
 
     /// <summary>Builds the rows whose rails show at <paramref name="verticalOffset"/> (a scroll's destination) and the focused row.</summary>
     private void RealizeVisibleRows(double? verticalOffset = null)
@@ -459,6 +472,14 @@ public sealed partial class BrowsePage
     private BrowseTreeView CaptureTreeView()
     {
         // The page's focus memory as it was when it started leaving, not after its rows collapsed under the next page.
+        if (UsesHomeFocusMemory)
+        {
+            // Heights keep deferred row placeholders sized. The focus store supplies all return positions.
+            var heightsByRow = new Dictionary<string, double>(StringComparer.Ordinal);
+            for (var i = 0; i < _rows.Count; i++)
+                heightsByRow[_rows[i].Row.Id] = MeasureRowInnerHeight(i, _rows[i]);
+            return new(null, new Dictionary<string, string>(), new Dictionary<string, double>(), 0, _shownMarquee?.Key, heightsByRow);
+        }
         var focus = _departFocus ?? BrowseTreeRestore.Snapshot(_rows, _lastCard);
         _departFocus = null;
         var rowFocus = new Dictionary<string, string>(focus.RowFocus, StringComparer.Ordinal);
@@ -538,6 +559,7 @@ public sealed partial class BrowsePage
     /// </summary>
     private void DepartRails()
     {
+        if (UsesHomeFocusMemory) return;
         if (_departFocus is null && _isLoaded)
         {
             _departFocus = BrowseTreeRestore.Snapshot(_rows, _lastCard);

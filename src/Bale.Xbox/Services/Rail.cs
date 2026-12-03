@@ -66,7 +66,7 @@ internal sealed class Rail
         list.Unloaded += (_, _) =>
         {
             // Home may take its tree snapshot after the child list has unloaded.
-            if (_slotLayout is not null && _scroller is { } scroller)
+            if (!UsesFocusMemory && _slotLayout is not null && _scroller is { } scroller)
                 _unloadedSlotOffset = _place.Snapshot(_hold.Saved, scroller.HorizontalOffset);
             StopWatchingHold();
             ReleaseScroller();
@@ -75,6 +75,20 @@ internal sealed class Rail
     }
 
     public static Rail Attach(ItemsControl list) => new(list);
+
+#if DEBUG_SERVER
+    internal Func<bool>? FocusMemoryEnabled { get; set; }
+
+    internal bool PlaceStoredOffset(double offset)
+    {
+        if (Scroller() is not { } scroller || !TrySetSlotOffset(scroller, offset)) return false;
+        return Math.Abs(scroller.HorizontalOffset - offset) < RailSlotLayout.OffsetTolerance;
+    }
+
+    private bool UsesFocusMemory => FocusMemoryEnabled?.Invoke() == true;
+#else
+    private bool UsesFocusMemory => false;
+#endif
 
     /// <summary>Slide the focused item to the rail's start padding (cards), or only reveal it (chips).</summary>
     public bool Pin
@@ -320,7 +334,7 @@ internal sealed class Rail
         // Runs inside the focus engine: nothing here may throw.
         try
         {
-            if (IsInside(args.OldFocusedElement) || !IsInside(args.NewFocusedElement)
+            if (UsesFocusMemory || IsInside(args.OldFocusedElement) || !IsInside(args.NewFocusedElement)
                 || Target() is not { } target || ReferenceEquals(target, args.NewFocusedElement))
             {
                 return;
@@ -345,6 +359,7 @@ internal sealed class Rail
 
             var entered = !_hasFocus;
             _hasFocus = true;
+            if (UsesFocusMemory) return;
             Remembered = item;
             if (!_preserveHorizontalOffset && container is FrameworkElement element)
             {
@@ -664,7 +679,7 @@ internal sealed class Rail
     {
         _heldQuietPasses = 0;
         _scrollState.ViewChanged(e.IsIntermediate, Environment.TickCount64);
-        if (e.IsIntermediate || _slotLayout is null || sender is not ScrollViewer scroller || !_list.IsLoaded) return;
+        if (UsesFocusMemory || e.IsIntermediate || _slotLayout is null || sender is not ScrollViewer scroller || !_list.IsLoaded) return;
 #if DEBUG_SERVER
         // bale-debug.sh scroll-row parks this row off its slot on purpose; don't repair that drift.
         if (DebugParkedScroller is { } parked && parked.TryGetTarget(out var held) && ReferenceEquals(held, scroller)) return;

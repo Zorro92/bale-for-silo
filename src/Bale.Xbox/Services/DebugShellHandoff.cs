@@ -19,7 +19,8 @@ internal sealed record DebugShellHandoff(
     bool SettingsReturnHome,
     bool PersonalReturnToProfile,
     IReadOnlyCollection<string>? LibrariesWithCollections,
-    DebugHomeHandoff? Home)
+    DebugHomeHandoff? Home,
+    FocusMemory? FocusMemory = null)
 {
     /// <summary>
     /// The root tab to open (an index into <see cref="RootTabs"/>): Home on the way back from Settings, as the cached shell

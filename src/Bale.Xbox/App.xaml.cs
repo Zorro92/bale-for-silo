@@ -182,6 +182,9 @@ public sealed partial class App : Application
     /// </summary>
     private static void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
+#if DEBUG_SERVER
+        if (!PageFrame.IsTransitioning && sender is Frame { Content: ShellPage shell }) shell.NoteLandingFocusInput();
+#endif
         if (PageFrame.IsTransitioning)
             e.Handled = true;
         else if (sender is Frame { Content: PlayerPage transport } && transport.HandlePlayerKey(e.Key, keyDown: true, firstDown: !e.KeyStatus.WasKeyDown))

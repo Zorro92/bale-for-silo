@@ -15,6 +15,19 @@ public sealed partial class ShellPage
     private const string CascadeSections = "library-to-sections";
     private const string CascadeLibraries = "sections-to-library";
 
+    // The shell owns the Home entry across tab switches, even when its inner frame replaces BrowsePage.
+    internal FocusMemory HomeFocusMemory { get; private set; } = new();
+
+    internal void NoteLandingFocusInput()
+    {
+        if (ContentFrame.Content is BrowsePage browse) browse.NoteHomeFocusInput();
+    }
+
+    internal void LandingFocusSwitchChanged()
+    {
+        if (ContentFrame.Content is BrowsePage browse) browse.HomeFocusSwitchChanged();
+    }
+
     internal bool RoutesLandingFocus => ContentFrame.Content is BrowsePage;
 
     internal FocusRoute? RouteLandingFocus(DependencyObject? source, XamlFocusRouter.Input input)

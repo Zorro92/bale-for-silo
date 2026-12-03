@@ -43,7 +43,9 @@ public sealed partial class BrowsePage
             _homeEntryFocusPending = true;
             _homeEntryFocusVersion = _focusVersion;
         }
-        VisualStateManager.GoToState(this, _homeState.Status.ToString(), false);
+        var status = _homeState.Status;
+        VisualStateManager.GoToState(this, UsesHomeFocusMemory && status == HomeFeedStatus.Loading
+            ? "LoadingState" : status.ToString(), false);
         Log.Info(request.Quiet ? "Home: quiet refresh" : "Home: load");
 
         bool OwnsHome() => IsHome && ReferenceEquals(client, Session.Client) && client.ProfileId == profileId;
@@ -121,7 +123,14 @@ public sealed partial class BrowsePage
     {
         if (StoreDetachedRows(_homeState.Rows)) return;
         // Captured before the rows change, as the read itself did before this was split out.
-        var previous = RememberedTarget();
+#if DEBUG_SERVER
+        var stored = UsesHomeFocusMemory ? StoredHomeTarget() : null;
+        var wasMoving = UsesHomeFocusMemory && _homeFocusMoveRow is not null;
+        var previousCard = stored is { } old && _rows[old.Row].IsRealized
+            ? _rows[old.Row].Cards.ElementAtOrDefault(old.Card.Index) : null;
+        var previousContentId = (previousCard as CardView)?.Card.ContentId;
+#endif
+        var previous = UsesHomeFocusMemory ? null : RememberedTarget();
         var restore = UpdateRows(_homeState.Rows, preserveFocus: request.Quiet && !_cardMenu.IsOpen);
         Log.Info($"Home: loaded {_rows.Count} rows");
         if (_rows.Count == 0)
@@ -130,11 +139,26 @@ public sealed partial class BrowsePage
         }
         else
         {
-            VisualStateManager.GoToState(this, "Content", false);
+            VisualStateManager.GoToState(this, UsesHomeFocusMemory ? "ContentState" : "Content", false);
             ShowMarquee((_lastCard?.Card as CardView) ?? _shownMarquee ?? FirstCard(), refresh: true);
 #if DEBUG_SERVER
             // Re-entry ablation "focus": a returning Home's refresh doesn't re-focus its remembered card either.
             if (DebugReentryOff("focus")) restore = false;
+#endif
+#if DEBUG_SERVER
+            if (UsesHomeFocusMemory)
+            {
+                if (CanFocusHome && !_homeReturnPending && !_homeEntryFocusPending && !_cardMenu.IsOpen
+                    && !DebugReentryOff("focus") && StoredHomeTarget() is { } target
+                    && (restore || wasMoving || !_homeFocusMemory.HasInput))
+                {
+                    var nextCard = _rows[target.Row].Cards.ElementAtOrDefault(target.Card.Index);
+                    if (wasMoving || stored != target || !ReferenceEquals(previousCard, nextCard)
+                        || previousContentId != (nextCard as CardView)?.Card.ContentId)
+                        MoveStoredHomeFocus(target.Row, target.Card, restoring: true);
+                }
+            }
+            else
 #endif
             if (CanFocusHome && restore)
             {
@@ -216,6 +240,9 @@ public sealed partial class BrowsePage
 
     private void HideHome(bool restoringFocus = false)
     {
+#if DEBUG_SERVER
+        if (UsesHomeFocusMemory) CancelStoredHomeFocus();
+#endif
         _homeReturnPending |= restoringFocus;
         _homeReturnVersion++;
         StopHomeWatch();
@@ -342,7 +369,7 @@ public sealed partial class BrowsePage
         if (_rows.Count == 0) ShowEmpty(focus: false);
         else
         {
-            VisualStateManager.GoToState(this, "Content", false);
+            VisualStateManager.GoToState(this, UsesHomeFocusMemory ? "ContentState" : "Content", false);
             ShowMarquee((_lastCard?.Card as CardView) ?? FirstCard(), refresh: true);
         }
     }
@@ -361,7 +388,7 @@ public sealed partial class BrowsePage
         if (_rows.Count == 0) ShowEmpty(focus: false);
         else
         {
-            VisualStateManager.GoToState(this, "Content", false);
+            VisualStateManager.GoToState(this, UsesHomeFocusMemory ? "ContentState" : "Content", false);
             ShowMarquee((_lastCard?.Card as CardView) ?? FirstCard(), refresh: true);
         }
     }

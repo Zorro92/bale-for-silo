@@ -41,6 +41,16 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
     {
         InitializeComponent();
 #if DEBUG_SERVER
+        GettingFocus += (_, args) =>
+        {
+            try
+            {
+                if (ContentFrame.Content is BrowsePage browse) browse.GuardStoredHomeFocus(args);
+            }
+            catch (Exception ex) { Log.Error("Home focus memory guard", ex); }
+        };
+#endif
+#if DEBUG_SERVER
         if (DebugLayoutPreview.UseSharedHero)
         {
             Background = null;
@@ -194,6 +204,9 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
         base.OnNavigatedTo(e);
 #if DEBUG_SERVER
         _debugNavigationLoaded = false;
+        if (e.NavigationMode != NavigationMode.Back)
+            HomeFocusMemory = new();
+        XamlFocusRouter.TrackHome(HomeFocusMemory);
         if (DebugNoteNavigation(e.NavigationMode)) DebugUiMemory.State.Count(DebugUiCounter.ShellReturn);
 #endif
         Log.Info("Shell: navigated to " + (e.Parameter as string ?? ""));

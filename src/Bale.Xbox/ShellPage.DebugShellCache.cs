@@ -43,7 +43,8 @@ public sealed partial class ShellPage
                     _settingsReturnHome,
                     _personalReturnToProfile,
                     _librariesWithCollections?.ToList(),
-                    ContentFrame.Content is BrowsePage browse ? browse.DebugHomeHandoff() : null);
+                    ContentFrame.Content is BrowsePage browse ? browse.DebugHomeHandoff() : null,
+                    HomeFocusMemory);
             }
         }
         catch (Exception ex)
@@ -101,6 +102,11 @@ public sealed partial class ShellPage
 
     private void DebugRestore(DebugShellHandoff handoff)
     {
+        if (handoff.FocusMemory is { } memory)
+        {
+            HomeFocusMemory = memory;
+            XamlFocusRouter.TrackHome(memory);
+        }
         _settingsReturnHome = false;
         _personalReturnToProfile = handoff.PersonalReturnToProfile;
         ShowProfileHeader();

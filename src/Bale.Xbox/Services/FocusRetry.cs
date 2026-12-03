@@ -88,8 +88,9 @@ internal static class FocusRetry
             Source.LayoutUpdated -= OnLayout;
             Source.Unloaded -= OnUnloaded;
             if (!Pending.Remove(this)) return;
-            Completion.TrySetResult(true);
-            if (!succeeded) _stopped?.Invoke();
+            // Settle the fallback before PageFrame can show the prepared page.
+            try { if (!succeeded) _stopped?.Invoke(); }
+            finally { Completion.TrySetResult(true); }
         }
     }
 }
