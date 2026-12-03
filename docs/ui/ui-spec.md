@@ -291,6 +291,11 @@ included) is not focusable; only Detail's synopsis opens the reader.
    that opened it; capped so it never rises past the safe top from there (owner 12-02: long lists must not take
    the screen), showing whole rows plus a faded half row as the more-above/below hint; the header shows the count;
    focus scrolls the list row by row (render v18-long-list), rows 20u (label, value, › or ✓), drill-in with a "‹ Title" header, 40% scrim.
+   The card menu (Menu on a card) is the same panel, anchored to the focused card instead of a button: its left
+   edge one M gap right of the card (or its right edge one M gap left of the card when that side has no room inside
+   the content edges), its top level with the card's top, moved up only as far as needed to end on the safe bottom,
+   and capped like any menu. Reader facts use the hero's metadata formatter; parts the card lacks (e.g. season
+   count) come from the item detail when the reader loaded it (owner 12-03).
 
 **Replaces when accepted:** title at y = 68 (bar-derived), text on the safe line while cards sit at 58, focus
 zoom with per-rail breathing, hand-picked card counts, TMDB pill (→ ★), VERSION/AUDIO/SUBTITLES strip (→ one
