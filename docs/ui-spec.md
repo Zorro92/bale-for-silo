@@ -234,6 +234,10 @@ so the hero synopsis is 2 lines (owner 12-02; every synopsis opens in full) and 
 Xbox numbers: first-row line 314.5; logo 72.5–138.5, metadata 154.5, synopsis 178.5–210.5, details 218.5, buttons 250.5–290.5.
 Badges: on every poster, at 8 epx (rule 7).
 
+Buttons and pills with an icon (owner 12-02): the icon (8u) and the label share one centre line, the button's
+centre; it is computed from the label's line box (cap height), not a hand-tuned margin. On Resume with a progress
+bar, the centre is that of the band above the bar.
+
 ## B.2 Pages
 
 1. Other pages (renders v12-grids, v12-other; generator docs/ui-layout-pages.py imports the tokens):
