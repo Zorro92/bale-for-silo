@@ -11,7 +11,7 @@ using Windows.UI.Xaml.Media;
 namespace Bale.Xbox.Services;
 
 /// <summary>Scrolls the one focused caption in an independent visual over the original ellipsis.</summary>
-internal sealed class CardCaptionScroll : IDisposable
+internal sealed partial class CardCaptionScroll : IDisposable
 {
     private static CardCaptionScroll? _active;
 
