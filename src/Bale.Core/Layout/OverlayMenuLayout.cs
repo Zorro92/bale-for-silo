@@ -15,9 +15,11 @@ public readonly record struct OverlayMenuLayout(
     }
 
     public static OverlayMenuLayout ForCard(LayoutTokens tokens, double cardLeft, double cardTop, double cardWidth,
-        int rowCount, bool hasHeader)
+        int rowCount)
     {
-        var size = Fit(tokens, tokens.SafeBottom - tokens.SafeTop, rowCount, hasHeader, 0);
+        var available = tokens.SafeBottom - tokens.SafeTop;
+        var size = Fit(tokens, available, rowCount, hasHeader: false, dividerHeight: 0);
+        if (size.IsCapped) size = Fit(tokens, available, rowCount, hasHeader: true, dividerHeight: 0);
         var rightOfCard = tokens.Snap(cardLeft + cardWidth + tokens.GapMedium);
         var leftOfCard = tokens.Snap(cardLeft - tokens.GapMedium - size.Width);
         var lastLeft = tokens.ContentRight - size.Width;

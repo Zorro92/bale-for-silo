@@ -49,7 +49,7 @@ public class OverlayLayoutTests
     public void CardMenuUsesAvailableSideAndStaysInsideSafeHeight(double x, double y, double width, double left, double top)
     {
         var tokens = LayoutTokens.Xbox;
-        var layout = OverlayMenuLayout.ForCard(tokens, x, y, width, 5, hasHeader: false);
+        var layout = OverlayMenuLayout.ForCard(tokens, x, y, width, 5);
 
         Assert.Equal(left, layout.Left);
         Assert.Equal(top, layout.Top);
@@ -61,7 +61,7 @@ public class OverlayLayoutTests
     public void LongCardMenuAddsTheCountHeaderAndCapsToSafeHeight()
     {
         var tokens = LayoutTokens.Xbox;
-        var layout = OverlayMenuLayout.ForCard(tokens, 813, 350, 93, 20, hasHeader: true);
+        var layout = OverlayMenuLayout.ForCard(tokens, 813, 350, 93, 20);
 
         Assert.True(layout.IsCapped);
         Assert.Equal(10, layout.WholeRows);

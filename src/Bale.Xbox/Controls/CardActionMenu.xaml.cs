@@ -125,6 +125,24 @@ public sealed partial class CardActionMenu : UserControl
         else if (args.Key is VirtualKey.Left or VirtualKey.Right or VirtualKey.GamepadDPadLeft or VirtualKey.GamepadDPadRight
             or VirtualKey.GamepadLeftThumbstickLeft or VirtualKey.GamepadLeftThumbstickRight)
         {
+            // TvMediaCardContextMenu captures focus: a direction never leaks to an underlying rail.
+            args.Handled = true;
+        }
+    }
+
+#if DEBUG_SERVER
+    internal XamlFocusRouter.Binding RouterZone() => V2Menu.IsOpen ? V2Menu.RouterZone("card-menu")
+        : XamlFocusRouter.Controls("card-menu", IsOpen ? VisibleRows() : [], layout: FocusZoneLayout.Vertical);
+#endif
+
+    private IEnumerable<Button> VisibleRows() => Options.Children.OfType<Button>().Where(row => row.Visibility == Visibility.Visible);
+
+    private bool PositionMenu()
+    {
+        if (ModalLayer.Visibility != Visibility.Visible || _origin is null || ActualWidth <= 0 || ActualHeight <= 0) return false;
+        try
+        {
+            MenuPanel.UpdateLayout();
             var anchor = CardAnchor(this, _origin);
             var (x, y) = CardMenuPlacement.Position(anchor.Left, anchor.Top, anchor.Width, ActualWidth, ActualHeight,
                 MenuPanel.ActualWidth, MenuPanel.ActualHeight);

@@ -119,12 +119,9 @@ public sealed partial class OverlayMenuPanel : UserControl
             var tokens = LayoutV2.Tokens;
             var anchor = _anchor();
             _layout = _cardAnchor
-                ? OverlayMenuLayout.ForCard(tokens, anchor.Left, anchor.Top, anchor.Width, _buttons.Count, hasHeader: false)
+                ? OverlayMenuLayout.ForCard(tokens, anchor.Left, anchor.Top, anchor.Width, _buttons.Count)
                 : OverlayMenuLayout.ForDetail(tokens, anchor.Bottom, _buttons.Count, hasHeader: true,
                     dividerHeight: _dividerBefore > 0 ? tokens.GapSmall : 0);
-            if (_cardAnchor && _layout.IsCapped)
-                _layout = OverlayMenuLayout.ForCard(tokens, anchor.Left, anchor.Top, anchor.Width, _buttons.Count, hasHeader: true);
-
             Header.Visibility = _title is not null || _layout.IsCapped ? Visibility.Visible : Visibility.Collapsed;
             Count.Visibility = _layout.IsCapped ? Visibility.Visible : Visibility.Collapsed;
             if (_dividerBefore > 0)
@@ -148,6 +145,7 @@ public sealed partial class OverlayMenuPanel : UserControl
 
     private void UpdateViewport(LayoutTokens tokens)
     {
+        if (_layout.Width <= 0) return;
         var window = _layout.Viewport(tokens, _buttons.Count, _firstRow, _focusedRow);
         _firstRow = window.FirstRow;
         double width = _layout.Width - 2 * tokens.MenuPanelPadding;
@@ -282,8 +280,7 @@ public sealed partial class OverlayMenuPanel : UserControl
             }
             args.Handled = true;
         }
-        else if (args.Key is VirtualKey.Left or VirtualKey.Right or VirtualKey.GamepadDPadLeft or VirtualKey.GamepadDPadRight
-            or VirtualKey.GamepadLeftThumbstickLeft or VirtualKey.GamepadLeftThumbstickRight)
+        else if (SettingsInput.HorizontalStep(args.Key) != 0)
         {
             args.Handled = true;
         }
@@ -293,11 +290,8 @@ public sealed partial class OverlayMenuPanel : UserControl
     {
         try
         {
-            for (var node = args.NewFocusedElement; node is not null; node = VisualTreeHelper.GetParent(node))
-            {
-                if (ReferenceEquals(node, this)) return;
-            }
-            if (_focusTarget is null || !args.TrySetNewFocusedElement(_focusTarget)) args.Cancel = true;
+            if (!SettingsInput.IsWithin(args.NewFocusedElement, this) &&
+                (_focusTarget is null || !args.TrySetNewFocusedElement(_focusTarget))) args.Cancel = true;
         }
         catch (Exception error)
         {
@@ -305,11 +299,9 @@ public sealed partial class OverlayMenuPanel : UserControl
         }
     }
 
-    private static bool IsBack(VirtualKey key) => key is VirtualKey.Back or VirtualKey.Escape or VirtualKey.GamepadB;
-
     private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs args)
     {
-        if (!IsBack(args.Key))
+        if (!SettingsInput.IsBack(args.Key))
         {
             HandleNavigation(args);
             return;
@@ -320,7 +312,7 @@ public sealed partial class OverlayMenuPanel : UserControl
 
     private void OnPreviewKeyUp(object sender, KeyRoutedEventArgs args)
     {
-        if (!IsBack(args.Key)) return;
+        if (!SettingsInput.IsBack(args.Key)) return;
         args.Handled = true;
         if (_backPressed) Dismissed?.Invoke();
     }
