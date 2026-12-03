@@ -97,7 +97,7 @@ coverage. The BALE wordmark is artwork, not UI text. Mixed-case labels next to i
 | Accent (selection check, release dot) | #2BB3E8 |
 | Destructive | #D22F3F on light, #FF6B78 on dark |
 | Surfaces: dialog / panel | #1B1D22 / #1C1E23 |
-| Floating-surface shadow (dialog card, menu panel; as in the approved renders) | black 50 %, 0 offset x, 3u offset y, 10u blur |
+| Floating-surface shadow (dialog card, menu panel; as in the approved renders) | black 50 %, offset 6u down, 20u blur (Xbox 12 / 40 epx) |
 | Fills on dark: rest / pill / selected tab | white 6 % / 10 % / 14 %; focused = white with #111 text |
 | Progress tint (watched share inside the white primary button) | #C9CCD2 |
 | Scrims: dialog / menu | black 62 % / 40 % |
