@@ -1,7 +1,5 @@
-using System.Numerics;
 using Bale.Core.Layout;
 using Windows.Foundation;
-using Windows.UI;
 using Windows.UI.Composition;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -19,9 +17,9 @@ internal sealed partial class CardCaptionScroll : IDisposable
     private readonly TextBlock _title;
     private readonly DispatcherTimer _timer = new() { Interval = CaptionScroll.StartDelay };
     private readonly long _textChanged;
-    private readonly List<IDisposable> _visuals = new();
     private Canvas? _overlay;
-    private Canvas? _capture;
+    private bool _hasRendering;
+    private int _unarrangedFrames;
     private Canvas? _strip;
     private CaptionScroll.Motion _motion;
     private Visual? _titleVisual;
@@ -45,11 +43,13 @@ internal sealed partial class CardCaptionScroll : IDisposable
             return;
         }
 
-        if (ReferenceEquals(_active?._item, item) || !Rail.HasFocusWithin(item)) return;
+        if (ReferenceEquals(_active?._item, item)) { Note("skip already-focused"); return; }
+        if (!Rail.HasFocusWithin(item)) { Note("skip stale-focus"); return; }
         _active?.Dispose();
         var title = root.FindName("CaptionTitle") as TextBlock ?? root.FindName("TrailerTitle") as TextBlock
             ?? root.FindName("CastName") as TextBlock ?? root.FindName("PersonName") as TextBlock;
         if (title is not null) _active = new(item, title);
+        else Note("skip no-title");
     }
 
     internal static void Stop(ContentControl item)
@@ -65,18 +65,24 @@ internal sealed partial class CardCaptionScroll : IDisposable
         _timer.Stop();
         RemoveVisuals();
         if (_title.IsLoaded && Rail.HasFocusWithin(_item)) _timer.Start();
+        else Note("skip restart-offscreen");
     }
 
     private void Start(object? sender, object args)
     {
         _timer.Stop();
-        if (!Rail.HasFocusWithin(_item) || !_title.IsLoaded || !_title.IsTextTrimmed
-            || _title.Parent is not Grid host || _title.ActualHeight <= 0) return;
+        if (!Rail.HasFocusWithin(_item) || !_title.IsLoaded) { Note("skip no-live-focus"); return; }
+        if (!_title.IsTextTrimmed) { Note("skip fits"); return; }
+        if (_title.Parent is not Grid host || _title.ActualHeight <= 0) { Note("skip no-caption-box"); return; }
         try
         {
             var first = CopyTitle();
             first.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            if (CaptionScroll.Measure(first.DesiredSize.Width, _title.ActualWidth) is not { } motion) return;
+            if (CaptionScroll.Measure(first.DesiredSize.Width, _title.ActualWidth) is not { } motion)
+            {
+                Note("skip measured-title-fits");
+                return;
+            }
             _motion = motion;
 
             var width = _title.ActualWidth;
@@ -90,64 +96,55 @@ internal sealed partial class CardCaptionScroll : IDisposable
             var baseline = Math.Max(0, (height - first.DesiredSize.Height) / 2);
             Canvas.SetTop(first, baseline);
             Canvas.SetTop(second, baseline);
-            _capture = new Canvas { Width = width, Height = height, UseLayoutRounding = false };
-            _capture.Children.Add(_strip);
-
-            // The offscreen source is clipped by its parent. The compositor samples the source's own visual tree.
-            var staging = new Canvas { Width = width, Height = height, Clip = new RectangleGeometry { Rect = new Rect(0, 0, 0, 0) } };
-            staging.Children.Add(_capture);
-            _overlay = new Canvas { IsHitTestVisible = false, UseLayoutRounding = false };
-            _overlay.Children.Add(staging);
+            var clip = new Canvas { Width = width, Height = height,
+                Clip = new RectangleGeometry { Rect = new Rect(0, 0, width, height) } };
+            clip.Children.Add(_strip);
+            _overlay = new Canvas { IsHitTestVisible = false, UseLayoutRounding = false, Opacity = 0 };
+            _overlay.Children.Add(clip);
+            Canvas.SetLeft(clip, origin.X);
+            Canvas.SetTop(clip, origin.Y);
             host.Children.Add(_overlay);
-            Canvas.SetLeft(staging, origin.X);
-            Canvas.SetTop(staging, origin.Y);
-            _overlay.Loaded += Show;
+            _unarrangedFrames = 0;
+            Windows.UI.Xaml.Media.CompositionTarget.Rendering += OnRendering;
+            _hasRendering = true;
+            Note("start staged");
         }
         catch (Exception ex)
         {
             RemoveVisuals();
+            Note("stop staging-error");
             Log.Error("Card caption scroll", ex);
         }
     }
 
-    private void Show(object sender, RoutedEventArgs args)
+    // Commit an arranged, on-screen frame of the replacement before hiding the original.
+    private void OnRendering(object? sender, object args)
     {
-        if (_overlay is not { } overlay || _capture is not { } capture || _strip is not { } strip) return;
-        overlay.Loaded -= Show;
-        if (!Rail.HasFocusWithin(_item))
+        if (_overlay is not { } overlay || _strip is not { } strip || !Rail.HasFocusWithin(_item))
         {
+            Note("stop stale-render");
             Dispose();
             return;
         }
+        if (!strip.IsLoaded || strip.ActualWidth <= 0)
+        {
+            Note("skip unarranged-strip");
+            if (++_unarrangedFrames >= 3) Dispose();
+            return;
+        }
+        if (overlay.Opacity == 0)
+        {
+            overlay.Opacity = 1;
+            Note("start replacement-frame");
+            return;
+        }
+
+        DetachRendering();
         try
         {
-            var source = ElementCompositionPreview.GetElementVisual(capture);
-            var compositor = source.Compositor;
-            var width = (float)capture.Width;
-            var height = (float)capture.Height;
-            var surface = Own(compositor.CreateVisualSurface());
-            surface.SourceVisual = source;
-            surface.SourceSize = new Vector2(width, height);
-
-            var fade = Own(compositor.CreateLinearGradientBrush());
-            fade.StartPoint = Vector2.Zero;
-            fade.EndPoint = Vector2.UnitX;
-            var edge = Math.Min(0.5f, (float)CaptionScroll.Fade / width);
-            foreach (var (offset, color) in new[] { (0f, Colors.Transparent), (edge, Colors.White),
-                (1 - edge, Colors.White), (1f, Colors.Transparent) })
-                fade.ColorStops.Add(Own(compositor.CreateColorGradientStop(offset, color)));
-
-            var brush = Own(compositor.CreateMaskBrush());
-            brush.Source = Own(compositor.CreateSurfaceBrush(surface));
-            brush.Mask = fade;
-            var output = Own(compositor.CreateSpriteVisual());
-            output.Size = new Vector2(width, height);
-            output.Offset = new Vector3((float)_title.TransformToVisual(overlay).TransformPoint(new Point(0, 0)).X,
-                (float)_title.TransformToVisual(overlay).TransformPoint(new Point(0, 0)).Y, 0);
-            output.Brush = brush;
-            ElementCompositionPreview.SetElementChildVisual(overlay, output);
-
+            var visual = ElementCompositionPreview.GetElementVisual(strip);
             ElementCompositionPreview.SetIsTranslationEnabled(strip, true);
+            var compositor = visual.Compositor;
             using var animation = compositor.CreateScalarKeyFrameAnimation();
             using var linear = compositor.CreateLinearEasingFunction();
             animation.Duration = _motion.Duration;
@@ -156,21 +153,31 @@ internal sealed partial class CardCaptionScroll : IDisposable
             animation.InsertKeyFrame((float)(_motion.AtEnd / _motion.Duration), -(float)_motion.Overflow, linear);
             animation.InsertKeyFrame((float)(_motion.AfterRest / _motion.Duration), -(float)_motion.Overflow, linear);
             animation.InsertKeyFrame(1, -(float)_motion.RepeatOffset, linear);
-            ElementCompositionPreview.GetElementVisual(strip).Properties.StartAnimation("Translation.X", animation);
+            visual.Properties.StartAnimation("Translation.X", animation);
             _titleVisual = ElementCompositionPreview.GetElementVisual(_title);
             _titleVisual.IsVisible = false;
+            Note("start scrolling");
         }
         catch (Exception ex)
         {
             RemoveVisuals();
+            Note("stop animation-error");
             Log.Error("Card caption scroll", ex);
         }
     }
 
-    private T Own<T>(T resource) where T : IDisposable
+    private void DetachRendering()
     {
-        _visuals.Add(resource);
-        return resource;
+        if (!_hasRendering) return;
+        Windows.UI.Xaml.Media.CompositionTarget.Rendering -= OnRendering;
+        _hasRendering = false;
+    }
+
+    private static void Note(string detail)
+    {
+#if DEBUG_SERVER
+        DebugNavigationHistory.Shared.Add("caption", detail);
+#endif
     }
 
     private TextBlock CopyTitle() => new()
@@ -197,16 +204,15 @@ internal sealed partial class CardCaptionScroll : IDisposable
     {
         if (_titleVisual is { } original) original.IsVisible = true;
         _titleVisual = null;
+        DetachRendering();
         if (_overlay is { } overlay)
         {
-            overlay.Loaded -= Show;
-            ElementCompositionPreview.SetElementChildVisual(overlay, null);
+            if (_strip is { } strip)
+                ElementCompositionPreview.GetElementVisual(strip).Properties.StopAnimation("Translation.X");
             if (overlay.Parent is Panel parent) parent.Children.Remove(overlay);
+            Note("stop removed-strip");
         }
-        for (var index = _visuals.Count - 1; index >= 0; index--) _visuals[index].Dispose();
-        _visuals.Clear();
         _overlay = null;
-        _capture = null;
         _strip = null;
     }
 
