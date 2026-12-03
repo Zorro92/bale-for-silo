@@ -6,7 +6,9 @@
 set -euo pipefail
 FILE="${2:-bale.log}"
 [[ "$FILE" == bale.log || "$FILE" == bale.1.log ]] || { echo "usage: scripts/xbox-logs.sh [lines] [bale.log|bale.1.log]" >&2; exit 2; }
-HOST="${XBOX_HOST:?Set XBOX_HOST to your Xbox IP (shown in Dev Home)}"
+. "$(dirname "${BASH_SOURCE[0]}")/xbox-host.sh"
+xbox_host_resolve || { xbox_host_help; exit 2; }
+HOST="$XBOX_HOST"
 BASE="https://$HOST:11443"
 AUTH=()
 [[ -n "${XBOX_USER:-}" ]] && AUTH=(--user "$XBOX_USER:${XBOX_PASS:-}")

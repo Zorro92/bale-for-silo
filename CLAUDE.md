@@ -6,4 +6,6 @@
   (`.claude/skills/verify-on-xbox`) before saying it works.
 - Before implementing a screen or interaction, check how Silo's Android TV / Apple TV app does it
   (sources in docs/parity.md) and say which file you matched.
-- `XBOX_HOST` isn't in the repo. If it isn't set, ask the user for the console's IP (Dev Home shows it).
+- The console scripts find the Xbox themselves: `XBOX_HOST` if set, else `XBOX.lan`, `XBOX.local`, `XBOX`,
+  `xbox.home.arpa` (first Device Portal that answers; `scripts/xbox-host.sh`). Only if none answers, ask the user
+  for the console's name or IP (Dev Home shows it).

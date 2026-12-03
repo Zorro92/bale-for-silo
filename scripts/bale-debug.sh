@@ -216,6 +216,8 @@ finish_command_log() {
 trap finish_command_log EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+. "$(dirname "${BASH_SOURCE[0]}")/xbox-host.sh"
+xbox_host_resolve || true   # a missing console is reported below, where a command needs it
 PORTAL="https://${XBOX_HOST:-}:11443"
 PORTAL_AUTH=()
 [[ -n "${XBOX_USER:-}" ]] && PORTAL_AUTH=(--user "$XBOX_USER:${XBOX_PASS:-}")
@@ -296,7 +298,8 @@ curl() {
   return "$result"
 }
 
-HOST="${XBOX_HOST:?Set XBOX_HOST to your Xbox IP (shown in Dev Home)}"
+[[ -n "${XBOX_HOST:-}" ]] || { xbox_host_help; exit 2; }
+HOST="$XBOX_HOST"
 BASE="http://$HOST:8790"
 
 case "${1:-}" in

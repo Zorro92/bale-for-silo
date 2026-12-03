@@ -176,7 +176,7 @@ log names no error is rebuilt single-process at normal verbosity.
 CI skips Rust tests when GPU/libass/toolchain/CI inputs match the last successful push and reuses the input/rustc/target-keyed DLL plus libass notices; PRs and manual runs always test Rust.
 Bale is still in its build/debug phase, so pushes build only the debug-server package. Don't
 dispatch CI with `production=true` (the production package) unless the owner asks for it; debug-only
-changes are covered by the debug build and the tests. Then, with `XBOX_HOST` set to the console's IP, `./scripts/deploy-xbox.sh` installs the CI build of HEAD and launches it,
+changes are covered by the debug build and the tests. Then (the scripts find the console by `XBOX_HOST`, else `XBOX.lan`, `XBOX.local`, `XBOX`; see `docs/debug-tools.md`), `./scripts/deploy-xbox.sh` installs the CI build of HEAD and launches it,
 and `scripts/bale-debug.sh` drives and inspects the app (keys, focus, `where`, `tree`, `open`/`play` by content id,
 screenshots, logs, debug switches). Full command reference and navigation advice: `docs/debug-tools.md`. Use
 `home`/`open` by content id rather than long key sequences, and stop after two navigation failures in a row.
@@ -304,5 +304,5 @@ When the app dies with nothing logged, it's native: add `Log.Info` breadcrumbs, 
 - Comments explain why, and cite the official client file a behavior or value came from.
 - The name is **Bale**, "a client for Silo". Silo's trademark policy forbids naming it "Silo …".
   AGPL-3.0, like Silo. Third-party assets are listed in `THIRD_PARTY_NOTICES.md`.
-- Never commit server addresses, console IPs, tokens or API keys; scripts read `XBOX_HOST` from the
-  environment.
+- Never commit server addresses, a real console IP, tokens or API keys; scripts read `XBOX_HOST` from the
+  environment or find the console by generic local names (`XBOX.lan`, `XBOX.local`), which are fine in the repo.

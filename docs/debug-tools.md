@@ -2,7 +2,9 @@
 
 # Console scripts and debug tools
 
-With `XBOX_HOST` set to the console's IP:
+The scripts find the console themselves: `XBOX_HOST` if set, else the first of `XBOX.lan`, `XBOX.local`, `XBOX`,
+`xbox.home.arpa` whose Device Portal answers (`scripts/xbox-host.sh`; `XBOX_HOST_CANDIDATES` overrides the list).
+A name the router keeps up to date beats a fixed IP, since the console's address is often a dynamic lease:
 
 ```sh
 ./scripts/deploy-xbox.sh        # install the CI build of HEAD (waits for CI) and launch it

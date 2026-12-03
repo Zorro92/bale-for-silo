@@ -7,7 +7,9 @@
 # Set XBOX_USER and XBOX_PASS too if Device Portal authentication is turned on in Dev Home.
 set -euo pipefail
 
-HOST="${XBOX_HOST:?Set XBOX_HOST to your Xbox IP (shown in Dev Home)}"
+. "$(dirname "${BASH_SOURCE[0]}")/xbox-host.sh"
+xbox_host_resolve || { xbox_host_help; exit 2; }
+HOST="$XBOX_HOST"
 BASE="https://$HOST:11443"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d)"

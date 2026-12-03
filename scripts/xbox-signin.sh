@@ -10,7 +10,8 @@
 # before every launch.
 set -euo pipefail
 
-: "${XBOX_HOST:?Set XBOX_HOST to the Xbox IP (shown in Dev Home)}"
+. "$(dirname "${BASH_SOURCE[0]}")/xbox-host.sh"
+xbox_host_resolve || { xbox_host_help; exit 2; }
 BASE="https://$XBOX_HOST:11443"
 JAR="$(mktemp)"
 trap 'rm -f "$JAR"' EXIT
