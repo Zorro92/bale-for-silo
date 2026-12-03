@@ -297,9 +297,9 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
         OverlayVisibility = OverlayCode.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         SubtitleVisibility = _layout is not null || string.IsNullOrEmpty(card.Subtitle) ? Visibility.Collapsed : Visibility.Visible;
 
-        // CardOverlays: posters scale their badges by width / 185; wide cards by TvCardOverlayScale (0.7).
-        var scale = landscape ? 0.7 : width / 185;
-        var badgeTokens = landscape ? null : _layout;
+        // In v2, wide cards use the poster badge scale instead of TvCardOverlayScale (0.7).
+        var scale = landscape ? _layout?.PosterBadgeScale ?? 0.7 : width / 185;
+        var badgeTokens = _layout;
         CornerTop = card.CornerTop.Select(text => new BadgeView(text, scale, badgeTokens)).ToList();
         CornerBottom = card.CornerBottom.Select(text => new BadgeView(text, scale, badgeTokens)).ToList();
         CornerInset = badgeTokens is null ? new Thickness(8 * scale, 8 * scale, 0, (landscape ? 12 : 8) * scale)

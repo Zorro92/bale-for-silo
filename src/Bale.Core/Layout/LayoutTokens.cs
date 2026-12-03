@@ -124,6 +124,9 @@ public sealed class LayoutTokens
     public double LogoMaxWidth => Snap(ContentWidth * 0.4);
     public double BackdropLeft => Backdrop.OpaqueThroughX;
     public double BackdropWidth => Platform.Width - BackdropLeft;
+    // CardOverlays scales its presets against a 185-wide reference poster.
+    public double PosterBadgeScale => Poster.Width / 185;
+
     public double BadgeInset => Scale(2);
     public double BadgeGap => Scale(1);
     public double BadgePadding => Scale(1.5);

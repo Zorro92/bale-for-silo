@@ -35,6 +35,14 @@ public sealed class LayoutTokensTests
         Assert.Equal(new BackdropLayout(378.5, 267, 480, 693, 218.5, 314.5), layout.Backdrop);
     }
 
+    [Fact]
+    public void WideBadgesUseThePosterSlotScale()
+    {
+        var layout = LayoutTokens.Xbox;
+
+        Assert.Equal(0.5, layout.PosterBadgeScale);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
