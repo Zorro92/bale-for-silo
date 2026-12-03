@@ -113,9 +113,14 @@ coverage. The BALE wordmark is artwork, not UI text. Mixed-case labels next to i
    aspect ratio (2:3, 16:9; cast photo = width snapped to u).
 3. First-row line = safe bottom − tallest first row of any page that shows the info box (Xbox 314.5). Row tops align
    on it on every page. Bottoms differ (cast ends 482.5, episodes 495.5).
-4. Row end (owner 12-02: fade): the next card sits in its slot past the content edge and fades 50% → 0 from the
-   safe line to the screen edge; it lives only in the margin, so a TV that crops the margin loses only the hint.
-   Rejected: hard cut at the screen edge (chops titles), cut at the safe line (no hint left).
+4. Edge fade (owner 12-02, made symmetric and seamless 12-03): every scrolling row and grid sits under one fixed
+   opacity mask, not a per-card effect. The mask is fully opaque between the content edges and falls linearly to 0
+   from each content edge to the screen edge it faces: right and left for rows, bottom (and top while scrolled) for
+   grids. Cards move under the mask, so a card leaving or entering on either side fades continuously with no visible
+   line or step, and a card scrolled past the left edge fades exactly like the next card on the right. The hint
+   card on the right is just the next card in its slot; it lives only in the margin, so a TV that crops the margin
+   loses only the hint. Rejected: hard cut at the screen edge (chops titles), cut at the safe line (no hint), and
+   the first build's per-card 50 % → 0 fade starting at the safe line (left side vanished, a visible line mid-scroll).
 5. Card badges (proposal 12-02, render v9-badge-readability): Bale reads the profile's Silo badge style
    (`ui.card_overlays`: Minimal, Classic, Vibrant, Pill, Square, Plate, Edge band) and draws it, under two floors
    that apply to every style: badge text never below 4u (8 epx = 16 px at 1080p; owner 12-02 after the Pill renders
@@ -291,7 +296,7 @@ included) is not focusable; only Detail's synopsis opens the reader.
    audio, subtitles, quality): a panel 128u wide, right-anchored on the content edge, as tall as its rows, bottom level with the button
    that opened it; capped so it never rises past the safe top from there (owner 12-02: long lists must not take
    the screen), showing whole rows plus a faded half row as the more-above/below hint; the header shows the count;
-   focus scrolls the list row by row (render v18-long-list), rows 20u (label, value, › or ✓), drill-in with a "‹ Title" header, 40% scrim.
+   focus scrolls the list row by row (render v18-long-list), rows 24u in two lines, the choice on top (body) and its details below (caption, never cut off unless longer than the row; owner 12-03, option C) or one line 20u when a row has no details, with › or ✓ on the right, drill-in with a "‹ Title" header, 40% scrim.
    The card menu (Menu on a card) is the same panel, anchored to the focused card instead of a button: its left
    edge one M gap right of the card (or its right edge one M gap left of the card when that side has no room inside
    the content edges), its top level with the card's top, moved up only as far as needed to end on the safe bottom,
