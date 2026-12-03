@@ -13,6 +13,7 @@ public sealed partial class DetailPage
     private PlaybackSelectionState _playbackSelections = new();
     private PlaybackSelectorKind _selectorKind;
     private Button? _selectorOpener;
+    private Controls.DetailMoreAction? _selectorParentRow;
     private ItemDetail? _selectorPlaybackDetail;
     private int _trackChoiceRevision;
 
@@ -65,17 +66,29 @@ public sealed partial class DetailPage
     private void OnAudioSelectorClick(object sender, RoutedEventArgs e) => OpenSelectorMenu(PlaybackSelectorKind.Audio, AudioSelector, "Audio");
     private void OnSubtitleSelectorClick(object sender, RoutedEventArgs e) => OpenSelectorMenu(PlaybackSelectorKind.Subtitles, SubtitleSelector, "Subtitles");
 
-    private void OpenSelectorMenu(PlaybackSelectorKind kind, Button opener, string label)
+    private void OpenSelectorMenu(PlaybackSelectorKind kind, Button opener, string label, Controls.DetailMoreAction? parentRow = null)
     {
-        if (PlaybackDetail is not { } detail || SelectorMenu.IsOpen) return;
+        if (SelectorMenu.IsOpen) return;
+        if (PlaybackDetail is not { } detail)
+        {
+            if (parentRow is not null) ShowMoreMenu(parentRow);
+            return;
+        }
         var selection = _playbackSelections.For(detail);
         // Single-version and not-yet-loaded triggers remain focusable; only opening is gated.
-        if (!PlaybackFormatting.SelectorIsInteractive(kind, detail, selection)) return;
+        if (!PlaybackFormatting.SelectorIsInteractive(kind, detail, selection))
+        {
+            if (parentRow is not null) ShowMoreMenu(parentRow);
+            return;
+        }
         _selectorKind = kind;
         _selectorOpener = opener;
         _selectorPlaybackDetail = detail;
         PageScroller.IsEnabled = false;
-        SelectorMenu.Show(label, PlaybackFormatting.SelectorOptions(kind, detail, selection), opener);
+        var options = PlaybackFormatting.SelectorOptions(kind, detail, selection);
+        _selectorParentRow = parentRow;
+        if (UsesLayoutV2 && parentRow is not null) SelectorMenu.ShowV2(label, options, opener);
+        else SelectorMenu.Show(label, options, opener);
     }
 
     private async void OnPlaybackOptionChosen(PlaybackSelectorOption option)
@@ -172,11 +185,25 @@ public sealed partial class DetailPage
 
     private void CloseSelectorMenu() => HideSelectorMenu(restoreFocus: true);
 
+    private void DismissSelectorMenu()
+    {
+        if (_selectorParentRow is not { } parentRow)
+        {
+            CloseSelectorMenu();
+            return;
+        }
+
+        // TVActionPopoverMenu.swift pops the submenu and restores the row that opened it.
+        HideSelectorMenu(restoreFocus: false);
+        ShowMoreMenu(parentRow);
+    }
+
     private void HideSelectorMenu(bool restoreFocus)
     {
         var opener = _selectorOpener;
         SelectorMenu.Hide();
         _selectorOpener = null;
+        _selectorParentRow = null;
         _selectorPlaybackDetail = null;
         PageScroller.IsEnabled = !MorePopover.IsOpen;
         if (restoreFocus && opener is not null)

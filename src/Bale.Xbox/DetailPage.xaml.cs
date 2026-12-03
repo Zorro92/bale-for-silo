@@ -194,7 +194,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         }
         SynopsisReader.Dismissed += RestoreSynopsisFocus;
         SelectorMenu.Chosen += OnPlaybackOptionChosen;
-        SelectorMenu.Dismissed += CloseSelectorMenu;
+        SelectorMenu.Dismissed += DismissSelectorMenu;
 
         // Row entry lands on the remembered hero action, else Play (Apple 067e6cee). Menu dismiss and player
         // return supply an explicit entry target without fighting Rail's focus boundary.
@@ -1119,9 +1119,11 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         _ => FocusNavigationDirection.None,
     };
 
-    private void OnMoreClick(object sender, RoutedEventArgs e)
+    private void OnMoreClick(object sender, RoutedEventArgs e) => ShowMoreMenu();
+
+    private void ShowMoreMenu(Controls.DetailMoreAction? preferred = null)
     {
-        if (_detail is not { } detail || MorePopover.IsOpen)
+        if (_detail is not { } detail || MorePopover.IsOpen || SelectorMenu.IsOpen)
         {
             return;
         }
@@ -1144,7 +1146,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             ShowGoToSeries: hasSeries);
         _lastFocused = MoreButton;
         PageScroller.IsEnabled = false;
-        if (UsesLayoutV2) MorePopover.Show(state, MoreButton, V2PlaybackActions());
+        if (UsesLayoutV2) MorePopover.ShowV2(state, MoreButton, V2PlaybackActions(), preferred);
         else MorePopover.Show(state, MoreButton);
     }
 
@@ -1156,16 +1158,16 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         switch (action)
         {
             case Controls.DetailMoreAction.Quality:
-                OpenSelectorMenu(PlaybackSelectorKind.Version, MoreButton, "Quality");
+                OpenSelectorMenu(PlaybackSelectorKind.Version, MoreButton, "Quality", action);
                 break;
             case Controls.DetailMoreAction.Audio:
-                OpenSelectorMenu(PlaybackSelectorKind.Audio, MoreButton, "Audio");
+                OpenSelectorMenu(PlaybackSelectorKind.Audio, MoreButton, "Audio", action);
                 break;
             case Controls.DetailMoreAction.Subtitles:
-                OpenSelectorMenu(PlaybackSelectorKind.Subtitles, MoreButton, "Subtitles");
+                OpenSelectorMenu(PlaybackSelectorKind.Subtitles, MoreButton, "Subtitles", action);
                 break;
             case Controls.DetailMoreAction.Edition:
-                OpenSelectorMenu(PlaybackSelectorKind.Edition, MoreButton, "Edition");
+                OpenSelectorMenu(PlaybackSelectorKind.Edition, MoreButton, "Edition", action);
                 break;
             case Controls.DetailMoreAction.ShowSeriesInfo:
                 _ = ShowSeriesInfoAsync();
@@ -1225,7 +1227,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         if (SynopsisReader.Dismiss()) return true;
         if (SelectorMenu.IsOpen)
         {
-            CloseSelectorMenu();
+            DismissSelectorMenu();
             return true;
         }
 

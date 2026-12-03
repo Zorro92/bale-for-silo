@@ -49,25 +49,23 @@ public sealed partial class DetailActionPopover : UserControl
     private Button? _anchor;
     private UIElement? _focusRoot;
     private bool _backPressed;
-    private int _playbackRowCount;
 
     public DetailActionPopover()
     {
         InitializeComponent();
+        V2Menu.Dismissed += () => Dismiss();
         SizeChanged += (_, _) => PositionMenu();
         Unloaded += (_, _) => Hide();
     }
 
-    public bool IsOpen => ModalLayer.Visibility == Visibility.Visible;
+    public bool IsOpen => V2Menu.IsOpen || ModalLayer.Visibility == Visibility.Visible;
     public event Action<DetailMoreAction>? ActionSelected;
     public event Action? Dismissed;
 
-    public void Show(DetailMoreState state, Button anchor, IReadOnlyList<DetailMoreAction>? playbackActions = null)
+    public void Show(DetailMoreState state, Button anchor)
     {
         Hide();
         _anchor = anchor;
-        foreach (var action in playbackActions ?? [])
-            InsertPlaybackRow(action);
         ShowSeriesInfoItem.Visibility = state.ShowSeriesInfo ? Visibility.Visible : Visibility.Collapsed;
         FavoriteLabel.Text = state.IsFavorite ? "Remove from Favorites" : "Add to Favorites";
         FavoriteOutline.Visibility = state.IsFavorite ? Visibility.Collapsed : Visibility.Visible;
@@ -97,10 +95,7 @@ public sealed partial class DetailActionPopover : UserControl
     public void Hide()
     {
         ModalLayer.Visibility = Visibility.Collapsed;
-        while (_playbackRowCount > 0)
-        {
-            Options.Children.RemoveAt(--_playbackRowCount);
-        }
+        V2Menu.Hide();
         IsHitTestVisible = false;
         _backPressed = false;
         _anchor = null;
@@ -120,8 +115,8 @@ public sealed partial class DetailActionPopover : UserControl
         [.. Options.Children.OfType<Button>().Where(row => row.Visibility == Visibility.Visible && row.IsEnabled)];
 
 #if DEBUG_SERVER
-    internal XamlFocusRouter.Binding RouterZone() =>
-        XamlFocusRouter.Controls("more", VisibleRows(), layout: FocusZoneLayout.Vertical);
+    internal XamlFocusRouter.Binding RouterZone() => V2Menu.IsOpen ? V2Menu.RouterZone("more")
+        : XamlFocusRouter.Controls("more", VisibleRows(), layout: FocusZoneLayout.Vertical);
 #endif
 
     private Button? FirstVisibleRow() => VisibleRows().FirstOrDefault();
@@ -250,27 +245,26 @@ public sealed partial class DetailActionPopover : UserControl
         ActionSelected?.Invoke(action);
     }
 
-    private void InsertPlaybackRow(DetailMoreAction action)
+    internal void ShowV2(DetailMoreState state, Button anchor,
+        IReadOnlyList<(DetailMoreAction Action, string Label, string? Value)> playbackActions, DetailMoreAction? preferred)
     {
-        var (label, glyph) = action switch
-        {
-            DetailMoreAction.Quality => ("Quality", "\uE8B2"),
-            DetailMoreAction.Audio => ("Audio", "\uE767"),
-            DetailMoreAction.Subtitles => ("Subtitles", "\uE8C2"),
-            DetailMoreAction.Edition => ("Edition", "\uE81E"),
-            _ => throw new ArgumentOutOfRangeException(nameof(action)),
-        };
-        var row = new Button { Style = FavoriteItem.Style };
-        var content = new Grid();
-        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
-        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 14, HorizontalAlignment = HorizontalAlignment.Left });
-        var text = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(text, 1);
-        content.Children.Add(text);
-        row.Content = content;
-        row.Click += (_, _) => Select(action);
-        Options.Children.Insert(_playbackRowCount++, row);
+        Hide();
+        var actions = new List<(DetailMoreAction Action, OverlayMenuRow Row)>();
+        foreach (var (action, label, value) in playbackActions) Add(action, label, value, drillIn: true);
+        if (state.ShowSeriesInfo) Add(DetailMoreAction.ShowSeriesInfo, "Show Series Info");
+        Add(DetailMoreAction.ToggleFavorite, state.IsFavorite ? "Remove from Favorites" : "Add to Favorites");
+        Add(DetailMoreAction.ToggleWatched, state.WatchedLabel);
+        if (state.ShowSeasonWatched) Add(DetailMoreAction.ToggleSeasonWatched, state.SeasonWatchedLabel);
+        if (state.ShowGoToSeason) Add(DetailMoreAction.GoToSeason, state.GoToSeasonLabel);
+        if (state.ShowGoToSeries) Add(DetailMoreAction.GoToSeries, "Go to Series");
+
+        IsHitTestVisible = true;
+        V2Menu.Show("More", actions.Select(entry => entry.Row).ToArray(),
+            () => anchor.TransformToVisual(V2Menu).TransformBounds(new Rect(0, 0, anchor.ActualWidth, anchor.ActualHeight)),
+            initialRow: actions.FindIndex(entry => entry.Action == preferred), dividerBefore: playbackActions.Count);
+
+        void Add(DetailMoreAction action, string label, string? value = null, bool drillIn = false) =>
+            actions.Add((action, new OverlayMenuRow(label, () => Select(action), value, DrillIn: drillIn)));
     }
 
     private void OnShowSeriesInfoClick(object sender, RoutedEventArgs e) => Select(DetailMoreAction.ShowSeriesInfo);

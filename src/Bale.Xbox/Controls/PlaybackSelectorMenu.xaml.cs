@@ -31,13 +31,14 @@ public sealed partial class PlaybackSelectorMenu : UserControl
     public PlaybackSelectorMenu()
     {
         InitializeComponent();
+        V2Menu.Dismissed += () => Dismissed?.Invoke();
         SizeChanged += (_, _) => PositionMenu();
         Loaded += (_, _) => UpdateOverflow();
     }
 
     public double AnchorGap { get => (double)GetValue(AnchorGapProperty); set => SetValue(AnchorGapProperty, value); }
     public double WindowInset { get => (double)GetValue(WindowInsetProperty); set => SetValue(WindowInsetProperty, value); }
-    public bool IsOpen => ModalLayer.Visibility == Visibility.Visible;
+    public bool IsOpen => V2Menu.IsOpen || ModalLayer.Visibility == Visibility.Visible;
     public event Action<PlaybackSelectorOption>? Chosen;
     public event Action? Dismissed;
 
@@ -54,8 +55,19 @@ public sealed partial class PlaybackSelectorMenu : UserControl
         FocusRetry.Until(this, () => !IsOpen || (PositionMenu() && FocusRow(_focusedIndex, FocusState.Programmatic)));
     }
 
+    internal void ShowV2(string label, IReadOnlyList<PlaybackSelectorOption> options, Button origin)
+    {
+        var rows = options.Select(option => new OverlayMenuRow(option.Title, () => Chosen?.Invoke(option), option.Detail,
+            Selected: option.IsSelected, Enabled: option.IsEnabled)).ToArray();
+        IsHitTestVisible = true;
+        V2Menu.Show(label, rows,
+            () => origin.TransformToVisual(V2Menu).TransformBounds(new Rect(0, 0, origin.ActualWidth, origin.ActualHeight)),
+            PlaybackSelectorNavigation.InitialIndex(options), drillIn: true);
+    }
+
     public void Hide()
     {
+        V2Menu.Hide();
         ModalLayer.Visibility = Visibility.Collapsed;
         IsHitTestVisible = false;
         _origin = null;
@@ -101,8 +113,8 @@ public sealed partial class PlaybackSelectorMenu : UserControl
     private bool FocusRow(int index, FocusState state) => Row(index)?.Focus(state) == true;
 
 #if DEBUG_SERVER
-    internal XamlFocusRouter.Binding RouterZone() =>
-        XamlFocusRouter.Controls("selector", _options.Where(view => view.Option.IsEnabled)
+    internal XamlFocusRouter.Binding RouterZone() => V2Menu.IsOpen ? V2Menu.RouterZone("selector")
+        : XamlFocusRouter.Controls("selector", _options.Where(view => view.Option.IsEnabled)
             .Select(view => Row(view.Index)).OfType<Control>(), layout: FocusZoneLayout.Vertical);
 #endif
 

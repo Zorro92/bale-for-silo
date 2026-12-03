@@ -22,4 +22,70 @@ public class OverlayLayoutTests
     [InlineData(3, 115)]
     public void ButtonsShareTheSpaceInsideTheCard(int count, double width) =>
         Assert.Equal(width, LayoutTokens.Xbox.DialogButtonWidth(count));
+
+    [Fact]
+    public void DetailMenuAnchorsToContentRightAndOpenerBottom()
+    {
+        var tokens = LayoutTokens.Xbox;
+        var layout = OverlayMenuLayout.ForDetail(tokens, tokens.MenuPanelBottom, 5, hasHeader: true,
+            dividerHeight: tokens.GapSmall);
+
+        Assert.Equal(650, layout.Left);
+        Assert.Equal(256, layout.Width);
+        Assert.Equal(40, tokens.MenuRowHeight);
+        Assert.Equal(0.40, LayoutTokens.MenuScrimOpacity);
+        Assert.Equal(30.5, layout.Top);
+        Assert.Equal(290.5, layout.Bottom);
+        Assert.Equal(208, layout.RowsHeight);
+        Assert.Equal(5, layout.WholeRows);
+        Assert.False(layout.IsCapped);
+    }
+
+    [Theory]
+    [InlineData(54, 100, 93, 163, 100)]
+    [InlineData(813, 100, 93, 541, 100)]
+    [InlineData(54, 470, 93, 163, 297)]
+    [InlineData(54, 5, 93, 163, 27)]
+    public void CardMenuUsesAvailableSideAndStaysInsideSafeHeight(double x, double y, double width, double left, double top)
+    {
+        var tokens = LayoutTokens.Xbox;
+        var layout = OverlayMenuLayout.ForCard(tokens, x, y, width, 5, hasHeader: false);
+
+        Assert.Equal(left, layout.Left);
+        Assert.Equal(top, layout.Top);
+        Assert.Equal(216, layout.Height);
+        Assert.Equal(5, layout.WholeRows);
+    }
+
+    [Fact]
+    public void LongCardMenuAddsTheCountHeaderAndCapsToSafeHeight()
+    {
+        var tokens = LayoutTokens.Xbox;
+        var layout = OverlayMenuLayout.ForCard(tokens, 813, 350, 93, 20, hasHeader: true);
+
+        Assert.True(layout.IsCapped);
+        Assert.Equal(10, layout.WholeRows);
+        Assert.Equal(420, layout.RowsHeight);
+        Assert.Equal(41, layout.Top);
+        Assert.Equal(tokens.SafeBottom, layout.Bottom);
+    }
+
+    [Fact]
+    public void LongDetailListMovesTheWindowWithFocusAndKeepsHintsOnCutEdges()
+    {
+        var tokens = LayoutTokens.Xbox;
+        var layout = OverlayMenuLayout.ForDetail(tokens, tokens.MenuPanelBottom, 14, hasHeader: true);
+
+        Assert.True(layout.IsCapped);
+        Assert.Equal(4, layout.WholeRows);
+        Assert.Equal(58.5, layout.Top);
+        Assert.Equal(290.5, layout.Bottom);
+        Assert.Equal(180, layout.RowsHeight);
+        Assert.Equal(new OverlayMenuViewport(0, 0, 180, false, true), layout.Viewport(tokens, 14, 0, 0));
+        Assert.Equal(new OverlayMenuViewport(2, 60, 160, true, true), layout.Viewport(tokens, 14, 0, 4));
+        Assert.Equal(new OverlayMenuViewport(3, 100, 160, true, true), layout.Viewport(tokens, 14, 2, 5));
+        Assert.Equal(new OverlayMenuViewport(8, 300, 160, true, true), layout.Viewport(tokens, 14, 3, 10));
+        Assert.Equal(new OverlayMenuViewport(10, 380, 180, true, false), layout.Viewport(tokens, 14, 8, 13));
+        Assert.Equal(new OverlayMenuViewport(9, 340, 160, true, true), layout.Viewport(tokens, 14, 10, 9));
+    }
 }

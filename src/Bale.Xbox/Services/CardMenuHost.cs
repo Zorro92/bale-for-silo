@@ -96,7 +96,7 @@ internal sealed class CardMenuHost
 
 #if DEBUG_SERVER
     internal XamlFocusRouter.Binding? RouterOverlay() => _reader?.RouterActions() ?? (IsOpen
-        ? XamlFocusRouter.Controls("card-menu", _menu.RouterRows(), layout: FocusZoneLayout.Vertical)
+        ? _menu.RouterZone()
         : null);
 #endif
 
@@ -217,7 +217,8 @@ internal sealed class CardMenuHost
             _profile = profile;
             // A focusable Android Popup leaves its card enabled and visually focused. Block input
             // without UWP's disabled-content dimming, then suppress the card's ordinary blur styling.
-            CardFocus.Retain(origin);
+            if (LayoutV2.Enabled) CardFocus.ApplyRingOnly(origin, focused: false);
+            else CardFocus.Retain(origin);
             _surfaceHitTestVisible = _surface.IsHitTestVisible;
             _surfaceBlocked = true;
             _surface.IsHitTestVisible = false;

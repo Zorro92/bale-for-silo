@@ -299,18 +299,21 @@ public sealed partial class DetailPage
         SupportingSections.Margin = LayoutV2.TopGap(episodesFirst ? tokens.GapMedium : tokens.DetailLeadGap);
     }
 
-    private DetailMoreAction[] V2PlaybackActions()
+    private (DetailMoreAction Action, string Label, string? Value)[] V2PlaybackActions()
     {
-        if (!UsesLayoutV2 || PlaybackDetail is not { } detail) return [];
+        if (PlaybackDetail is not { } detail) return [];
         var selection = _playbackSelections.For(detail);
-        return Enum.GetValues<PlaybackSelectorKind>()
-            .Where(kind => PlaybackFormatting.SelectorIsInteractive(kind, detail, selection))
-            .Select(kind => kind switch
-            {
-                PlaybackSelectorKind.Version => DetailMoreAction.Quality,
-                PlaybackSelectorKind.Audio => DetailMoreAction.Audio,
-                PlaybackSelectorKind.Subtitles => DetailMoreAction.Subtitles,
-                _ => DetailMoreAction.Edition,
-            }).ToArray();
+        var version = PlaybackFormatting.SelectDisplayVersion(detail, selection);
+        var edition = version is null ? null
+            : PlaybackEditions.Current(PlaybackEditions.For(detail.Versions, detail.PlaybackVariants), version)?.Label;
+        (PlaybackSelectorKind Kind, DetailMoreAction Action, string Label, string? Value)[] rows =
+        [
+            (PlaybackSelectorKind.Audio, DetailMoreAction.Audio, "Audio", _compactPlayback.Audio),
+            (PlaybackSelectorKind.Subtitles, DetailMoreAction.Subtitles, "Subtitles", _compactPlayback.Subtitles),
+            (PlaybackSelectorKind.Version, DetailMoreAction.Quality, "Quality", _compactPlayback.Version),
+            (PlaybackSelectorKind.Edition, DetailMoreAction.Edition, "Edition", edition),
+        ];
+        return rows.Where(row => PlaybackFormatting.SelectorIsInteractive(row.Kind, detail, selection))
+            .Select(row => (row.Action, row.Label, row.Value)).ToArray();
     }
 }

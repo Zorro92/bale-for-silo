@@ -24,6 +24,7 @@ public sealed partial class CardActionMenu : UserControl
     public CardActionMenu()
     {
         InitializeComponent();
+        V2Menu.Dismissed += () => Dismissed?.Invoke();
         _statusTimer.Tick += (_, _) => ClearStatus();
         Unloaded += (_, _) => _statusTimer.Stop();
         SizeChanged += (_, _) => PositionMenu();
@@ -31,14 +32,22 @@ public sealed partial class CardActionMenu : UserControl
 
     public event Action<CardAction>? Chosen;
     public event Action? Dismissed;
-    public bool IsOpen => ModalLayer.Visibility == Visibility.Visible;
-    internal Control? FocusTarget => _focusedRow is { Visibility: Visibility.Visible } ? _focusedRow : VisibleRows().FirstOrDefault();
+    public bool IsOpen => V2Menu.IsOpen || ModalLayer.Visibility == Visibility.Visible;
+    internal Control? FocusTarget => V2Menu.IsOpen ? V2Menu.FocusTarget
+        : _focusedRow is { Visibility: Visibility.Visible } ? _focusedRow : VisibleRows().FirstOrDefault();
 
     public void Show(IReadOnlyList<CardMenuEntry> entries, ContentControl origin)
     {
         ClearStatus();
         _origin = origin;
         _focusedRow = null;
+        if (LayoutV2.Enabled)
+        {
+            IsHitTestVisible = true;
+            V2Menu.Show(null, entries.Select(entry => new OverlayMenuRow(entry.Label, () => Chosen?.Invoke(entry.Action))).ToArray(),
+                () => CardAnchor(V2Menu, origin), cardAnchor: true);
+            return;
+        }
         foreach (var button in Options.Children.OfType<Button>()) button.Visibility = Visibility.Collapsed;
         foreach (var entry in entries)
         {
@@ -70,6 +79,7 @@ public sealed partial class CardActionMenu : UserControl
 
     public void Hide()
     {
+        V2Menu.Hide();
         ModalLayer.Visibility = Visibility.Collapsed;
         IsHitTestVisible = false;
         _origin = null;
@@ -92,6 +102,12 @@ public sealed partial class CardActionMenu : UserControl
 
     public void HandleNavigation(KeyRoutedEventArgs args)
     {
+        if (V2Menu.IsOpen)
+        {
+            V2Menu.HandleNavigation(args);
+            return;
+        }
+
         var step = args.Key switch
         {
             VirtualKey.Up or VirtualKey.GamepadDPadUp or VirtualKey.GamepadLeftThumbstickUp => -1,
@@ -109,34 +125,7 @@ public sealed partial class CardActionMenu : UserControl
         else if (args.Key is VirtualKey.Left or VirtualKey.Right or VirtualKey.GamepadDPadLeft or VirtualKey.GamepadDPadRight
             or VirtualKey.GamepadLeftThumbstickLeft or VirtualKey.GamepadLeftThumbstickRight)
         {
-            // TvMediaCardContextMenu captures focus: a direction never leaks to an underlying rail.
-            args.Handled = true;
-        }
-    }
-
-#if DEBUG_SERVER
-    internal IEnumerable<Button> RouterRows() => IsOpen ? VisibleRows() : [];
-#endif
-
-    private IEnumerable<Button> VisibleRows() => Options.Children.OfType<Button>().Where(row => row.Visibility == Visibility.Visible);
-
-    private bool PositionMenu()
-    {
-        if (!IsOpen || _origin is null || ActualWidth <= 0 || ActualHeight <= 0) return false;
-        try
-        {
-            MenuPanel.UpdateLayout();
-            // TvMediaCardContextMenu precedes the art in a zero-height Box. Use its unscaled layout
-            // slot, including grid headroom, not the zoomed art bounds or the container's caption.
-            var anchor = _origin.TransformToVisual(this).TransformBounds(new Rect(0, 0, _origin.ActualWidth, 0));
-            if (_origin.ContentTemplateRoot is FrameworkElement root && root.FindName("Art") is FrameworkElement art
-                && VisualTreeHelper.GetParent(art) is UIElement parent)
-            {
-                var slot = LayoutInformation.GetLayoutSlot(art);
-                anchor = parent.TransformToVisual(this).TransformBounds(new Rect(slot.X + art.Margin.Left,
-                    slot.Y + art.Margin.Top, art.ActualWidth, 0));
-            }
-
+            var anchor = CardAnchor(this, _origin);
             var (x, y) = CardMenuPlacement.Position(anchor.Left, anchor.Top, anchor.Width, ActualWidth, ActualHeight,
                 MenuPanel.ActualWidth, MenuPanel.ActualHeight);
             MenuPanel.Margin = new Thickness(x, y, 0, 0);
@@ -149,6 +138,20 @@ public sealed partial class CardActionMenu : UserControl
             Dismissed?.Invoke();
             return false;
         }
+    }
+
+    private static Rect CardAnchor(UIElement overlay, ContentControl origin)
+    {
+        // Use the resting artwork slot, independent of focus scale and caption.
+        if (origin.ContentTemplateRoot is FrameworkElement root && root.FindName("Art") is FrameworkElement art
+            && VisualTreeHelper.GetParent(art) is UIElement parent)
+        {
+            var slot = LayoutInformation.GetLayoutSlot(art);
+            return parent.TransformToVisual(overlay).TransformBounds(new Rect(slot.X + art.Margin.Left,
+                slot.Y + art.Margin.Top, art.ActualWidth, 0));
+        }
+
+        return origin.TransformToVisual(overlay).TransformBounds(new Rect(0, 0, origin.ActualWidth, 0));
     }
 
     private static Visibility Visible(bool value) => value ? Visibility.Visible : Visibility.Collapsed;

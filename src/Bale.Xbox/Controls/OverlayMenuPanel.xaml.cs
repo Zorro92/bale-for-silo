@@ -1,0 +1,334 @@
+using System.Globalization;
+using Bale.Core.Layout;
+using Bale.Xbox.Services;
+using Windows.Foundation;
+using Windows.System;
+using Windows.UI;
+using Windows.UI.Core;
+using Windows.UI.Text;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Automation;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Input;
+using Windows.UI.Xaml.Media;
+
+namespace Bale.Xbox.Controls;
+
+internal sealed record OverlayMenuRow(string Label, Action Choose, string? Value = null,
+    bool DrillIn = false, bool Selected = false, bool Enabled = true);
+
+/// <summary>The shared layout v2 surface. The callers own the actions and restoring the opener.</summary>
+public sealed partial class OverlayMenuPanel : UserControl
+{
+    private static readonly Color FillColor = Color.FromArgb(255, 28, 30, 35);
+    private static readonly SolidColorBrush Fill = new(FillColor);
+    private static readonly SolidColorBrush FocusText = new(Color.FromArgb(255, 17, 17, 17));
+    private static readonly SolidColorBrush RestValue = new(Color.FromArgb(255, 138, 142, 150));
+    private static readonly SolidColorBrush FocusValue = new(Color.FromArgb(255, 85, 85, 85));
+    private static readonly SolidColorBrush Transparent = new(Colors.Transparent);
+    private static readonly SolidColorBrush Accent = new(Color.FromArgb(255, 43, 179, 232));
+
+    private readonly List<Button> _buttons = [];
+    private UIElement? _root;
+    private Func<Rect>? _anchor;
+    private Control? _focusTarget;
+    private string? _title;
+    private bool _cardAnchor;
+    private bool _backPressed;
+    private int _firstRow;
+    private int _focusedRow;
+    private int _dividerBefore;
+    private int _generation;
+    private OverlayMenuLayout _layout;
+
+    public OverlayMenuPanel()
+    {
+        InitializeComponent();
+        Unloaded += (_, _) => Hide();
+        SizeChanged += (_, _) => Position();
+    }
+
+    internal bool IsOpen => Visibility == Visibility.Visible;
+    internal Control? FocusTarget => _focusTarget;
+    internal event Action? Dismissed;
+
+    internal void Show(string? title, IReadOnlyList<OverlayMenuRow> rows, Func<Rect> anchor,
+        int initialRow = 0, bool drillIn = false, bool cardAnchor = false, int dividerBefore = 0)
+    {
+        Hide();
+        _title = title;
+        _anchor = anchor;
+        _cardAnchor = cardAnchor;
+        _dividerBefore = dividerBefore;
+        var tokens = LayoutV2.Tokens;
+        Scrim.Background = new SolidColorBrush(Colors.Black) { Opacity = LayoutTokens.MenuScrimOpacity };
+        Surface.Background = Fill;
+        Surface.CornerRadius = new CornerRadius(tokens.PanelRadius);
+        Contents.Margin = new Thickness(tokens.MenuPanelPadding);
+        var inset = tokens.MenuPanelPadding + tokens.GapMedium;
+        Header.Margin = new Thickness(tokens.GapMedium, 0, tokens.GapMedium, 0);
+        Header.Spacing = tokens.GapSmall;
+        Header.Height = tokens.MenuHeaderHeight;
+        Title.Text = (drillIn ? "‹  " : string.Empty) + (title ?? "Card actions");
+        Title.MaxWidth = tokens.MenuPanelWidth - 2 * inset - 2 * tokens.GapLarge;
+        Title.FontWeight = FontWeights.SemiBold;
+        Title.VerticalAlignment = Count.VerticalAlignment = VerticalAlignment.Center;
+        LayoutV2.TextLine(Title, tokens.Heading);
+        LayoutV2.TextLine(Count, tokens.Body);
+        Title.FontFamily = Count.FontFamily = LayoutV2.Inter;
+        Title.Foreground = LayoutV2.White;
+        Count.Foreground = RestValue;
+        Count.Text = rows.Count.ToString(CultureInfo.CurrentCulture);
+        AutomationProperties.SetName(Panel, title ?? "Card actions");
+
+        TopFade.Height = BottomFade.Height = tokens.MenuHalfRow;
+        TopFade.Fill = Fade(top: true);
+        BottomFade.Fill = Fade(top: false);
+        for (var index = 0; index < rows.Count; index++) AddRow(rows[index], index);
+
+        _focusTarget = _buttons.ElementAtOrDefault(initialRow) is { IsEnabled: true } chosen
+            ? chosen : _buttons.FirstOrDefault(button => button.IsEnabled);
+        _focusedRow = _focusTarget is Button button ? _buttons.IndexOf(button) : 0;
+        Visibility = Visibility.Visible;
+        _root = Window.Current.Content;
+        if (_root is not null) _root.GettingFocus += OnRootGettingFocus;
+        var generation = _generation;
+        FocusRetry.Until(this, () => generation != _generation || (Position() &&
+            (_focusTarget is null || FocusRow(_focusTarget, FocusState.Programmatic))));
+    }
+
+    internal void Hide()
+    {
+        _generation++;
+        if (_root is not null) _root.GettingFocus -= OnRootGettingFocus;
+        _root = null;
+        Visibility = Visibility.Collapsed;
+        Rows.Children.Clear();
+        _buttons.Clear();
+        _anchor = null;
+        _focusTarget = null;
+        _firstRow = 0;
+        _backPressed = false;
+    }
+
+    private bool Position()
+    {
+        if (!IsOpen || _anchor is null || ActualWidth <= 0 || ActualHeight <= 0) return false;
+        try
+        {
+            var tokens = LayoutV2.Tokens;
+            var anchor = _anchor();
+            _layout = _cardAnchor
+                ? OverlayMenuLayout.ForCard(tokens, anchor.Left, anchor.Top, anchor.Width, _buttons.Count, hasHeader: false)
+                : OverlayMenuLayout.ForDetail(tokens, anchor.Bottom, _buttons.Count, hasHeader: true,
+                    dividerHeight: _dividerBefore > 0 ? tokens.GapSmall : 0);
+            if (_cardAnchor && _layout.IsCapped)
+                _layout = OverlayMenuLayout.ForCard(tokens, anchor.Left, anchor.Top, anchor.Width, _buttons.Count, hasHeader: true);
+
+            Header.Visibility = _title is not null || _layout.IsCapped ? Visibility.Visible : Visibility.Collapsed;
+            Count.Visibility = _layout.IsCapped ? Visibility.Visible : Visibility.Collapsed;
+            if (_dividerBefore > 0)
+            {
+                Rows.Children[_dividerBefore].Visibility = _layout.IsCapped ? Visibility.Collapsed : Visibility.Visible;
+            }
+            Panel.Margin = new Thickness(_layout.Left, _layout.Top, 0, 0);
+            Panel.Width = _layout.Width;
+            Panel.Height = _layout.Height;
+            ViewportFrame.Height = _layout.RowsHeight;
+            UpdateViewport(tokens);
+            return Panel.ActualWidth > 0 && Panel.ActualHeight > 0;
+        }
+        catch (Exception error)
+        {
+            Log.Error("Layout v2 menu placement", error);
+            Dismissed?.Invoke();
+            return false;
+        }
+    }
+
+    private void UpdateViewport(LayoutTokens tokens)
+    {
+        var window = _layout.Viewport(tokens, _buttons.Count, _firstRow, _focusedRow);
+        _firstRow = window.FirstRow;
+        double width = _layout.Width - 2 * tokens.MenuPanelPadding;
+        Viewport.Height = window.Height;
+        Viewport.Clip = new RectangleGeometry { Rect = new Rect(0, 0, width, window.Height) };
+        Canvas.SetTop(Rows, -window.Offset);
+        var fadeInset = (_layout.RowsHeight - window.Height) / 2;
+        TopFade.Margin = LayoutV2.TopGap(fadeInset);
+        BottomFade.Margin = new Thickness(0, 0, 0, fadeInset);
+        TopFade.Visibility = window.ShowAbove ? Visibility.Visible : Visibility.Collapsed;
+        BottomFade.Visibility = window.ShowBelow ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void AddRow(OverlayMenuRow row, int index)
+    {
+        var tokens = LayoutV2.Tokens;
+        var width = tokens.MenuPanelWidth - 2 * tokens.MenuPanelPadding;
+        if (_dividerBefore > 0 && index == _dividerBefore)
+        {
+            Rows.Children.Add(new Grid
+            {
+                Height = tokens.GapSmall,
+                Children =
+                {
+                    new Border
+                    {
+                        Height = Math.Max(tokens.Platform.Step, tokens.Snap(tokens.FocusLine / 2)),
+                        Background = new SolidColorBrush(Color.FromArgb(26, 255, 255, 255)),
+                        Margin = new Thickness(tokens.GapSmall, 0, tokens.GapSmall, 0),
+                        VerticalAlignment = VerticalAlignment.Center,
+                    },
+                },
+            });
+        }
+
+        var button = new Button { Height = tokens.MenuRowHeight, Width = width, IsEnabled = row.Enabled };
+        var label = RowText(row.Label, LayoutV2.White);
+        var value = RowText(row.Value ?? string.Empty, RestValue);
+        var mark = RowText(row.Selected ? "✓" : row.DrillIn ? "›" : string.Empty, row.Selected ? Accent : LayoutV2.White);
+        mark.TextAlignment = TextAlignment.Center;
+        mark.FontWeight = row.Selected ? FontWeights.Bold : FontWeights.Normal;
+        var rowBody = new Grid { Opacity = row.Enabled ? 1 : 0.4 };
+        rowBody.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        rowBody.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        rowBody.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(tokens.ButtonIconSize) });
+        value.MaxWidth = (width - 2 * tokens.GapMedium) / 2;
+        value.Margin = new Thickness(tokens.GapSmall, 0, 0, 0);
+        Grid.SetColumn(value, 1);
+        Grid.SetColumn(mark, 2);
+        rowBody.Children.Add(label);
+        rowBody.Children.Add(value);
+        rowBody.Children.Add(mark);
+        button.MinWidth = button.MinHeight = 0;
+        button.Template = TemplateSource.Template;
+        button.UseSystemFocusVisuals = false;
+        var chrome = new Border
+        {
+            Child = rowBody,
+            CornerRadius = new CornerRadius(tokens.ButtonRadius),
+            Padding = new Thickness(tokens.GapMedium, 0, tokens.GapMedium, 0),
+            Background = Transparent,
+        };
+        button.Content = chrome;
+        AutomationProperties.SetName(button, string.Join(", ", new[] { row.Label, row.Value, row.Selected ? "Selected" : null }
+            .Where(text => !string.IsNullOrWhiteSpace(text))));
+        void UpdateColors(bool focused)
+        {
+            chrome.Background = focused ? LayoutV2.White : Transparent;
+            label.Foreground = focused ? FocusText : LayoutV2.White;
+            label.FontWeight = focused ? FontWeights.SemiBold : FontWeights.Normal;
+            value.Foreground = focused ? FocusValue : RestValue;
+            if (!row.Selected) mark.Foreground = label.Foreground;
+        }
+        button.GotFocus += (_, _) =>
+        {
+            _focusTarget = button;
+            _focusedRow = index;
+            UpdateViewport(tokens);
+            UpdateColors(true);
+        };
+        button.LostFocus += (_, _) => UpdateColors(false);
+        button.Click += (_, _) => { if (IsOpen) row.Choose(); };
+        _buttons.Add(button);
+        Rows.Children.Add(button);
+    }
+
+    private static TextBlock RowText(string text, Brush foreground)
+    {
+        var label = new TextBlock { Text = text, Foreground = foreground };
+        LayoutV2.CenterButtonLabel(label);
+        label.TextTrimming = TextTrimming.CharacterEllipsis;
+        return label;
+    }
+
+    private static LinearGradientBrush Fade(bool top)
+    {
+        var fill = new LinearGradientBrush { StartPoint = new Point(0, top ? 0 : 1), EndPoint = new Point(0, top ? 1 : 0) };
+        fill.GradientStops.Add(new GradientStop { Offset = 0, Color = FillColor });
+        fill.GradientStops.Add(new GradientStop
+        {
+            Offset = 0.5, Color = Color.FromArgb((byte)Math.Round(255 * (1 - RowEndFade.StartOpacity)), FillColor.R, FillColor.G, FillColor.B),
+        });
+        fill.GradientStops.Add(new GradientStop { Offset = 1, Color = Color.FromArgb(0, FillColor.R, FillColor.G, FillColor.B) });
+        return fill;
+    }
+
+    private bool FocusRow(Control target, FocusState state)
+    {
+        var index = target is Button button ? _buttons.IndexOf(button) : -1;
+        if (index < 0) return false;
+        _focusedRow = index;
+        UpdateViewport(LayoutV2.Tokens);
+        return target.Focus(state);
+    }
+
+#if DEBUG_SERVER
+    internal XamlFocusRouter.Binding RouterZone(string id) =>
+        XamlFocusRouter.Controls(id, _buttons, remembered: _focusTarget, layout: Bale.Core.Browse.FocusZoneLayout.Vertical,
+            focus: target => FocusRow(target, FocusState.Keyboard));
+#endif
+
+    internal void HandleNavigation(KeyRoutedEventArgs args)
+    {
+        var step = SettingsInput.VerticalStep(args.Key);
+        if (args.Key == VirtualKey.Tab)
+            step = (Window.Current.CoreWindow.GetKeyState(VirtualKey.Shift) & CoreVirtualKeyStates.Down) != 0 ? -1 : 1;
+        if (step != 0)
+        {
+            for (var next = _focusedRow + step; next >= 0 && next < _buttons.Count; next += step)
+            {
+                if (_buttons[next].IsEnabled && FocusRow(_buttons[next], FocusState.Keyboard)) break;
+            }
+            args.Handled = true;
+        }
+        else if (args.Key is VirtualKey.Left or VirtualKey.Right or VirtualKey.GamepadDPadLeft or VirtualKey.GamepadDPadRight
+            or VirtualKey.GamepadLeftThumbstickLeft or VirtualKey.GamepadLeftThumbstickRight)
+        {
+            args.Handled = true;
+        }
+    }
+
+    private void OnRootGettingFocus(UIElement sender, GettingFocusEventArgs args)
+    {
+        try
+        {
+            for (var node = args.NewFocusedElement; node is not null; node = VisualTreeHelper.GetParent(node))
+            {
+                if (ReferenceEquals(node, this)) return;
+            }
+            if (_focusTarget is null || !args.TrySetNewFocusedElement(_focusTarget)) args.Cancel = true;
+        }
+        catch (Exception error)
+        {
+            Log.Error("Layout v2 menu focus", error);
+        }
+    }
+
+    private static bool IsBack(VirtualKey key) => key is VirtualKey.Back or VirtualKey.Escape or VirtualKey.GamepadB;
+
+    private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs args)
+    {
+        if (!IsBack(args.Key))
+        {
+            HandleNavigation(args);
+            return;
+        }
+        _backPressed = true;
+        args.Handled = true;
+    }
+
+    private void OnPreviewKeyUp(object sender, KeyRoutedEventArgs args)
+    {
+        if (!IsBack(args.Key)) return;
+        args.Handled = true;
+        if (_backPressed) Dismissed?.Invoke();
+    }
+
+    private void OnScrimTapped(object sender, TappedRoutedEventArgs args)
+    {
+        if (!ReferenceEquals(args.OriginalSource, Scrim)) return;
+        args.Handled = true;
+        Dismissed?.Invoke();
+    }
+}
