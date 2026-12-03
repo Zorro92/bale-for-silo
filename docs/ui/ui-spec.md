@@ -358,6 +358,10 @@ disabled, loading, empty) and focus rules.
 - **MediaCard** (`Themes/MediaCards.xaml`): the variants (poster, Home thumb, grid, Detail poster, episode, trailer,
   cast circle), caption gaps 11 / 7 / 8, one focus treatment (scale 1.05, glow, caption brightens), caption
   alignment per family (D3).
+  Loading state (owner 12-03): before its image arrives a card is its final shape and size, from the row's card
+  shape (wide rows wide, poster rows poster), at its corner radius, filled flat with the panel surface (#1C1E23);
+  rows keep their final height from the first frame, and nothing changes size or position when the image arrives.
+  Never a placeholder of another shape, never a row built as posters and re-laid as wide cards.
 - **MediaRail** (`Controls/MediaRail.xaml`): the header variants (Section 18, Request 15 + eyebrow), gaps, bleed,
   scroll pinning (index 0 → offset 0).
 - **MediaGrid** (`Services/MediaGrid*.cs`): the presets (grid posters, catalog, Watchlist / Favorites 8 dense,
