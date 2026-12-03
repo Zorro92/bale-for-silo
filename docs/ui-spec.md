@@ -84,6 +84,11 @@ Roku's step of 3 makes every position whole at 720p; the generator checks it. De
 | Aspects | posters 2:3, wide cards 16:9, cast photo square | |
 | Counts | hero synopsis 2 lines; one text line under every card (cast: name + role) | |
 
+**Font** (owner 12-02): Inter (Inter Variable, bundled), for every text style, including text inside buttons (XAML
+buttons don't inherit the page font, so each one names it). Compared on real pages and rejected: Figtree (no Greek,
+Cyrillic or Vietnamese, 9 % smaller lowercase), Manrope (harder to read), plus 15 other open fonts checked for
+coverage. The BALE wordmark is artwork, not UI text. Mixed-case labels next to icons use the optical centre (§B.1).
+
 **Colours** (fixed values, one table):
 
 | Use | Value |
