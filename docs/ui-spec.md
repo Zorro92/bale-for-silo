@@ -231,8 +231,9 @@ Notes:
    bar's bottom + M, max 40u, identical on every page, so the hero never moves.
 2. One line of text under every card (cast: name + role). Labels on buttons; overflow (audio, subtitles,
    quality, mark watched) in "…", opened as a panel on the right content edge, bottom level with the buttons.
-3. Backdrop (tied to the grid): right-aligned, from the top
-   edge to the first-row line + 4M. With C = content width: horizontal scrim opaque to L + C/4, 60 % at L + C/2,
+3. Backdrop (tied to the grid): with C = content width, it spans from x = L + C/4 (where the horizontal scrim stops
+   being opaque, so no hidden pixels are decoded) to the right screen edge, and from the top edge to the first-row
+   line + 4M (Xbox: x 267–960, 693 epx wide; replaces the hand-picked 70 % of the screen width). Scrims: horizontal scrim opaque to L + C/4, 60 % at L + C/2,
    clear at L + 3C/4; vertical scrim clear to the details line, 85 % at the first-row line, opaque 4M below it.
    Person pages use no backdrop.
 
