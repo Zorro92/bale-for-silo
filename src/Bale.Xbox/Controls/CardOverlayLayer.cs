@@ -362,7 +362,7 @@ public sealed partial class CardOverlayLayer : UserControl
         if (prefs is null) return "overlays source=pending\n";
         var output = $"overlays source={prefs.Source} enabled={prefs.Enabled} preset={prefs.Preset.ToString().ToLowerInvariant()}\n"
             + $"document={prefs.SourceDocument ?? "null"}\n";
-        var focused = FocusManager.GetFocusedElement() as DependencyObject;
+        var focused = Windows.UI.Xaml.Input.FocusManager.GetFocusedElement() as DependencyObject;
         CardOverlayLayer? layer = null;
         for (var node = focused; node is not null; node = VisualTreeHelper.GetParent(node))
         {
