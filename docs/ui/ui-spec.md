@@ -549,7 +549,18 @@ What persists (per profile, per session, in memory), what rebuilds after playbac
 4. Leaving playback: the page shown next is rebuilt from the row data already in memory (no network refetch), and the
    cards its focus memory says were on screen (§6.7) are decoded from disk before the page appears, then the rest
    of the viewport, then the cache refills as pages are shown.
-5. Debug: `bale-debug.sh image-cache` shows entries, bytes, the cap and the limit it came from.
+5. Full: the least recently *shown* image is dropped first (a card counts as shown again every time it is on screen),
+   never an image on screen now.
+6. Load order (owner 12-03), highest first: (1) the focused card, then the rest of its row's visible cards; (2) the
+   other visible rows' cards, top to bottom; (3) each visible row's faded edge cards and one slot ahead; (4) prefetch:
+   the first viewport of the row below, then two more slots ahead in the focused row, then the row above. Nothing
+   deeper; the rest loads as it comes into view. Disk cache first, network only for art never fetched.
+7. Prefetch follows focus: it is planned again from each settled focus position (150 ms with no move, the hero's
+   debounce), skips art already in RAM, cancels queued loads for an old position (a decode already running finishes
+   into the cache), only fills spare allowance (never evicts on-screen art; if everything held is on screen it
+   waits) and never runs during playback. Steps 1–3 run at once, without the debounce.
+8. Debug: `bale-debug.sh image-cache` shows entries, bytes, the cap and the limit it came from, plus prefetch
+   queued / done / cancelled counts.
 
 ## 9. Owner's design concerns (open list)
 
