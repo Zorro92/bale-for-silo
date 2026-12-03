@@ -75,7 +75,7 @@ public sealed partial class BrowsePage
             if (TreeModelView(index) is { } view)
             {
                 // The rail view's windows at its offset (the destination of a running scroll), from the Rust model.
-                var windows = view.Windows;
+                var windows = view.RowWindows;
                 geometry[index] = new(count, layout.VisibleSlots, windows.Visible, windows.WithEdges);
                 continue;
             }

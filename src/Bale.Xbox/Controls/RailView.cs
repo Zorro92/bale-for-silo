@@ -145,7 +145,7 @@ public sealed partial class RailView : UserControl
     internal int Count => _count;
 
     /// <summary>The model's windows at the row's offset (destination of a running animation).</summary>
-    internal RailWindows Windows => _model?.Windows() ?? default;
+    internal RailWindows RowWindows => _model?.Windows() ?? default;
 
     /// <summary>The views showing a card now, left to right.</summary>
     internal IEnumerable<ContentControl> Containers => _pool.Where(view => view.Index >= 0).OrderBy(view => view.Index);
