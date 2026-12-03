@@ -249,7 +249,8 @@ with both heights read from the font (§2.2 Font), never a hand-tuned margin.
 Resume with a progress bar: the button grows downward by the bar band (§2.2); its background and focus ring belong to
 the button and grow with it, and its top edge stays level with the other buttons, so every centre line is the same.
 The band comes out of the L gap below the button row under Resume only; the row itself stays 20u tall, so the gap is
-L everywhere else and the first-row line does not move. The bar's horizontal inset is open (owner to choose).
+L everywhere else and the first-row line does not move. The bar is inset M (8u) from the button's content padding on both sides, i.e. 32 epx from the outline (owner 12-02,
+option C), the same M inset the card progress bars use.
 
 Row headings on Detail show a count after the title when the row holds more items than its visible slots and its
 full list is already loaded (cast, trailers): body size, tertiary colour, one S gap. More Like This asks for twelve
