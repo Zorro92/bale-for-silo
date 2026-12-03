@@ -758,7 +758,14 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         }
         var rail = shelf.Attach();
 #if DEBUG_SERVER
-        if (IsHome) rail.FocusMemoryEnabled = () => UsesHomeFocusMemory;
+        if (IsHome)
+        {
+            rail.FocusMemoryEnabled = () => UsesHomeFocusMemory;
+            shelf.SizeChanged += (_, args) =>
+            {
+                if (UsesHomeFocusMemory) row.NoteMeasuredHeight(args.NewSize.Height);
+            };
+        }
         rail.DebugName = "row" + (_rows.IndexOf(row) + 1);
 #endif
         rail.SlotLayout = row.SlotLayout;

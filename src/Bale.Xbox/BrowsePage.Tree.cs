@@ -476,8 +476,7 @@ public sealed partial class BrowsePage
         {
             // Heights keep deferred row placeholders sized. The focus store supplies all return positions.
             var heightsByRow = new Dictionary<string, double>(StringComparer.Ordinal);
-            for (var i = 0; i < _rows.Count; i++)
-                heightsByRow[_rows[i].Row.Id] = MeasureRowInnerHeight(i, _rows[i]);
+            foreach (var row in _rows) heightsByRow[row.Row.Id] = row.KnownHeight;
             return new(null, new Dictionary<string, string>(), new Dictionary<string, double>(), 0, _shownMarquee?.Key, heightsByRow);
         }
         var focus = _departFocus ?? BrowseTreeRestore.Snapshot(_rows, _lastCard);
