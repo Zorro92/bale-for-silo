@@ -64,18 +64,7 @@ Debug `layout v2=on|off` previews the token-based Home, library landing and Deta
 next launch. It defaults to off. `layout` shows the active and saved values, and `layout reset` clears
 the saved preview switches.
 
-With layout v2 active, the badge options apply immediately to both poster and wide-card text badges.
-`layout` reports the active overrides. They clear on relaunch or `layout reset` (also spelled `layout reset=1`).
-
-- `badge=4..10|default` sets the minimum text size in 0.5 epx steps. `default` restores the 4.5 epx token minimum.
-- `badge-shape=current|pill` selects the box or a capsule with 1 em inline padding, a 1 epx white border
-  at 25% opacity and black fill at 55% opacity.
-- `badge-gap=0|0.5|1|1.5|2|3` sets the spacing between badges in epx. Reset restores the layout token.
-- `badge-pad=default|0|0.1|0.2|0.3|0.4` sets the top and bottom padding in em.
-  `default` restores 0.4 em on the pill and zero on the box.
-- `badge-trim=on|off` trims the text line box to cap height when on. The default is off.
-
-For example, run `scripts/bale-debug.sh layout badge-shape=pill badge-gap=0.5 badge-pad=0.2 badge-trim=on`.
+Card badges have no layout previews: they follow the server's card-overlays settings (see `overlays` below).
 
 `overlays` (`GET /overlays`) prints how card badges are drawn: the source of the card-overlays document (`profile`,
 `server-default` or `built-in` Classic), whether badges are enabled, the preset, the document itself, the computed

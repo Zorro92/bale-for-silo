@@ -124,12 +124,6 @@ public sealed class LayoutTokens
     public double LogoMaxWidth => Snap(ContentWidth * 0.4);
     public double BackdropLeft => Backdrop.OpaqueThroughX;
     public double BackdropWidth => Platform.Width - BackdropLeft;
-    // CardOverlays scales its presets against a 185-wide reference poster.
-    public double PosterBadgeScale => Poster.Width / 185;
-
-    public double BadgeInset => Scale(2);
-    public double BadgeGap => Scale(0.5);
-    public double BadgePadding => Scale(1.5);
     public double ProgressHeight => Scale(1.5);
     public double ProgressInset => GapMedium;
     // Mixed-case labels centre on their optical centre, halfway between the middle of the capitals and the middle of the
@@ -198,7 +192,6 @@ public sealed class LayoutTokens
     public double ButtonRadius => Snap(ButtonHeight / 2);
     public double RingRadius => CardRadius + FocusOffset;
     public double PosterRingRadius => PosterRadius + FocusOffset;
-    public double BadgeMinimumTextSize => Scale(2.5);
     public double MenuPanelWidth => Scale(128);
     public double MenuPanelPadding => GapSmall;
     public double MenuHeaderHeight => Heading.LineHeight + GapMedium;

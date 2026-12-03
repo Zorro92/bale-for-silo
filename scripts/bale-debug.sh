@@ -80,8 +80,8 @@
 #   scripts/bale-debug.sh media-fault [outage=0..600] [empty-tail=0..20]  outage: every Rust media request (range opens and blocks, HLS playlists and segments, progressive open) and open body read fails as a network error for that many seconds (0 ends it); empty-tail: the next HLS mount answers that many of a complete playlist's last segments itself with no media, as Silo does past a transcode's real end (0 disarms); memory only; no args = status + the Rust streams' recovery counters
 #   scripts/bale-debug.sh player-backend [mediaplayer|engine]   next playback attempt's player: engine (default, as in release) = IMFMediaEngine with Bale's controls, MediaPlayer only if it cannot open the stream; mediaplayer = Windows MediaPlayer; memory only; no args = status
 #   scripts/bale-debug.sh engine-target [auto|bgra|rgb10|fp16]   next engine attempt's swap-chain format (MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT): auto (default, follows output-depth policy) | force bgra | rgb10 | fp16; wins over output-depth; memory only; no args = status
-#   scripts/bale-debug.sh layout [margin=tvos|48] [landing-offset=0|28] [text=tvos|floor|default] [detail-scrim=default|art] [detail-layout=default|compact] [v2=on|off] [badge=4..10|default] [badge-shape=current|pill] [badge-gap=0|0.5|1|1.5|2|3] [badge-pad=default|0|0.1|0.2|0.3|0.4] [badge-trim=on|off] [bottom-hint=glow|ghost|off]  badge previews apply live; other options apply next launch
-#   scripts/bale-debug.sh layout reset         clear badge previews now and restore remaining defaults on next launch
+#   scripts/bale-debug.sh layout [margin=tvos|48] [landing-offset=0|28] [text=tvos|floor|default] [detail-scrim=default|art] [detail-layout=default|compact] [v2=on|off] [bottom-hint=glow|ghost|off]  bottom-hint applies live; other options apply next launch
+#   scripts/bale-debug.sh layout reset         clear the bottom hint now and restore remaining defaults on next launch
 #   scripts/bale-debug.sh overlays             card overlays as Silo's settings say: source (profile|server-default|built-in), preset,
 #                                               the document, computed badge sizes for poster and wide cards, the focused card's badges per position
 #   scripts/bale-debug.sh layout-check [page=auto|home|library|foryou|detail-movie|detail-series] [tolerance=0..4]
@@ -596,7 +596,7 @@ case "${1:-}" in
     curl --fail-with-body -sS --max-time 120 "$BASE/rust"
     ;;
   layout)
-    layout_usage='usage: scripts/bale-debug.sh layout [margin=tvos|48] [landing-offset=0|28] [text=tvos|floor|default] [detail-scrim=default|art] [detail-layout=default|compact] [v2=on|off] [badge=4..10|default] [badge-shape=current|pill] [badge-gap=0|0.5|1|1.5|2|3] [badge-pad=default|0|0.1|0.2|0.3|0.4] [badge-trim=on|off] [bottom-hint=glow|ghost|off] | layout reset'
+    layout_usage='usage: scripts/bale-debug.sh layout [margin=tvos|48] [landing-offset=0|28] [text=tvos|floor|default] [detail-scrim=default|art] [detail-layout=default|compact] [v2=on|off] [bottom-hint=glow|ghost|off] | layout reset'
     if [[ "$#" -eq 1 ]]; then
       curl --fail-with-body -sS --max-time 5 "$BASE/layout"
     elif [[ "$#" -eq 2 && ( "$2" == reset || "$2" == reset=1 ) ]]; then
@@ -606,7 +606,7 @@ case "${1:-}" in
       declare -A layout_seen=()
       for option in "${@:2}"; do
         name=${option%%=*}
-        if [[ ! "$option" =~ ^(margin=(tvos|48)|landing-offset=(0|28)|text=(tvos|floor|default)|detail-scrim=(default|art)|detail-layout=(default|compact)|v2=(on|off)|badge=(default|[4-9](\.[05])?|10(\.0)?)|badge-shape=(current|pill)|badge-gap=(0|0\.5|1|1\.5|2|3)|badge-pad=(default|0|0\.[1-4])|badge-trim=(on|off)|bottom-hint=(glow|ghost|off))$ || -n "${layout_seen[$name]+seen}" ]]; then
+        if [[ ! "$option" =~ ^(margin=(tvos|48)|landing-offset=(0|28)|text=(tvos|floor|default)|detail-scrim=(default|art)|detail-layout=(default|compact)|v2=(on|off)|bottom-hint=(glow|ghost|off))$ || -n "${layout_seen[$name]+seen}" ]]; then
           echo "$layout_usage" >&2
           exit 2
         fi

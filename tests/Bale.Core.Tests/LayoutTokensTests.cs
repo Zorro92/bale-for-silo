@@ -27,20 +27,11 @@ public sealed class LayoutTokensTests
         Assert.Equal(new LayoutText(16, 20), layout.Heading);
         Assert.Equal(new LayoutText(24, 28), layout.PageTitle);
         Assert.Equal(new LayoutText(20, 24), layout.DialogTitle);
-        Assert.Equal(5, layout.BadgeMinimumTextSize);
         Assert.Equal(256, layout.MenuPanelWidth);
         Assert.Equal(650, layout.MenuPanelLeft);
         Assert.Equal(290.5, layout.MenuPanelBottom);
         Assert.Equal(12, layout.ButtonIconSize);
         Assert.Equal(new BackdropLayout(378.5, 267, 480, 693, 218.5, 314.5), layout.Backdrop);
-    }
-
-    [Fact]
-    public void WideBadgesUseThePosterSlotScale()
-    {
-        var layout = LayoutTokens.Xbox;
-
-        Assert.Equal(0.5, layout.PosterBadgeScale);
     }
 
     [Theory]
@@ -142,7 +133,7 @@ public sealed class LayoutTokensTests
             t.GapSmall, t.GapMedium, t.GapLarge, t.ButtonHeight, t.TabHeight, t.TopBarHeight, t.LogoSlotMaxHeight,
             t.MenuPanelWidth, t.FocusLine, t.FocusOffset, t.FocusReach,
             t.CardRadius, t.PosterRadius, t.DialogRadius, t.PanelRadius, t.PillRadius, t.ButtonRadius,
-            t.RingRadius, t.PosterRingRadius, t.BadgeMinimumTextSize, t.InfoBox.SynopsisWidth,
+            t.RingRadius, t.PosterRingRadius, t.InfoBox.SynopsisWidth,
             t.BackdropLeft, t.BackdropWidth, t.Backdrop.Height, t.Backdrop.OpaqueThroughX, t.Backdrop.MiddleScrimX, t.Backdrop.ClearFromX,
             t.Backdrop.ClearThroughY, t.Backdrop.RowScrimY,
         ];
