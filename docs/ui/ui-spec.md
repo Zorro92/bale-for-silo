@@ -73,7 +73,6 @@ Roku's step of 3 makes every position whole at 720p; the generator checks it. De
 | Line heights caption, body / heading / page title / dialog title | 8u / 10u / 14u / 12u | 16 / 20 / 28 / 24 |
 | Button, menu row | 20u | 40 |
 | Button icon box (= body text, so the glyph sits near the cap height) | 6u | 12 |
-| Resume bar band (the button grows downward by it): bar 1.5u (the card progress height) at its top + gap 2.5u below the bar | 4u | 8 |
 | Tab, pill, top bar | 14u | 28 |
 | Logo slot (max) | 40u | 80 |
 | Focus ring | 1u line at 2u offset, reach 3u | 2 / 4 / 6 |
@@ -99,6 +98,7 @@ coverage. The BALE wordmark is artwork, not UI text. Mixed-case labels next to i
 | Destructive | #D22F3F on light, #FF6B78 on dark |
 | Surfaces: dialog / panel | #1B1D22 / #1C1E23 |
 | Fills on dark: rest / pill / selected tab | white 6 % / 10 % / 14 %; focused = white with #111 text |
+| Progress tint (watched share inside the white primary button) | #C9CCD2 |
 | Scrims: dialog / menu | black 62 % / 40 % |
 | Badge ground | the style's own fill; bare-text styles get the edge scrim (black 85 % → 60 % → 0 over 3 badge heights) |
 | Row-end fade | 50 % → 0 |
@@ -247,12 +247,11 @@ optical centre sit on the button's centre line. Labels stay in mixed case (owner
 between the middle of the capitals and the middle of the lowercase, (cap height + x-height) / 4 above the baseline,
 with both heights read from the font (§2.2 Font), never a hand-tuned margin.
 
-Resume with a progress bar: the button grows downward by the bar band (§2.2); its background and focus ring belong to
-the button and grow with it, and its top edge stays level with the other buttons, so every centre line is the same.
-The band comes out of the L gap below the button row: the row's layout box is 20u + band tall (UWP clips a button
-taller than its slot, console 0.2.905), its buttons are top-aligned, and the gap below the box is L − band, so the
-visible gap under every other button stays L and the first-row line does not move. The bar is inset M (8u) from the button's content padding on both sides, i.e. 32 epx from the outline (owner 12-02,
-option C), the same M inset the card progress bars use.
+Resume progress (owner 12-03, "Tint"; replaces the bar band): the Resume/Play button keeps the standard 20u height
+like every other button. Its watched share is shown as a tint inside the button: from the left edge to
+(watched fraction × button width), the white button fill becomes the progress tint (#C9CCD2), clipped by the
+button's own rounded outline; the label, icon and text colours do not change. The row stays 20u tall and the gap
+below it stays L. No progress: plain white button.
 
 Row headings on Detail show a count after the title when the row holds more items than its visible slots and its
 full list is already loaded (cast, trailers): body size, tertiary colour, one S gap. More Like This asks for twelve
