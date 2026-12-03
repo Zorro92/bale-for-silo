@@ -5,22 +5,31 @@ namespace Bale.Core.Tests;
 
 public class SynopsisReaderContentTests
 {
+    private static readonly DisplayRating Rating = new("tmdb", "TMDB", "7.5");
+
     private static readonly MediaCard Card = new(
         "1", "movie", "Title", null, null, null, null, "Card overview.\nSecond paragraph.", null, null, null, null, null,
         [], null, null, null)
     {
-        CompactMetadata = new("PG", ["2026", "90 min"], null, ["Movie"]),
+        CompactMetadata = new("PG", ["2026", "1h 30m"], Rating, ["Movie", "Genre A", "Genre B"]),
     };
 
     private static readonly ItemDetail Detail = new(
-        "1", "movie", "Title", null, null, null, " Tagline ", "Detail overview.", ["Movie"], "PG",
-        ["2026", "90 min"], [], null, [], null, "1", null, null, new(false, false, false), []);
+        "1", "movie", "Title", null, null, null, " Tagline ", "Detail overview.", ["Movie", "Genre A", "Genre B"], "PG",
+        ["2026", "1h 30m"], [], null, [], null, "1", null, null, new(false, false, false), Ratings: [Rating]);
 
     [Fact]
     public void CardReaderUsesExistingEditorialAndAddsTheTagline()
     {
-        Assert.Equal(new("Title", "PG · 2026 · 90 min · Movie", "Tagline", "Card overview.\nSecond paragraph."),
+        Assert.Equal(new("Title", "2026 · 1h 30m · PG · Genre A · Genre B · ★ 7.5", "Tagline", "Card overview.\nSecond paragraph."),
             SynopsisReaderContent.FromCard(Card, Detail));
+    }
+
+    [Fact]
+    public void DetailReaderUsesTheHeroFactsOrderWithSeasonCount()
+    {
+        var series = Detail with { Type = "series", Facts = ["2026", "2 Seasons"], SourceTokens = ["TV Show", "Genre A"] };
+        Assert.Equal("2026 · 2 Seasons · PG · Genre A · ★ 7.5", SynopsisReaderContent.FromDetail(series).Facts);
     }
 
     [Fact]

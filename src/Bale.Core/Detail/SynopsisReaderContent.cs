@@ -10,7 +10,7 @@ public sealed record SynopsisReaderContent(string Title, string? Facts, string? 
         var episode = card.Type == "episode";
         var title = episode ? NonBlank(card.EpisodeTitle) ?? NonBlank(detail?.Subtitle) ?? card.Title : card.Title;
         var metadata = card.CompactMetadata ?? (detail is null ? null : HeroMetadata.FromDetail(detail));
-        return new(title, FactsLine(metadata) ?? NonBlank(card.Meta), NonBlank(detail?.Tagline),
+        return new(title, NonBlank(LayoutV2Editorial.Metadata(metadata)), NonBlank(detail?.Tagline),
             NonBlank(card.Overview) ?? NonBlank(detail?.Overview));
     }
 
@@ -19,12 +19,9 @@ public sealed record SynopsisReaderContent(string Title, string? Facts, string? 
         var item = routedEpisode ?? detail;
         var title = episode?.Title ?? (item.Type == "episode" ? NonBlank(item.Subtitle) ?? item.Title : item.Title);
         var metadata = routedEpisode is null ? HeroMetadata.FromDetail(detail, episode) : HeroMetadata.FromEpisode(routedEpisode, detail);
-        return new(title, FactsLine(metadata), episode is null ? NonBlank(item.Tagline) : null,
+        return new(title, NonBlank(LayoutV2Editorial.Metadata(metadata)), episode is null ? NonBlank(item.Tagline) : null,
             NonBlank(episode is null ? item.Overview : episode.Overview));
     }
-
-    private static string? FactsLine(HeroMetadata? metadata) =>
-        NonBlank(string.Join(" · ", new[] { metadata?.ContentRating, metadata?.Text }.Where(part => !string.IsNullOrWhiteSpace(part))));
 
     private static string? NonBlank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 }
