@@ -237,8 +237,10 @@ Xbox numbers: first-row line 314.5; logo 72.5–138.5, metadata 154.5, synopsis 
 Badges: on every poster, at 8 epx (rule 7).
 
 Buttons and pills with an icon: the icon box is the body text size (6u, 12 epx), so the glyph sits close to the
-label's cap height. The icon and the label share one centre line, the button's centre, set from the label's cap
-height (the font's metrics), not a hand-tuned margin.
+label's cap height. The icon and the label share one centre line, the button's centre. Labels stay in mixed case
+(owner 12-02) and are centred optically: the label's centre is halfway between the middle of its capitals and the
+middle of its lowercase letters, (cap height + x-height) / 4 above the baseline, both read from the font's metrics,
+not a hand-tuned margin.
 
 Resume with a progress bar: the button grows downward by the bar band (§2.2), and its top edge stays level with the
 other buttons. Its icon/label band is as tall as theirs, so every centre line is the same; the bar sits in the extra
