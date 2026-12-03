@@ -21,7 +21,7 @@ namespace Bale.Xbox;
 /// (TvSkylineSectionFeed): a passive marquee previews the focused card above the server's rows, over
 /// a wash tinted from that card's art.
 /// </summary>
-public sealed partial class BrowsePage : Page, IBackHandler, IRestoresFocus, IPlaybackMenuTree
+public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 {
     public const string HomeParameter = "home";
 
@@ -128,12 +128,6 @@ public sealed partial class BrowsePage : Page, IBackHandler, IRestoresFocus, IPl
         };
         EmptyPanel.PreviewKeyDown += OnStateKeyDown;
         ErrorPanel.PreviewKeyDown += OnStateKeyDown;
-        if (LayoutV2.Enabled)
-        {
-            _landingSynopsisReader = new SkylineModalDialog();
-            _landingSynopsisReader.Dismissed += () => LandingSynopsisButton?.Focus(FocusState.Keyboard);
-            BrowseRoot.Children.Add(_landingSynopsisReader);
-        }
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
         _marqueeTimer.Tick += (_, _) =>
@@ -210,11 +204,7 @@ public sealed partial class BrowsePage : Page, IBackHandler, IRestoresFocus, IPl
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
-        if (LayoutV2.Enabled)
-        {
-            _landingSynopsisReader?.Hide();
-            AttachLandingSynopsis(null);
-        }
+        AttachLandingSynopsis(null);
         ReleaseBrowsePresentation();
         // Deliberate Bale memory measure (owner trial 2026-12-01); retain data and exact return state.
         DetachHomeTree();
@@ -580,8 +570,8 @@ public sealed partial class BrowsePage : Page, IBackHandler, IRestoresFocus, IPl
         var targetIndex = index + step;
         if (targetIndex < 0)
         {
-            if (LandingSynopsisButton?.Focus(FocusState.Keyboard) != true)
-                ShellPage.Current?.FocusSelectedTab();
+            // Landings have no focusable info box above the rows (ui-spec B.1): Up from the first row goes to the bar.
+            ShellPage.Current?.FocusSelectedTab();
             return;
         }
 

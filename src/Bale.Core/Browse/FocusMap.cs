@@ -49,9 +49,14 @@ public sealed record FocusMap(IReadOnlyList<FocusZone> Zones, FocusBackDestinati
     public FocusOverlay? Overlay { get; init; }
     public int? MenuAnchorItem { get; init; }
 
+    /// <summary>
+    /// A landing's info box is not focusable (ui-spec B.1, §6.3): a synopsis zone never joins the landing's order, so
+    /// Up from the first row reaches the top bar. Only Detail's synopsis is a zone.
+    /// </summary>
     public static FocusMap Landing(FocusZone topBar, IEnumerable<FocusZone> rows, bool home) =>
         new([topBar with { Id = TopBar, EntryRule = FocusEntryRule.Selected, Down = FocusEdge.NextZone },
-            .. rows.Select(zone => zone.WithVerticalNeighbors())], home ? FocusBackDestination.Exit : FocusBackDestination.Home);
+            .. rows.Where(zone => zone.Id != Synopsis).Select(zone => zone.WithVerticalNeighbors())],
+            home ? FocusBackDestination.Exit : FocusBackDestination.Home);
 
     public static FocusMap Detail(FocusZone actions, IEnumerable<FocusZone> sections,
         FocusZone? seasons = null, FocusZone? episodes = null, bool hasSynopsis = false)

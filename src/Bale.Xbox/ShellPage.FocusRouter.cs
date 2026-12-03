@@ -27,10 +27,8 @@ public sealed partial class ShellPage
         var canEnterMenu = ReferenceEquals(menuAnchor, AvatarButton) ||
             menuAnchor?.DataContext is TabView { LibraryTab.Libraries.Count: > 0 } or TabView { Page: "foryou" };
 
-        var readingSynopsis = browse.RouterReadingSynopsis;
-        if (readingSynopsis && input.Key != FocusInput.Back) return null;
-        var overlay = browse.RouterSynopsisOverlay ?? browse.RouterCardOverlay;
-        var captures = !readingSynopsis;
+        var overlay = browse.RouterCardOverlay;
+        var captures = true;
         if (overlay is null) (overlay, captures) = RouterShellOverlay(source);
 
         var rows = browse.RouterRows(source).ToArray();
@@ -39,10 +37,7 @@ public sealed partial class ShellPage
         {
             RememberedContent = browse.RouterRememberedContent,
             MenuAnchorItem = canEnterMenu ? topBar.Locate(source) : null,
-            Overlay = overlay is null ? null : new FocusOverlay(overlay.Zone, captures)
-            {
-                ReturnTo = readingSynopsis ? new FocusAddress(FocusMap.Synopsis, 0) : null,
-            },
+            Overlay = overlay is null ? null : new FocusOverlay(overlay.Zone, captures),
         };
         var result = XamlFocusRouter.Apply(map, bindings, source, input, overlay,
             closeOverlay: () => { if (!CardMenuHost.CloseActive()) OnBack(); },

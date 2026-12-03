@@ -10,11 +10,6 @@ public sealed partial class BrowsePage
 {
     internal bool RouterIsHome => IsHome;
 
-    internal bool RouterReadingSynopsis => _landingSynopsisReader?.IsOpen == true;
-
-    internal XamlFocusRouter.Binding? RouterSynopsisOverlay =>
-        RouterReadingSynopsis ? _landingSynopsisReader?.RouterActions() : null;
-
     internal XamlFocusRouter.Binding? RouterCardOverlay => _cardMenu.RouterOverlay();
 
     internal FocusAddress? RouterRememberedContent
@@ -42,9 +37,6 @@ public sealed partial class BrowsePage
             if (_libraryId is null) yield return XamlFocusRouter.Controls("empty", [RefreshButton]);
             yield break;
         }
-
-        if (LandingSynopsisButton is { } synopsis)
-            yield return XamlFocusRouter.Controls(FocusMap.Synopsis, [synopsis]);
 
         var focusedRow = RowIndexOf(source);
         for (var index = 0; index < _rows.Count; index++)

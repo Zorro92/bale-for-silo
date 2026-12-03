@@ -34,6 +34,16 @@ public class FocusRouterTests
     }
 
     [Fact]
+    public void LandingInfoBoxIsNeverAZoneSoUpFromTheFirstRowStillReachesTheTopBar()
+    {
+        var synopsis = new FocusZone(FocusMap.Synopsis, 1) { Down = FocusEdge.NextZone };
+        var map = Home(synopsis, Rail("first"));
+
+        Assert.Equal(new[] { FocusMap.TopBar, "first" }, map.Zones.Select(zone => zone.Id));
+        Moves(Key(map, "first", 0, FocusInput.Up), FocusMap.TopBar, 1);
+    }
+
+    [Fact]
     public void GridMovesByExactColumnAndStopsBeforeMissingCellsInThePartialLastRow()
     {
         var grid = new FocusZone("grid", 14, FocusEntryRule.Remembered, FocusZoneLayout.Grid, 6)
