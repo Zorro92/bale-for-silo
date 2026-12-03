@@ -297,6 +297,9 @@ When Resume shows progress, the button grows downward by its 8 epx band, with th
 centre of the other buttons, and the bar sits in the extra band (docs/ui/ui-spec.md §B.1).
 The follow-up still needs a console pass.
 
+- Run `scripts/bale-debug.sh layout-check` on resting Home, a Recommended library landing, movie Detail
+  and series Detail (after `wait loaded`). It must end `result: PASS`; report any `FAIL`/`MISS` line with
+  the page. It covers the numbers below except the ring offset, fades, scrolling and overlays.
 - Generate the reference pages with `uv run python -I docs/ui/ui-layout-gen.py xbox peek`.
   Measure screenshots in 960×540 effective pixels (halve the coordinates on a 1080p capture).
   On Home, Recommended library landings and movie/series Detail, check x=54–906.
@@ -397,6 +400,7 @@ Those pages still use their existing handlers.
 ## Layout v2 overlays
 
 Repeat these checks with the focus router on and off. Compare with layout v2 off.
+After closing each overlay, run `scripts/bale-debug.sh layout-check` to confirm the page underneath is back at rest.
 
 - Open the Detail synopsis reader and a series reader from a landing card's **Details** action. Check the 62% scrim,
   safe-area centering, 426 epx card, facts, italic tagline when present, left-aligned synopsis and centered Close

@@ -63,3 +63,27 @@ not `goto`.
 Debug `layout v2=on|off` previews the token-based Home, library landing and Detail layout on the
 next launch. It defaults to off. `layout` shows the active and saved values, and `layout reset` clears
 the saved preview switches.
+
+`layout-check [page=auto|home|library|detail-movie|detail-series] [tolerance=0..4]` compares the resting layout v2
+page with the positions `LayoutTokens` computes (`Bale.Core.Layout.LayoutCheck`, through `GET /layout-check`), so
+the spec numbers need no hand measuring. It prints one `PASS`, `FAIL` or `MISS` (element not found) line per check
+with the measured and expected epx, then notes and a `result: PASS|FAIL` line, and exits 1 on any failure. With
+layout v2 off it prints `layout v2 is off` and exits 0. `page=auto` (the default) names the page from the app:
+Home, a library landing, or Detail as `detail-series` when it shows season tabs and `detail-movie` otherwise; a
+named page must match (For You needs `page=home` or `page=library`). The tolerance defaults to 0.5 epx; icon and
+label centre lines always allow 1 epx. It checks:
+
+- Info box (from the shared hero layer): logo slot (`TitleSlot`), metadata row, synopsis (with its width) and
+  details line: left edge, top and height of each band. A missing synopsis or details line is a note, not a failure.
+- Detail: the action row band, and per action button its top, height, icon centre and label optical centre
+  (the label's baseline minus `LabelOpticalCentreAboveBaseline`) against the button's centre line.
+- First row: the heading (season tabs on a series) at the first-row line, its left edge and height; the first
+  row's cards left to right: slot left and width, artwork left, top, width and height; the faded next card's slot.
+- Content edges: no visible text or card left of the content left or right of the content right, except the
+  faded next card and texts that start in its slot. Only crossings are listed; a note counts what was checked.
+  Text is measured by its own extent, not a stretched TextBlock's box.
+- Focus rings on screen end inside the safe area; the section after the first row starts at y 540 or below.
+
+Run it on the resting page: at the top, rails unscrolled, no menu open (`wait loaded` first). The focused control
+is part of the check, since its ring must stay inside the safe area. A Detail page that fell back to layout v1,
+or a page without a first row yet, answers HTTP 409.
