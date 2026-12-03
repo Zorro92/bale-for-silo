@@ -1,6 +1,8 @@
 using Bale.Core.Detail;
+using Bale.Core.Layout;
 using Bale.Xbox.Controls;
 using Bale.Xbox.Services;
+using Windows.Foundation;
 using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation;
@@ -14,12 +16,9 @@ public sealed partial class DetailPage
 {
     private static readonly SolidColorBrush V2ActionFill = new(Color.FromArgb(29, 255, 255, 255));
     private static readonly SolidColorBrush V2PlayText = new(Colors.Black);
-    private static readonly SolidColorBrush V2ProgressTrack = new(Color.FromArgb(38, 0, 0, 0));
     private TextBlock? _v2PlayLabel;
     private TextBlock? _v2Remaining;
-    private StackPanel? _v2PlayContent;
-    private Border? _v2Progress;
-    private readonly ScaleTransform _v2ProgressFill = new();
+    private Border? _v2PlayChrome;
     private Button? _v2Trailer;
     private FontIcon? _v2WatchlistIcon;
 
@@ -36,8 +35,7 @@ public sealed partial class DetailPage
             Log.Error("Detail layout v2, restoring v1", ex);
             setup.RollBack();
             _v2PlayLabel = _v2Remaining = null;
-            _v2PlayContent = null;
-            _v2Progress = null;
+            _v2PlayChrome = null;
             _v2Trailer = null;
             _v2WatchlistIcon = null;
             return false;
@@ -86,9 +84,7 @@ public sealed partial class DetailPage
         Hero.Spacing = 0;
         PlaybackBlock.Visibility = Visibility.Collapsed;
         ActionsRow.Margin = new Thickness(0);
-        // The row reserves Resume's band: UWP clips a child taller than its slot (0.2.905 console check), so a 48 epx Resume
-        // needs a 48 epx row. ActionsRow and Hero take the row's height, so no ancestor is smaller than the button.
-        Actions.Height = tokens.ActionBoxHeight;
+        Actions.Height = tokens.ButtonHeight;
         ActionsRow.Children.Remove(ActionStatus);
         ActionStatus.Margin = new Thickness(tokens.ContentLeft, tokens.InfoBox.Buttons.Bottom, tokens.Platform.Width - tokens.ContentRight, 0);
         LayoutV2.TextLine(ActionStatus, tokens.Caption, setup);
@@ -97,10 +93,10 @@ public sealed partial class DetailPage
         ActionStatus.IsHitTestVisible = false;
         Root.Children.Insert(Root.Children.IndexOf(PageScroller) + 1, ActionStatus);
 
-        SupportingSections.Margin = LayoutV2.TopGap(tokens.DetailLeadGapBelowActions);
+        SupportingSections.Margin = LayoutV2.TopGap(tokens.DetailLeadGap);
         SupportingSections.Spacing = 0;
         DetailsSection.Margin = new Thickness(tokens.ContentLeft, 0, tokens.Platform.Width - tokens.ContentRight, 0);
-        EpisodesSection.Margin = LayoutV2.TopGap(tokens.DetailLeadGapBelowActions);
+        EpisodesSection.Margin = LayoutV2.TopGap(tokens.DetailLeadGap);
         EpisodesSection.MinHeight = tokens.PinnedRowMinimumHeight;
         SeasonBand.Height = tokens.TabHeight;
         EpisodeRailBand.Margin = LayoutV2.TopGap(tokens.SeasonRailGap);
@@ -156,28 +152,14 @@ public sealed partial class DetailPage
         var template = V2ButtonTemplateSource.Template
             ?? throw new InvalidOperationException("Detail layout v2 button template is missing");
         _v2PlayLabel = Label(PlayLabel.Text);
-        var playContent = _v2PlayContent = ActionContent("\uF5B0", _v2PlayLabel, V2PlayText);
+        var playContent = ActionContent("\uF5B0", _v2PlayLabel, V2PlayText);
         _v2Remaining = new TextBlock { Foreground = new SolidColorBrush(Color.FromArgb(255, 85, 85, 85)) };
         LayoutV2.CenterButtonLabel(_v2Remaining);
         _v2Remaining.Margin = new Thickness(tokens.GapSmall, 0, 0, tokens.ButtonLabelMarginBottom);
         playContent.Spacing = 0;
         _v2PlayLabel.Margin = _v2Remaining.Margin;
         playContent.Children.Add(_v2Remaining);
-        // The bar sits at the top of the band under the 40 epx icon/label row, inset by ButtonProgressInset from the
-        // button's content edge; the gap below it is the rest of the band (ui-spec §2.2).
-        var progressRadius = new CornerRadius(tokens.BadgeGap);
-        _v2Progress = new Border
-        {
-            Height = tokens.ProgressHeight, CornerRadius = progressRadius, Background = V2ProgressTrack,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(tokens.ButtonProgressInset, tokens.ButtonHeight, tokens.ButtonProgressInset, 0),
-            IsHitTestVisible = false,
-            Child = new Border { CornerRadius = progressRadius, Background = V2PlayText, RenderTransform = _v2ProgressFill },
-        };
-        var play = new Grid();
-        play.Children.Add(playContent);
-        play.Children.Add(_v2Progress);
-        Configure(PlayButton, play, primary: true);
+        _v2PlayChrome = Configure(PlayButton, playContent, primary: true);
         Configure(StartOverButton, ActionContent("\uE892", Label("Restart")));
         setup.Remember(StartOverButton, AutomationProperties.NameProperty);
         AutomationProperties.SetName(StartOverButton, "Restart");
@@ -205,16 +187,15 @@ public sealed partial class DetailPage
             Actions.Items.RemoveAt(index);
         }
 
-        void Configure(Button button, UIElement content, bool primary = false)
+        Border Configure(Button button, UIElement content, bool primary = false)
         {
             setup.Remember(button, HeightProperty, MarginProperty, WidthProperty, VerticalAlignmentProperty);
             button.Height = tokens.ButtonHeight;
             button.Margin = ReferenceEquals(button, PlayButton) ? new Thickness(0) : new Thickness(tokens.ButtonGap, 0, 0, 0);
             button.Width = double.NaN;
-            // Every action starts on one line; Resume's band hangs below its 40 epx row (ui-spec §B.1).
             button.VerticalAlignment = VerticalAlignment.Top;
             var inset = primary ? tokens.GapMedium : tokens.GapSmall;
-            LayoutV2.Button(button, template, content, tokens.ButtonRadius, primary ? LayoutV2.White : V2ActionFill,
+            return LayoutV2.Button(button, template, content, tokens.ButtonRadius, primary ? LayoutV2.White : V2ActionFill,
                 new Thickness(inset, 0, inset, 0), setup);
         }
 
@@ -268,19 +249,25 @@ public sealed partial class DetailPage
             remaining.Text = presentation.Remaining ?? string.Empty;
             remaining.Visibility = presentation.Remaining is null ? Visibility.Collapsed : Visibility.Visible;
         }
-        if (_v2Progress is { } progress && _v2PlayContent is { } playContent)
-        {
-            var showProgress = presentation.Fraction > 0;
-            _v2ProgressFill.ScaleX = presentation.Fraction;
-            progress.Visibility = showProgress ? Visibility.Visible : Visibility.Collapsed;
-            // The button grows downward by the bar band and its top stays level with the other buttons. The content
-            // leaves that band free, so its centre line stays at the height of the other buttons' centre.
-            var band = showProgress ? LayoutV2.Tokens.ButtonProgressBandHeight : 0;
-            PlayButton.Height = LayoutV2.Tokens.ButtonHeight + band;
-            playContent.Margin = new Thickness(0, 0, 0, band);
-        }
+        if (_v2PlayChrome is { } chrome)
+            chrome.Background = V2PlayFill(presentation.Fraction);
         if (_v2Trailer is { } trailer)
             trailer.Visibility = HeroTrailer(detail) is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private static Brush V2PlayFill(double watchedFraction)
+    {
+        if (watchedFraction <= 0) return LayoutV2.White;
+
+        var argb = LayoutColors.ProgressTint;
+        var tint = Color.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb);
+        var fill = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
+        // Coincident stops put a hard edge at the watched fraction of the full rounded background (ui-spec §B.1).
+        fill.GradientStops.Add(new GradientStop { Color = tint, Offset = 0 });
+        fill.GradientStops.Add(new GradientStop { Color = tint, Offset = watchedFraction });
+        fill.GradientStops.Add(new GradientStop { Color = Colors.White, Offset = watchedFraction });
+        fill.GradientStops.Add(new GradientStop { Color = Colors.White, Offset = 1 });
+        return fill;
     }
 
     private static TrailerCard? HeroTrailer(ItemDetail detail) =>
@@ -309,7 +296,7 @@ public sealed partial class DetailPage
             section.Margin = new Thickness(inset, first ? 0 : tokens.GapMedium, inset, 0);
             first = false;
         }
-        SupportingSections.Margin = LayoutV2.TopGap(episodesFirst ? tokens.GapMedium : tokens.DetailLeadGapBelowActions);
+        SupportingSections.Margin = LayoutV2.TopGap(episodesFirst ? tokens.GapMedium : tokens.DetailLeadGap);
     }
 
     private DetailMoreAction[] V2PlaybackActions()

@@ -17,6 +17,7 @@ public static class LayoutColors
     public const uint FocusedFill = TextPrimary;
     public const uint FocusedText = 0xFF111111;
     public const uint FocusRing = TextPrimary;
+    public const uint ProgressTint = 0xFFC9CCD2;
     public const uint Scrim = 0xFF000000;
 
     public const double RestFillOpacity = 0.06;

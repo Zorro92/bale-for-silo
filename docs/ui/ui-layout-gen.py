@@ -44,6 +44,7 @@ G_S,G_M,G_L=fl(4*u),fl(8*u),fl(12*u)
 TXT={'cap':(fl(5*u),fl(8*u)),'body':(fl(6*u),fl(8*u)),'head':(fl(8*u),fl(10*u))}
 BTN_H=fl(20*u); TAB_H=fl(14*u); BAR_H=fl(14*u)
 RAD=fl(6*u); POSTER_RAD=fl(3*u); RING_OFF=fl(2*u); RING_W=fl(u)
+PROGRESS_TINT='#c9ccd2'
 MENU_W=fl(128*u); BADGE_FS=fl(4*u)
 MINW={'poster':float(os.environ.get('POSTER_MIN','44'))*u,'land':96*u,'cast':44*u}
 CALENDAR_MIN=72*u
@@ -108,8 +109,9 @@ def info(o, item, buttons=None, focus=None):
     if buttons:
         bs=""
         for i,(k,l,ic,sub,prog) in enumerate(buttons):
-            bar=f"<div style='position:absolute;left:{8*u}px;right:{8*u}px;bottom:{2*u}px;height:{1.5*u}px;border-radius:{u}px;background:rgba(0,0,0,.15)'><div style='width:{prog*100:.0f}%;height:100%;border-radius:{u}px;background:#111'></div></div>" if prog else ""
-            bs+=f"<div class='btn {k}{' ic' if not l else ''}{' ring' if focus==i else ''}' style='position:relative'>{ico(ic)}{f'<span>{E(l)}</span>' if l else ''}{f'<span style=font-weight:500;color:#555>{E(sub)}</span>' if sub else ''}{bar}</div>"
+            edge=f"{prog*100:g}%"
+            tint=f" style='background-image:linear-gradient(to right,{PROGRESS_TINT} {edge},#fff {edge})'" if k=='p' and prog else ""
+            bs+=f"<div class='btn {k}{' ic' if not l else ''}{' ring' if focus==i else ''}'{tint}>{ico(ic)}{f'<span>{E(l)}</span>' if l else ''}{f'<span style=font-weight:500;color:#555>{E(sub)}</span>' if sub else ''}</div>"
         o.append(f"<div class=row style='left:{L}px;top:{IB['buttons'][0]}px'>{bs}</div>")
 def peek_mask(x):
     span = W - x

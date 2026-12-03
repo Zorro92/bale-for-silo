@@ -133,11 +133,6 @@ public sealed class LayoutTokens
     public double BadgePadding => Scale(1.5);
     public double ProgressHeight => Scale(1.5);
     public double ProgressInset => GapMedium;
-    // Inset of Resume's bar inside the button's padding (owner choice C): the same M as the card progress bars.
-    public double ButtonProgressInset => ProgressInset;
-    // Resume's band under the icon/label band (ui-spec §2.2): the bar at its top, then the gap below it. The band is 4u.
-    public double ButtonProgressBandHeight => Scale(4);
-    public double ButtonProgressGap => ButtonProgressBandHeight - ProgressHeight;
     // Mixed-case labels centre on their optical centre, halfway between the middle of the capitals and the middle of the
     // lowercase (ui-spec §B.1). A label's normal line box has its baseline one ascender below the top, so its centre lies
     // (ascender - descender) / 2 above the baseline; the optical centre lies lower than that centre by the difference, so
@@ -153,10 +148,6 @@ public sealed class LayoutTokens
     public double SeasonRailGap => GapMedium - FocusReach;
     public double HeadingRailTop => Heading.LineHeight + RowHeaderToViewport;
     public double DetailLeadGap => FirstRowLine - InfoBox.Buttons.Bottom;
-    // The row holds the 40 epx button row and Resume's band. UWP clips a child taller than its slot, so a 48 epx Resume in a
-    // 40 epx row was clipped on the console (0.2.905). The gap below the row is what is left of L, so the first row stays put.
-    public double ActionBoxHeight => ButtonHeight + ButtonProgressBandHeight;
-    public double DetailLeadGapBelowActions => DetailLeadGap - ButtonProgressBandHeight;
     public double EpisodeRailHeight => FocusReach + Wide.Height + GapSmall + Body.LineHeight;
     public double RowHeaderToViewport => GapMedium - FocusReach;
 

@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using Bale.Core.Browse;
+using Bale.Core.Detail;
 using Bale.Core.Layout;
 
 namespace Bale.Core.Tests;
@@ -31,7 +32,6 @@ public sealed class LayoutTokensTests
         Assert.Equal(650, layout.MenuPanelLeft);
         Assert.Equal(290.5, layout.MenuPanelBottom);
         Assert.Equal(12, layout.ButtonIconSize);
-        Assert.Equal(8, layout.ButtonProgressBandHeight);
         Assert.Equal(new BackdropLayout(378.5, 267, 480, 693, 218.5, 314.5), layout.Backdrop);
     }
 
@@ -195,39 +195,24 @@ public sealed class LayoutTokensTests
     public void XboxPageSpacingReachesTheSameInfoAndFirstRowBands()
     {
         var tokens = LayoutTokens.Xbox;
-        Assert.Equal(314.5, tokens.InfoBox.Buttons.Bottom + tokens.DetailLeadGap);
+        Assert.Equal(40, tokens.ButtonHeight);
+        Assert.Equal(24, tokens.DetailLeadGap);
+        Assert.Equal(tokens.GapLarge, tokens.DetailLeadGap);
+        Assert.Equal(314.5, tokens.InfoBox.Buttons.Top + tokens.ButtonHeight + tokens.DetailLeadGap);
         Assert.Equal(350.5, tokens.FirstRowLine + tokens.HeadingRailTop + tokens.FocusReach);
         Assert.Equal(358.5, tokens.FirstRowLine + tokens.TabHeight + tokens.SeasonRailGap + tokens.FocusReach);
         Assert.Equal(tokens.Rows.Episodes, tokens.TabHeight + tokens.SeasonRailGap + tokens.EpisodeRailHeight);
         Assert.Equal(340.5, tokens.LogoMaxWidth);
-        // The row reserves Resume's band: a 48 epx Resume in a 40 epx row was clipped on the console, so the row is 48 epx and
-        // the gap below it is what is left of L. The first row keeps its line.
-        Assert.Equal(48, tokens.ActionBoxHeight);
-        Assert.Equal(16, tokens.DetailLeadGapBelowActions);
-        Assert.Equal(314.5, tokens.InfoBox.Buttons.Top + tokens.ActionBoxHeight + tokens.DetailLeadGapBelowActions);
-        Assert.True(tokens.ButtonHeight + tokens.ButtonProgressBandHeight <= tokens.ActionBoxHeight);
     }
 
-    [Fact]
-    public void ResumeBarBandIsFourUnitsWithTheBarAtItsTop()
+    [Theory]
+    [InlineData(46, 98.9)]
+    [InlineData(0, 0)]
+    public void ResumeTintSpansTheWatchedShareOfTheFullButton(int position, double tintWidth)
     {
-        var layout = LayoutTokens.Xbox;
-        Assert.Equal(8, layout.ButtonProgressBandHeight);
-        Assert.Equal(4 * layout.Unit, layout.ButtonProgressBandHeight);
-        Assert.Equal(3, layout.ProgressHeight); // bar 1.5u, the card progress height
-        Assert.Equal(5, layout.ButtonProgressGap); // gap 2.5u below the bar
-        Assert.Equal(layout.ButtonProgressBandHeight, layout.ProgressHeight + layout.ButtonProgressGap);
-        Assert.Equal(40, layout.ButtonHeight); // the bar starts where the 40 epx icon/label row ends
-    }
-
-    [Fact]
-    public void ResumeBandIsWholeUnitsWhereTheStepAllowsIt()
-    {
-        foreach (var platform in new[] { LayoutPlatform.Xbox, LayoutPlatform.TvOs })
-        {
-            var layout = new LayoutTokens(platform);
-            Assert.Equal(0, layout.ButtonProgressBandHeight % layout.Unit);
-        }
+        // The horizontal brush uses this fraction as a relative offset across the full 215 epx button.
+        var resume = LayoutV2Editorial.Resume(position, 100);
+        Assert.Equal(tintWidth, 215 * resume.Fraction, precision: 6);
     }
 
     [Fact]
