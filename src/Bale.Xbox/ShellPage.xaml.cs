@@ -360,6 +360,9 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
 
     internal bool HasLandingPage(BrowsePage browse) => ReferenceEquals(ContentFrame.Content, browse);
 
+    internal SkylineModalDialog? GetLandingReader(BrowsePage browse) =>
+        HasLandingPage(browse) ? LandingSynopsisReader : null;
+
 #if DEBUG_SERVER
     private BrowsePage? _compactLanding;
     internal Page? DebugContentPage => ContentFrame.Content as Page;

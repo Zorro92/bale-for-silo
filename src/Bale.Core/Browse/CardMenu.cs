@@ -9,6 +9,7 @@ public enum CardAction
     Favorite,
     Watchlist,
     RemoveFromHome,
+    Details,
 }
 
 /// <summary>The Material icons in TvMediaCardActions.kt, independent of the UI toolkit.</summary>
@@ -22,6 +23,7 @@ public enum CardMenuIcon
     BookmarkAdd,
     BookmarkRemove,
     Close,
+    Info,
 }
 
 public sealed record CardMenuEntry(CardAction Action, string Label, CardMenuIcon Icon);
@@ -29,7 +31,7 @@ public sealed record CardMenuEntry(CardAction Action, string Label, CardMenuIcon
 /// <summary>Optional callbacks and row order from TvMediaCardActions.kt, not Detail's More Actions dialog.</summary>
 public static class CardMenu
 {
-    public static IReadOnlyList<CardMenuEntry> ForCard(MediaCard card, bool home = false, string sectionType = "")
+    public static IReadOnlyList<CardMenuEntry> ForCard(MediaCard card, bool home = false, string sectionType = "", bool landing = false)
     {
         var entries = new List<CardMenuEntry>();
         // TvHomeScreen.kt only offers Play/Resume on Continue Watching, never on Next Up or catalog grids.
@@ -39,6 +41,11 @@ public static class CardMenu
         }
 
         entries.AddRange(ForFlags(card.Flags));
+        if (landing && !card.IsCollection)
+        {
+            entries.Add(new(CardAction.Details, "Details", CardMenuIcon.Info));
+        }
+
         if (home && IsProgressRow(sectionType) && HomeCardDismissal.For(card) is { } dismissal)
         {
             entries.Add(new(CardAction.RemoveFromHome, dismissal.Label, CardMenuIcon.Close));

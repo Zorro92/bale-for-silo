@@ -33,6 +33,19 @@ public class CardMenuTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LandingTitleCardsHaveDetailsEvenWithoutASynopsis(bool home)
+    {
+        var entry = new CardMenuEntry(CardAction.Details, "Details", CardMenuIcon.Info);
+        Assert.Contains(entry, CardMenu.ForCard(Card(), home: home, landing: true));
+        Assert.DoesNotContain(entry, CardMenu.ForCard(Card(), home: home));
+        Assert.DoesNotContain(entry, CardMenu.ForEpisode(played: false, favorite: false));
+        var collection = Card() with { Collection = new("collection", false, null, null) };
+        Assert.DoesNotContain(entry, CardMenu.ForCard(collection, home: home, landing: true));
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void DetailEpisodeHasOnlyWatchedAndFavorite(bool on)

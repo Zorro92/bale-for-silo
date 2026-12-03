@@ -11,8 +11,7 @@ public sealed partial class DetailPage
 {
     private TitleBlock? _synopsisEditorial;
     private CompactHeroLayer? _synopsisHero;
-    private string _synopsisTitle = string.Empty;
-    private string _synopsisText = string.Empty;
+    private SynopsisReaderContent? _synopsis;
 
     private Button? FocusableSynopsis => _synopsisEditorial?.OverviewButton is
         { IsTabStop: true, Visibility: Visibility.Visible } button ? button : null;
@@ -41,9 +40,7 @@ public sealed partial class DetailPage
 
     private void UpdateSynopsisReader(ItemDetail detail, EpisodeCard? episode, ItemDetail? routedEpisode = null)
     {
-        var item = routedEpisode ?? detail;
-        _synopsisTitle = episode?.Title ?? (item.Type == "episode" ? item.Subtitle ?? item.Title : item.Title);
-        _synopsisText = (episode is null ? item.Overview : episode.Overview) ?? string.Empty;
+        _synopsis = SynopsisReaderContent.FromDetail(detail, episode, routedEpisode);
         // Every synopsis opens in the reader (owner 12-02), cut off or not; only an empty one is skipped.
         RefreshSynopsisFocus();
     }
@@ -52,7 +49,7 @@ public sealed partial class DetailPage
     {
         if (_synopsisEditorial is not { } editorial) return;
         var button = editorial.OverviewButton;
-        var canRead = !string.IsNullOrWhiteSpace(_synopsisText);
+        var canRead = _synopsis?.Synopsis is not null;
         if (!canRead && button.FocusState != FocusState.Unfocused)
             FocusAction(PlayButton, FocusState.Keyboard);
         button.IsTabStop = button.IsHitTestVisible = canRead;
@@ -76,8 +73,8 @@ public sealed partial class DetailPage
 
     private void OnSynopsisClick(object sender, RoutedEventArgs args)
     {
-        if (!_active || FocusableSynopsis is null || SynopsisReader.IsOpen) return;
-        SynopsisReader.ShowReader(_synopsisTitle, _synopsisText);
+        if (!_active || FocusableSynopsis is null || SynopsisReader.IsOpen || _synopsis is not { } content) return;
+        SynopsisReader.ShowReader(content);
     }
 
     private void RestoreSynopsisFocus()

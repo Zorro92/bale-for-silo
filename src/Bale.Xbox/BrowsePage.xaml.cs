@@ -106,7 +106,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
             DitheredGradient.Attach(HeaderScrim);
         }
         _cardMenu = new CardMenuHost(this, RowsScroller, OpenCard,
-            view => _libraryId is null && !_forYou ? _rows.FirstOrDefault(row => row.Cards.Contains(view))?.Row : null);
+            view => IsHome ? _rows.FirstOrDefault(row => row.Cards.Contains(view))?.Row : null,
+            landingReader: () => _forYou ? null : ShellPage.Current?.GetLandingReader(this));
         _cardMenu.Changed += OnCardChanged;
         _cardMenu.DismissedFromHome += OnHomeCardDismissed;
         _cardMenu.PlayRequested += OnCardPlayRequested;

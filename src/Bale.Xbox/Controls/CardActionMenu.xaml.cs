@@ -48,6 +48,7 @@ public sealed partial class CardActionMenu : UserControl
                 CardAction.Watched => (WatchedItem, WatchedLabel),
                 CardAction.Favorite => (FavoriteItem, FavoriteLabel),
                 CardAction.Watchlist => (WatchlistItem, WatchlistLabel),
+                CardAction.Details => (DetailsItem, DetailsLabel),
                 CardAction.RemoveFromHome => (RemoveItem, RemoveLabel),
                 _ => throw new ArgumentOutOfRangeException(nameof(entries)),
             };
@@ -205,5 +206,6 @@ public sealed partial class CardActionMenu : UserControl
     private void OnWatchedClick(object sender, RoutedEventArgs args) => Chosen?.Invoke(CardAction.Watched);
     private void OnFavoriteClick(object sender, RoutedEventArgs args) => Chosen?.Invoke(CardAction.Favorite);
     private void OnWatchlistClick(object sender, RoutedEventArgs args) => Chosen?.Invoke(CardAction.Watchlist);
+    private void OnDetailsClick(object sender, RoutedEventArgs args) => Chosen?.Invoke(CardAction.Details);
     private void OnRemoveClick(object sender, RoutedEventArgs args) => Chosen?.Invoke(CardAction.RemoveFromHome);
 }

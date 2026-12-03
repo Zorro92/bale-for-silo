@@ -20,6 +20,7 @@ internal sealed class CardMenuHost
     private readonly Control _surface;
     private readonly Action<object> _activate;
     private readonly Func<CardView, MediaRow?>? _homeRow;
+    private readonly Func<SkylineModalDialog?>? _landingReader;
     private readonly CardActionMenu _menu = new();
     private readonly HashSet<string> _pending = new(StringComparer.Ordinal);
     private static CardMenuHost? _active;
@@ -33,6 +34,7 @@ internal sealed class CardMenuHost
     private int _generation;
     private CancellationTokenSource? _opening;
     private ContentControl? _origin;
+    private SkylineModalDialog? _reader;
     private Target? _target;
     private SiloClient? _client;
     private string? _profile;
@@ -40,12 +42,14 @@ internal sealed class CardMenuHost
     private sealed record Target(string ContentId, object Item, ItemFlags Flags, IReadOnlyList<CardMenuEntry> Entries,
         Action<ItemFlags, CardAction> Apply, Action Restore, MediaCard? HomeCard = null);
 
-    public CardMenuHost(Page page, Control surface, Action<object> activate, Func<CardView, MediaRow?>? homeRow = null)
+    public CardMenuHost(Page page, Control surface, Action<object> activate, Func<CardView, MediaRow?>? homeRow = null,
+        Func<SkylineModalDialog?>? landingReader = null)
     {
         _page = page;
         _surface = surface;
         _activate = activate;
         _homeRow = homeRow;
+        _landingReader = landingReader;
         // All card pages have a full-page Grid. Appending the shared control leaves rail XAML/geometry alone.
         ((Grid)page.Content).Children.Add(_menu);
         page.PreviewKeyDown += OnKeyDown;
@@ -85,15 +89,15 @@ internal sealed class CardMenuHost
     public event Action<MediaCard>? DismissedFromHome;
     /// <summary>Continue Watching's Play/Resume card action, with the card item; its owner starts the playback.</summary>
     public event Action<object>? PlayRequested;
-    public bool IsOpen => _menu.IsOpen || _opening is not null;
+    public bool IsOpen => _menu.IsOpen || _opening is not null || _reader is not null;
 
     /// <summary>System Back must dismiss a card popup before the page/shell handles its own Back chain.</summary>
     public static bool CloseActive() => _active?.Close() == true;
 
 #if DEBUG_SERVER
-    internal XamlFocusRouter.Binding? RouterOverlay() => IsOpen
+    internal XamlFocusRouter.Binding? RouterOverlay() => _reader?.RouterActions() ?? (IsOpen
         ? XamlFocusRouter.Controls("card-menu", _menu.RouterRows(), layout: FocusZoneLayout.Vertical)
-        : null;
+        : null);
 #endif
 
     private void OnKeyDown(object sender, KeyRoutedEventArgs args)
@@ -249,7 +253,9 @@ internal sealed class CardMenuHost
             {
                 var before = view.Card;
                 var row = _homeRow?.Invoke(view);
-                return new(before.ContentId, item, before.Flags, CardMenu.ForCard(before, row is not null, row?.SectionType ?? string.Empty),
+                var entries = CardMenu.ForCard(before, row is not null, row?.SectionType ?? string.Empty,
+                    landing: _landingReader?.Invoke() is not null);
+                return new(before.ContentId, item, before.Flags, entries,
                     (flags, action) =>
                     {
                         view.UpdateCard((action == CardAction.Watched ? before.WithPlayed(flags.Played) : before) with { Flags = flags });
@@ -287,6 +293,13 @@ internal sealed class CardMenuHost
     private async void OnChosen(CardAction action)
     {
         if (_target is not { } target || _client is not { } client || !ReferenceEquals(client, Session.Client) || client.ProfileId != _profile) return;
+        if (action == CardAction.Details)
+        {
+            if (target.Item is CardView view && _landingReader?.Invoke() is { } reader && _origin is { } origin)
+                await ReadDetailsAsync(client, view.Card, reader, origin);
+            return;
+        }
+
         Close();
         if (action == CardAction.Play)
         {
@@ -326,6 +339,45 @@ internal sealed class CardMenuHost
         }
     }
 
+    private async Task ReadDetailsAsync(SiloClient client, MediaCard card, SkylineModalDialog reader, ContentControl origin)
+    {
+        _reader = reader;
+        reader.Dismissed += OnReaderDismissed;
+        _menu.Hide();
+        CardFocus.Release(origin, clearVisuals: !LayoutV2.Enabled);
+        if (LayoutV2.Enabled) CardFocus.ApplyRingOnly(origin, focused: false);
+        var generation = _generation;
+        var profile = client.ProfileId;
+        var content = SynopsisReaderContent.FromCard(card);
+        bool StillReading() => generation == _generation && _loaded && ReferenceEquals(client, Session.Client)
+            && client.ProfileId == profile && ReferenceEquals(_reader, reader);
+
+        try
+        {
+            // CatalogItem carries overview but omits tagline. Reuse the same in-flight or cached
+            // Detail request as the landing hero, showing loading only while it is pending.
+            var load = client.Detail.GetAsync(card.ContentId);
+            if (!load.IsCompleted)
+                reader.ShowReader(content with { Synopsis = "Loading details…" });
+
+            var detail = await load;
+            if (!StillReading()) return;
+            content = SynopsisReaderContent.FromCard(card, detail);
+            if (reader.IsOpen) reader.SetReaderContent(content);
+            else reader.ShowReader(content);
+        }
+        catch (Exception error)
+        {
+            Log.Info($"Card details load failed ({error.GetType().Name})");
+            if (!StillReading()) return;
+            content = content with { Synopsis = content.Synopsis ?? "Couldn't load details. Try again." };
+            if (reader.IsOpen) reader.SetReaderContent(content);
+            else reader.ShowReader(content);
+        }
+    }
+
+    private void OnReaderDismissed() => Close();
+
     private bool Close(bool restore = true)
     {
         if (!IsOpen) return false;
@@ -335,6 +387,12 @@ internal sealed class CardMenuHost
         var origin = _origin;
         var item = _target?.Item;
         _menu.Hide();
+        if (_reader is { } reader)
+        {
+            _reader = null;
+            reader.Dismissed -= OnReaderDismissed;
+            reader.Hide();
+        }
         if (origin is not null)
         {
             CardFocus.Release(origin, clearVisuals: !restore || !_loaded || !ReferenceEquals(origin.Content, item));

@@ -60,6 +60,16 @@
                 <TextBlock x:Name="WatchlistLabel" Grid.Column="1" Style="{StaticResource SkylineCardMenuLabelStyle}" />
               </Grid>
             </Button>
+            <Button x:Name="DetailsItem" Style="{StaticResource SkylineCardMenuRowStyle}" Click="OnDetailsClick" GotFocus="OnRowFocus" LostFocus="OnRowBlur">
+              <Grid Style="{StaticResource SkylineCardMenuContentStyle}">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <Viewbox Style="{StaticResource SkylineCardMenuIconStyle}">
+                  <Path Width="24" Height="24" Fill="#FFFFFFFF"
+                        Data="M11,7 H13 V9 H11 Z M11,11 H13 V17 H11 Z M12,2 A10,10 0 1 0 12,22 A10,10 0 1 0 12,2 Z M12,4 A8,8 0 1 0 12,20 A8,8 0 1 0 12,4 Z" />
+                </Viewbox>
+                <TextBlock x:Name="DetailsLabel" Grid.Column="1" Style="{StaticResource SkylineCardMenuLabelStyle}" />
+              </Grid>
+            </Button>
             <Button x:Name="RemoveItem" Style="{StaticResource SkylineCardMenuRowStyle}" Click="OnRemoveClick" GotFocus="OnRowFocus" LostFocus="OnRowBlur">
               <Grid Style="{StaticResource SkylineCardMenuContentStyle}">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>

@@ -1,9 +1,11 @@
+using Bale.Core.Detail;
 using Bale.Xbox.Services;
 using Windows.System;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Documents;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
 
@@ -92,13 +94,40 @@ public sealed partial class SkylineModalDialog : UserControl
             initialFocus: SkylineModalDialogAction.Primary,
             primaryDismisses: true);
 
-    internal void ShowReader(string title, string message)
+    internal void ShowReader(SynopsisReaderContent content)
     {
-        Show(title, message, cancelLabel: "Close");
+        Show(content.Title, content.Synopsis, cancelLabel: "Close");
         _scrollMessageWithDirections = true;
+        MessageText.TextAlignment = TextAlignment.Left;
+        SetReaderContent(content);
         // Lay out the newly shown text before resetting a reader that was previously scrolled.
         MessageScroller.UpdateLayout();
         MessageScroller.ChangeView(null, 0, null, disableAnimation: true);
+    }
+
+    internal void SetReaderContent(SynopsisReaderContent content)
+    {
+        TitleText.Text = content.Title;
+        AutomationProperties.SetName(DialogCard, content.Title);
+        MessageText.Inlines.Clear();
+        // TvExpandableSynopsis.kt renders the tagline in italics above the full synopsis.
+        AddReaderParagraph(content.Facts);
+        AddReaderParagraph(content.Tagline, italic: true);
+        AddReaderParagraph(content.Synopsis);
+        MessageScroller.Visibility = MessageText.Inlines.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void AddReaderParagraph(string? text, bool italic = false)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        if (MessageText.Inlines.Count != 0)
+        {
+            MessageText.Inlines.Add(new LineBreak());
+            MessageText.Inlines.Add(new LineBreak());
+        }
+        var run = new Run { Text = text };
+        if (italic) run.FontStyle = Windows.UI.Text.FontStyle.Italic;
+        MessageText.Inlines.Add(run);
     }
 
     public void ShowModal(
@@ -115,6 +144,8 @@ public sealed partial class SkylineModalDialog : UserControl
     {
         Hide();
         TitleText.Text = title;
+        MessageText.Inlines.Clear();
+        MessageText.ClearValue(TextBlock.TextAlignmentProperty);
         MessageText.Text = message ?? string.Empty;
         MessageScroller.Visibility = string.IsNullOrWhiteSpace(message) ? Visibility.Collapsed : Visibility.Visible;
         MessageScroller.ChangeView(null, 0, null, disableAnimation: true);

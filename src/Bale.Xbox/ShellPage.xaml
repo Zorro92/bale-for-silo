@@ -199,5 +199,6 @@
 
     <!-- TvMainShell.kt closes the dropdown before opening the shared TvSignOutDialog.kt modal. -->
     <controls:SignOutDialog x:Name="SignOutPrompt" />
+    <controls:SkylineModalDialog x:Name="LandingSynopsisReader" />
   </Grid>
 </Page>

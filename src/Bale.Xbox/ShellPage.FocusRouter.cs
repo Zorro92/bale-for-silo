@@ -20,6 +20,8 @@ public sealed partial class ShellPage
     internal FocusRoute? RouteLandingFocus(DependencyObject? source, XamlFocusRouter.Input input)
     {
         if (ContentFrame.Content is not BrowsePage browse) return null;
+        // The reader owns directional input so its synopsis scrolls while Close holds focus.
+        if (LandingSynopsisReader.IsOpen && input.Key != FocusInput.Back) return null;
         var tabs = _tabs.Select(ButtonFor).OfType<Control>();
         var topBar = XamlFocusRouter.Controls(FocusMap.TopBar, [SearchButton, .. tabs, AvatarButton],
             selected: ButtonFor(_selected));
