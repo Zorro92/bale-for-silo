@@ -128,7 +128,7 @@ public sealed class LayoutTokens
     public double PosterBadgeScale => Poster.Width / 185;
 
     public double BadgeInset => Scale(2);
-    public double BadgeGap => Scale(1);
+    public double BadgeGap => Scale(0.5);
     public double BadgePadding => Scale(1.5);
     public double ProgressHeight => Scale(1.5);
     public double ProgressInset => GapMedium;
