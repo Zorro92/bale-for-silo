@@ -178,7 +178,8 @@ public sealed class MediaGridTests
             Assert.Equal(slot.Pitch, view.Margin.Left + view.Width + view.Margin.Right);
         });
         var style = Resource(Skyline, "SkylineMediaGridSkeletonStyle");
-        Assert.Equal("#17FFFFFF", Setter(style, "Background")); // white 9%
+        Assert.Equal("{StaticResource SkylineCardPlaceholder}", Setter(style, "Background"));
+        Assert.Equal("#FF1C1E23", (string?)Resource(Skyline, "SkylineCardPlaceholder").Attribute("Color"));
         Assert.Equal("{StaticResource SkylineCardRadius}", Setter(style, "CornerRadius"));
     }
 
