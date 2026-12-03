@@ -12,6 +12,11 @@ using Windows.UI.Xaml.Media;
 namespace Bale.Xbox.Controls;
 
 /// <summary>Silo's badge layer over a MediaCard. The parent fixes the artwork size before this measures.</summary>
+/// <remarks>
+/// Not drawn yet: the web's built-in badge icons (Lucide glyphs and brand marks such as Dolby Vision, HDR10, Atmos and
+/// the rating-source logos), so a badge whose item asks for its icon shows its text label; uploaded overlay images are
+/// drawn. request_status has no catalog value on cards, so it never shows.
+/// </remarks>
 public sealed partial class CardOverlayLayer : UserControl
 {
     private static readonly FontFamily BadgeFont = new("ms-appx:///Assets/Fonts/PlusJakartaSans.ttf#Plus Jakarta Sans");
