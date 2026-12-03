@@ -22,7 +22,7 @@ public sealed partial class BrowsePage
     private int _artworkPlanVersion;
     private int _artworkWaiting;
 
-    private sealed record ArtworkRequest(Uri Uri, int Width, int Height, double Scale, string Kind, string Row);
+    private sealed record ArtworkRequest(Artwork.HomeCardKey Key, Uri Uri, string Kind, string Row);
 
     private void QueueHomeArtwork()
     {
@@ -121,18 +121,23 @@ public sealed partial class BrowsePage
         if (card?.ImageUrl is not { } uri) return null;
         if (row.IsRealized && row.Cards.ElementAtOrDefault(slot.Item) is CardView { Image: not null }) return null;
         var height = wide || LayoutV2.Enabled ? row.CardHeight : row.CardWidth / card.PosterAspectRatio;
-        return new(uri, (int)Math.Ceiling(row.CardWidth), (int)Math.Ceiling(height), scale, wide ? "wide" : "poster", row.Row.Id);
+        var key = Artwork.HomeCardKey.From(uri, (int)Math.Ceiling(row.CardWidth), (int)Math.Ceiling(height), scale);
+        return new(key, uri, wide ? "wide" : "poster", row.Row.Id);
     }
 
     private void PlanHomePrefetch(IReadOnlyList<ArtworkSlot> slots, double scale)
     {
-        var requests = Artwork.CardCacheEnabled ? slots.Select(slot => Request(slot, scale)).OfType<ArtworkRequest>().ToArray() : [];
-        if (requests.SequenceEqual(_artworkPlan)) return;
+        var requests = Artwork.CardCacheEnabled
+            ? slots.Select(slot => Request(slot, scale)).OfType<ArtworkRequest>().DistinctBy(request => request.Key).ToArray() : [];
+        // Re-signed URLs and newly parked entries must not reset the same focus position's debounce.
+        if (requests.Select(request => request.Key).SequenceEqual(_artworkPlan.Select(request => request.Key)))
+        {
+            _artworkPlan = requests;
+            return;
+        }
         CancelHomePrefetch();
         if (requests.Length == 0) return;
         _artworkPlan = requests;
-        _artworkWaiting = requests.Length;
-        Artwork.CountPrefetchQueued(requests.Length);
         if (_artworkSettle is null)
         {
             _artworkSettle = new DispatcherTimer { Interval = MenuArtworkPlan.Settle };
@@ -145,7 +150,12 @@ public sealed partial class BrowsePage
     {
         _artworkSettle?.Stop();
         var version = _artworkPlanVersion;
-        var plan = _artworkPlan;
+        if (!CanFocusHome || UiResidency.IsSuppressed) return;
+        // Only enqueue missing artwork once the focus has settled. Layout passes and cache hits
+        // do not count as jobs. The plan's order gives the next row its entire first viewport.
+        var plan = _artworkPlan.Where(request => Artwork.NeedsHomePrefetch(request.Key)).ToArray();
+        _artworkWaiting = plan.Length;
+        Artwork.CountPrefetchQueued(plan.Length);
         try
         {
             foreach (var entry in plan)
@@ -157,7 +167,7 @@ public sealed partial class BrowsePage
                     return;
                 }
                 _artworkWaiting--;
-                await Artwork.PrefetchHomeCardAsync(entry.Uri, entry.Width, entry.Height, entry.Scale, entry.Kind, entry.Row);
+                await Artwork.PrefetchHomeCardAsync(entry.Key, entry.Uri, entry.Kind, entry.Row);
             }
         }
         catch (Exception ex)

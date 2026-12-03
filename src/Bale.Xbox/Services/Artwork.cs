@@ -88,7 +88,7 @@ internal static class Artwork
 
     internal static BitmapImage? LoadHomeCard(Uri uri, int width, int height, double scale, string kind, string? row, bool diskOnly)
     {
-        var key = CardKey(uri, width, height, scale);
+        var key = HomeCardKey.From(uri, width, height, scale);
         if (CanCacheCards && CardCache.TryTake(key, out var cached) && Images.TryGetValue(cached, out var resource))
         {
             resource.RefreshSource(uri);
@@ -110,9 +110,11 @@ internal static class Artwork
         return image;
     }
 
-    private readonly record struct HomeCardKey(string Identity, int Width, int Height, double Scale);
-    private static HomeCardKey CardKey(Uri uri, int width, int height, double scale) =>
-        new(ArtworkIdentity.Of(uri), width, height, scale);
+    internal readonly record struct HomeCardKey(string Identity, int Width, int Height, double Scale)
+    {
+        internal static HomeCardKey From(Uri uri, int width, int height, double scale) =>
+            new(ArtworkIdentity.Of(uri), width, height, scale);
+    }
     private static readonly DecodedArtworkCache<HomeCardKey, BitmapImage> CardCache =
         new(0, image => Track(image)?.Release());
     private static CoreDispatcher? _memoryDispatcher;
@@ -120,7 +122,8 @@ internal static class Artwork
     private static bool _limitDropped;
     private static bool _inPlayback;
     private static int _cardCacheGeneration;
-    private static int _prefetchQueued, _prefetchDone, _prefetchCancelled;
+    private static readonly HashSet<HomeCardKey> PrefetchInFlight = new();
+    private static int _prefetchQueued, _prefetchDone, _prefetchCancelled, _prefetchSkipped, _prefetchDropped;
     internal static bool CardCacheEnabled { get; private set; } = true;
     private static bool CanCacheCards => CardCacheEnabled && !_inPlayback && !UiResidency.IsSuppressed;
 
@@ -178,7 +181,8 @@ internal static class Artwork
         UpdateCardBudget();
         return $"image-cache={(CardCacheEnabled ? "on" : "off")} entries={CardCache.Count} bytes={CardCache.Bytes}"
             + $" cap={CardCache.Budget} limit={_lastLimit} source=AppMemoryUsageLimit"
-            + $" prefetch-queued={_prefetchQueued} prefetch-done={_prefetchDone} prefetch-cancelled={_prefetchCancelled}\n";
+            + $" prefetch-queued={_prefetchQueued} prefetch-done={_prefetchDone} prefetch-cancelled={_prefetchCancelled}"
+            + $" prefetch-skipped={_prefetchSkipped} prefetch-dropped={_prefetchDropped} prefetch-active={PrefetchInFlight.Count}\n";
     }
 
     internal static void SetCardCacheEnabled(bool enabled)
@@ -202,18 +206,38 @@ internal static class Artwork
     internal static void CountPrefetchQueued(int count) => _prefetchQueued += count;
     internal static void CountPrefetchCancelled(int count) => _prefetchCancelled += count;
 
-    internal static async Task PrefetchHomeCardAsync(Uri uri, int width, int height, double scale, string kind, string? row)
-    {
-        if (!CanCacheCards) return;
-        var key = CardKey(uri, width, height, scale);
-        var room = UpdateCardBudget();
-        var bytes = SurfaceCost(width * scale, height * scale);
-        if (CardCache.Contains(key) || bytes <= 0 || bytes > room || bytes > CardCache.Budget - CardCache.Bytes) return;
+    internal static bool NeedsHomePrefetch(HomeCardKey key) =>
+        CanCacheCards && !CardCache.Contains(key) && !PrefetchInFlight.Contains(key);
 
-        var image = DecodeHomeCard(uri, width, height, kind, row, key);
-        await CardReady(image);
-        if (TryParkHomeCard(image, onlySpare: true)) _prefetchDone++;
-        else Track(image)?.Release();
+    internal static async Task PrefetchHomeCardAsync(HomeCardKey key, Uri uri, string kind, string row)
+    {
+        var room = UpdateCardBudget();
+        var bytes = SurfaceCost(key.Width * key.Scale, key.Height * key.Scale);
+        if (!NeedsHomePrefetch(key) || bytes <= 0 || bytes > room || bytes > CardCache.Budget - CardCache.Bytes)
+        {
+            _prefetchSkipped++;
+            return;
+        }
+
+        PrefetchInFlight.Add(key);
+        BitmapImage? image = null;
+        var parked = false;
+        try
+        {
+            image = DecodeHomeCard(uri, key.Width, key.Height, kind, row, key);
+            await CardReady(image);
+            parked = TryParkHomeCard(image, onlySpare: true);
+        }
+        finally
+        {
+            PrefetchInFlight.Remove(key);
+            if (parked) _prefetchDone++;
+            else
+            {
+                _prefetchDropped++;
+                if (image is not null) Track(image)?.Release();
+            }
+        }
     }
 
     // A pending decode or a completed decode from a previous playback generation is never admitted.

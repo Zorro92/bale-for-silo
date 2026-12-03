@@ -29,4 +29,18 @@ public sealed class MenuArtworkPlanTests
         Assert.Equal([new(1, 4), new(1, 5), new(0, 0), new(0, 1)], plan.Prefetch);
         Assert.Equal(TimeSpan.FromMilliseconds(150), MenuArtworkPlan.Settle);
     }
+
+    [Fact]
+    public void PrefetchFillsTheNextRowsFirstViewportEvenBeforeItsRailExists()
+    {
+        var plan = MenuArtworkPlan.For([
+            new(10, 2, default, default),
+            new(20, 3, new(4, 7), new(3, 8)),
+            new(20, 4, default, default),
+            new(20, 8, default, default),
+        ], new(1, 6));
+
+        Assert.Equal([new(2, 0), new(2, 1), new(2, 2), new(2, 3),
+            new(1, 8), new(1, 9), new(0, 0), new(0, 1)], plan.Prefetch);
+    }
 }
