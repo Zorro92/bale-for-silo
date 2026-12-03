@@ -16,10 +16,10 @@ part Bale hasn't built yet; check when building it), **deviation** (Bale differs
 
 | Repo | Commit | Reviewed |
 |---|---|---|
-| silo-android | `9a443da16dc3` | 2026-12-02 |
-| silo-apple | `199deab110b6` | 2026-12-02 |
-| silo-server | `cf67b46d5d50` | 2026-12-02 |
-| silo-roku | `1b1e31f8e848` | 2026-11-27 |
+| silo-android | `801955b20d55` | 2026-12-03 |
+| silo-apple | `7bb5181b16fb` | 2026-12-03 |
+| silo-server | `e3047ba465c5` | 2026-12-03 |
+| silo-roku | `8e8628ed9c14` | 2026-12-03 |
 
 The first review (2026-11-10) started from the commit each local clone was made at.
 
@@ -248,7 +248,8 @@ Deferred for now: playback comes first (2026-11-10). Grouped by area, newest rev
 - **API contract (2026-11-26, target moved 2026-11-27):** bump `SILO_REF` (pinned `faa406d92`) to server
   `0a631fb9c` and regenerate; check the catalog card/detail schemas (`episode_labels`, `air_date`, server
   `08af5257d`) and the markers schema (`video_frames`, `10d3734c6`). Nothing on generated paths changed
-  between `0ad67a01e` and `0a631fb9c`; the rest of the diff is admin Insights and metrics.
+  between `0ad67a01e` and `0a631fb9c`; the rest of the diff is admin Insights and metrics. For
+  `Section.library_id` (server `9756c9cdd`, 2026-12-03) the target is at least `e3047ba46`.
 - **Skip pills timed (2026-11-27):** Skip Recap and Skip Credits become timed one-press pills on the intro
   pill's `ask` rules, whatever the intro mode: focus on appear, A on the pill or at the root skips, Back
   dismisses only the timed pill, a run-out timer hides it undecided; they wait behind the intro pill and Up
@@ -279,7 +280,76 @@ Deferred for now: playback comes first (2026-11-10). Grouped by area, newest rev
   `PlaybackProgressReporter.RunAsync` only stores the 404, the Rust reader retries a media 404 against its outage
   budget (`range_stream.rs` `retryable_status`), and the failure replan's 404 ends in "Playback failed".
 
+- **Titles opened in their library (2026-12-03):** a detail read opened from a library page, a library row's Explore
+  all (the section's own library) or a Home row whose section carries `library_id` sends that `library_id`, so the
+  server's `catalog.scope_versions_to_library` lists only that library's versions; Play, card menus and rows over
+  several libraries or none are unchanged. The Edition/Version menus then list the catalog read's files with
+  `/watch`'s fields (all of `/watch`'s when the read lists none), and a saved position on an unlisted cut doesn't
+  carry (server `9756c9cdd`, Android `801955b20`, Apple `5afe0e71`/`7bb5181b`, Roku `1c47941`/`bc1f5b9`). Bale's
+  `DetailFeed.LoadAsync` never sends `library_id`. Needs the contract bump (`Section.library_id`).
+
 ## Reviews
+### 2026-12-03
+
+One act item: titles should open in the library they were picked from. With the server's "Show versions from all
+libraries" setting off (`catalog.scope_versions_to_library`), a detail read sent with `library_id` lists only that
+library's versions; all three TV apps now also send it from a Home row whose section names one library (server
+`library_id` on `Section`), and Bale sends it nowhere. The server also lets a client narrow its DV8 base-layer claim to
+the compatibility IDs it has shown to work. The contract adds `Section.library_id` on a generated path: regenerate
+and check.
+
+#### silo-android (`9a443da16dc3..801955b20d55`, 2 commits, 1 none)
+
+- `801955b20` act: Home rows whose section carries `library_id` (e.g. "Recently Added in Movies 4K") open their
+  movie, series, episode and Continue Watching cards in that library, as a library page does; rows over several
+  libraries or none open as before; Play, card menus and Explore all unchanged (server `9756c9cdd`). Bale's
+  `DetailFeed.LoadAsync` never sends `library_id`, from Home or a library page.
+
+None for Bale: 1 commit: a Ruby dependency bump (`50bb20e0e`).
+
+#### silo-apple (`199deab110b6..7bb5181b16fb`, 4 commits, 2 none)
+
+- `5afe0e71` act: tvOS's port of the same single-library Home row change (with Android `801955b20`).
+- `7bb5181b` act (with the item above): when versions are scoped to the opening library, the Edition/Version menus
+  list the catalog read's files with `/watch`'s fields for each, not every file `/watch` returns; a catalog read
+  with no versions (an episode with no file in that library) still lists all of `/watch`'s. A saved position on a
+  cut the page doesn't list no longer carries to the listed cut (`ItemDetailViewModel.swift`,
+  `DetailVersionSelection.swift`). Bale has to do the same once it sends `library_id`.
+
+None for Bale: 2 commits: the iOS/macOS active-server mirror at launch (`e676684c`) and a Ruby dependency bump
+(`ed03b31b`).
+
+#### silo-server (`cf67b46d5d50..e3047ba465c5`, 40 commits, 38 none)
+
+- `9756c9cdd` act: a section whose filter names exactly one library the viewer can open carries it as
+  `library_id` (Home sections, layout, section items and library section reads); send it as `library_id` when
+  opening that section's cards so `catalog.scope_versions_to_library` applies (docs/catalog-api.md, "Library-scoped
+  version lists"). Regenerate and check: `Section.library_id` is new in the contract.
+- `33d2291f2` later: `client_dv8_base_layer_fallback_v1` may name the base-layer IDs its executor presents in
+  `dv8_base_layer_compatibility_ids` (only when the server advertises `dv8_base_layer_compatibility_ids_v1`; an
+  older server refuses the unknown field); absent keeps all of 1/2/4. Roku keeps the claim off until it can narrow
+  it to ID 1. Bale's `tone_map.rs` takes 1 (PQ), 2 (SDR) and 4 (HLG), so nothing to narrow today; name the list if
+  HLG base layers on an HDR display stay unverified.
+
+None for Bale: 38 commits: admin-announced direct-connection endpoints and the outside-reachability readiness row
+(`7eb36f303`, `e3047ba46`; Bale has no direct connections), CORS on the native API for pages on other origins
+(`20cdf41f8`), NVENC frames-context changes and transcode node logs inside the server (`7f1acaeed`, `ea6791d56`;
+their contract change adds source dimensions to admin transcode schemas), markers sharing and detectors, search sync,
+catalog/sections/themesong performance, webhook sync, Jellyfin compatibility, the API bench, the credits tail pass
+and web UI fixes. capabilities_v3 otherwise, HLS, audio, subtitles, auth, profiles and progress are unchanged.
+
+#### silo-roku (`1b1e31f8e848..8e8628ed9c14`, 6 commits, 3 none)
+
+- `1c47941` act (with the item above): Roku's port of the single-library Home row change.
+- `bc1f5b9` act (with the item above): a library row's Explore all page carries the section's own library (not the
+  page's, since a collection section can mix libraries) and opens its cards with it; Home's row page sends none.
+- `bb51356` later: contract fixtures from server `33d2291f2`; Roku already sends the DV8 ID list and waits for the
+  advertised feature.
+
+None for Bale: 3 commits: Roku's late join on a growing copy-remux playlist (`4561dc1`; Roku treats the EVENT playlist
+as live; Bale's Rust HLS reader starts where asked, and already names the Auto subtitle at start), test-media docs
+(`49a9f88`) and CI (`8e8628e`).
+
 ### 2026-12-02
 
 No act items. Android TV now shrinks ASS scripts above the player controls instead of letting them clip, and tvOS
