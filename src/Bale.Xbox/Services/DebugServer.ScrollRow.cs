@@ -139,6 +139,10 @@ internal sealed partial class DebugServer
         {
             switch (node)
             {
+                case MediaRail { ModelView: not null }:
+                    // The rail view has no ScrollViewer: its offset is the model's (phase 3 can park it through RailView).
+                    error = "the focused row uses the rail view on the rail model; scroll-row needs rail-view list\n";
+                    return null;
                 case MediaRail rail:
                     if (rail.DebugLayoutV2Slots is not { } slots || Rail.FindChild<ScrollViewer>(rail.List) is not { } railScroller)
                     {

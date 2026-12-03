@@ -86,6 +86,8 @@ namespace Bale.Xbox.Services;
 ///                         action=reset cancels a slow walk and returns to the resting offset
 ///   GET  /focus-router    show whether the shared landing and Detail focus router is enabled
 ///   POST /focus-router?mode=on|off  switch live and save for the next launch
+///   GET  /rail-view       show which view Home and landing slot rows use: model (RailView on the Rust rail model) or list
+///   POST /rail-view?mode=model|list  switch (memory only, default model); rows built afterwards use it (RailViewMode)
 ///   GET  /image-cache    show the decoded Home card cache and its byte budget
 ///   POST /image-cache?mode=on|off  switch the cache live
 ///   GET  /artwork-loads   image I/O and stream decode counts for recent page loads
@@ -306,7 +308,7 @@ internal sealed partial class DebugServer
         var target = new Uri("http://bale" + parts[1]);
         var path = target.AbsolutePath.TrimEnd('/');
         var query = ParseQuery(target.Query, out var duplicateQueryKeys);
-        if (duplicateQueryKeys && path is ("/layout" or "/layout-check" or "/scroll-row" or "/focus-router" or "/reentry" or "/open" or "/play" or "/play-url" or "/home" or "/navlog" or "/playtest-ffmpeg" or "/ffmpeg-tune" or "/delivery" or "/stats-rows" or "/frame-trace" or "/display-match" or "/gc" or "/frame-delivery" or "/frame-log" or "/stream-adapter" or "/player-backend" or "/start-budget" or "/seek-watchdog" or "/media-fault" or "/captions" or "/engine-target" or "/output-depth" or "/av1-decoder" or "/rav1g-tune" or "/av1-claim" or "/memprobe" or "/mem-pressure" or "/idle-test" or "/gpu-timing" or "/audio-out-test" or "/webview-test"))
+        if (duplicateQueryKeys && path is ("/layout" or "/layout-check" or "/scroll-row" or "/focus-router" or "/rail-view" or "/reentry" or "/open" or "/play" or "/play-url" or "/home" or "/navlog" or "/playtest-ffmpeg" or "/ffmpeg-tune" or "/delivery" or "/stats-rows" or "/frame-trace" or "/display-match" or "/gc" or "/frame-delivery" or "/frame-log" or "/stream-adapter" or "/player-backend" or "/start-budget" or "/seek-watchdog" or "/media-fault" or "/captions" or "/engine-target" or "/output-depth" or "/av1-decoder" or "/rav1g-tune" or "/av1-claim" or "/memprobe" or "/mem-pressure" or "/idle-test" or "/gpu-timing" or "/audio-out-test" or "/webview-test"))
             return ("400 Bad Request", "query keys must appear at most once\n");
 
         switch (method, path)
@@ -520,6 +522,19 @@ internal sealed partial class DebugServer
                 {
                     XamlFocusRouter.SetEnabled(query["mode"] == "on");
                     return XamlFocusRouter.Describe();
+                }));
+
+            case ("GET", "/rail-view"):
+                if (query.Count != 0) return ("400 Bad Request", "usage: GET /rail-view\n");
+                return ("200 OK", await OnUiAsync(RailViewMode.Describe));
+
+            case ("POST", "/rail-view"):
+                if (query.Count != 1 || query.GetValueOrDefault("mode") is not ("model" or "list"))
+                    return ("400 Bad Request", "usage: POST /rail-view?mode=model|list\n");
+                return ("200 OK", await OnUiAsync(() =>
+                {
+                    RailViewMode.UseModel = query["mode"] == "model";
+                    return RailViewMode.Describe();
                 }));
 
             case ("GET", "/reentry"):
@@ -1302,6 +1317,7 @@ internal sealed partial class DebugServer
 
     private static string ControlGroup(Control control)
     {
+        if (Controls.RailView.Of(control) is { } rail) return ElementName(rail);
         if (ContainingList(control) is { } list) return ElementName(list);
         var panel = Ancestors(control).Skip(1).OfType<FrameworkElement>()
             .FirstOrDefault(element => element is Panel or Border or UserControl && !string.IsNullOrEmpty(element.Name));
@@ -1319,8 +1335,9 @@ internal sealed partial class DebugServer
         var text = TextOf(control, 3, visibleOnly: true);
         if (string.IsNullOrWhiteSpace(text)) text = AutomationProperties.GetName(control) ?? string.Empty;
         if (string.IsNullOrWhiteSpace(text) && control is ContentControl { Content: string content }) text = content;
-        var list = ContainingList(control);
-        var index = list is null ? -1 : IndexIn(control, list);
+        var rail = Controls.RailView.Of(control);
+        var list = rail is null ? ContainingList(control) : null;
+        var index = rail is not null ? rail.IndexAtSource(control) ?? -1 : list is null ? -1 : IndexIn(control, list);
         var selected = index >= 0 && list is ListViewBase selection && selection.SelectedItems.Contains(list.Items[index]);
         return new DebugVisibleControl(scope + ControlGroup(control),
             ElementName(control) + (text.Length == 0 ? string.Empty : $" \"{EscapeText(DebugScreenText.Compact(text, 100))}\""),
@@ -1366,10 +1383,19 @@ internal sealed partial class DebugServer
         }
         if (popups.Count > 8) builder.Append($"  +{popups.Count - 8} more\n");
         builder.Append("Focus: ").Append(DebugScreenText.Compact(DescribeFocus(), 320));
-        if (FocusManager.GetFocusedElement() is FrameworkElement focus && ContainingList(focus) is { } list)
+        if (FocusManager.GetFocusedElement() is FrameworkElement focus)
         {
-            var index = IndexIn(focus, list);
-            builder.Append($" in {ElementName(list)} {(index < 0 ? "?" : (index + 1).ToString())}/{list.Items.Count}");
+            // A rail view's card (Home rows on the rail model) is item i of its row, not of the page's Rows list around it.
+            if (Controls.RailView.Of(focus) is { } rail)
+            {
+                var index = rail.IndexAtSource(focus) ?? -1;
+                builder.Append($" in {ElementName(rail)} {(index < 0 ? "?" : (index + 1).ToString())}/{rail.Count}");
+            }
+            else if (ContainingList(focus) is { } list)
+            {
+                var index = IndexIn(focus, list);
+                builder.Append($" in {ElementName(list)} {(index < 0 ? "?" : (index + 1).ToString())}/{list.Items.Count}");
+            }
         }
         builder.Append('\n');
 

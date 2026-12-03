@@ -128,7 +128,7 @@ internal sealed partial class DebugServer
         }
 
         // At rest the rail is unscrolled: its containers, left to right, are slots 1, 2, ... and the faded next card.
-        var cards = (IEnumerable<UIElement>?)parts.FirstRail?.List.ItemsPanelRoot?.Children ?? [];
+        var cards = parts.FirstRail?.CardContainers ?? [];
         var number = 0;
         foreach (var container in cards.OfType<FrameworkElement>().Where(IsShown).OrderBy(LeftOf))
         {
@@ -211,7 +211,7 @@ internal sealed partial class DebugServer
 
     /// <summary>The shown card art boxes of a rail, left to right.</summary>
     private static IEnumerable<FrameworkElement> CardArt(MediaRail? rail) =>
-        (((IEnumerable<UIElement>?)rail?.List.ItemsPanelRoot?.Children) ?? [])
+        (rail?.CardContainers ?? [])
             .OfType<FrameworkElement>()
             .Select(container => (container as ContentControl)?.ContentTemplateRoot as FrameworkElement ?? container)
             .Select(card => Named(card, "Art") ?? Named(card, "CardSurface"))
