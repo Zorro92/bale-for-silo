@@ -38,6 +38,8 @@
     <Content Include="Assets\Fonts\InterVariable.ttf" />
     <Content Include="Assets\Fonts\InterTight-Black.ttf" />
     <Content Include="Assets\Fonts\Inter-OFL.txt" />
+    <Content Include="Assets\Fonts\PlusJakartaSans.ttf" />
+    <Content Include="Assets\Fonts\PlusJakartaSans-OFL.txt" />
   </ItemGroup>
 
   <ItemGroup>

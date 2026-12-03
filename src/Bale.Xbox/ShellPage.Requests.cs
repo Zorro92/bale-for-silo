@@ -21,6 +21,8 @@ public sealed partial class ShellPage
     /// <summary>TvMainShell.kt / RequestsFeatureStore.kt: profile-menu entry, hidden until positively enabled.</summary>
     private async Task RefreshRequestsCapabilityAsync()
     {
+        // Card overlays follow the same shell-open, profile-switch and foreground refreshes.
+        _ = Services.MenuCardOverlays.RefreshAsync();
         _requestsProbe?.Cancel();
         _requestsProbe?.Dispose();
         if (Session.Client is not { } client)

@@ -308,15 +308,6 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
         OverlayVisibility = OverlayCode.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         SubtitleVisibility = _layout is not null || string.IsNullOrEmpty(card.Subtitle) ? Visibility.Collapsed : Visibility.Visible;
 
-        // In v2, wide cards use the poster badge scale instead of TvCardOverlayScale (0.7).
-        var scale = landscape ? _layout?.PosterBadgeScale ?? 0.7 : width / 185;
-        var badgeTokens = _layout;
-        CornerTop = card.CornerTop.Select((text, index) => new BadgeView(text, scale, badgeTokens,
-            gapBefore: index == 0 ? null : badgeTokens?.BadgeGap ?? 2)).ToList();
-        CornerBottom = card.CornerBottom.Select((text, index) => new BadgeView(text, scale, badgeTokens,
-            gapBefore: index == 0 ? null : badgeTokens?.BadgeGap ?? 0)).ToList();
-        CornerInset = badgeTokens is null ? new Thickness(8 * scale, 8 * scale, 0, (landscape ? 12 : 8) * scale)
-            : new Thickness(badgeTokens.BadgeInset);
         if (_layout is not null) CaptionAlignment = TextAlignment.Left;
 
         if (imageChanged)
@@ -362,13 +353,6 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
     public string OverlayCode { get; private set; } = string.Empty;
 
     public BitmapImage? Image { get; private set; }
-
-    /// <summary>Overlay badges in the art's top-left and bottom-left corners.</summary>
-    public IReadOnlyList<BadgeView> CornerTop { get; private set; } = [];
-
-    public IReadOnlyList<BadgeView> CornerBottom { get; private set; } = [];
-
-    public Thickness CornerInset { get; private set; }
 
     private BitmapImage? LoadArtwork() => Card.ImageUrl is { } image
         ? Services.Artwork.Load(image, width: (int)Math.Ceiling(Width), owner: _artworkOwner,
@@ -490,56 +474,3 @@ public sealed partial class LibraryChoiceView
     public string Trailing => IsCurrent ? "" : "";
 }
 
-/// <summary>
-/// One card overlay badge in the default "Classic" preset (OverlayPresetStyles.classic): an
-/// uppercase capsule, black @ 60% with a white @ 15% hairline, scaled with the card.
-/// </summary>
-public sealed partial class BadgeView
-{
-    public BadgeView(string text, double scale) : this(text, scale, null) { }
-
-    private readonly bool _usesLayoutTokens;
-
-    internal BadgeView(string text, double scale, LayoutTokens? tokens, double? gapBefore = null)
-    {
-        Text = text;
-        GapBefore = gapBefore;
-        _usesLayoutTokens = tokens is not null;
-        FontSize = 11 * 0.86 * scale;
-        Padding = new Thickness(8 * scale, 3 * scale, 8 * scale, 3 * scale);
-        Border = new Thickness(scale);
-        Radius = new CornerRadius((FontSize * 1.33 + 6 * scale) / 2);
-        if (tokens is not null)
-        {
-#if DEBUG_SERVER
-            PreviewScaledFontSize = FontSize;
-#endif
-            FontSize = Math.Max(FontSize, tokens.BadgeMinimumTextSize);
-            Padding = new Thickness(tokens.BadgePadding, 0, tokens.BadgePadding, 0);
-            Border = new Thickness(0);
-            Radius = new CornerRadius(tokens.BadgePadding);
-        }
-    }
-
-#if DEBUG_SERVER
-    internal double? PreviewScaledFontSize { get; }
-#endif
-
-    public string Text { get; }
-
-    public double FontSize { get; }
-
-    public Thickness Padding { get; }
-
-    public Thickness Border { get; }
-
-    public CornerRadius Radius { get; }
-
-    private double? GapBefore { get; }
-
-    // Put the gap on the following badge so the stack has no leading or trailing spacing.
-    public Thickness StackMargin => GetStackMargin();
-
-    internal Thickness GetStackMargin(double? overrideGap = null) =>
-        new(0, GapBefore.HasValue ? overrideGap ?? GapBefore.Value : 0, 0, _usesLayoutTokens ? 0 : 1);
-}

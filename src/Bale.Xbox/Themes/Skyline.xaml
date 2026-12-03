@@ -3525,14 +3525,6 @@
   </Style>
   <Thickness x:Key="SkylinePersonBioDialogPadding">32,28</Thickness>
   <SolidColorBrush x:Key="SkylinePersonDialogScrim" Color="#C7000000" />
-  <Style x:Key="SkylineDetailPosterBadgeStyle" TargetType="Border">
-    <Setter Property="Background" Value="#99000000" /><Setter Property="BorderBrush" Value="#26FFFFFF" />
-    <Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="Margin" Value="0,0,0,1" />
-  </Style>
-  <Style x:Key="SkylineDetailPosterBadgeTextStyle" TargetType="TextBlock">
-    <Setter Property="FontWeight" Value="SemiBold" /><Setter Property="CharacterSpacing" Value="55" />
-    <Setter Property="Foreground" Value="{StaticResource SkylineFocusRing}" />
-  </Style>
   <Style x:Key="SkylineDetailPosterRingStyle" TargetType="Border">
     <Setter Property="Margin" Value="-3" /><Setter Property="CornerRadius" Value="{StaticResource SkylineFocusRingRadius}" />
     <Setter Property="BorderThickness" Value="2" /><Setter Property="BorderBrush" Value="{StaticResource SkylineCardFocusOutline}" />
