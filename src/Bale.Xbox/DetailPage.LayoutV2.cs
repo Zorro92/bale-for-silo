@@ -155,9 +155,10 @@ public sealed partial class DetailPage
         var playContent = ActionContent("\uF5B0", _v2PlayLabel, V2PlayText);
         _v2Remaining = new TextBlock { Foreground = new SolidColorBrush(Color.FromArgb(255, 85, 85, 85)) };
         LayoutV2.CenterButtonLabel(_v2Remaining);
-        _v2Remaining.Margin = new Thickness(tokens.GapSmall, 0, 0, tokens.ButtonLabelMarginBottom);
+        // CenterButtonLabel owns the optical lift (bottom margin); here only the gap to the previous element is added.
+        _v2Remaining.Margin = _v2Remaining.Margin with { Left = tokens.GapSmall };
         playContent.Spacing = 0;
-        _v2PlayLabel.Margin = _v2Remaining.Margin;
+        _v2PlayLabel.Margin = _v2PlayLabel.Margin with { Left = tokens.GapSmall };
         playContent.Children.Add(_v2Remaining);
         _v2PlayChrome = Configure(PlayButton, playContent, primary: true);
         Configure(StartOverButton, ActionContent("\uE892", Label("Restart")));
