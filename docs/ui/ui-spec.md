@@ -102,7 +102,7 @@ coverage. The BALE wordmark is artwork, not UI text. Mixed-case labels next to i
 | Progress tint (watched share inside the white primary button) | #C9CCD2 |
 | Scrims: dialog / menu | black 62 % / 40 % |
 | Badge ground | the style's own fill; bare-text styles get the edge scrim (black 85 % → 60 % → 0 over 3 badge heights) |
-| Edge fade | one fixed mask per row/grid (§2.3 rule 4): opaque inside the content edges, linear to 0 at the screen edge; a grid under a fixed header fades from its own viewport top over the same ramp length (W − R); a capped menu's half-row hint fades linearly from opaque to 0 across that half row |
+| Edge fade | one fixed mask per row/grid (§2.3 rule 4): opaque inside the safe area, linear to 0 across the margin; a grid under a fixed header fades from its own viewport top over the same ramp length (the side margin), growing with the scroll offset; a capped menu's hint is half of the row it cuts, fading linearly from opaque to 0 |
 
 ### 2.3 Formulas
 
@@ -114,9 +114,11 @@ coverage. The BALE wordmark is artwork, not UI text. Mixed-case labels next to i
 3. First-row line = safe bottom − tallest first row of any page that shows the info box (Xbox 314.5). Row tops align
    on it on every page. Bottoms differ (cast ends 482.5, episodes 495.5).
 4. Edge fade (owner 12-02, made symmetric and seamless 12-03): every scrolling row and grid sits under one fixed
-   opacity mask, not a per-card effect. The mask is fully opaque between the content edges and falls linearly to 0
-   from each content edge to the screen edge it faces: right and left for rows, bottom (and top while scrolled) for
-   grids. Cards move under the mask, so a card leaving or entering on either side fades continuously with no visible
+   opacity mask, not a per-card effect. The mask is fully opaque inside the safe area (so focus rings, which end on
+   the safe line, are never dimmed) and falls linearly to 0 across the margin, from each safe line to the screen edge it
+   faces: right and left for rows, bottom (and top while scrolled) for
+   grids; a grid's top ramp grows with its scroll offset, from none at rest to full after one ramp length, so it never
+   switches on in one step). Cards move under the mask, so a card leaving or entering on either side fades continuously with no visible
    line or step, and a card scrolled past the left edge fades exactly like the next card on the right. The hint
    card on the right is just the next card in its slot; it lives only in the margin, so a TV that crops the margin
    loses only the hint. Rejected: hard cut at the screen edge (chops titles), cut at the safe line (no hint), and
