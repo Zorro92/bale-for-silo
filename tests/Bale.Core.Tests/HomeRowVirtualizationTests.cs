@@ -262,14 +262,14 @@ public sealed class HomeRowVirtualizationTests
         Assert.Equal("m2", row.PendingFocusKey);
         Assert.Null(row.LastFocused);
 
-        // Building it takes the remembered card up and drops the placeholder height; a second call does nothing.
+        // Building it applies the remembered card while keeping the footprint; a second call does nothing.
         var notified = 0;
         row.PropertyChanged += (_, _) => notified++;
         Assert.True(row.Realize());
         Assert.False(row.Realize());
         Assert.Equal(1, notified);
         Assert.Equal(Visibility.Visible, row.RailVisibility);
-        Assert.Equal(0, row.MinimumHeight);
+        Assert.Equal(222.5, row.MinimumHeight);
         Assert.Equal(["m1", "m2", "m3"], row.Cards.Select(card => card.Key));
         Assert.Equal("m2", row.LastFocused?.Key);
         Assert.Null(row.PendingFocusKey);
