@@ -324,6 +324,22 @@ public sealed class LayoutCheckTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             LayoutCheck.Run(Tokens, LayoutCheckPage.Home, LayoutCardShape.Poster, [], tolerance));
 
+    [Fact]
+    public void DebugServerRoutesTheCheckThroughCore()
+    {
+        var server = Source("Services/DebugServer.cs");
+        var check = Source("Services/DebugServer.LayoutCheck.cs");
+        Assert.Contains("case (\"GET\", \"/layout-check\"):", server);
+        Assert.Contains("\"/layout-check\" or", server); // duplicate query keys are refused
+        Assert.Contains("if (!LayoutV2.Enabled) return (\"200 OK\", \"layout v2 is off\\n\");", check);
+        Assert.Contains("Check.Run(LayoutV2.Tokens, parts.Page, parts.Shape, elements, tolerance)", check);
+        // The v2 button ring is named, so the visible one is measured.
+        Assert.Contains("Name = \"ButtonFocusRing\"", Source("Services/LayoutV2.cs"));
+        Assert.Contains("\"ButtonFocusRing\"]", check);
+    }
+
+    private static string Source(string path) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", path));
+
     private static double Expected(LayoutCheckResult result, string element, string measure) =>
         Assert.Single(result.Rows, row => row.Element == element && row.Measure == measure).Expected;
 

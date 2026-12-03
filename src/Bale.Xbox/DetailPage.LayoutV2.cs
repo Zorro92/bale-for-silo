@@ -165,7 +165,7 @@ public sealed partial class DetailPage
         setup.Remember(StartOverButton, AutomationProperties.NameProperty);
         AutomationProperties.SetName(StartOverButton, "Restart");
 
-        _v2Trailer = new Button { Visibility = Visibility.Collapsed };
+        _v2Trailer = new Button { Name = "TrailerButton", Visibility = Visibility.Collapsed };
         _v2Trailer.Click += OnV2TrailerClick;
         Configure(_v2Trailer, ActionContent("\uE8B2", Label("Trailer")));
         AutomationProperties.SetName(_v2Trailer, "Trailer");

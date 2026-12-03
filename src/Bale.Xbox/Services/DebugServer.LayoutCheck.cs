@@ -1,0 +1,211 @@
+#if DEBUG_SERVER
+using System.Globalization;
+using Bale.Core.Layout;
+using Bale.Xbox.Controls;
+using Windows.Foundation;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Controls.Primitives;
+using Windows.UI.Xaml.Media;
+using Check = Bale.Core.Layout.LayoutCheck;
+
+namespace Bale.Xbox.Services;
+
+/// <summary>
+/// The elements of a page that layout-check measures; the page picks them by x:Name (BrowsePage.LayoutCheck.cs,
+/// DetailPage.LayoutCheck.cs), the hero layer supplies the info box.
+/// </summary>
+internal sealed record DebugLayoutCheckParts(
+    LayoutCheckPage Page,
+    FrameworkElement? FirstRow,
+    MediaRail? FirstRail,
+    LayoutCardShape? Shape,
+    FrameworkElement? Following,
+    string? FollowingName,
+    FrameworkElement? ActionRow = null,
+    IReadOnlyList<(string Name, ButtonBase Button)>? Buttons = null);
+
+/// <summary>
+/// bale-debug.sh layout-check: measures the resting layout v2 page (info box, first-row line and cards, content edges,
+/// button centre lines, focus rings, the following section) and compares it with LayoutTokens through
+/// Bale.Core.Layout.LayoutCheck. Bounds are window coordinates in epx, as GET /tree prints them.
+/// </summary>
+internal sealed partial class DebugServer
+{
+    private const string LayoutCheckUsage =
+        "usage: GET /layout-check?page=auto|home|library|detail-movie|detail-series&tolerance=0..4\n";
+
+    // Card, episode and trailer templates name their rings; LayoutV2.Button names the ring of a v2 button ButtonFocusRing.
+    private static readonly string[] FocusRingNames = ["FocusRing", "EpisodeFocusRing", "TrailerFocusRing", "ButtonFocusRing"];
+
+    private static async Task<(string Status, string Body)> OnUiLayoutCheckAsync(IReadOnlyDictionary<string, string> query)
+    {
+        (string Status, string Body)? report = null;
+        var body = await OnUiAsync(() => (report = LayoutCheckReport(query)).Value.Body);
+        // OnUiAsync answers "error: ..." when the check threw on the UI thread.
+        return report is { } done ? done : ("500 Internal Server Error", body + "\n");
+    }
+
+    private static (string Status, string Body) LayoutCheckReport(IReadOnlyDictionary<string, string> query)
+    {
+        if (query.Keys.Any(key => key is not ("page" or "tolerance"))) return ("400 Bad Request", LayoutCheckUsage);
+        var requested = query.GetValueOrDefault("page") ?? "auto";
+        LayoutCheckPage? forced = null;
+        if (requested != "auto")
+        {
+            if (!Check.TryParsePage(requested, out var named)) return ("400 Bad Request", LayoutCheckUsage);
+            forced = named;
+        }
+
+        var tolerance = Check.DefaultTolerance;
+        if (query.TryGetValue("tolerance", out var toleranceText)
+            && !(double.TryParse(toleranceText, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out tolerance)
+                && tolerance <= Check.MaximumTolerance))
+            return ("400 Bad Request", LayoutCheckUsage);
+
+        if (!LayoutV2.Enabled) return ("200 OK", "layout v2 is off\n");
+
+        var page = CurrentPage(out _);
+        DebugLayoutCheckParts? parts;
+        switch (page)
+        {
+            case BrowsePage browse:
+                if (forced is LayoutCheckPage.DetailMovie or LayoutCheckPage.DetailSeries)
+                    return ("409 Conflict", $"page={requested}, but the app shows a landing (BrowsePage)\n");
+                var landing = forced ?? browse.DebugLayoutCheckPage;
+                if (landing is null)
+                    return ("409 Conflict", "For You is not a named layout-check page; pass page=home or page=library to check it as a landing\n");
+                parts = browse.DebugLayoutCheckParts(landing.Value);
+                break;
+            case DetailPage detail:
+                if (!detail.UsesLayoutV2) return ("409 Conflict", "this Detail page fell back to layout v1 (see the log)\n");
+                if (forced is LayoutCheckPage.Home or LayoutCheckPage.Library)
+                    return ("409 Conflict", $"page={requested}, but the app shows Detail\n");
+                parts = detail.DebugLayoutCheckParts();
+                if (parts is not null && forced is { } expected && expected != parts.Page)
+                    return ("409 Conflict", $"page={requested}, but this Detail page is {Check.PageName(parts.Page)}\n");
+                break;
+            default:
+                return ("409 Conflict", $"layout-check covers Home, library landings and Detail; the app shows {page?.GetType().Name ?? "none"}\n");
+        }
+
+        if (parts is null) return ("409 Conflict", "the page has no first row yet; run wait loaded and try again\n");
+        var elements = LayoutCheckElements(parts);
+        return ("200 OK", Check.Run(LayoutV2.Tokens, parts.Page, parts.Shape, elements, tolerance).Format());
+    }
+
+    private static List<LayoutElement> LayoutCheckElements(DebugLayoutCheckParts parts)
+    {
+        var elements = new List<LayoutElement>();
+        void Add(LayoutPart part, string name, FrameworkElement? element)
+        {
+            if (element is not null && IsShown(element)) elements.Add(new(part, name, Box(Bounds(element, null))));
+        }
+
+        var hero = (Window.Current.Content as PageFrame)?.DebugHeroLayer;
+        if (hero is not null && IsShown(hero))
+        {
+            var editorial = hero.EditorialBlock;
+            Add(LayoutPart.LogoSlot, "TitleSlot", editorial.TitleContainer);
+            Add(LayoutPart.Metadata, "MetadataRow", Named(editorial, "MetadataRow"));
+            Add(LayoutPart.Synopsis, "SynopsisButton", editorial.OverviewButton);
+            Add(LayoutPart.Details, "CreditLine", editorial.Credit);
+        }
+
+        Add(LayoutPart.ActionRow, "Actions", parts.ActionRow);
+        Add(LayoutPart.FirstRow, parts.FirstRow?.Name ?? "first row", parts.FirstRow);
+        foreach (var (name, button) in parts.Buttons ?? [])
+        {
+            if (!IsShown(button)) continue;
+            Add(LayoutPart.Button, name, button);
+            Add(LayoutPart.ButtonIcon, name, Descendants(button).OfType<FontIcon>().FirstOrDefault(IsShown));
+            foreach (var label in Labels(button))
+            {
+                var bounds = Bounds(label, null);
+                elements.Add(new(LayoutPart.ButtonLabel, name, Box(bounds), bounds.Y + label.BaselineOffset));
+            }
+        }
+
+        // At rest the rail is unscrolled: its containers, left to right, are slots 1, 2, ... and the faded next card.
+        var cards = (IEnumerable<UIElement>?)parts.FirstRail?.List.ItemsPanelRoot?.Children ?? [];
+        var number = 0;
+        foreach (var container in cards.OfType<FrameworkElement>().Where(IsShown).OrderBy(LeftOf))
+        {
+            var card = (container as ContentControl)?.ContentTemplateRoot as FrameworkElement ?? container;
+            var bounds = Bounds(card, null);
+            if (bounds.X + bounds.Width <= 0 || bounds.X >= Window.Current.Bounds.Width) continue;
+            var name = $"card {++number}";
+            Add(LayoutPart.Card, name, card);
+            Add(LayoutPart.CardArt, name, Named(card, "Art") ?? Named(card, "CardSurface"));
+        }
+
+        Add(LayoutPart.FollowingSection, parts.FollowingName ?? "next", parts.Following);
+
+        var roots = new List<FrameworkElement>();
+        if (Window.Current.Content is FrameworkElement root) roots.Add(root);
+        if (hero is not null) roots.Add(hero);
+        foreach (var element in roots.SelectMany(start => VisibleElements(start)).Distinct())
+        {
+            if (element is TextBlock { Text.Length: > 0 } text && IsOnScreen(text)
+                && !Ancestors(text).Skip(1).OfType<FontIcon>().Any())
+                elements.Add(new(LayoutPart.Text, DebugScreenText.Compact(text.Text, 40), TextBox(text)));
+            else if (FocusRingNames.Contains(element.Name) && IsOnScreen(element))
+                elements.Add(new(LayoutPart.FocusRing, RingOwner(element), Box(Bounds(element, null))));
+        }
+
+        return elements;
+    }
+
+    /// <summary>A button's visible labels: its TextBlocks outside the icon's own glyph text.</summary>
+    private static IEnumerable<TextBlock> Labels(ButtonBase button) =>
+        Descendants(button).OfType<TextBlock>().Where(label => label.Text.Length > 0 && IsShown(label)
+            && !Ancestors(label).TakeWhile(node => !ReferenceEquals(node, button)).OfType<FontIcon>().Any());
+
+    /// <summary>The text's own extent: a stretched TextBlock is wider than the text it draws.</summary>
+    private static LayoutBox TextBox(TextBlock text)
+    {
+        var bounds = Bounds(text, null);
+        var width = Math.Min(bounds.Width, Math.Max(0, text.DesiredSize.Width - text.Margin.Left - text.Margin.Right));
+        var offset = text.TextAlignment switch
+        {
+            TextAlignment.Center => (bounds.Width - width) / 2,
+            TextAlignment.Right => bounds.Width - width,
+            _ => 0,
+        };
+        return new(bounds.X + offset, bounds.Y, width, bounds.Height);
+    }
+
+    private static string RingOwner(FrameworkElement ring) =>
+        Ancestors(ring).Skip(1).OfType<Control>().FirstOrDefault() is { } owner
+            ? AutomationName(owner) ?? owner.GetType().Name
+            : ring.Name;
+
+    private static string? AutomationName(Control control) =>
+        Windows.UI.Xaml.Automation.AutomationProperties.GetName(control) is { Length: > 0 } name ? name
+            : string.IsNullOrEmpty(control.Name) ? null : control.Name;
+
+    private static LayoutBox Box(Rect bounds) => new(bounds.X, bounds.Y, bounds.Width, bounds.Height);
+
+    /// <summary>Laid out, and neither it nor any ancestor hidden or fully transparent.</summary>
+    private static bool IsShown(FrameworkElement element) =>
+        element.ActualWidth > 0 && element.ActualHeight > 0
+        && Ancestors(element).OfType<UIElement>().All(node => node.Visibility == Visibility.Visible && node.Opacity > 0);
+
+    internal static IEnumerable<FrameworkElement> Descendants(DependencyObject root)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is FrameworkElement element) yield return element;
+            foreach (var descendant in Descendants(child)) yield return descendant;
+        }
+    }
+
+    internal static FrameworkElement? Named(DependencyObject root, string name) =>
+        Descendants(root).FirstOrDefault(element => element.Name == name);
+
+    internal static double LeftOf(FrameworkElement element) => Bounds(element, null).X;
+
+    internal static double TopOf(FrameworkElement element) => Bounds(element, null).Y;
+}
+#endif

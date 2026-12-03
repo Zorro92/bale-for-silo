@@ -124,7 +124,8 @@ internal static class LayoutV2
         button.VerticalContentAlignment = VerticalAlignment.Stretch;
         button.Template = template;
         var chrome = new Border { Background = fill, CornerRadius = new CornerRadius(radius), Child = content, Padding = padding };
-        var ring = new Border { Opacity = 0, IsHitTestVisible = false };
+        // Named for bale-debug.sh layout-check, which measures the visible ring; card templates own the name FocusRing.
+        var ring = new Border { Name = "ButtonFocusRing", Opacity = 0, IsHitTestVisible = false };
         Ring(ring, radius);
         var layout = new Grid { Background = new SolidColorBrush(Colors.Transparent) };
         layout.Children.Add(chrome);

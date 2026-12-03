@@ -62,6 +62,11 @@ public sealed partial class PageFrame
 #endif
     }
 
+#if DEBUG_SERVER
+    /// <summary>The shared hero layer, for bale-debug.sh layout-check (DebugServer.LayoutCheck.cs).</summary>
+    internal CompactHeroLayer? DebugHeroLayer => _heroLayer;
+
+#endif
     internal CompactHeroLayer? GetLandingHero(BrowsePage browse, bool create = false)
     {
         if (Content is not ShellPage shell || !shell.HasLandingPage(browse)) return null;
