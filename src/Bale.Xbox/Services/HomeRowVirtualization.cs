@@ -39,6 +39,20 @@ internal static class HomeRowVirtualization
     private const double ForYouThumbWidth = 180;
     private const double ForYouThumbHeight = ForYouThumbWidth * 9 / 16;
 
+    /// <summary>SkylineBrowseRailInset's sides: the standalone For You feed's rail padding (CardRailMetrics headroom is smaller).</summary>
+    internal const double ForYouRailInset = 48.0;
+
+    /// <summary>SkylineCardItemGap's right margin: the gap after every card in a v1 rail.</summary>
+    internal const double CardGap = 20.0;
+
+    /// <summary>
+    /// The standalone For You feed's v1 rows on the rail model: their existing card sizes, gap and 48 epx start, with the
+    /// number of whole cards the Xbox canvas holds (RailSlotLayout.FromFixedCards; the row ends on a whole slot, FR-8).
+    /// </summary>
+    internal static RailSlotLayout ForYouSlotLayout(HomeRowGeometry geometry) =>
+        RailSlotLayout.FromFixedCards(RailSlotLayout.XboxCanvasWidth, ForYouRailInset, ForYouRailInset, CardGap,
+            geometry.CardWidth, geometry.CardHeight);
+
     internal static RailSlotLayout SlotLayout(CardShape shape) =>
         shape == CardShape.Landscape ? RailSlotLayout.HomeLandscape : RailSlotLayout.HomePoster;
 

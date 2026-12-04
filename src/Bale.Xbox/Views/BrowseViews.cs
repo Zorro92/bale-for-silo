@@ -98,9 +98,13 @@ public sealed partial class RowView : INotifyPropertyChanged
     public string Title => Row.Title;
 
     // The shared rail layout follows the same dimensions as its cards, including quiet refreshes.
-    internal RailSlotLayout? SlotLayout => _layout is not null
-        ? Row.Shape == CardShape.Landscape ? _wideSlots : _posterSlots
-        : _useSlotLayout ? Services.HomeRowVirtualization.SlotLayout(Row.Shape) : null;
+    // The standalone For You feed (v1, outside the compact marquee) keeps its own card sizes on a derived slot layout.
+    internal RailSlotLayout SlotLayout => _layout is not null
+        ? Row.Shape == CardShape.Landscape ? _wideSlots! : _posterSlots!
+        : _useSlotLayout ? Services.HomeRowVirtualization.SlotLayout(Row.Shape) : Services.HomeRowVirtualization.ForYouSlotLayout(_geometry);
+
+    /// <summary>For You's v1 feed: fixed card sizes on its 48 epx rail, not the landing pages' 58 epx slot frame.</summary>
+    internal bool FixedCards => !_useSlotLayout && _layout is null;
     public double CardWidth => _geometry.CardWidth;
     public double CardHeight => _geometry.CardHeight;
 

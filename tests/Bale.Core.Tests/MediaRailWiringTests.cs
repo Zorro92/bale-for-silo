@@ -113,7 +113,8 @@ public sealed class MediaRailWiringTests
         // ui-spec §6.7 rule 10, phase 3: Home and landing slot rows always draw from the Rust rail model (no ListView switch).
         Assert.False(File.Exists(Path.Combine(AppContext.BaseDirectory, "xbox-src", "Services/RailViewMode.cs")));
         var browse = Source("BrowsePage.xaml.cs");
-        Assert.Contains("shelf.UseModelView(row.SlotLayout is not null ? slots : null);", browse);
+        // Phase 6: every Browse row, For You's v1 feed included, on its slot layout.
+        Assert.Contains("shelf.UseModelView(LayoutV2.Enabled ? LayoutV2.LandingSlots(row.Row.Shape) : row.SlotLayout);", browse);
         // The stock-ListView slot machinery for these rows is gone (Detail's rails keep Rail.cs's slot hold).
         Assert.DoesNotContain("MeasuredItemsPanel", Source("Controls/MediaRail.xaml.cs"));
         Assert.DoesNotContain("MeasuredItemsPanel", Source("Services/Rail.cs"));

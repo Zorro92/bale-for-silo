@@ -752,16 +752,15 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 
     private void ConfigureBrowseRail(MediaRail shelf, RowView row)
     {
-        // ui-spec §6.7 rule 10: slot rows draw from the Rust rail model (decided once, before the rail's first layout); rows
-        // without a slot layout (For You outside the compact marquee) keep the stock ListView and its Rail.
-        var slots = LayoutV2.Enabled ? LayoutV2.LandingSlots(row.Row.Shape) : row.SlotLayout;
-        shelf.UseModelView(row.SlotLayout is not null ? slots : null);
+        // ui-spec §6.7 rule 10: every row draws from the Rust rail model (decided once, before the rail's first layout). For
+        // You's v1 feed keeps its card sizes on a slot layout derived from them (HomeRowVirtualization.ForYouSlotLayout).
+        shelf.UseModelView(LayoutV2.Enabled ? LayoutV2.LandingSlots(row.Row.Shape) : row.SlotLayout);
         if (LayoutV2.Enabled)
         {
             shelf.Margin = new Thickness(0, 0, 0, CompactRowBottomMargin);
             shelf.UseLayoutV2(LayoutV2.LandingSlots(row.Row.Shape));
         }
-        else if (row.SlotLayout is not null && shelf.SlotListStyle is { } slotStyle)
+        else if (!row.FixedCards && shelf.SlotListStyle is { } slotStyle)
         {
             shelf.ListStyle = slotStyle;
         }
@@ -832,7 +831,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 
     private static void ApplyTileFocus(ContentControl item, object rail, bool focused)
     {
-        double? glowOutset = rail is FrameworkElement { DataContext: RowView { SlotLayout: { } layout } }
+        // For You's v1 feed keeps the default glow it had on the stock list.
+        double? glowOutset = rail is FrameworkElement { DataContext: RowView { FixedCards: false, SlotLayout: var layout } }
             ? layout == RailSlotLayout.HomeLandscape ? CardRailMetrics.HomeLandscapeGlowOutset : CardRailMetrics.GlowOutset
             : null;
         if (LayoutV2.Enabled) CardFocus.ApplyRingOnly(item, focused);
