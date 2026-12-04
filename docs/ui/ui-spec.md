@@ -395,128 +395,32 @@ disabled, loading, empty) and focus rules.
 - **SkylineModalDialog, SettingsPickerSheet, SettingsValueRow, DetailActionPopover, EmptyStateView.**
 - **Player chrome**: controls, Options panel, Next Up (`docs/player-controls.md`).
 
-## 6. Focus and input (settled 12-02; not built)
+## 6. Focus and input → `behavior-spec.md` (owner-approved 2026-12-03)
 
-Goal: one shared set of D-pad and Back rules instead of each page hand-rolling them. Every page declares a
-**focus map**; one shared **focus router** applies the rules. Rules live in Bale.Core and are unit-tested, so CI
-checks them instead of the console finding them. Sources: docs/ui/focus-building-blocks.md, owner rules in
-memory (vertical never horizontal, Calendar focus, player map), tvOS `silo-apple/docs/tvos-focus.md`, upstream
-guide §7.
+What happens on input (focus moves, Back, returns, overlays, loading states, the player's keys, timing) now lives in
+`docs/ui/behavior-spec.md`, with rule IDs that tests cite. This section keeps its numbers so older references still
+resolve:
 
-### 6.1 Concepts
+| Was | Now (behavior-spec.md) |
+|---|---|
+| §6.1 Concepts | §1 Concepts |
+| §6.2 rules 1, 2, 3 | FR-1, FR-2, FR-4 |
+| §6.2 rules 4, 5 | FR-5, FR-6 / FR-7 |
+| §6.2 rule 6 (Back order) | BK-1 … BK-3 |
+| §6.2 rule 7 (return restores exactly) | RT-3, RT-7 |
+| §6.2 rule 8 (scrolling follows focus) | FR-8 |
+| §6.2 rule 9 (top bar) | TB-1 … TB-6 |
+| §6.3 Page maps | §6 (PM-*) |
+| §6.4 Player | §10 (PL-*) |
+| §6.6 Owner answers | FR-3, BK-1.4, PM-Grid-2, PM-Movie-2 |
+| §6.7 rules 1–3 (one store, written as focus moves, identity keys) | RT-1, RT-2 |
+| §6.7 rule 4 (position computed, never saved) | RT-3 |
+| §6.7 rule 5 (changed data) | RT-4 |
+| §6.7 rule 6 (lifetime) | RT-6 |
+| §6.7 rules 7–9 (debug readout, what goes away, tests) | Bale notes: `docs/rust-port.md` "Rail model" |
+| §7 Motion | §11 Timing (TM-*) |
 
-- **Zone:** a band of the page that takes focus as one unit: top bar, info box actions, season tabs, a rail, a
-  grid, a pill row, a dialog. Zones are stacked vertically in page order (the page model, §2.1c).
-- **Entry rule:** where focus lands when a zone is entered: `remembered` (last focused item in this zone, for
-  rails and grids), `selected` (the selected tab, pill, day or season), `first`, or a named item (Play).
-- **Edges:** what each zone does at its four edges: `stop` (nothing happens), `next zone` (Up/Down move to the
-  zone above/below), or a named exception (the A–Z rail in Library Browse).
-- **Memory:** each zone remembers its last item for the life of the page; the page remembers its focused zone,
-  so Back to the page restores both (today's `IRestoresFocus` + `FocusRetry`, d7cb2f76 slot restore).
-- **Overlay layer:** dialogs, pickers, popovers and top-bar menus sit above the page; while one is open it is the
-  only zone that can take focus.
-
-### 6.2 Shared rules (the router enforces them; pages can't override except where named)
-
-1. **Vertical never horizontal.** Up/Down move between zones or between grid rows in the same column; at the
-   first/last zone or row they stop. They never move focus sideways.
-2. **Horizontal stays in the zone.** Left/Right move within a zone and stop at its ends; they never jump to
-   another zone (exception: Library Browse's last grid column → A–Z rail, and back).
-3. **Entering a zone uses its entry rule,** never geometric nearest-item: rails and grids → remembered card
-   (first if none); tabs, pills, days, seasons → the selected one; Detail actions → last action, else Play
-   (`DetailHeroFocus`).
-4. **No traps.** Every zone has a way out by D-pad or Back; a zone with no focusable items is skipped.
-5. **Focus never moves without input,** except when the focused item disappears (it then moves to its neighbour,
-   tvOS rule) or a page/overlay opens.
-6. **Back order:** close the topmost overlay → if focus is in the top bar or a dropdown, return focus to the page
-   content → leave the page (pop) → on a root page, go to Home → on Home, leave the app. Back never acts twice
-   on one press. The picker opened by Switch Profile returns to the previous profile (ad0065e8).
-7. **Return restores exactly:** coming back to a page restores the focused zone, item and its rail/grid offset
-   (whole-slot rules, §2.1), with the focus visual shown.
-8. **Scrolling follows focus, not the other way round:** pages scroll only to keep the focused zone in its
-   anchored position (heading line, §2.1c); rails scroll in whole slots; bumpers, triggers and Page Up/Down
-   never page a scroller (player excepted, §6.4).
-9. **Top bar:** reachable with Up from the first zone on landing pages; Down from a tab returns to the page's
-   remembered zone; dwell opens the library/For You menus (250 ms), Down enters them, Back closes them.
-
-### 6.3 Page maps (zones top to bottom; entry rule; exceptions)
-
-| Page | Zones | Notes |
-|---|---|---|
-| Home / library landing | top bar → rows (each a rail; remembered) | Up from the first row → top bar. Entry: the first card of the first row, whatever its shape (Continue Watching when present; owner 12-03). Until the viewer's first key press, a row that arrives above the focused one takes entry focus |
-| Detail (movie) | synopsis (when it has text) → actions (last/Play) → first row → further rows | no top bar on Detail; Back pops |
-| Detail (series/episode) | synopsis (when it has text) → actions → season tabs (selected season) → episodes (remembered, else next-up) → further rows | first screen pinned (design-review #4) |
-| Calendar | top bar → filter pills (selected) → week strip (selected day) → day rows (remembered) | owner deviation (memory: Calendar focus) |
-| Library Browse | top bar → toolbar (Sort/Filter) → grid (remembered) ↔ A–Z rail | named exception, rule 2 |
-| Other grids (History, Watchlist, Favorites, Collections, Section, Person) | header controls → grid | |
-| Search | field → filter → People rail → results grid | full-screen follow-up pending (D5) |
-| Settings | category rail (selected) ↔ content rows | Left/Right between rail and content |
-| Dialogs / pickers / popovers | overlay zone; default = safe action (Cancel) | Back closes |
-| Player | §6.4 | |
-
-### 6.4 Player (owner map; unchanged, recorded here)
-
-D-pad on clean playback reveals the controls, further presses move between buttons; A pauses (and shows
-controls) / resumes; triggers tap = 10 s back / 30 s forward on release, hold > ~250 ms = steady rewind/fast-forward;
-bumpers = chapters; controls auto-hide; media-remote keys keep the official mapping. The player keeps its own
-input handler; the router only provides the Back order and overlay rules (Options panel, menus).
-
-### 6.5 What changes in code (proposal, not started)
-
-- Bale.Core: `FocusMap` (zones, entry rules, edges, exceptions) + `FocusRouter` (pure: given map, current zone/item
-  and a key, returns the target or "stop"/"back"), with tests for every rule above and every page map.
-- Bale.Xbox: one adapter that connects a page's XAML zones (Rail, MediaGrid, pill rows, overlays) to the map and
-  handles keys app-wide; pages declare their map instead of handling keys. Migrate page by page behind a debug
-  switch, starting with Home and Detail, then Calendar, grids, Settings, Search; the player last (Back/overlays only).
-- Done = no page handles arrow keys itself except the player and the named exceptions.
-
-### 6.6 Owner answers (12-02)
-
-- Back from Movies/Series/For You/Calendar goes to Home: yes (keep).
-- Left from the first card of a rail: stop (keep).
-- Grid Down past the last row stops, also when the last row is partial: yes.
-- Up from Detail's actions does nothing (no bar on Detail): yes. **Amended 12-02 (twice):** Up from the actions goes
-  to the synopsis whenever it has text, cut off or not (owner: "it feels odd that some can open while others can't");
-  A opens the full synopsis in a reader (SkylineModalDialog), Back closes it and returns to the synopsis; Down returns
-  to the remembered action. Empty synopsis: Up stops. Reverses D8 for Detail (tvOS dropped its reader as a side fix
-  in silo-apple 89c015ca; Android TV keeps it).
-
-Status: Home + Detail built (cbb32c56) behind `focus-router on|off`, console-checked 0.2.896 (D-pad rules pass; Back-to-exit on Home needs a real controller; overlays/menus not checked). Next: Calendar, grids, Settings, Search; then make it the default.
-
-### 6.7 Focus memory (owner 12-03; design, not built)
-
-Why: rule 7 (return restores exactly) has been fixed about 25 times since 11-01. Every fix read the position back
-from the screen at the moment the page left: which card had focus and the ScrollViewer's offset. That offset moves
-on its own (the virtualizing panel re-estimates its extent), and leaving Home tears rows down, so a late read saves
-card 0 (console 0.2.920: `capture ... panel=0`). Repairs (drift repair, slot hold, held settle) then fought the
-symptoms. The fix is to stop reading position from the screen.
-
-1. **One store, in Bale.Core.** `FocusMemory` holds, per page entry on the back stack: the focused zone, and per
-   zone the remembered item. UWP-free and unit-tested like `FocusRouter`.
-2. **Written as focus moves, never on leave.** The router writes the store on every focus change it makes or
-   sees. Leaving a page reads nothing from the UI and captures nothing, so it can never be too late.
-3. **Keys are identities, not positions.** Zone = the row's Silo id (`MediaRow.Id`), never its index on the page.
-   Item = the card's Silo content id (`MediaCard.ContentId`, the same id as the `/item/…` route, e.g.
-   `movie-imdb-tt…`; an episode card keeps the episode's id). The pair (row id, content id) is the key, since one
-   title can sit in several rows. Two hints are kept only as a fallback for a title that is gone: its index in the
-   row and its on-screen slot (0 … visible − 1).
-4. **Position is computed, never saved.** On return, for each remembered rail: find the item by id (else the
-   index hint, clamped: the neighbour rule, §6.2 rule 5); offset = (index − slot) × pitch, clamped to the row's
-   whole-slot range (§2.3). The focused zone goes on its anchor line (first-row line, §2.3 rule 3). The page lays out at
-   those offsets before its first frame, then focuses the item with its focus visual (§6.2 rule 7). No
-   ScrollViewer offset is stored, so nothing can drift.
-5. **Data that changed while away:** the item moved in its row → follow the id, keep its slot where the row allows
-   (Continue Watching moving the watched title to the front works). Item gone → its neighbour at the old index.
-   Row gone → the nearest row below, else above. New rows above → the remembered row still keeps the anchor line.
-6. **Lifetime:** as today (a page entry's memory lives while the entry is on the back stack; Home's survives tab
-   switches and playback). Ids and small numbers only, no UI objects: a few KiB at most.
-7. **Debug:** `bale-debug.sh focus-memory` prints the store (page entries, zones, item ids, hints), so a wrong
-   return shows what was remembered, not what the screen looked like.
-8. **What goes away:** departure capture, drift repair, slot hold and per-page restore code (`IRestoresFocus`,
-   `FocusRetry` loops, RailSlotHold/RailSlotPlace) as each page moves to the store; layout v1's restore code goes
-   with layout v1.
-9. **Tests (CI, no console):** sequences such as focus card 2 of row 1 → open Detail → row 1 reorders → Back;
-   item removed; row removed; rows added above; Back twice; a tab switch and return; playback and return.
+### 6.7 Rows own their geometry (layout; stays here)
 
 10. **Rows and grids own their geometry (any platform).** A card's position is computed (index × pitch on the slot
    grid, §2.3), never measured from or estimated by a list control. A row keeps a fixed pool of card views (the
@@ -527,12 +431,7 @@ symptoms. The fix is to stop reading position from the screen.
    back from the toolkit. Keep the rail's model (positions, extent, offsets, visible indexes, focus moves, the
    focus-memory store) separate from the views that draw it, so it can be written once and tested without a UI.
 
-Order: after the current return-focus fix lands. Build the store and Home first behind `focus-router`, then Detail,
-then the other pages of §6.3, each one deleting its old restore code.
-
-## 7. Motion (draft)
-
-Focus 120 ms, marquee debounce 150 ms, menu dwell 250 ms, menu open fade ~120 ms. Check each against tvOS.
+## 7. Motion → `behavior-spec.md` §11 (TM-*)
 
 ## 8. State and memory (draft)
 

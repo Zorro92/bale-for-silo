@@ -411,6 +411,14 @@ list (measured panel swap, extent waits, drift repair, slot-offset retries). The
 `FocusMemory` tests become the port's differential tests. This is the first UI-logic slice; the XAML layer
 stays until a Rust UI (FerroUI) is proven on the console.
 
+Focus memory on Xbox (moved from ui-spec §6.7 rules 7–9 when behavior-spec.md took over, 12-03):
+`bale-debug.sh focus-memory` prints the store (page entries, zones, item ids, hints), so a wrong return shows
+what was remembered, not what the screen looked like. Each page that moves to the store deletes its old restore
+code (departure capture, drift repair, slot hold, `IRestoresFocus`/`FocusRetry` loops); layout v1's restore code
+goes with layout v1. CI tests cover sequences such as: focus card 2 of row 1 → Detail → row 1 reorders → Back;
+item removed; row removed; rows added above; Back twice; a tab switch and return; playback and return. New tests
+cite behavior-spec rule IDs (RT-*, FR-*, PM-*).
+
 #### Rail model (phase 1) (2026-12-03)
 
 Phase 1 builds the model and changes no behaviour: no XAML, `Rail.cs` and the pages are untouched. Phase 2 puts a thin
