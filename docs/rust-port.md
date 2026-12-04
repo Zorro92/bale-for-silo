@@ -581,6 +581,43 @@ still use the centering `Rail` attached to their ItemsControl.
   Request Detail and non-slot For You still use ListView-backed paths. `Rail.cs` and its slot machinery stay
   until the remaining callers migrate. The Home rail API and existing ABI exports stay compatible.
 
+#### Rail model (phase 6: Calendar and For You) (2026-12-03)
+
+Calendar's day rows and the standalone For You feed's v1 rows draw in `RailView` in all builds; no Browse or Calendar
+card row uses the stock ListView any more. Card sizes are unchanged in every layout mode.
+
+- **Calendar day rows (PM-Cal-1/3, RT-1..3, RT-7):** each day shelf decides `UseModelView(RailSlotLayout.Calendar)` in its
+  `Loading` (the 6-slot 124x186 layout it already used through `Rail.SlotLayout`, pinned against Skyline.xaml). The page
+  keeps choosing every entry (`SuppressEntryRedirect`): the strip's Down and Select on a day focus the day's first card,
+  Up/Down between rows the row's remembered card (`FocusItem`, which keeps the row where it stands when the card is in
+  view). Calendar owns a Rust `FocusMemory` for the page's life: zone = `CalendarFocus.DayZone(date)` (RT-2: day +
+  content id), written on every card focus with index and slot hints. The Detail return still locates the event in Core
+  (`CalendarWeek.Locate`, which follows a corrected air date to its new day), then places the remembered slot with
+  `PlaceAt` before focusing without animation. `focus-memory` lists the Calendar store while Calendar is shown; navlog
+  `rail` lines name the day zone. Calendar has no `layout-check` page.
+- **Week strip (PM-Cal-2):** not a card rail; it stays an ItemsControl with its `Rail` for selected-day entry. Calendar is
+  not routed by the frame's `XamlFocusRouter` (only Detail and Browse landings are), so its keys reach the page; every
+  Left/Right in the strip is now decided in the page's `PreviewKeyDown` by `CalendarFocus.MoveInWeekStrip` (days, the
+  week arrows, Today), before the dates' Rail sees the key, instead of through `Rail.EdgeReached`.
+- **For You v1 rows (FR-8):** `RowView.SlotLayout` is never null now. Outside the compact marquee and layout v2 it is
+  `HomeRowVirtualization.ForYouSlotLayout`: `RailSlotLayout.FromFixedCards` over the sizes v1 draws (88x132 posters with
+  8 slots, 180x101.25 thumbs with 4, 48 epx sides from SkylineBrowseRailInset, 20 epx gap from SkylineCardItemGap). The
+  row keeps SkylineBrowseRailStyle and its default glow (`RowView.FixedCards`); the only visible change is the row end on
+  the last whole slot. These rows now get Browse's model paths: saved-offset returns (`PlaceSaved`), focus-router
+  bindings and the tree capture.
+- **Deleted**: Browse's ListView row path (AttachRail's `Rail` branch, `FinishRailSetup`, `TryRestoreRailOffset`, the
+  ListView branches of `TryFocusRow`, `RestoreCardFocus`, `OnRowsGettingFocus`, `OnRowsLayoutUpdated`, the router binding,
+  artwork windows, offset capture and release, `LiveCard`, `TreeRailList`), `Rail.EnsureScroller` and
+  `Rail.PinAfterLayout`; Calendar's `ShelfList`, `OnCardClick` and `FocusDateEdge`.
+- **Left for the final deletion:** `Rail.cs`'s slot machinery has no caller left: the `SlotLayout` property and
+  everything behind it (`RailSlotHold`/`RailSlotPlace` in `RailSlotHold.cs`, `TryRestoreSlotOffset`, `SlotSettled`,
+  `ReleaseSlotHold`, the hold watch, `Depart`, `CaptureSlotOffset`, `_unloadedSlotOffset`, drift repair, `TrySetSlotOffset`,
+  `ScrollToSlot`, `ResetSlotPosition`, the slot branches of `Reveal`, `FocusFirst` and `OnGotFocus`). `Rail` itself stays
+  for non-card and stock lists: Calendar's filter pills, week dates and state actions, Detail's season chips
+  (`Center`), Search, Requests and Request Detail rails (`MediaRail.Attach`), Settings pickers, profiles, dialogs and
+  toolbars; `XamlFocusRouter.RailZone(Rail)`/`FocusRail`/`ItemIndex` and `Rail.ItemAtSource`/`FocusRoutedItem` serve the
+  season chips. `MediaRail`'s ListView stays for Search and Requests.
+
 ### Stays in C#
 
 - The XAML app (`src/Bale.Xbox`) and anything that drives XAML objects.
