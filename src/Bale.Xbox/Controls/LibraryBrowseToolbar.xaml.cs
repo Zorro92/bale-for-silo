@@ -22,6 +22,35 @@ public sealed partial class LibraryBrowseToolbar : UserControl
     public event Action? SortRequested;
     public event Action? FilterRequested;
     public event Action? ClearRequested;
+    internal event Action? JumpRequested;
+    private TextBlock? _alignedCount;
+
+    internal void UseAlignedHeader(TextBlock count, bool showJump)
+    {
+        _alignedCount = count;
+        JumpButton.Visibility = showJump ? Visibility.Visible : Visibility.Collapsed;
+        Loaded += (_, _) =>
+        {
+            if (Controls.ItemsPanelRoot is StackPanel panel) panel.Spacing = LayoutV2.Tokens.GapSmall;
+        };
+        foreach (var button in new[] { SortButton, FilterButton, ClearButton, JumpButton })
+        {
+            LayoutV2.SizePill(button);
+            if (button.Content is StackPanel row)
+            {
+                row.Spacing = LayoutV2.Tokens.GapSmall;
+                foreach (var element in row.Children)
+                {
+                    if (element is TextBlock label) LayoutV2.CenterButtonLabel(label);
+                    if (element is Viewbox icon)
+                        icon.Width = icon.Height = LayoutV2.Tokens.ButtonIconSize;
+                }
+            }
+        }
+    }
+
+    internal void FocusJump() => FocusPill(JumpButton);
+    internal void ShowJump(bool show) => JumpButton.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
 
     public void Update(LibraryBrowseFilter filter)
     {
@@ -29,7 +58,11 @@ public sealed partial class LibraryBrowseToolbar : UserControl
         SortDirection.Text = filter.Sort.DirectionLabel(filter.Descending);
         FilterCount.Text = filter.Facets.ActiveCount.ToString();
         // TvLibraryBrowseControls.kt counts active dimensions, not individual selected facet values.
-        VisualStateManager.GoToState(this, filter.Facets.ActiveCount > 0 ? "FilterActive" : "FilterInactive", false);
+        var active = filter.Facets.ActiveCount > 0;
+        if (_alignedCount is null)
+            VisualStateManager.GoToState(this, active ? "FilterActive" : "FilterInactive", false);
+        else
+            FilterBadge.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
         ClearButton.Visibility = filter.Facets.ActiveCount > 0 ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetName(SortButton, $"{SortLabel.Text}, {SortDirection.Text}");
         AutomationProperties.SetName(FilterButton, filter.Facets.ActiveCount > 0 ? $"Filter, {filter.Facets.ActiveCount} active" : "Filter");
@@ -41,12 +74,13 @@ public sealed partial class LibraryBrowseToolbar : UserControl
     {
         // TvPersonalScreens.PersonalControlHeader hides the count while a query is being replaced.
         // Grouped thousands, as the Browse grid subtitle (Android b2b0fb565).
-        ItemCount.Text = CountFormat.Noun(total ?? 0, "item", "items");
-        ItemCount.Visibility = total > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var count = _alignedCount ?? ItemCount;
+        count.Text = CountFormat.Noun(total ?? 0, "item", "items");
+        count.Visibility = total > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     internal XamlFocusRouter.Binding RouterControls() =>
-        XamlFocusRouter.Controls("library-toolbar", [SortButton, FilterButton, ClearButton], focus: pill => FocusPill(pill));
+        XamlFocusRouter.Controls("library-toolbar", [SortButton, FilterButton, ClearButton, JumpButton], focus: pill => FocusPill(pill));
 
     public Control FilterFocusTarget => FilterButton;
     public Control SortFocusTarget => SortButton;
@@ -57,7 +91,7 @@ public sealed partial class LibraryBrowseToolbar : UserControl
     // remembered pill, which after Clear is the collapsed Clear pill and falls back to Sort.
     // TvLibraryBrowseControls.kt claims the Filter pill explicitly, so name it as the entry first.
     /// <summary>Focuses one of this toolbar's pills as its Rail entry; null when the control isn't one.</summary>
-    public bool? FocusPill(Control control) => control is Button pill && (pill == SortButton || pill == FilterButton || pill == ClearButton)
+    public bool? FocusPill(Control control) => control is Button pill && (pill == SortButton || pill == FilterButton || pill == ClearButton || pill == JumpButton)
         ? (pill.Visibility == Visibility.Visible ? FocusPill(pill) : FocusPill(FilterButton))
         : null;
 
@@ -67,6 +101,7 @@ public sealed partial class LibraryBrowseToolbar : UserControl
         _rail.Remembered = pill;
         return pill.Focus(FocusState.Programmatic);
     }
+    private void OnJumpClick(object sender, RoutedEventArgs e) => JumpRequested?.Invoke();
     private void OnSortClick(object sender, RoutedEventArgs e) => SortRequested?.Invoke();
     private void OnFilterClick(object sender, RoutedEventArgs e) => FilterRequested?.Invoke();
     private void OnClearClick(object sender, RoutedEventArgs e) => ClearRequested?.Invoke();

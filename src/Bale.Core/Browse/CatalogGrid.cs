@@ -113,6 +113,17 @@ public sealed class CatalogGridResults
 /// <summary>TvLibraryDetailScreen.kt / TvSectionBrowseScreen.kt: equal slots, including each item's trailing gap.</summary>
 public readonly record struct CatalogGridLayout(double ItemWidth, double CardWidth)
 {
+    /// <summary>Keep a focused card in one of the two resting rows using the nearest whole-pitch offset.</summary>
+    public static double RestingOffset(int index, int count, int columns, double pitch, double lead, double current)
+    {
+        var row = index / columns;
+        var lastRow = (count - 1) / columns;
+        var first = Math.Max(0, row - 1);
+        var last = Math.Min(row, Math.Max(0, lastRow - 1));
+        var currentRow = Math.Round((current - lead) / pitch, MidpointRounding.AwayFromZero);
+        return lead + Math.Clamp(currentRow, first, last) * pitch;
+    }
+
     public static CatalogGridLayout Measure(double availableWidth, int columns, double itemMargin)
     {
         if (columns <= 0) throw new ArgumentOutOfRangeException(nameof(columns));

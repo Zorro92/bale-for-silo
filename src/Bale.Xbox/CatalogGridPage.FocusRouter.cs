@@ -36,7 +36,14 @@ public sealed partial class CatalogGridPage
         var retry = MoreErrorPanel.Visibility == Visibility.Visible && Cards.Visibility == Visibility.Visible
             ? XamlFocusRouter.Controls("catalog-retry", [MoreRetryButton]) : null;
         var alphabet = _libraryOverlay?.RouterAlphabet();
-        if (alphabet is { } rail)
+        if (LayoutV2.Enabled && _librarySource?.ShowsAlphabet == true && _libraryOverlay is { CanChooseLetter: true, IsOpen: false })
+        {
+            var departure = cards.Locate(source);
+            // The edge still routes through PM-Grid-3's alphabet zone; that zone now opens the chooser.
+            alphabet = new XamlFocusRouter.Binding(new FocusZone(FocusMap.GridAlphabet, 1), _ => null,
+                (_, _, _) => OpenAlignedAlphabet(departure));
+        }
+        else if (alphabet is { } rail)
         {
             var departure = cards.Locate(source);
             alphabet = rail with
@@ -61,7 +68,11 @@ public sealed partial class CatalogGridPage
         {
             route = XamlFocusRouter.Apply(map with { Overlay = new FocusOverlay(panel.Zone) }, bindings, source, input, panel,
                 closeOverlay: () => library.OnBack(), onDirection: CancelRouterFocus,
-                namedEdge: edge => { if (edge == LibraryBrowseOverlay.FacetBack) library.ReturnToFacets(); });
+                namedEdge: edge =>
+                {
+                    if (edge == LibraryBrowseOverlay.FacetBack) library.ReturnToFacets();
+                    else if (edge == LibraryBrowseOverlay.AlphabetBack) library.CloseAlphabet();
+                });
         }
         else
         {

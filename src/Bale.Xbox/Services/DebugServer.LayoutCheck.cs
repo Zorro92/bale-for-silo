@@ -34,7 +34,7 @@ internal sealed record DebugLayoutCheckParts(
 internal sealed partial class DebugServer
 {
     private const string LayoutCheckUsage =
-        "usage: GET /layout-check?page=auto|home|library|foryou|detail-movie|detail-series&tolerance=0..4\n";
+        "usage: GET /layout-check?page=auto|home|library|foryou|detail-movie|detail-series|grid&tolerance=0..4\n";
 
     // Card, episode and trailer templates name their rings; LayoutV2.Button names the ring of a v2 button ButtonFocusRing.
     private static readonly string[] FocusRingNames = ["FocusRing", "EpisodeFocusRing", "TrailerFocusRing", "ButtonFocusRing"];
@@ -70,6 +70,10 @@ internal sealed partial class DebugServer
         DebugLayoutCheckParts? parts;
         switch (page)
         {
+            case CatalogGridPage catalog:
+                return GridLayoutCheck(requested, forced, catalog.DebugGrid, catalog.DebugGridTitle, null, tolerance);
+            case SearchPage search:
+                return GridLayoutCheck(requested, forced, search.DebugGrid, null, null, tolerance);
             case BrowsePage browse:
                 if (forced is LayoutCheckPage.DetailMovie or LayoutCheckPage.DetailSeries)
                     return ("409 Conflict", $"page={requested}, but the app shows a landing (BrowsePage)\n");
@@ -87,12 +91,40 @@ internal sealed partial class DebugServer
                     return ("409 Conflict", $"page={requested}, but this Detail page is {Check.PageName(parts.Page)}\n");
                 break;
             default:
-                return ("409 Conflict", $"layout-check covers Home, library landings and Detail; the app shows {page?.GetType().Name ?? "none"}\n");
+                return ("409 Conflict", $"layout-check covers landings, Detail, Catalog grids and Search; the app shows {page?.GetType().Name ?? "none"}\n");
         }
 
         if (parts is null) return ("409 Conflict", "the page has no first row yet; run wait loaded and try again\n");
         var elements = LayoutCheckElements(parts);
         return ("200 OK", Check.Run(LayoutV2.Tokens, parts.Page, parts.Shape, elements, tolerance).Format());
+    }
+
+    private static (string Status, string Body) GridLayoutCheck(string requested, LayoutCheckPage? forced,
+        MediaGrid grid, FrameworkElement? title, FrameworkElement? emptyMessage, double tolerance)
+    {
+        if (forced is not null and not LayoutCheckPage.Grid)
+            return ("409 Conflict", $"page={requested}, but the app shows a grid\n");
+
+        var tokens = LayoutV2.Tokens;
+        var offset = grid.Scroller?.VerticalOffset ?? 0;
+        var empty = emptyMessage is not null && IsShown(emptyMessage) ? Box(Bounds(emptyMessage, null)) : (LayoutBox?)null;
+        if (grid.Count == 0 && empty is null)
+            return ("409 Conflict", "the grid has no results or empty state yet; run wait loaded and try again\n");
+
+        var firstRow = Math.Max(0, (int)Math.Round((offset - grid.AlignedLeadHeight) / tokens.GridRowPitch));
+        var firstIndex = firstRow * tokens.Poster.Count;
+        var art = new LayoutBox?[Math.Clamp(grid.Count - firstIndex, 0, 2 * tokens.Poster.Count)];
+        foreach (var container in grid.Containers())
+        {
+            if (grid.IndexAtSource(container) is not { } index || index < firstIndex || index >= firstIndex + art.Length)
+                continue;
+            if (container.ContentTemplateRoot is FrameworkElement root && Named(root, "Art") is { } image)
+                art[index - firstIndex] = Box(Bounds(image, null));
+        }
+        var checkTitle = title is not null && offset <= tolerance;
+        var titleBox = checkTitle && title is not null && IsShown(title) ? Box(Bounds(title, null)) : (LayoutBox?)null;
+        double? pitchError = grid.Count > 0 ? offset - grid.AlignedLeadHeight - firstRow * tokens.GridRowPitch : null;
+        return ("200 OK", Check.RunGrid(tokens, checkTitle, titleBox, pitchError, art, empty, tolerance).Format());
     }
 
     private static List<LayoutElement> LayoutCheckElements(DebugLayoutCheckParts parts)

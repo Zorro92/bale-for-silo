@@ -33,9 +33,9 @@ public sealed partial class CatalogGridPage : IBackHandler
         {
             // screens/library/TvLibraryCollectionDetailScreen.kt: title and controls scroll INSIDE
             // the grid header; the collection opens on its first card rather than the Sort pill.
-            VisualStateManager.GoToState(this, "Collection", false);
+            if (!LayoutV2.Enabled) VisualStateManager.GoToState(this, "Collection", false);
         }
-        else
+        else if (!LayoutV2.Enabled)
         {
             PageTitle.Visibility = Visibility.Collapsed;
             if (!source.IsPersonal) VisualStateManager.GoToState(this, "LibraryBrowse", false);
@@ -47,6 +47,18 @@ public sealed partial class CatalogGridPage : IBackHandler
         SourceOverlay.Child = _libraryOverlay;
         SourceOverlay.Visibility = Visibility.Visible;
         _libraryOverlay.Configure(source, !source.IsPersonal && !source.IsCollection && LibraryBrowseSettings.Preserve(_entry.Client, source.Query));
+        if (LayoutV2.Enabled)
+        {
+            _libraryToolbar.UseAlignedHeader(_alignedCount, _libraryOverlay.CanChooseLetter);
+            _libraryToolbar.JumpRequested += () => OpenAlignedAlphabet(null);
+            _libraryOverlay.AlphabetClosed += selected =>
+            {
+                var fromCard = _libraryAlphabetReturnIndex;
+                _libraryAlphabetReturnIndex = null;
+                if (!selected && fromCard is { } index && index < _cards.Count) FocusAt(index);
+                else _libraryToolbar.FocusJump();
+            };
+        }
         _libraryToolbar.Update(source.Query.Filter);
         _libraryToolbar.SortRequested += () => _libraryOverlay.OpenSort();
         _libraryToolbar.FilterRequested += () => _ = OpenLibraryFiltersAsync();
@@ -65,6 +77,7 @@ public sealed partial class CatalogGridPage : IBackHandler
         {
             Cards.IsEnabled = !open;
             _libraryToolbar.IsEnabled = !open;
+            if (LayoutV2.Enabled) EmptyState.IsEnabled = !open;
         };
         _libraryOverlay.AlphabetWidthChanged += UpdateLibraryGridWidth;
         PreviewKeyDown += OnLibraryPreviewKeyDown;
@@ -75,8 +88,11 @@ public sealed partial class CatalogGridPage : IBackHandler
     {
         if (_librarySource is null) return;
         // TvAlphabetRail.kt: keep all six columns as the grid yields to the rail's 180ms expansion.
-        var reserved = MediaGridLayout.AlphabetReserve(_libraryOverlay?.AlphabetWidth ?? 0, Cards.Padding.Right);
-        Cards.Margin = new Thickness(0, 0, reserved, 0);
+        if (!LayoutV2.Enabled)
+        {
+            var reserved = MediaGridLayout.AlphabetReserve(_libraryOverlay?.AlphabetWidth ?? 0, Cards.Padding.Right);
+            Cards.Margin = new Thickness(0, 0, reserved, 0);
+        }
         SyncCards();
     }
 
@@ -170,6 +186,12 @@ public sealed partial class CatalogGridPage : IBackHandler
             ErrorPanel.Visibility = Visibility.Visible;
         }
         _libraryOverlay?.Update(available);
+        if (LayoutV2.Enabled)
+        {
+            _libraryToolbar?.ShowJump(_libraryOverlay?.CanChooseLetter == true);
+            if (!_librarySource.IsPersonal && !_librarySource.IsCollection)
+                _libraryToolbar?.UpdateCount(_entry.Results.HasLoaded ? _librarySource.Total : null);
+        }
         if (!_librarySource.IsPersonal)
         {
             ErrorMessage.Text = _librarySource.IsCollection
@@ -185,8 +207,18 @@ public sealed partial class CatalogGridPage : IBackHandler
         }
     }
 
+    private bool OpenAlignedAlphabet(int? fromCard)
+    {
+        _libraryAlphabetReturnIndex = fromCard;
+        _grid.CancelFocus();
+        if (_libraryOverlay?.OpenAlphabet() == true) return true;
+        _libraryAlphabetReturnIndex = null;
+        return false;
+    }
+
     private bool FocusLibraryAlphabet(int index)
     {
+        if (LayoutV2.Enabled) return OpenAlignedAlphabet(_cards.Count > index ? index : null);
         // Latch the departure before expansion reflows the grid. Unlike _lastFocusedIndex, this
         // target cannot be overwritten by incidental card focus during layout or rail traversal.
         var previous = _libraryAlphabetReturnIndex;

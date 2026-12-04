@@ -1,0 +1,74 @@
+using Bale.Xbox.Services;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Controls.Primitives;
+
+namespace Bale.Xbox;
+
+public sealed partial class SearchPage
+{
+#if DEBUG_SERVER
+    internal MediaGrid DebugGrid => _results;
+#endif
+
+    private void ConfigureAlignedSearch()
+    {
+        var tokens = LayoutV2.Tokens;
+        UseLayoutRounding = false;
+        _results.UseAlignedRows(() => PeopleSection.Visibility == Visibility.Visible
+            ? PeopleSection.ActualHeight + PeopleSection.Margin.Top + PeopleSection.Margin.Bottom : 0);
+
+        SearchHeader.Margin = new Thickness(0);
+        SearchHeader.Children.Remove(SearchFieldGroup);
+        SearchHeader.Children.Remove(Filters);
+        SearchHeader.Children.Remove(Status);
+        var line = new Grid
+        {
+            Height = tokens.ButtonHeight,
+            Margin = new Thickness(0, tokens.SearchHeaderTop, tokens.GapMedium, 0),
+            ColumnSpacing = tokens.GapSmall,
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        line.ColumnDefinitions.Add(new ColumnDefinition());
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        QueryBox.Width = tokens.SearchFieldWidth;
+        QueryBox.Height = tokens.ButtonHeight;
+        QueryBox.MinHeight = 0;
+        QueryBox.FontSize = tokens.Body.Size;
+        QueryBox.FontFamily = LayoutV2.Inter;
+        QueryBox.CornerRadius = new CornerRadius(tokens.ButtonRadius);
+        QueryBox.Padding = new Thickness(0, 0, tokens.GapMedium, 0);
+        ClearButton.Width = ClearButton.Height = tokens.PillHeight;
+        ClearButton.VerticalAlignment = VerticalAlignment.Center;
+        ClearButton.Margin = new Thickness(tokens.GapSmall, 0, 0, 0);
+
+        LayoutV2.TextLine(Status, tokens.Caption);
+        Status.FontFamily = LayoutV2.Inter;
+        Status.Foreground = LayoutV2.CaptionColor;
+        Status.Margin = new Thickness(0);
+        Status.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(Status, 1);
+        Filters.Margin = new Thickness(0);
+        Filters.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(Filters, 2);
+
+        line.Children.Add(SearchFieldGroup);
+        line.Children.Add(Status);
+        line.Children.Add(Filters);
+        var header = new Grid { Height = MediaGrid.AlignedSlotsTop };
+        header.Children.Add(line);
+        SearchHeader.Children.Insert(0, header);
+
+        // The optional People rail is a scrollable lead-in. Its full height offsets every result row.
+        PeopleSection.Margin = new Thickness(-LayoutV2.Poster.SideInset, 0, -LayoutV2.Poster.TrailingInset, tokens.GapMedium);
+    }
+
+    private void OnSearchFilterLoaded(object sender, RoutedEventArgs e)
+    {
+        if (!LayoutV2.Enabled || sender is not ToggleButton filter) return;
+        LayoutV2.SizePill(filter);
+        filter.Margin = new Thickness(LayoutV2.Tokens.GapSmall, 0, 0, 0);
+    }
+}

@@ -50,6 +50,18 @@ internal static class LayoutV2
 
     internal static RailSlotLayout LandingSlots(CardShape shape) => shape == CardShape.Landscape ? Wide : Poster;
 
+    internal static SolidColorBrush CaptionColor { get; } = new(FromArgb(LayoutColors.TextQuaternary));
+
+    internal static void SizePill(ButtonBase button)
+    {
+        button.FontFamily = Inter;
+        button.FontSize = Tokens.Body.Size;
+        button.Height = Tokens.PillHeight;
+        button.MinHeight = 0;
+        button.CornerRadius = new CornerRadius(Tokens.TabRadius);
+        button.Padding = new Thickness(Tokens.GapMedium, 0, Tokens.GapMedium, 0);
+    }
+
     private static Color FromArgb(uint argb) =>
         Color.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb);
 

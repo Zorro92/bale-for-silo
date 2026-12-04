@@ -9,7 +9,7 @@
   <Page.Resources>
     <DataTemplate x:Key="FilterTemplate" x:DataType="views:SearchFilterView">
       <ToggleButton Content="{x:Bind Label}" IsChecked="{x:Bind Selected, Mode=OneWay}" Margin="0,0,12,0"
-                    Style="{StaticResource SkylineFilterChipStyle}" Click="OnFilterClick" />
+                    Style="{StaticResource SkylineFilterChipStyle}" Click="OnFilterClick" Loaded="OnSearchFilterLoaded" />
     </DataTemplate>
     <!-- SearchView.swift:259-263 uses the Cast rail for People. -->
     <DataTemplate x:Key="PersonTemplate" x:DataType="views:SearchPersonView">
@@ -43,10 +43,10 @@
     <GridView x:Name="Results" Style="{StaticResource SkylineMediaGridStyle}" Padding="{StaticResource SkylineSearchResultsPadding}"
               ItemClick="OnResultClick">
       <GridView.Header>
-        <StackPanel Margin="0,90,0,0">
+        <StackPanel x:Name="SearchHeader" Margin="0,90,0,0">
           <!-- Focus alone never raises the on-screen keyboard; A/Select on the field does (TvSearchScreen: the field is read-only until Select). The page focuses this box from code on open and on Up from the chips. -->
           <!-- TvSearchScreen.kt (Android 548e3cb77): a clear (X) button sits 12dp right of the field while it holds text. -->
-          <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+          <StackPanel x:Name="SearchFieldGroup" Orientation="Horizontal" HorizontalAlignment="Left">
             <TextBox x:Name="QueryBox" PlaceholderText="Search movies and series"
                      Style="{StaticResource SkylineSearchTextBoxStyle}" TextChanged="OnQueryChanged" InputScope="Search" PreventKeyboardDisplayOnProgrammaticFocus="True" />
             <Button x:Name="ClearButton" Style="{StaticResource SkylineSearchClearButtonStyle}" Visibility="Collapsed"

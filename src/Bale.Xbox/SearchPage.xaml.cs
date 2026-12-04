@@ -50,6 +50,7 @@ public sealed partial class SearchPage : Page, IRestoresFocus
     {
         InitializeComponent();
         _results = MediaGrid.Attach(Results, _cards, MediaGridSpec.Search);
+        if (LayoutV2.Enabled) ConfigureAlignedSearch();
         _results.Measure(RailSlotLayout.XboxCanvasWidth);
         Results.SizeChanged += (_, e) => _results.Measure(e.NewSize.Width);
         _cardMenu = new CardMenuHost(this, Results, OpenResult);

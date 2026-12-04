@@ -12,6 +12,7 @@ public enum LayoutCheckPage
     ForYou,
     DetailMovie,
     DetailSeries,
+    Grid,
 }
 
 /// <summary>The card geometry of the first row, as <see cref="LayoutTokens"/> names it.</summary>
@@ -57,6 +58,7 @@ public readonly record struct LayoutBox(double X, double Y, double Width, double
 {
     public double Right => X + Width;
     public double Bottom => Y + Height;
+    public double CentreX => X + Width / 2;
     public double CentreY => Y + Height / 2;
 }
 
@@ -150,6 +152,7 @@ public static class LayoutCheck
         LayoutCheckPage.Library => "library",
         LayoutCheckPage.ForYou => "foryou",
         LayoutCheckPage.DetailMovie => "detail-movie",
+        LayoutCheckPage.Grid => "grid",
         _ => "detail-series",
     };
 
@@ -237,6 +240,42 @@ public static class LayoutCheck
         CheckFocusRings(check, visible);
         CheckFollowingSection(check, visible);
         return new LayoutCheckResult(page, tolerance, check.Rows, check.Notes);
+    }
+
+    /// <summary>Checks B.2 title and art boxes in the two resting rows, or the empty message.</summary>
+    public static LayoutCheckResult RunGrid(LayoutTokens tokens, bool checkTitle, LayoutBox? title,
+        double? scrollError, IReadOnlyList<LayoutBox?> art, LayoutBox? empty, double tolerance = DefaultTolerance)
+    {
+        var check = new Checker(tokens, tolerance);
+        void Equal(string element, string measure, double expected, double? actual)
+        {
+            if (actual is { } value) check.Equal(element, measure, expected, value);
+            else check.Missing(element, measure, expected);
+        }
+
+        if (checkTitle)
+        {
+            Equal("grid title", "top", tokens.GridTitleLine.Top, title?.Y);
+            Equal("grid title", "bottom", tokens.GridTitleLine.Bottom, title?.Bottom);
+        }
+        if (scrollError is { } error) Equal("grid offset", "pitch error", 0, error);
+        for (var i = 0; i < art.Count; i++)
+        {
+            var row = i / tokens.Poster.Count;
+            var column = i % tokens.Poster.Count;
+            var name = $"row {row + 1}, column {column + 1}";
+            Equal(name, "art top", tokens.GridFirstArtTop + row * tokens.GridRowPitch, art[i]?.Y);
+            Equal(name, "art left", tokens.Poster.LeftPositions[column], art[i]?.X);
+            Equal(name, "art width", tokens.Poster.Width, art[i]?.Width);
+            Equal(name, "art height", tokens.Poster.Height, art[i]?.Height);
+        }
+        if (empty is { } message)
+        {
+            Equal("empty message", "centre x", tokens.EmptyCentreX, message.CentreX);
+            Equal("empty message", "centre y", tokens.EmptyCentreY, message.CentreY);
+        }
+
+        return new LayoutCheckResult(LayoutCheckPage.Grid, tolerance, check.Rows, check.Notes);
     }
 
     private static void CheckInfoBox(Checker check, List<LayoutElement> elements, bool detail)

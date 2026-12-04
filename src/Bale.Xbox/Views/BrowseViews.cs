@@ -296,8 +296,9 @@ public sealed partial class CardView : BrowseTileView, INotifyPropertyChanged
             : TextAlignment.Left;
         if (IsGridKind(kind))
         {
-            var headroom = Services.MediaGridLayout.Headroom(height);
-            CardMargin = new Thickness(0, headroom, 0, Math.Max(0, Services.MediaGridLayout.RowGap - headroom));
+            var headroom = _layout?.FocusReach ?? Services.MediaGridLayout.Headroom(height);
+            var rowGap = _layout?.GridRowGap ?? Services.MediaGridLayout.RowGap;
+            CardMargin = new Thickness(0, headroom, 0, Math.Max(0, rowGap - headroom));
         }
         else
         {

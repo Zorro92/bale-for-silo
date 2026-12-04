@@ -18,8 +18,9 @@ public sealed partial class CatalogGridPage
         if (!IsPersonalGrid) return;
         PersonalTitle.Text = _entry.Source.Title;
         // TvPersonalScreens.kt PersonalInlineGrid omits YOUR LIBRARY, the title and its icon.
-        VisualStateManager.GoToState(this, IsInlinePersonalGrid ? "PersonalInline" : "Personal", false);
-        VisualStateManager.GoToState(this, IsInlinePersonalGrid && _entry.SavedListFallback ? "SavedListFallback" : "NoSavedListCaption", false);
+        if (!LayoutV2.Enabled)
+            VisualStateManager.GoToState(this, IsInlinePersonalGrid ? "PersonalInline" : "Personal", false);
+        ShowSavedListCaption(IsInlinePersonalGrid && _entry.SavedListFallback);
         var kind = _entry.Source switch
         {
             LibraryCatalogSource { Query.PersonalList: "watchlist" } => "PersonalWatchlist",
@@ -29,7 +30,8 @@ public sealed partial class CatalogGridPage
         VisualStateManager.GoToState(this, kind, false);
 
         var showMediaKinds = IsInlinePersonalGrid && _entry.Source is LibraryCatalogSource { Query.PersonalList: "favorites" };
-        VisualStateManager.GoToState(this, showMediaKinds ? "InlineFavoriteMediaKinds" : "NoPersonalMediaKinds", false);
+        if (LayoutV2.Enabled) PersonalMediaKinds.Visibility = showMediaKinds ? Visibility.Visible : Visibility.Collapsed;
+        else VisualStateManager.GoToState(this, showMediaKinds ? "InlineFavoriteMediaKinds" : "NoPersonalMediaKinds", false);
         if (showMediaKinds)
         {
             _personalMediaRail = Rail.Attach(PersonalMediaKinds);
@@ -72,7 +74,7 @@ public sealed partial class CatalogGridPage
         // entry focus and fallback caption, not TvFavoritesInline's remembered Movies / TV Shows.
         // Detail return never takes this path; it still restores the launch-card identity.
         _entry.SavedListFallback = fallback;
-        VisualStateManager.GoToState(this, fallback ? "SavedListFallback" : "NoSavedListCaption", false);
+        ShowSavedListCaption(fallback);
         _entry.ReturnItemId = null;
         _entry.ReturnItemIndex = _lastFocusedIndex = 0;
         _libraryReloadFocus = null;

@@ -111,7 +111,7 @@
       <GridView x:Name="Cards" Style="{StaticResource SkylineMediaGridStyle}" Padding="{StaticResource SkylineCatalogPagePadding}"
                 ItemClick="OnCardClick" Visibility="Collapsed">
         <GridView.Header>
-          <StackPanel>
+          <StackPanel x:Name="CatalogHeader">
             <TextBlock x:Name="PageTitle" Style="{StaticResource SkylineCatalogTitleStyle}" Margin="{StaticResource SkylineCatalogHeaderMargin}" />
             <!-- rail-layout: non-card — TvPersonalScreens.kt inline Favorites' Movies / TV Shows chips. -->
             <ItemsControl x:Name="PersonalMediaKinds" Style="{StaticResource SkylinePersonalMediaKindsStyle}" Visibility="Collapsed">

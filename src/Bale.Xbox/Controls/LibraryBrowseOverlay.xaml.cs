@@ -23,6 +23,8 @@ public sealed partial class LibraryBrowseOverlay : UserControl
     private LibraryFacetSelection _draft = new();
     private LibraryFacet? _facet;
     private bool _filterPanel;
+    private bool _alphabetPanel;
+    private bool _available;
     private bool _expanded;
     private bool _preserve;
     private int _panelIndex;
@@ -38,6 +40,7 @@ public sealed partial class LibraryBrowseOverlay : UserControl
     public event Action<LibraryBrowseFilter>? FilterChanged;
     public event Action<bool>? PreserveChanged;
     public event Action<bool>? PanelClosed;
+    internal event Action<bool>? AlphabetClosed;
     public event Action<bool>? OpenChanged;
     public event Action? AlphabetWidthChanged;
     public bool IsOpen => Modal.Visibility == Visibility.Visible;
@@ -55,7 +58,8 @@ public sealed partial class LibraryBrowseOverlay : UserControl
 
     public void Update(bool available = true)
     {
-        AlphabetScroller.Visibility = available && _source?.ShowsAlphabet == true ? Visibility.Visible : Visibility.Collapsed;
+        _available = available;
+        AlphabetScroller.Visibility = !LayoutV2.Enabled && available && _source?.ShowsAlphabet == true ? Visibility.Visible : Visibility.Collapsed;
         foreach (var letter in _letters) letter.Update(_source?.Query.Filter.NamePrefix);
         if (Alphabet.ItemsPanelRoot is not { } panel) return;
         foreach (var root in panel.Children.OfType<FrameworkElement>())
@@ -65,6 +69,36 @@ public sealed partial class LibraryBrowseOverlay : UserControl
     }
 
     internal const string FacetBack = "all-filters";
+    internal const string AlphabetBack = "close-alphabet";
+    internal bool CanChooseLetter => _available && _source is { IsPersonal: false, IsCollection: false };
+
+    internal bool OpenAlphabet()
+    {
+        if (!CanChooseLetter || _source is not { } source || IsOpen) return false;
+        _alphabetPanel = true;
+        _filterPanel = false;
+        _facet = null;
+        var tokens = LayoutV2.Tokens;
+        Panel.Width = tokens.MenuPanelWidth;
+        Panel.Height = double.NaN;
+        Panel.Margin = new Thickness(0, tokens.SafeTop, 0, tokens.Platform.Height - tokens.SafeBottom);
+        Panel.Padding = new Thickness(tokens.MenuPanelPadding);
+        PanelEyebrow.Text = "JUMP TO LETTER";
+        PanelTitle.Visibility = PanelDivider.Visibility = Visibility.Collapsed;
+        ResetRows();
+        var current = source.Query.Filter.NamePrefix switch { "0-9" => "#", { } prefix => prefix, _ => "All" };
+        foreach (var letter in _letters)
+        {
+            Add(letter.Letter, letter.Letter, () =>
+            {
+                var filter = source.Query.Filter.SelectPrefix(letter.Letter);
+                CloseAlphabet(selected: true);
+                FilterChanged?.Invoke(filter);
+            }, row => row.Update(mark: current == letter.Letter ? "✓" : ""));
+        }
+        Show(Math.Max(0, _letters.FindIndex(letter => letter.Letter == current)));
+        return true;
+    }
 
     internal XamlFocusRouter.Binding? RouterAlphabet() =>
         AlphabetScroller.Visibility == Visibility.Visible && !IsOpen
@@ -94,7 +128,8 @@ public sealed partial class LibraryBrowseOverlay : UserControl
         : new(new FocusZone("library-panel", _rows.Count, FocusEntryRule.Named, FocusZoneLayout.Vertical)
             {
                 NamedItem = _panelIndex,
-                Left = _filterPanel && _facet is not null ? FocusEdge.Named(FacetBack) : default,
+                Left = _alphabetPanel ? FocusEdge.Named(AlphabetBack)
+                    : _filterPanel && _facet is not null ? FocusEdge.Named(FacetBack) : default,
             },
             source => RowData<LibraryPanelRow>(source) is { } row ? XamlFocusRouter.Index(_rows.IndexOf(row)) : null,
             (index, _, input) => FocusPanel(index, () => input.StillCurrent));
@@ -309,9 +344,21 @@ public sealed partial class LibraryBrowseOverlay : UserControl
         FilterChanged?.Invoke(filter);
     }
 
+    internal void CloseAlphabet(bool selected = false, bool restore = true)
+    {
+        _alphabetPanel = false;
+        Close(restore: false);
+        if (restore) AlphabetClosed?.Invoke(selected);
+    }
+
     public void Close(bool restore = true)
     {
         if (!IsOpen) return;
+        if (_alphabetPanel)
+        {
+            CloseAlphabet(restore: restore);
+            return;
+        }
         Modal.Visibility = Visibility.Collapsed;
         OpenChanged?.Invoke(false);
         if (restore) PanelClosed?.Invoke(_filterPanel);

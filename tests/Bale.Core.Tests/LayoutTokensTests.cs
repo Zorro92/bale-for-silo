@@ -101,6 +101,32 @@ public sealed class LayoutTokensTests
         AssertSlots(layout.CalendarWide, 315, 177, [111, 456, 801, 1146, 1491]);
     }
 
+    // G1 and the empty message from docs/ui/ui-layout-pages.py.
+    [Theory]
+    [InlineData("xbox", 110.5, 138.5, 162.5, 350.5, 25.5, 538.5, 248, 480, 270)]
+    [InlineData("tvos", 209, 265, 313, 689, 45, 1065, 496, 960, 540)]
+    [InlineData("roku", 243, 297, 345, 702, 33, 1059, 498, 960, 540)]
+    public void GridAndEmptyStateMatchGenerator(string platform, double headerTop, double headerBottom,
+        double rowOne, double rowTwo, double gap, double rowThree, double messageTop, double centreX, double centreY)
+    {
+        var tokens = new LayoutTokens(platform switch
+        {
+            "xbox" => LayoutPlatform.Xbox,
+            "tvos" => LayoutPlatform.TvOs,
+            _ => LayoutPlatform.Roku,
+        });
+
+        Assert.Equal(new LayoutBand(headerTop, headerBottom), tokens.GridTitleLine);
+        Assert.Equal(rowOne, tokens.GridFirstArtTop);
+        Assert.Equal(rowTwo, tokens.GridSecondArtTop);
+        Assert.Equal(gap, tokens.GridRowGap);
+        Assert.Equal(rowThree, rowTwo + tokens.GridRowPitch);
+        Assert.InRange(rowThree, tokens.SafeBottom, tokens.Platform.Height);
+        Assert.Equal(messageTop, tokens.EmptyCentreY - tokens.EmptyMessageHeight / 2);
+        Assert.Equal(centreX, tokens.EmptyCentreX);
+        Assert.Equal(centreY, tokens.EmptyCentreY);
+    }
+
     [Theory]
     [InlineData("xbox", 267, 693, 378.5)]
     [InlineData("tvos", 526, 1394, 745)]

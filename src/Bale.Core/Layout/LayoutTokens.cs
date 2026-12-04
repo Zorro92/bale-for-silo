@@ -35,7 +35,7 @@ public readonly record struct FirstRowHeights(double Poster, double Wide, double
 public readonly record struct BackdropLayout(
     double Height, double OpaqueThroughX, double MiddleScrimX, double ClearFromX, double ClearThroughY, double RowScrimY);
 
-/// <summary>Foundation tokens and first-screen TV geometry from docs/ui/ui-spec.md, Parts A and B.1.</summary>
+/// <summary>Foundation tokens and first-screen TV geometry from docs/ui/ui-spec.md, Parts A, B.1 and B.2.</summary>
 public sealed class LayoutTokens
 {
     public const double DialogScrimOpacity = 0.62;
@@ -210,6 +210,19 @@ public sealed class LayoutTokens
     public double CalendarRowHeight { get; }
     public FirstRowHeights Rows { get; }
     public double FirstRowLine { get; }
+    // B.2 G1 aligns the title with the logo slot and the second poster row with the landing artwork.
+    public LayoutBand GridTitleLine => BandEndingAt(InfoBox.Logo.Bottom, PageTitle.LineHeight);
+    public double GridFirstArtTop => GridTitleLine.Bottom + GapLarge;
+    public double GridSecondArtTop => FirstRowLine + Heading.LineHeight + GapMedium;
+    public double GridRowPitch => GridSecondArtTop - GridFirstArtTop;
+    public double GridRowGap => GridRowPitch - (Poster.Height + GapSmall + Body.LineHeight);
+
+    public double EmptyMessageHeight => Heading.LineHeight + GapSmall + Caption.LineHeight;
+    public double EmptyCentreX => Platform.Width / 2;
+    public double EmptyCentreY => Platform.Height / 2;
+    public double SearchHeaderTop => TopBarBottom + GapLarge;
+    public double SearchFieldWidth => Snap(ContentWidth / 2);
+
     public double LandingViewportHeight => Platform.Height - FirstRowLine;
 
     // A pinned rail starts on the first-row line, so its footprint and gap must fill the rest of the screen.

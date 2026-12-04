@@ -11,13 +11,14 @@ namespace Bale.Xbox.Views;
 /// </summary>
 public sealed partial class MediaGridSkeletonView
 {
-    internal MediaGridSkeletonView(RailSlotLayout slot)
+    internal MediaGridSkeletonView(RailSlotLayout slot, bool aligned)
     {
         Width = slot.CardWidth;
         Height = slot.CardHeight;
-        var headroom = MediaGridLayout.Headroom(Height);
+        var headroom = aligned ? LayoutV2.Tokens.FocusReach : MediaGridLayout.Headroom(Height);
         // An ItemsControl has no item margin of its own: the placeholder carries the column gap.
-        Margin = new Thickness(0, headroom, slot.Gap, MediaGridLayout.RowGap - headroom);
+        var height = aligned ? LayoutV2.Tokens.GridRowPitch - Height : MediaGridLayout.RowGap;
+        Margin = new Thickness(0, headroom, slot.Gap, height - headroom);
     }
 
     public double Width { get; }
@@ -26,6 +27,6 @@ public sealed partial class MediaGridSkeletonView
 
     /// <summary>Two rows of 2:3 placeholders for <paramref name="slot"/> (TVLibraryGridView.swift:204: 12 at six columns).</summary>
     // A concrete List, as ItemsSource gets everywhere else: CsWinRT's AOT generator projects the type it sees assigned.
-    internal static List<MediaGridSkeletonView> Rows(RailSlotLayout slot) =>
-        Enumerable.Range(0, slot.VisibleSlots * MediaGridLayout.SkeletonRows).Select(_ => new MediaGridSkeletonView(slot)).ToList();
+    internal static List<MediaGridSkeletonView> Rows(RailSlotLayout slot, bool aligned) =>
+        Enumerable.Range(0, slot.VisibleSlots * MediaGridLayout.SkeletonRows).Select(_ => new MediaGridSkeletonView(slot, aligned)).ToList();
 }

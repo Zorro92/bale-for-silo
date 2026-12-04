@@ -11,6 +11,19 @@ public class CatalogGridTests
         new(cards, 100, true, more ? new SearchContinuation("next", ["next"]) : null);
 
     [Theory]
+    [InlineData(8, 24, 0, 0, 0)]      // Focus moves to the second resting row without scrolling.
+    [InlineData(16, 17, 0, 0, 188)]   // A short final row still reaches the second line.
+    [InlineData(16, 17, 0, 249, 188)] // Coming back from footer Retry restores the pitch.
+    [InlineData(7, 24, 0, 188, 0)]    // Back to the first row restores the header.
+    [InlineData(16, 24, 120, 0, 308)] // The People rail scrolls away ahead of the grid.
+    [InlineData(0, 1, 120, 0, 120)]   // The lead-in can scroll away even with one result.
+    public void FocusedGridCardsRestOnOneOfTwoLines(int index, int count, double lead, double current, double expected)
+    {
+        var pitch = Bale.Core.Layout.LayoutTokens.Xbox.GridRowPitch;
+        Assert.Equal(expected, CatalogGridLayout.RestingOffset(index, count, 8, pitch, lead, current));
+    }
+
+    [Theory]
     [InlineData(false, 1, true, true)]
     [InlineData(false, 20, true, true)]
     [InlineData(true, 1, true, false)]

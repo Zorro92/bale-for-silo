@@ -84,7 +84,7 @@
 #   scripts/bale-debug.sh layout reset         clear the bottom hint now and restore remaining defaults on next launch
 #   scripts/bale-debug.sh overlays             card overlays as Silo's settings say: source (profile|server-default|built-in), preset,
 #                                               the document, computed badge sizes for poster and wide cards, the focused card's badges per position
-#   scripts/bale-debug.sh layout-check [page=auto|home|library|foryou|detail-movie|detail-series] [tolerance=0..4]
+#   scripts/bale-debug.sh layout-check [page=auto|home|library|foryou|detail-movie|detail-series|grid] [tolerance=0..4]
 #                                               compare the resting page's layout v2 positions with LayoutTokens (info box, first-row line,
 #                                               card slots, content edges, button centre lines, nothing of the next section above 540);
 #                                               PASS/FAIL/MISS per check; exits 1 on any failure; "layout v2 is off" exits 0 (docs/debug-tools.md)
@@ -624,12 +624,12 @@ case "${1:-}" in
     curl --fail-with-body -sS --max-time 5 "$BASE/overlays"
     ;;
   layout-check)
-    layout_check_usage='usage: scripts/bale-debug.sh layout-check [page=auto|home|library|foryou|detail-movie|detail-series] [tolerance=0..4]'
+    layout_check_usage='usage: scripts/bale-debug.sh layout-check [page=auto|home|library|foryou|detail-movie|detail-series|grid] [tolerance=0..4]'
     layout_check_args=()
     declare -A layout_check_seen=()
     for option in "${@:2}"; do
       name=${option%%=*}
-      if [[ ! "$option" =~ ^(page=(auto|home|library|foryou|detail-movie|detail-series)|tolerance=([0-3](\.[0-9]{1,3})?|4(\.0{1,3})?))$ || -n "${layout_check_seen[$name]+seen}" ]]; then
+      if [[ ! "$option" =~ ^(page=(auto|home|library|foryou|detail-movie|detail-series|grid)|tolerance=([0-3](\.[0-9]{1,3})?|4(\.0{1,3})?))$ || -n "${layout_check_seen[$name]+seen}" ]]; then
         echo "$layout_check_usage" >&2
         exit 2
       fi

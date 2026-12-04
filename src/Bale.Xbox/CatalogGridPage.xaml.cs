@@ -43,6 +43,7 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
     {
         InitializeComponent();
         _grid = MediaGrid.Attach(Cards, _cards, MediaGridSpec.Posters, routed: true);
+        if (LayoutV2.Enabled) ConfigureAlignedGrid();
         _cardMenu = new CardMenuHost(this, Cards, OpenCard, restoreGridCard: RestoreCardMenuFocus);
         _cardMenu.Changed += item => { if (item is CardView view) _entry.Results.UpdateCard(view.Card); };
         _grid.CardFocused += (index, _) => _lastFocusedIndex = index;
@@ -103,7 +104,8 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
         PageTitle.Text = UnavailableTitle.Text = entry.Source.Title;
         if (!entry.IsCurrent(Session.Client))
         {
-            UnavailablePanel.Visibility = Visibility.Visible;
+            if (LayoutV2.Enabled) Cards.Visibility = Visibility.Visible;
+            else UnavailablePanel.Visibility = Visibility.Visible;
             EmptyState.Show(MediaGridEmptyState.RowUnavailable);
             return;
         }
@@ -208,7 +210,7 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
         if (Skeleton.Visibility == Visibility.Visible && slot != _skeletonSlot)
         {
             _skeletonSlot = slot;
-            Skeleton.ItemsSource = MediaGridSkeletonView.Rows(slot);
+            Skeleton.ItemsSource = MediaGridSkeletonView.Rows(slot, LayoutV2.Enabled);
         }
     }
 
@@ -239,9 +241,10 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
             || inlineLoading && _librarySource is { IsPersonal: false, IsCollection: false });
         LoadingRing.IsActive = initialLoading && !inlineLoading && !skeleton;
         LoadingRing.Visibility = LoadingRing.IsActive ? Visibility.Visible : Visibility.Collapsed;
-        UnavailablePanel.Visibility = state.Unavailable ? Visibility.Visible : Visibility.Collapsed;
+        UnavailablePanel.Visibility = state.Unavailable && !LayoutV2.Enabled ? Visibility.Visible : Visibility.Collapsed;
         ErrorPanel.Visibility = state.Error is not null && !state.Unavailable ? Visibility.Visible : Visibility.Collapsed;
         Cards.Visibility = (!initialLoading || inlineLoading || skeleton) && !state.Unavailable && state.Error is null ? Visibility.Visible : Visibility.Collapsed;
+        if (LayoutV2.Enabled && state.Unavailable) Cards.Visibility = Visibility.Visible;
         EmptyState.Show(state.Unavailable ? MediaGridEmptyState.RowUnavailable
             : state.HasLoaded && !state.IsLoading && state.Error is null && _cards.Count == 0 ? EmptyStateFor(_entry.Source) : null);
         MoreErrorPanel.Visibility = state.LoadMoreError is not null ? Visibility.Visible : Visibility.Collapsed;
@@ -322,6 +325,7 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
         _entry.ReturnItemId = null;
         _entry.ReturnItemIndex = 0;
         _lastFocusedIndex = 0;
+        if (LayoutV2.Enabled) _grid.Scroller?.ChangeView(null, 0, null, true);
         _cards.Clear();
         return LoadAsync(_entry.Results.Begin());
     }
