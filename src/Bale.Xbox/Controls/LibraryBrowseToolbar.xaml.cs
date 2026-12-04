@@ -63,7 +63,8 @@ public sealed partial class LibraryBrowseToolbar : UserControl
 
     private bool FocusPill(Button pill)
     {
-        _rail.Remembered = pill.Content;
+        // These buttons are the ItemsControl items. Rail resolves the button itself on entry.
+        _rail.Remembered = pill;
         return pill.Focus(FocusState.Programmatic);
     }
     private void OnSortClick(object sender, RoutedEventArgs e) => SortRequested?.Invoke();
