@@ -27,6 +27,7 @@ internal sealed partial class EdgeFade : IUiResource, IDisposable
 
     private readonly Control _host;
     private readonly bool _vertical;
+    private readonly bool _alignedGrid;
     private readonly List<CompositionVisualSurface> _surfaces = new();
     private ContainerVisual? _root;
     private Visual? _clipped;
@@ -34,21 +35,22 @@ internal sealed partial class EdgeFade : IUiResource, IDisposable
     private bool _loggedFailure;
     private bool _disposed;
 
-    private EdgeFade(Control host, bool vertical)
+    private EdgeFade(Control host, bool vertical, bool alignedGrid)
     {
         _host = host;
         _vertical = vertical;
+        _alignedGrid = alignedGrid;
         host.Loaded += OnLoaded;
         host.Unloaded += OnUnloaded;
         host.SizeChanged += OnSizeChanged;
     }
 
     /// <summary>Masks <paramref name="host"/>'s side margins (a row) or its top and bottom margins (a <paramref name="vertical"/> grid).</summary>
-    internal static EdgeFade Attach(Control host, bool vertical)
+    internal static EdgeFade Attach(Control host, bool vertical, bool alignedGrid = false)
     {
         if (Fades.TryGetValue(host, out var old)) old.Dispose();
         Fades.Remove(host);
-        var fade = new EdgeFade(host, vertical);
+        var fade = new EdgeFade(host, vertical, alignedGrid);
         Fades.Add(host, fade);
         UiResidency.Register(host, fade);
         fade.Restore();
@@ -181,7 +183,7 @@ internal sealed partial class EdgeFade : IUiResource, IDisposable
         var origin = _host.TransformToVisual(null).TransformPoint(default);
         var tokens = LayoutV2.Tokens;
         return _vertical
-            ? EdgeFadeMask.ForGrid(tokens, origin.Y, _host.ActualHeight)
+            ? EdgeFadeMask.ForGrid(tokens, origin.Y, _host.ActualHeight, _alignedGrid)
             : EdgeFadeMask.ForRow(tokens, origin.X, _host.ActualWidth);
     }
 

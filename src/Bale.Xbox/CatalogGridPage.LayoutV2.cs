@@ -13,6 +13,7 @@ public sealed partial class CatalogGridPage
     internal FrameworkElement? DebugEmptyMessage => EmptyState.MessageBlock;
 #endif
 
+    private readonly Grid _alignedHeader = new();
     private readonly TextBlock _alignedCount = new() { Visibility = Visibility.Collapsed };
 
     private void ConfigureAlignedGrid()
@@ -25,7 +26,8 @@ public sealed partial class CatalogGridPage
         {
             Height = tokens.PageTitle.LineHeight,
             ColumnSpacing = tokens.GapMedium,
-            Margin = new Thickness(0, tokens.GridTitleLine.Top, tokens.GapMedium, 0),
+            Margin = new Thickness(tokens.ContentLeft, tokens.GridTitleLine.Top,
+                tokens.Platform.Width - tokens.ContentRight, 0),
         };
         titleLine.ColumnDefinitions.Add(new ColumnDefinition());
         titleLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -76,13 +78,20 @@ public sealed partial class CatalogGridPage
         SavedListCaption.FontFamily = LayoutV2.Inter;
         SavedListCaption.Foreground = LayoutV2.CaptionColor;
         SavedListCaption.VerticalAlignment = VerticalAlignment.Top;
-        SavedListCaption.Margin = LayoutV2.TopGap(tokens.GridTitleLine.Top - tokens.GapSmall - tokens.Caption.LineHeight);
+        SavedListCaption.Margin = new Thickness(tokens.ContentLeft,
+            tokens.GridTitleLine.Top - tokens.GapSmall - tokens.Caption.LineHeight,
+            tokens.Platform.Width - tokens.ContentRight, 0);
 
-        var header = new Grid { Height = MediaGrid.AlignedSlotsTop };
-        header.Children.Add(titleLine);
+        // The fixed header is outside the masked viewport. Only focusable chrome occupies its hit-test surface.
+        _alignedHeader.Height = tokens.GridTitleLine.Bottom;
+        _alignedHeader.VerticalAlignment = VerticalAlignment.Top;
         titleLine.VerticalAlignment = VerticalAlignment.Top;
-        header.Children.Add(SavedListCaption);
-        Cards.Header = header;
+        _alignedHeader.Children.Add(titleLine);
+        _alignedHeader.Children.Add(SavedListCaption);
+        ContentArea.Children.Insert(1, _alignedHeader);
+        Cards.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => _alignedHeader.Visibility = Cards.Visibility);
+        _alignedHeader.Visibility = Cards.Visibility;
+        Cards.Header = new Grid { Height = MediaGrid.AlignedSlotsInset, IsHitTestVisible = false };
     }
 
     private void ShowSavedListCaption(bool show)

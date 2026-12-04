@@ -213,6 +213,7 @@ public sealed class LayoutTokens
     // B.2 G1 aligns the title with the logo slot and the second poster row with the landing artwork.
     public LayoutBand GridTitleLine => BandEndingAt(InfoBox.Logo.Bottom, PageTitle.LineHeight);
     public double GridFirstArtTop => GridTitleLine.Bottom + GapLarge;
+    public LayoutBand GridTopFade => new(GridTitleLine.Bottom, GridFirstArtTop);
     public double GridSecondArtTop => FirstRowLine + Heading.LineHeight + GapMedium;
     public double GridRowPitch => GridSecondArtTop - GridFirstArtTop;
     public double GridRowGap => GridRowPitch - (Poster.Height + GapSmall + Body.LineHeight);

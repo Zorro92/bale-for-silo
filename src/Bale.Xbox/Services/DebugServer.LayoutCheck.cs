@@ -122,7 +122,7 @@ internal sealed partial class DebugServer
             if (container.ContentTemplateRoot is FrameworkElement root && Named(root, "Art") is { } image)
                 art[index - firstIndex] = Box(Bounds(image, null));
         }
-        var checkTitle = title is not null && offset <= tolerance;
+        var checkTitle = title is not null;
         var titleBox = checkTitle && title is not null && IsShown(title) ? Box(Bounds(title, null)) : (LayoutBox?)null;
         double? pitchError = grid.Count > 0 ? offset - grid.AlignedLeadHeight - firstRow * tokens.GridRowPitch : null;
         return ("200 OK", Check.RunGrid(tokens, checkTitle, titleBox, pitchError, art, empty, tolerance).Format());

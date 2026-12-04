@@ -28,7 +28,8 @@ public sealed partial class SearchPage
         var line = new Grid
         {
             Height = tokens.ButtonHeight,
-            Margin = new Thickness(0, tokens.SearchHeaderTop, tokens.GapMedium, 0),
+            Margin = new Thickness(tokens.ContentLeft, tokens.SearchHeaderTop,
+                tokens.Platform.Width - tokens.ContentRight, 0),
             ColumnSpacing = tokens.GapSmall,
             VerticalAlignment = VerticalAlignment.Top,
         };
@@ -61,9 +62,8 @@ public sealed partial class SearchPage
         line.Children.Add(SearchFieldGroup);
         line.Children.Add(Status);
         line.Children.Add(Filters);
-        var header = new Grid { Height = MediaGrid.AlignedSlotsTop };
-        header.Children.Add(line);
-        SearchHeader.Children.Insert(0, header);
+        SearchRoot.Children.Add(line);
+        SearchHeader.Children.Insert(0, new Grid { Height = MediaGrid.AlignedSlotsInset, IsHitTestVisible = false });
 
         // The optional People rail is a scrollable lead-in. Its full height offsets every result row.
         PeopleSection.Margin = new Thickness(-LayoutV2.Poster.SideInset, 0, -LayoutV2.Poster.TrailingInset, tokens.GapMedium);

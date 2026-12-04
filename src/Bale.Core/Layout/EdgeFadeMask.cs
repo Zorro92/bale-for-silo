@@ -49,10 +49,15 @@ public readonly record struct EdgeFadeMask(bool Vertical, double Extent, EdgeRam
     }
 
     /// <summary>A vertical grid viewport <paramref name="height"/> tall whose top edge sits at canvas y <paramref name="top"/>.</summary>
-    public static EdgeFadeMask ForGrid(LayoutTokens tokens, double top, double height)
+    public static EdgeFadeMask ForGrid(LayoutTokens tokens, double top, double height, bool alignedGrid = false)
     {
         ArgumentNullException.ThrowIfNull(tokens);
-        return Along(true, top, height, tokens.SafeTop, tokens.SafeBottom, tokens.Platform.Height);
+        if (!alignedGrid) return Along(true, top, height, tokens.SafeTop, tokens.SafeBottom, tokens.Platform.Height);
+
+        var extent = Math.Max(0, height);
+        var fade = tokens.GridTopFade;
+        return new(true, extent, Ramp(fade.Bottom, fade.Top, top, extent),
+            Ramp(tokens.SafeBottom, tokens.Platform.Height, top, extent));
     }
 
     // The two margins lie at opposite ends of the canvas, so their bands never overlap in any viewport.

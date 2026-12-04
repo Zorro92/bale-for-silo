@@ -36,7 +36,7 @@ public sealed partial class CatalogGridPage
         var retry = MoreErrorPanel.Visibility == Visibility.Visible && Cards.Visibility == Visibility.Visible
             ? XamlFocusRouter.Controls("catalog-retry", [MoreRetryButton]) : null;
         var alphabet = _libraryOverlay?.RouterAlphabet();
-        if (LayoutV2.Enabled && _librarySource?.ShowsAlphabet == true && _libraryOverlay is { CanChooseLetter: true, IsOpen: false })
+        if (LayoutV2.Enabled && _libraryOverlay is { CanChooseLetter: true, IsOpen: false })
         {
             var departure = cards.Locate(source);
             // The edge still routes through PM-Grid-3's alphabet zone; that zone now opens the chooser.

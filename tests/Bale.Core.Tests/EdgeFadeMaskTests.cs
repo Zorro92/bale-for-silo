@@ -8,6 +8,20 @@ public sealed class EdgeFadeMaskTests
     public static TheoryData<string> Platforms => new() { "xbox", "tvos", "roku" };
 
     // docs/ui/ui-layout-gen.py prints these as "edge_fade": [opaque, clear] in canvas units per platform.
+    [Fact]
+    public void AlignedGridFadesFromTheHeaderToTheFirstArtLine()
+    {
+        var tokens = LayoutTokens.Xbox;
+        Assert.Equal(new LayoutBand(138.5, 162.5), tokens.GridTopFade);
+        var mask = EdgeFadeMask.ForGrid(tokens, 138.5, 401.5, alignedGrid: true);
+
+        Assert.Equal(new EdgeRamp(24, 0, 0, 24), mask.Start);
+        Assert.Equal(0, mask.Opacity(0));
+        Assert.Equal(0.5, mask.Opacity(12));
+        Assert.Equal(1, mask.Opacity(24));
+        Assert.Equal(new EdgeRamp(374.5, 401.5, 374.5, 401.5), mask.End);
+    }
+
     [Theory]
     [InlineData("xbox", 48, 912, 960, 27, 513, 540)]
     [InlineData("tvos", 80, 1840, 1920, 60, 1020, 1080)]

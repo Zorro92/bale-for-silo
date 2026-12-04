@@ -21,6 +21,8 @@ public sealed partial class EmptyStateView : UserControl
             Content = LayoutV2.ScreenCentredMessage(Title, Body, ClearFiltersButton, out var message);
             MessageBlock = message;
             MinHeight = 0;
+            HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            VerticalContentAlignment = VerticalAlignment.Stretch;
             Margin = new Thickness(0);
         }
     }

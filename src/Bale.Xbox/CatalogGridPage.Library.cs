@@ -77,7 +77,11 @@ public sealed partial class CatalogGridPage : IBackHandler
         {
             Cards.IsEnabled = !open;
             _libraryToolbar.IsEnabled = !open;
-            if (LayoutV2.Enabled) EmptyState.IsEnabled = !open;
+            if (LayoutV2.Enabled)
+            {
+                PersonalMediaKinds.IsEnabled = !open;
+                EmptyState.IsEnabled = !open;
+            }
         };
         _libraryOverlay.AlphabetWidthChanged += UpdateLibraryGridWidth;
         PreviewKeyDown += OnLibraryPreviewKeyDown;

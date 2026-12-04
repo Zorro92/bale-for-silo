@@ -38,7 +38,7 @@ internal sealed class MediaGrid
 
     private bool UsesAlignedRows => _leadHeight is not null;
     internal double AlignedLeadHeight => _leadHeight?.Invoke() ?? 0;
-    internal static double AlignedSlotsTop => LayoutV2.Tokens.GridFirstArtTop - LayoutV2.Tokens.FocusReach;
+    internal static double AlignedSlotsInset => LayoutV2.Tokens.GridTopFade.Height - LayoutV2.Tokens.FocusReach;
 
     /// <summary>Use the landing's poster frame and two resting art lines for a B.2 grid.</summary>
     internal void UseAlignedRows(Func<double>? leadHeight = null)
@@ -46,6 +46,8 @@ internal sealed class MediaGrid
         _leadHeight = leadHeight ?? (() => 0);
         Slot = LayoutV2.Poster;
         _view.UseLayoutRounding = false;
+        _view.Margin = LayoutV2.TopGap(LayoutV2.Tokens.GridTopFade.Top);
+        EdgeFade.Attach(_view, vertical: true, alignedGrid: true);
         var style = new Style(typeof(GridViewItem)) { BasedOn = _view.ItemContainerStyle };
         style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(0, 0, Slot.Gap, 0)));
         _view.ItemContainerStyle = style;
@@ -57,7 +59,8 @@ internal sealed class MediaGrid
     private void UpdateAlignedPadding()
     {
         var rows = _items.Count > Slot.VisibleSlots ? 2 : 1;
-        var bottom = LayoutV2.Tokens.Platform.Height - AlignedSlotsTop - rows * LayoutV2.Tokens.GridRowPitch;
+        var tokens = LayoutV2.Tokens;
+        var bottom = tokens.Platform.Height - tokens.GridTopFade.Top - AlignedSlotsInset - rows * tokens.GridRowPitch;
         var padding = new Thickness(Slot.SideInset, 0, Slot.TrailingInset, Math.Max(0, bottom));
         if (_view.Padding != padding) _view.Padding = padding;
     }
