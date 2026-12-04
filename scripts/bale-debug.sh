@@ -6,7 +6,7 @@
 #   scripts/bale-debug.sh press down a          press buttons in order: up down left right a b menu view lb rb lt rt
 #   scripts/bale-debug.sh key enter             keystrokes by name: enter escape tab down back f5...
 #   scripts/bale-debug.sh type dune             type text as real keystrokes
-#   scripts/bale-debug.sh focus                 what has focus, and the text on it
+#   scripts/bale-debug.sh focus                 focused element, text, and v2 landing card geometry and caption state
 #   scripts/bale-debug.sh where                 page, overlays, focus, status and on-screen controls
 #   scripts/bale-debug.sh home                  fresh Browse/Home for the active profile; clear the back stack (never selects a profile)
 #   scripts/bale-debug.sh open <content-id> [file=<fileId>]  load Detail, select an exact version, and focus Play

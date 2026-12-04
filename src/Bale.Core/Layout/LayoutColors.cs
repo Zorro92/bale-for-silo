@@ -21,6 +21,9 @@ public static class LayoutColors
     public const uint ProgressTint = 0xFFC9CCD2;
     public const uint Scrim = 0xFF000000;
 
+    /// <summary>The v2 landing card title, whether static or scrolling (ui-layout-gen.py cards()).</summary>
+    public static uint CardCaption(bool focused) => focused ? TextPrimary : TextTertiary;
+
     public const double RestFillOpacity = 0.06;
     public const double PillFillOpacity = 0.10;
     public const double SelectedTabFillOpacity = 0.14;

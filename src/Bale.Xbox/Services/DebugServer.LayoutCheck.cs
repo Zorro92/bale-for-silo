@@ -149,7 +149,7 @@ internal sealed partial class DebugServer
         var captionClips = new HashSet<FrameworkElement>();
         foreach (var element in roots.SelectMany(start => VisibleElements(start)).Distinct())
         {
-            if (element is TextBlock { Text.Length: > 0 } text && IsOnScreen(text)
+            if (element is TextBlock { Text.Length: > 0 } text && !CardCaptionScroll.IsReplacing(text) && IsOnScreen(text)
                 && !Ancestors(text).Skip(1).OfType<FontIcon>().Any())
             {
                 // The focused caption's marquee (CardCaptionScroll) moves copies of the text through a clip box the size

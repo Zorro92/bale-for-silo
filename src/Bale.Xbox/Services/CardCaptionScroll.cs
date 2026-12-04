@@ -184,6 +184,23 @@ internal sealed partial class CardCaptionScroll : IDisposable
 #endif
     }
 
+#if DEBUG_SERVER
+    internal static bool IsReplacing(TextBlock title) =>
+        _active is { _originalHidden: true } active && ReferenceEquals(active._title, title);
+
+    internal static string DebugState(TextBlock title)
+    {
+        if (_active is not { } active || !ReferenceEquals(active._title, title)) return "static";
+        if (active._originalHidden && active._strip?.Children[0] is TextBlock copy)
+        {
+            var color = copy.Foreground is SolidColorBrush brush ? brush.Color.ToString() : "unknown";
+            return $"scrolling copy={color}";
+        }
+        if (active._overlay is not null) return "staged";
+        return active._timer.IsEnabled ? "waiting" : "static";
+    }
+#endif
+
     private TextBlock CopyTitle() => new()
     {
         Text = _title.Text,

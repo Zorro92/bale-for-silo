@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using System.Text;
 using Bale.Core.Connection;
+using Bale.Xbox.Controls;
 using Windows.ApplicationModel.Core;
 using Windows.Foundation;
 using Windows.Gaming.Input;
@@ -26,7 +27,7 @@ namespace Bale.Xbox.Services;
 ///   POST /press/{button}  up, down, left, right, a, b, menu, view: injected as real gamepad input
 ///   POST /key/{key}       a real keystroke, by VirtualKey name: Enter, Escape, Tab, Down, Back, F5...
 ///   POST /type?text=...   types text as real keystrokes into whatever has focus
-///   GET  /focus           the focused element and its text
+///   GET  /focus           the focused element and its text, plus v2 landing card geometry and caption state
 ///   GET  /where           compact page, server version, overlays, focus, status and on-screen controls
 ///   POST /home            fresh Home for the active profile; clears Back/Forward history
 ///   POST /open?id=...&file=...  open Detail, optionally select an exact file; wait until loaded
@@ -330,7 +331,7 @@ internal sealed partial class DebugServer
                 return ("200 OK", typed + "; " + await OnUiAsync(DescribeFocus) + "\n");
 
             case ("GET", "/focus"):
-                return ("200 OK", await OnUiAsync(DescribeFocus) + "\n");
+                return ("200 OK", await OnUiAsync(() => DescribeFocus() + "\n" + DescribeFocusedCard()));
 
             case ("GET", "/where"):
                 return ("200 OK", await OnUiAsync(DescribeWhere));
@@ -1154,6 +1155,25 @@ internal sealed partial class DebugServer
         }
 
         return $"{Describe(element)} text=\"{TextOf(element, 6, visibleOnly: true)}\"";
+    }
+
+    private static string DescribeFocusedCard()
+    {
+        if (!LayoutV2.Enabled || FocusManager.GetFocusedElement() is not DependencyObject focused
+            || Ancestors(focused).OfType<RailItem>().FirstOrDefault() is not
+                { ContentTemplateRoot: FrameworkElement root } item
+            || !CardFocus.IsLandingRailCard(item)
+            || root.FindName("Art") is not FrameworkElement art
+            || root.FindName("CardSurface") is not FrameworkElement surface
+            || root.FindName("FocusRing") is not Border ring
+            || root.FindName("CaptionTitle") is not TextBlock title) return string.Empty;
+
+        static string SizeOf(FrameworkElement element) => $"{Rail.Epx(element.ActualWidth)}x{Rail.Epx(element.ActualHeight)}";
+        var color = title.Foreground is SolidColorBrush brush ? brush.Color.ToString() : "unknown";
+        return $"card={item.Index} art={SizeOf(art)} surface={SizeOf(surface)}"
+            + $" scale={Rail.Epx(art.Scale.X)}x{Rail.Epx(art.Scale.Y)} ring={SizeOf(ring)}"
+            + $" ring-margin={Rail.Epx(ring.Margin.Left)} ring-opacity={Rail.Epx(ring.Opacity)}"
+            + $" caption={color} marquee={CardCaptionScroll.DebugState(title)}\n";
     }
 
     private static async Task<(string Status, string Body)> WaitAsync(DebugWaitCondition condition)

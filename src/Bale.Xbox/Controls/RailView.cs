@@ -482,6 +482,9 @@ public sealed partial class RailView : UserControl
         if (!view.NeedsPrepare || _prepareCard is not { } prepare || view.ContentTemplateRoot is not FrameworkElement root) return;
         view.NeedsPrepare = false;
         prepare(root);
+        // A focus event can precede the completed template. Reapply the landing card state to the prepared root.
+        if (CardFocus.IsLandingRailCard(view))
+            CardFocus.ApplyRingOnly(view, Rail.HasFocusWithin(view));
         // The caption line height and ring margins changed. The strip needs the prepared DesiredSize.
         view.Measure(RailStrip.Unbounded);
     }

@@ -1,4 +1,6 @@
 using System.Numerics;
+using Bale.Xbox.Controls;
+using Bale.Xbox.Views;
 using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -46,9 +48,18 @@ internal static class CardFocus
         Apply(item, false);
     }
 
+    internal static bool IsLandingRailCard(ContentControl item) =>
+        item is RailItem { Content: CardView { Kind: MediaCardKind.HomePoster or MediaCardKind.HomeLandscape } };
+
     internal static void ApplyRingOnly(ContentControl item, bool focused)
     {
         if (item.ContentTemplateRoot is not FrameworkElement root) return;
+        if (IsLandingRailCard(item))
+        {
+            if (focused && !Rail.HasFocusWithin(item)) return;
+            LayoutV2.SetLandingCaptionFocus(root, focused);
+            if (!focused) CardCaptionScroll.Stop(item);
+        }
         CardCaptionScroll.FocusChanged(item, root, focused);
         if (!focused && IsRetained(item)) return;
         SetOpacity(root, "FocusRing", focused ? 1 : 0);
