@@ -13,6 +13,9 @@ internal sealed partial class CardCaptionScroll : IDisposable
 {
     private static CardCaptionScroll? _active;
 
+    /// <summary>The clip box the scrolling copies move in (the caption's own box); bale-debug.sh layout-check measures it.</summary>
+    internal const string ClipName = "CaptionScrollClip";
+
     private readonly ContentControl _item;
     private readonly TextBlock _title;
     private readonly DispatcherTimer _timer = new() { Interval = CaptionScroll.StartDelay };
@@ -96,7 +99,7 @@ internal sealed partial class CardCaptionScroll : IDisposable
             var baseline = Math.Max(0, (height - first.DesiredSize.Height) / 2);
             Canvas.SetTop(first, baseline);
             Canvas.SetTop(second, baseline);
-            var clip = new Canvas { Width = width, Height = height,
+            var clip = new Canvas { Name = ClipName, Width = width, Height = height,
                 Clip = new RectangleGeometry { Rect = new Rect(0, 0, width, height) } };
             clip.Children.Add(_strip);
             _overlay = new Canvas { IsHitTestVisible = false, UseLayoutRounding = false, Opacity = 0 };

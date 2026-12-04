@@ -145,11 +145,22 @@ internal sealed partial class DebugServer
         var roots = new List<FrameworkElement>();
         if (Window.Current.Content is FrameworkElement root) roots.Add(root);
         if (hero is not null) roots.Add(hero);
+        var captionClips = new HashSet<FrameworkElement>();
         foreach (var element in roots.SelectMany(start => VisibleElements(start)).Distinct())
         {
             if (element is TextBlock { Text.Length: > 0 } text && IsOnScreen(text)
                 && !Ancestors(text).Skip(1).OfType<FontIcon>().Any())
+            {
+                // The focused caption's marquee (CardCaptionScroll) moves copies of the text through a clip box the size
+                // of the caption: what shows is that box, never where the moving copies are at this moment.
+                if (Ancestors(text).OfType<FrameworkElement>().FirstOrDefault(node => node.Name == CardCaptionScroll.ClipName) is { } clip)
+                {
+                    if (captionClips.Add(clip))
+                        elements.Add(new(LayoutPart.Text, DebugScreenText.Compact(text.Text, 40), Box(Bounds(clip, null))));
+                    continue;
+                }
                 elements.Add(new(LayoutPart.Text, DebugScreenText.Compact(text.Text, 40), TextBox(text)));
+            }
             else if (FocusRingNames.Contains(element.Name) && IsOnScreen(element))
                 elements.Add(new(LayoutPart.FocusRing, RingOwner(element), Box(Bounds(element, null))));
         }
