@@ -49,6 +49,6 @@
     <TextBlock x:Name="Title" Style="{StaticResource SkylineGridEmptyTitleStyle}" />
     <TextBlock x:Name="Body" Style="{StaticResource SkylineGridEmptyBodyStyle}" Visibility="Collapsed" />
     <Button x:Name="ClearFiltersButton" Content="Clear filters" Style="{StaticResource SkylineGridEmptyClearStyle}" Visibility="Collapsed"
-            Click="OnClearFiltersClick" PreviewKeyDown="OnClearFiltersPreviewKeyDown" />
+            Click="OnClearFiltersClick" />
   </StackPanel>
 </UserControl>

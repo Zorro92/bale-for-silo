@@ -53,7 +53,8 @@ internal static class XamlFocusRouter
 #endif
 
     internal static bool Applies(Frame frame) =>
-        frame.Content is DetailPage || frame.Content is ShellPage { RoutesLandingFocus: true };
+        frame.Content is DetailPage or CatalogGridPage or PersonPage or LibraryCollectionsPage
+        || frame.Content is ShellPage { RoutesLandingFocus: true } or ShellPage { RoutesGridFocus: true };
 
     internal static bool TryDirection(Frame frame, KeyRoutedEventArgs e)
     {
@@ -97,6 +98,10 @@ internal static class XamlFocusRouter
         return frame.Content switch
         {
             DetailPage detail => detail.RouteFocus(source, request),
+            CatalogGridPage catalog => catalog.RouteGridFocus(source, request),
+            PersonPage person => person.RouteGridFocus(source, request),
+            LibraryCollectionsPage collections => collections.RouteGridFocus(source, request),
+            ShellPage { RoutesGridFocus: true } shell => shell.RouteGridFocus(source, request),
             ShellPage shell => shell.RouteLandingFocus(source, request),
             _ => null,
         };
@@ -163,14 +168,25 @@ internal static class XamlFocusRouter
                 sameZone && input.Horizontal ? input.Key == FocusInput.Left ? -1 : 1 : 0, input.Repeat));
     }
 
-    internal static Binding GridZone(string id, GridView view, MediaGrid grid, int? remembered)
+    internal static Binding GridZone(string id, MediaGrid grid, int? remembered) =>
+        new(new FocusZone(id, grid.Count, FocusEntryRule.Remembered, FocusZoneLayout.Grid, grid.Columns)
+            {
+                Remembered = remembered,
+            },
+            grid.IndexAtSource, (index, _, input) => grid.FocusAt(index, () => input.StillCurrent));
+
+    internal static FocusRoute? ApplyGrid(FocusMap map, IReadOnlyList<Binding> bindings,
+        DependencyObject? source, Input input, CardMenuHost cardMenu, FocusAddress opener,
+        Action cancelPendingFocus)
     {
-        var zone = new FocusZone(id, view.Items.Count, FocusEntryRule.Remembered, FocusZoneLayout.Grid, grid.Columns)
+        var overlay = cardMenu.RouterOverlay();
+        if (overlay is not null)
         {
-            Remembered = remembered,
-        };
-        return new Binding(zone, source => Ancestor<ContentControl>(source, view) is { } item ? Index(view.IndexFromContainer(item)) : null,
-            (index, _, input) => grid.FocusAt(index, () => input.StillCurrent));
+            var target = FocusRouter.Route(map, opener, FocusInput.ItemRemoved).Target;
+            map = map with { Overlay = new FocusOverlay(overlay.Zone) { ReturnTo = target } };
+        }
+        return Apply(map, bindings, source, input, overlay, closeOverlay: () => CardMenuHost.CloseActive(),
+            onDirection: cancelPendingFocus, closeForRestore: cardMenu.CloseForRouter);
     }
 
     internal static void FocusRail(Rail rail, int index, bool sameZone, Input input)
@@ -239,11 +255,4 @@ internal static class XamlFocusRouter
         return false;
     }
 
-    private static T? Ancestor<T>(DependencyObject? source, ItemsControl region) where T : DependencyObject
-    {
-        for (var node = source; node is not null && !ReferenceEquals(node, region); node = VisualTreeHelper.GetParent(node))
-            if (node is T match && ReferenceEquals(VisualTreeHelper.GetParent(match), region.ItemsPanelRoot))
-                return match;
-        return null;
-    }
 }

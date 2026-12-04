@@ -114,7 +114,7 @@
           <StackPanel>
             <TextBlock x:Name="PageTitle" Style="{StaticResource SkylineCatalogTitleStyle}" Margin="{StaticResource SkylineCatalogHeaderMargin}" />
             <!-- rail-layout: non-card — TvPersonalScreens.kt inline Favorites' Movies / TV Shows chips. -->
-            <ItemsControl x:Name="PersonalMediaKinds" Style="{StaticResource SkylinePersonalMediaKindsStyle}" Visibility="Collapsed" PreviewKeyDown="OnPersonalMediaKindsKeyDown">
+            <ItemsControl x:Name="PersonalMediaKinds" Style="{StaticResource SkylinePersonalMediaKindsStyle}" Visibility="Collapsed">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="{StaticResource SkylinePersonalMediaKindGap}" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ToggleButton x:Name="PersonalMovies" Content="Movies" Tag="movie" Style="{StaticResource SkylinePersonalMediaKindStyle}" Click="OnPersonalMediaKindClick" />
               <ToggleButton x:Name="PersonalTvShows" Content="TV Shows" Tag="series" Style="{StaticResource SkylinePersonalMediaKindStyle}" Click="OnPersonalMediaKindClick" />
@@ -142,7 +142,7 @@
       <!-- tvOS EmptyStateView, centred over the page; a source with controls moves it under them into the grid footer. -->
       <controls:EmptyStateView x:Name="EmptyState" />
       <ProgressRing x:Name="LoadingRing" Style="{StaticResource SkylinePersonLoadingStyle}" IsActive="False" Visibility="Collapsed" />
-      <StackPanel x:Name="ErrorPanel" Style="{StaticResource SkylineCatalogRetryPanelStyle}" Visibility="Collapsed" PreviewKeyDown="OnErrorActionsPreviewKeyDown">
+      <StackPanel x:Name="ErrorPanel" Style="{StaticResource SkylineCatalogRetryPanelStyle}" Visibility="Collapsed">
         <TextBlock x:Name="ErrorMessage" Text="Couldn't load this row." Style="{StaticResource SkylineCatalogMessageStyle}" />
         <Button x:Name="RetryButton" Content="Retry" Style="{StaticResource SkylineButtonStyle}" HorizontalAlignment="Center" Click="OnRetryClick" />
         <!-- screens/library/TvLibraryDetailScreen.kt LibraryTab: escape a rejected preserved facet query. -->

@@ -149,19 +149,19 @@ public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
     public void RestoreFocus()
     {
         if (!_active || _entry?.IsCurrent != true) return;
-        if (_grid.Entry(_entry.LastFocusedId) is { } entry) FocusAt(entry.Index);
+        if (_cards.Count > 0) FocusAt(RememberedCollection());
         else if (_error is not null)
             FocusRetry.Until(ErrorPanel, () => !_active || RetryButton.Focus(FocusState.Programmatic));
     }
 
-    private void FocusAt(int index)
+    private void FocusAt(int index, Func<bool>? wanted = null)
     {
         if (index < 0 || index >= _cards.Count) return;
         var view = _cards[index];
         var generation = ++_focusGeneration;
         FocusRetry.Until(Rows, () =>
         {
-            if (!_active || generation != _focusGeneration || !_entry.IsCurrent) return true;
+            if (!_active || generation != _focusGeneration || !_entry.IsCurrent || wanted?.Invoke() == false) return true;
             var container = Containers(Rows).FirstOrDefault(item => ReferenceEquals(item.Content, view));
             if (container?.Focus(FocusState.Programmatic) != true) return false;
             Reveal(container);
@@ -182,27 +182,12 @@ public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
         try
         {
             // CollectionsTab's enter requester applies to every entry, not only the initial load.
-            if (Within(args.OldFocusedElement, Rows) || args.NewFocusedElement is not ContentControl { Content: CardView }
-                || _grid.Entry(_entry.LastFocusedId) is not { } entry) return;
-            var target = Containers(Rows).FirstOrDefault(item => ReferenceEquals(item.Content, _cards[entry.Index]));
+            if (_cards.Count == 0 || Within(args.OldFocusedElement, Rows)
+                || args.NewFocusedElement is not ContentControl { Content: CardView }) return;
+            var target = Containers(Rows).FirstOrDefault(item => ReferenceEquals(item.Content, _cards[RememberedCollection()]));
             if (target is not null && !ReferenceEquals(target, args.NewFocusedElement)) args.TrySetNewFocusedElement(target);
         }
         catch (Exception ex) { Log.Error("Collection grid entry", ex); }
-    }
-
-    private void OnGridPreviewKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Handled || e.OriginalSource is not ContentControl { Content: CardView card } || !_cells.TryGetValue(card, out var cell)
-            || MediaGrid.Direction(e.Key) is not { } direction) return;
-        e.Handled = true;
-        if (direction == GridDirection.Up && cell.Row == _grid.Cells[0].Row)
-        {
-            _focusGeneration++;
-            ShellPage.Current?.FocusSelectedTab();
-            return;
-        }
-        var target = _grid.Move(cell.Index, direction);
-        if (target != cell.Index) FocusAt(target);
     }
 
     private void OnCollectionFocus(object sender, RoutedEventArgs e)
@@ -210,6 +195,7 @@ public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
         if (e.OriginalSource is not ContentControl { Content: CardView card } container || !_cells.TryGetValue(card, out var cell)) return;
         CardFocus.Apply(container, true);
         _entry.LastFocusedId = cell.Collection.Id;
+        _entry.LastFocusedIndex = cell.Index;
         Reveal(container);
     }
 
@@ -222,6 +208,7 @@ public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
     {
         if (e.ClickedItem is not CardView card || !_cells.TryGetValue(card, out var cell) || !_entry.IsCurrent) return;
         _entry.LastFocusedId = cell.Collection.Id;
+        _entry.LastFocusedIndex = cell.Index;
         OpenCollection(cell);
     }
 

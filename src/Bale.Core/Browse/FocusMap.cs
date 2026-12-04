@@ -113,6 +113,7 @@ public sealed record FocusMap(IReadOnlyList<FocusZone> Zones, FocusBackDestinati
         {
             Layout = FocusZoneLayout.Grid,
             UseGridPageEdges = true,
+            EntryRule = FocusEntryRule.Remembered,
             Right = alphabet is { Count: > 0 } ? FocusEdge.Named(GridAlphabet) : default,
         });
         if (stateActions is { Count: > 0 })
@@ -124,8 +125,8 @@ public sealed record FocusMap(IReadOnlyList<FocusZone> Zones, FocusBackDestinati
         for (var index = 0; index < zones.Count; index++)
             zones[index] = zones[index] with
             {
-                Up = index > 0 ? FocusEdge.NextZone : default,
-                Down = index < zones.Count - 1 ? FocusEdge.NextZone : default,
+                Up = zones[index].Up != default ? zones[index].Up : index > 0 ? FocusEdge.NextZone : default,
+                Down = zones.Skip(index + 1).Any(zone => zone.Count > 0) ? FocusEdge.NextZone : default,
             };
 
         if (alphabet is { Count: > 0 })

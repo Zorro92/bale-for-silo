@@ -238,7 +238,8 @@ public sealed class MediaGridTests
 
         var code = string.Concat(Directory.GetFiles(SrcRoot, page + "*.cs").Select(File.ReadAllText));
         Assert.Contains("private readonly ObservableCollection<CardView> _cards = [];", code);
-        Assert.Contains($"MediaGrid.Attach({grid}, _cards, MediaGridSpec.{preset});", code);
+        var routeOption = page == "SearchPage" ? "" : ", routed: true";
+        Assert.Contains($"MediaGrid.Attach({grid}, _cards, MediaGridSpec.{preset}{routeOption});", code);
         Assert.DoesNotMatch($@"\b{grid}\.(ItemsSource|ItemTemplate|ItemContainerStyle|ItemsPanel)\s*=", code);
         Assert.DoesNotContain("new CardView(", code);
     }
@@ -306,7 +307,10 @@ public sealed class MediaGridTests
         Assert.Contains("MediaGridLayout.Measure(", code);
         Assert.Contains("MediaGridSpec.Posters", code);
         Assert.Equal(LibraryCollectionsGrid.Columns, MediaGridSpec.Posters.Frame.VisibleSlots);
-        Assert.Contains("MediaGrid.Direction(e.Key)", code);
+        Assert.Null(Named(xaml, "Rows").Attribute("PreviewKeyDown"));
+        var routing = File.ReadAllText(Path.Combine(SrcRoot, "LibraryCollectionsPage.FocusRouter.cs"));
+        Assert.Contains("GridRowStarts = _grid.FocusRowStarts", routing);
+        Assert.Contains("FocusMap.Grid(", routing);
     }
 
     [Fact]

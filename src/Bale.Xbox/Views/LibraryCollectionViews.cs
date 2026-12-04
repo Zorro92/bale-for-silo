@@ -15,6 +15,7 @@ internal sealed class LibraryCollectionsEntry(string libraryId, string? mediaSco
     public string? ProfileId { get; } = client.ProfileId;
     public IReadOnlyList<LibraryCollectionSection>? Sections { get; set; }
     public string? LastFocusedId { get; set; }
+    public int LastFocusedIndex { get; set; }
     public bool IsCurrent => ReferenceEquals(Client, Session.Client) && Client.ProfileId == ProfileId;
 }
 

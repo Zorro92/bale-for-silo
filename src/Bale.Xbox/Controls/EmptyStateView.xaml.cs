@@ -2,14 +2,13 @@ using Bale.Core.Browse;
 using Bale.Xbox.Services;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Input;
 using Path = Windows.UI.Xaml.Shapes.Path;
 
 namespace Bale.Xbox.Controls;
 
 /// <summary>
 /// A media grid's empty state (MediaGridEmptyState; tvOS EmptyStateView.swift). Inert unless Library Browse's no-match
-/// state offers Clear filters, whose vertical moves belong to the page (Up to its controls, never sideways).
+/// state offers Clear filters.
 /// </summary>
 public sealed partial class EmptyStateView : UserControl
 {
@@ -21,15 +20,12 @@ public sealed partial class EmptyStateView : UserControl
     /// <summary>Clear filters was pressed (TVLibraryGridView.swift:293-299).</summary>
     public event Action? ClearFiltersRequested;
 
-    /// <summary>Up from Clear filters: the page's controls above.</summary>
-    public event Action? UpRequested;
-
-    /// <summary>Right from Clear filters: Library Browse's A–Z rail, as tvOS's focus engine reaches it.</summary>
-    public event Action? RightRequested;
-
     public bool OffersClearFilters => Visibility == Visibility.Visible && ClearFiltersButton.Visibility == Visibility.Visible;
 
-    public bool FocusClearFilters() => OffersClearFilters && ClearFiltersButton.Focus(FocusState.Programmatic);
+    internal XamlFocusRouter.Binding? RouterAction() =>
+        OffersClearFilters ? XamlFocusRouter.Controls("clear-filters", [ClearFiltersButton]) : null;
+
+    internal bool FocusClearFilters() => OffersClearFilters && ClearFiltersButton.Focus(FocusState.Programmatic);
 
     /// <summary>Shows <paramref name="state"/>, or hides the view for null.</summary>
     public void Show(MediaGridEmptyState? state)
@@ -68,23 +64,4 @@ public sealed partial class EmptyStateView : UserControl
     ];
 
     private void OnClearFiltersClick(object sender, RoutedEventArgs e) => ClearFiltersRequested?.Invoke();
-
-    private void OnClearFiltersPreviewKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        switch (MediaGrid.Direction(e.Key))
-        {
-            case GridDirection.Up:
-                e.Handled = true;
-                UpRequested?.Invoke();
-                break;
-            case GridDirection.Right:
-                e.Handled = true;
-                RightRequested?.Invoke();
-                break;
-            case GridDirection.Left or GridDirection.Down:
-                // The button stands alone: nothing sits beside or below it.
-                e.Handled = true;
-                break;
-        }
-    }
 }

@@ -6,6 +6,7 @@ using Windows.System;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
+using Windows.UI.Xaml.Media;
 
 namespace Bale.Xbox.Services;
 
@@ -16,12 +17,10 @@ namespace Bale.Xbox.Services;
 /// <list type="bullet">
 /// <item>slot measurement (<see cref="MediaGridLayout"/> over RailSlotLayout) and every card's size, headroom and row gap;</item>
 /// <item>the shared card focus (CardFocus: 1.05 lift, ring, caption brightening; TVCardFocusStyle.swift);</item>
-/// <item>exact column steps (CatalogGridNavigation): Left/Right stop at row ends and Up/Down never slide sideways, so a
-/// vertical key at a grid edge stays put unless the page hands it on (AGENTS.md, "Grids");</item>
+/// <item>direction keys on legacy grids (routed pages use FocusRouter);</item>
 /// <item>containers found among ItemsPanelRoot.Children (ContainerFromIndex returns null under Native AOT);</item>
 /// <item>in layout v2, the grid's edge fade (<see cref="EdgeFade"/>).</item>
 /// </list>
-/// The page keeps only what differs: Up from the first row, Right from a row end and Down past the last row.
 /// </summary>
 internal sealed class MediaGrid
 {
@@ -34,7 +33,7 @@ internal sealed class MediaGrid
     private bool _loggedPanelFallback;
     private int _focusGeneration;
 
-    private MediaGrid(GridView view, ObservableCollection<CardView> items, MediaGridSpec spec)
+    private MediaGrid(GridView view, ObservableCollection<CardView> items, MediaGridSpec spec, bool routed)
     {
         _view = view;
         _items = items;
@@ -43,7 +42,7 @@ internal sealed class MediaGrid
         view.ItemsSource = items;
         view.GotFocus += OnGotFocus;
         view.LostFocus += OnLostFocus;
-        view.PreviewKeyDown += OnPreviewKeyDown;
+        if (!routed) view.PreviewKeyDown += OnPreviewKeyDown;
         view.Loaded += (_, _) => { ApplyPanel(); HookScroller(); };
         view.ContainerContentChanging += (_, _) => { ApplyPanel(); HookScroller(); };
         // Layout v2 (ui-spec §2.3 rule 4): the grid fades across the top and bottom margins, from each safe line to the screen edge.
@@ -51,7 +50,8 @@ internal sealed class MediaGrid
     }
 
     /// <summary>Attaches the shared grid behaviour and binds <paramref name="items"/> as the grid's ItemsSource.</summary>
-    public static MediaGrid Attach(GridView view, ObservableCollection<CardView> items, MediaGridSpec spec) => new(view, items, spec);
+    public static MediaGrid Attach(GridView view, ObservableCollection<CardView> items, MediaGridSpec spec, bool routed = false) =>
+        new(view, items, spec, routed);
 
     /// <summary>The page's preset. Changing it takes effect at the next <see cref="Measure"/>.</summary>
     public MediaGridSpec Spec { get; set; }
@@ -63,12 +63,6 @@ internal sealed class MediaGrid
 
     /// <summary>Up from the first row (the page's header, chips or tab bar); true when the page took the move.</summary>
     public Func<int, bool>? UpFromTop { get; set; }
-
-    /// <summary>Right from a row's last card. Only Library Browse uses it, for its A–Z rail (AGENTS.md, "Grids").</summary>
-    public Func<int, bool>? RightFromEnd { get; set; }
-
-    /// <summary>Down with no card beneath, for a footer Retry.</summary>
-    public Func<int, bool>? DownFromEnd { get; set; }
 
     /// <summary>While true the grid leaves direction keys alone (a card menu owns input).</summary>
     public Func<bool>? Paused { get; set; }
@@ -120,6 +114,17 @@ internal sealed class MediaGrid
 
     public ContentControl? Container(CardView view) => Containers().FirstOrDefault(item => ReferenceEquals(item.Content, view));
 
+    internal int Count => _view.Visibility == Visibility.Visible ? _items.Count : 0;
+
+    internal int? IndexAtSource(DependencyObject? source)
+    {
+        for (var node = source; node is not null && !ReferenceEquals(node, _view); node = VisualTreeHelper.GetParent(node))
+            if (node is ContentControl { Content: CardView card } item && ReferenceEquals(
+                VisualTreeHelper.GetParent(item), _view.ItemsPanelRoot))
+                return XamlFocusRouter.Index(_items.IndexOf(card));
+        return null;
+    }
+
     internal IEnumerable<CardView> VisibleCards()
     {
         if (Scroller is not { ViewportHeight: > 0 } scroller) yield break;
@@ -139,26 +144,27 @@ internal sealed class MediaGrid
     /// FocusAt or <see cref="CancelFocus"/>, a false <paramref name="wanted"/> or the grid unloading drops a pending move;
     /// <paramref name="giveUp"/> runs if the card never realizes.
     /// </summary>
-    public void FocusAt(int index, Func<bool>? wanted = null, Func<bool>? giveUp = null)
+    public void FocusAt(int index, Func<bool>? wanted = null, Func<bool>? giveUp = null, bool animate = true)
     {
         if (index < 0 || index >= _items.Count) return;
         var target = _items[index];
         var generation = ++_focusGeneration;
-        if (wanted?.Invoke() == false || TryFocus(target)) return;
+        if (wanted?.Invoke() == false || TryFocus(target, animate)) return;
         _view.ScrollIntoView(target);
         var attempts = FocusAttempts;
-        FocusRetry.Until(_view, () => generation != _focusGeneration || wanted?.Invoke() == false || TryFocus(target)
+        FocusRetry.Until(_view, () => generation != _focusGeneration || wanted?.Invoke() == false || TryFocus(target, animate)
             || (--attempts <= 0 && (giveUp?.Invoke() ?? true)));
     }
 
     /// <summary>Drops a pending <see cref="FocusAt"/>: the viewer or another focus request took over.</summary>
     public void CancelFocus() => _focusGeneration++;
 
-    private bool TryFocus(CardView target)
+    private bool TryFocus(CardView target, bool animate)
     {
         if (Container(target) is not { } container || !container.Focus(FocusState.Programmatic)) return false;
         // Programmatic focus never scrolls: reveal the card, its headroom included, as a directional move would.
-        container.StartBringIntoView();
+        if (animate) container.StartBringIntoView();
+        else container.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
         return true;
     }
 
@@ -206,8 +212,6 @@ internal sealed class MediaGrid
             if (direction == GridDirection.Up && index < Slot.VisibleSlots && UpFromTop?.Invoke(index) == true) return;
             var target = CatalogGridNavigation.Move(index, _items.Count, Slot.VisibleSlots, direction);
             if (target != index) FocusAt(target);
-            else if (direction == GridDirection.Right) RightFromEnd?.Invoke(index);
-            else if (direction == GridDirection.Down) DownFromEnd?.Invoke(index);
         }
         catch (Exception ex)
         {

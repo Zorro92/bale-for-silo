@@ -24,6 +24,20 @@ public sealed partial class ShellPage
 
     internal bool RoutesLandingFocus => ContentFrame.Content is BrowsePage or CalendarPage;
 
+    internal bool RoutesGridFocus => ContentFrame.Content is CatalogGridPage or LibraryCollectionsPage;
+
+    internal FocusRoute? RouteGridFocus(DependencyObject? source, XamlFocusRouter.Input input)
+    {
+        // The shell still owns its bar and dropdowns. The binding is an exit from the nested grid.
+        var tab = new XamlFocusRouter.Binding(new("shell-tab", 1), _ => null, (_, _, _) => FocusSelectedTab());
+        return ContentFrame.Content switch
+        {
+            CatalogGridPage grid => grid.RouteGridFocus(source, input, tab),
+            LibraryCollectionsPage collections when input.Key != FocusInput.Back => collections.RouteGridFocus(source, input, tab),
+            _ => null,
+        };
+    }
+
     internal FocusRoute? RouteLandingFocus(DependencyObject? source, XamlFocusRouter.Input input)
     {
         var browse = ContentFrame.Content as BrowsePage;

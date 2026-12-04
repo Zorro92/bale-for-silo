@@ -2,7 +2,6 @@ using Bale.Core.Browse;
 using Bale.Xbox.Services;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Input;
 
 namespace Bale.Xbox;
 
@@ -80,28 +79,6 @@ public sealed partial class CatalogGridPage
         _grid.CancelFocus();
         if (!_entry.Results.IsLoading || _cards.Count > 0) RestoreFocus();
         return true;
-    }
-
-    private void FocusAboveLibraryControls()
-    {
-        // TvPersonalScreens.kt PersonalInlineGrid places Favorites' media row above Sort/Filter.
-        // Explicit vertical handoffs avoid XAML choosing a sideways neighbour at either row edge.
-        if (_personalMediaRail is { } rail)
-        {
-            rail.Remembered = _librarySource?.Query.MediaType == "series" ? PersonalTvShows : PersonalMovies;
-            _grid.Scroller?.ChangeView(null, 0, null, true);
-            rail.Focus();
-        }
-        else ShellPage.Current?.FocusSelectedTab();
-    }
-
-    private void OnPersonalMediaKindsKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        var direction = Direction(e.Key);
-        if (direction is not (GridDirection.Up or GridDirection.Down)) return;
-        e.Handled = true;
-        if (direction == GridDirection.Up) ShellPage.Current?.FocusSelectedTab();
-        else _libraryToolbar?.FocusControls();
     }
 
     private async void OnPersonalMediaKindClick(object sender, RoutedEventArgs e)

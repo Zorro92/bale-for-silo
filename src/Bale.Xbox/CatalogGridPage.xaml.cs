@@ -6,7 +6,6 @@ using Microsoft.Kiota.Abstractions;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Navigation;
 
 namespace Bale.Xbox;
@@ -43,18 +42,13 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
     public CatalogGridPage()
     {
         InitializeComponent();
-        _grid = MediaGrid.Attach(Cards, _cards, MediaGridSpec.Posters);
-        _cardMenu = new CardMenuHost(this, Cards, OpenCard);
+        _grid = MediaGrid.Attach(Cards, _cards, MediaGridSpec.Posters, routed: true);
+        _cardMenu = new CardMenuHost(this, Cards, OpenCard, restoreGridCard: RestoreCardMenuFocus);
         _cardMenu.Changed += item => { if (item is CardView view) _entry.Results.UpdateCard(view.Card); };
-        _grid.Paused = () => _cardMenu.IsOpen;
-        _grid.UpFromTop = _ => OnGridTopUp();
-        _grid.RightFromEnd = OnGridRightEdge;
-        _grid.DownFromEnd = _ => MoreErrorPanel.Visibility == Visibility.Visible && MoreRetryButton.Focus(FocusState.Keyboard);
         _grid.CardFocused += (index, _) => _lastFocusedIndex = index;
         _grid.ViewChanged += QueuePagingCheck;
         _grid.ViewChanged += QueueSectionArtwork;
         Cards.LayoutUpdated += (_, _) => QueueSectionArtwork();
-        MoreRetryButton.PreviewKeyDown += OnRetryPreviewKeyDown;
         Cards.Loaded += (_, _) => { if (_entry is not null) SyncCards(); };
         Cards.ContainerContentChanging += (_, _) => QueuePagingCheck();
         Cards.SizeChanged += (sender, e) => { OnRootSizeChanged(sender, e); QueuePagingCheck(); };
@@ -94,24 +88,8 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
     // SourceOverlay are Borders so Native AOT callers can fill Child without casting a presenter.
     partial void ConfigureSource();
     partial void UpdateSourceState();
-    partial void OnGridTopUp(ref bool handled);
-    partial void OnGridRightEdge(int index, ref bool handled);
     partial void RestoreSourceFocus(ref bool handled);
     partial void CleanupSource();
-
-    private bool OnGridTopUp()
-    {
-        var handled = false;
-        OnGridTopUp(ref handled);
-        return handled;
-    }
-
-    private bool OnGridRightEdge(int index)
-    {
-        var handled = false;
-        OnGridRightEdge(index, ref handled);
-        return handled;
-    }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -151,6 +129,7 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
     private async Task LoadAsync(CatalogGridRequest request)
     {
         if (!_entry.IsCurrent(Session.Client)) return;
+        var focusGeneration = _focusGeneration;
         UpdateState();
         try
         {
@@ -165,7 +144,9 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
             SyncCards();
             UpdateState();
             // TvSectionBrowseScreen: only first entry/retry restores; later pages never take focus.
-            if (!request.Append || (_librarySource?.IsCollection == true && _entry.Results.LoadMoreError is not null)) RestoreFocus();
+            if (focusGeneration == _focusGeneration &&
+                (!request.Append || (_librarySource?.IsCollection == true && _entry.Results.LoadMoreError is not null)))
+                RestoreFocus();
             QueuePagingCheck();
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
@@ -188,8 +169,11 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
                 {
                     // TvPersonalScreens.kt PersonalInlineGrid gives an empty/error list's entry
                     // claim to Sort, keeping the controls reachable instead of focusing Retry.
-                    if (IsInlinePersonalGrid) RestoreFocus();
-                    else FocusRetry.Until(ErrorPanel, () => !_active || RetryButton.Focus(FocusState.Programmatic));
+                    if (IsInlinePersonalGrid)
+                    {
+                        if (focusGeneration == _focusGeneration) RestoreFocus();
+                    }
+                    else RestoreWhenReady(ErrorPanel, () => RetryButton.Focus(FocusState.Programmatic));
                 }
             }
         }
@@ -297,16 +281,7 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
         });
     }
 
-    private void FocusAt(int index) => _grid.FocusAt(index, () => _active);
-
-    private static GridDirection? Direction(Windows.System.VirtualKey key) => MediaGrid.Direction(key);
-
-    private void OnRetryPreviewKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (Direction(e.Key) is not { } direction) return;
-        e.Handled = true;
-        if (direction == GridDirection.Up) FocusAt(_lastFocusedIndex);
-    }
+    private void FocusAt(int index) => _grid.FocusAt(index, () => _active, animate: false);
 
     private void OnCardClick(object sender, ItemClickEventArgs e) => OpenCard(e.ClickedItem);
 
@@ -328,7 +303,7 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
         if (handled) return;
         if (_cards.Count == 0) return;
         var index = _cards.ToList().FindIndex(view => view.Card.ContentId == _entry.ReturnItemId);
-        if (index < 0) index = IsPersonalGrid ? Math.Clamp(_entry.ReturnItemIndex, 0, _cards.Count - 1) : 0;
+        if (index < 0) index = Math.Clamp(_entry.ReturnItemIndex, 0, _cards.Count - 1);
         FocusAt(index);
     }
 
@@ -343,7 +318,7 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
         // A new sort/filter supersedes any in-flight personal return-target search.
         _personalRestoreVersion++;
         _personalRefreshing = false;
-        _grid.CancelFocus();
+        CancelRouterFocus();
         _entry.ReturnItemId = null;
         _entry.ReturnItemIndex = 0;
         _lastFocusedIndex = 0;

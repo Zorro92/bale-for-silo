@@ -26,7 +26,6 @@ public sealed partial class LibraryBrowseOverlay : UserControl
     private bool _expanded;
     private bool _preserve;
     private int _panelIndex;
-    private int _letterIndex;
 
     public LibraryBrowseOverlay()
     {
@@ -40,7 +39,6 @@ public sealed partial class LibraryBrowseOverlay : UserControl
     public event Action<bool>? PreserveChanged;
     public event Action<bool>? PanelClosed;
     public event Action<bool>? OpenChanged;
-    public event Action? GridRequested;
     public event Action? AlphabetWidthChanged;
     public bool IsOpen => Modal.Visibility == Visibility.Visible;
     public bool AlphabetHasFocus => _expanded;
@@ -66,14 +64,46 @@ public sealed partial class LibraryBrowseOverlay : UserControl
         }
     }
 
+    internal const string FacetBack = "all-filters";
+
+    internal XamlFocusRouter.Binding? RouterAlphabet() =>
+        AlphabetScroller.Visibility == Visibility.Visible && !IsOpen
+            ? new(new FocusZone(FocusMap.GridAlphabet, _letters.Count, Layout: FocusZoneLayout.Vertical)
+                {
+                    Selected = XamlFocusRouter.Index(_letters.FindIndex(letter => letter.Selected)),
+                },
+                source => RowData<LibraryAlphabetEntry>(source) is { } letter ? XamlFocusRouter.Index(_letters.IndexOf(letter)) : null,
+                (index, sameZone, input) => FocusLetter(index, sameZone, () => input.StillCurrent))
+            : null;
+
     public bool FocusAlphabet()
     {
-        if (AlphabetScroller.Visibility != Visibility.Visible || IsOpen) return false;
-        _letterIndex = 0;
-        ExpandAlphabet(true);
-        AlphabetScroller.ChangeView(null, 0, null, true);
-        FocusRow(Alphabet, _letters[0]);
+        if (RouterAlphabet() is not { } alphabet) return false;
+        FocusLetter(alphabet.Zone.Selected ?? 0, sameZone: false);
         return true;
+    }
+
+    private void FocusLetter(int index, bool sameZone, Func<bool>? wanted = null)
+    {
+        ExpandAlphabet(true);
+        if (!sameZone && index == 0) AlphabetScroller.ChangeView(null, 0, null, true);
+        FocusRow(Alphabet, _letters[index], () => AlphabetScroller.Visibility == Visibility.Visible && !IsOpen && wanted?.Invoke() != false);
+    }
+
+    internal XamlFocusRouter.Binding? RouterPanel() => !IsOpen ? null
+        : new(new FocusZone("library-panel", _rows.Count, FocusEntryRule.Named, FocusZoneLayout.Vertical)
+            {
+                NamedItem = _panelIndex,
+                Left = _filterPanel && _facet is not null ? FocusEdge.Named(FacetBack) : default,
+            },
+            source => RowData<LibraryPanelRow>(source) is { } row ? XamlFocusRouter.Index(_rows.IndexOf(row)) : null,
+            (index, _, input) => FocusPanel(index, () => input.StillCurrent));
+
+    internal void ReturnToFacets()
+    {
+        _facet = null;
+        BuildFilters();
+        FocusPanel(0);
     }
 
     private void ExpandAlphabet(bool expanded)
@@ -103,11 +133,7 @@ public sealed partial class LibraryBrowseOverlay : UserControl
         VisualStateManager.GoToState(button, letter.ShowCollapsedDot ? "DotVisible" : "DotHidden", false);
     }
 
-    private void OnAlphabetFocus(object sender, RoutedEventArgs e)
-    {
-        ExpandAlphabet(true);
-        if (RowData<LibraryAlphabetEntry>(e.OriginalSource as DependencyObject) is { } letter) _letterIndex = _letters.IndexOf(letter);
-    }
+    private void OnAlphabetFocus(object sender, RoutedEventArgs e) => ExpandAlphabet(true);
 
     private void OnAlphabetBlur(object sender, RoutedEventArgs e)
     {
@@ -120,21 +146,6 @@ public sealed partial class LibraryBrowseOverlay : UserControl
         // Selecting a prefix reloads the grid but never removes/replaces the focused letter node.
         FilterChanged?.Invoke(_source.Query.Filter.SelectPrefix(letter.Letter));
         Update();
-    }
-
-    private void OnAlphabetKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        var direction = Direction(e.Key);
-        if (direction is null) return;
-        e.Handled = true;
-        if (direction == GridDirection.Left)
-        {
-            GridRequested?.Invoke();
-            return;
-        }
-        var next = direction switch { GridDirection.Up => _letterIndex - 1, GridDirection.Down => _letterIndex + 1, _ => _letterIndex };
-        _letterIndex = Math.Clamp(next, 0, _letters.Count - 1);
-        FocusRow(Alphabet, _letters[_letterIndex]);
     }
 
     public void OpenSort()
@@ -248,17 +259,19 @@ public sealed partial class LibraryBrowseOverlay : UserControl
         FocusPanel(index);
     }
 
-    private void FocusPanel(int index)
+    private void FocusPanel(int index, Func<bool>? wanted = null)
     {
         if (_rows.Count == 0) return;
         _panelIndex = Math.Clamp(index, 0, _rows.Count - 1);
-        FocusRow(PanelRows, _rows[_panelIndex]);
+        var row = _rows[_panelIndex];
+        FocusRow(PanelRows, row, () => IsOpen && _rows.Contains(row) && wanted?.Invoke() != false);
     }
 
-    private static void FocusRow(ItemsControl list, object item)
+    private static void FocusRow(ItemsControl list, object item, Func<bool> wanted)
     {
         FocusRetry.Until(list, () =>
         {
+            if (!wanted()) return true;
             if (list.ItemsPanelRoot is not { } panel) return false;
             // ContentPresenter projects only as FrameworkElement under Native AOT.
             var root = panel.Children.OfType<FrameworkElement>().FirstOrDefault(child => ReferenceEquals(child.DataContext, item));
@@ -276,27 +289,13 @@ public sealed partial class LibraryBrowseOverlay : UserControl
 
     private void OnPanelKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        var direction = Direction(e.Key);
-        if (e.Key == VirtualKey.Tab) { e.Handled = true; return; }
-        if (direction is null) return;
-        e.Handled = true;
-        if (RowData<LibraryPanelRow>(e.OriginalSource as DependencyObject) is { } row) _panelIndex = _rows.IndexOf(row);
-        if (direction == GridDirection.Left && _filterPanel && _facet is not null)
-        {
-            _facet = null;
-            BuildFilters();
-            FocusPanel(0);
-        }
-        else if (direction is GridDirection.Up or GridDirection.Down)
-        {
-            FocusPanel(_panelIndex + (direction == GridDirection.Up ? -1 : 1));
-        }
+        if (e.Key == VirtualKey.Tab) e.Handled = true;
     }
 
     public bool OnBack()
     {
         if (!IsOpen) return false;
-        if (_filterPanel && _facet is not null) { _facet = null; BuildFilters(); FocusPanel(0); }
+        if (_filterPanel && _facet is not null) ReturnToFacets();
         else if (_filterPanel) CommitAndClose();
         else Close();
         return true;
@@ -330,13 +329,4 @@ public sealed partial class LibraryBrowseOverlay : UserControl
         for (var node = element; node is not null; node = VisualTreeHelper.GetParent(node)) if (node == ancestor) return true;
         return false;
     }
-
-    private static GridDirection? Direction(VirtualKey key) => key switch
-    {
-        VirtualKey.Left or VirtualKey.GamepadDPadLeft or VirtualKey.GamepadLeftThumbstickLeft => GridDirection.Left,
-        VirtualKey.Right or VirtualKey.GamepadDPadRight or VirtualKey.GamepadLeftThumbstickRight => GridDirection.Right,
-        VirtualKey.Up or VirtualKey.GamepadDPadUp or VirtualKey.GamepadLeftThumbstickUp => GridDirection.Up,
-        VirtualKey.Down or VirtualKey.GamepadDPadDown or VirtualKey.GamepadLeftThumbstickDown => GridDirection.Down,
-        _ => null,
-    };
 }

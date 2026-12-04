@@ -21,6 +21,7 @@ internal sealed class CardMenuHost
     private readonly Action<object> _activate;
     private readonly Func<CardView, MediaRow?>? _homeRow;
     private readonly Func<SkylineModalDialog?>? _landingReader;
+    private readonly Action<object>? _restoreGridCard;
     private readonly CardActionMenu _menu = new();
     private readonly HashSet<string> _pending = new(StringComparer.Ordinal);
     private static CardMenuHost? _active;
@@ -44,13 +45,14 @@ internal sealed class CardMenuHost
         Action<ItemFlags, CardAction> Apply, Action Restore, MediaCard? HomeCard = null);
 
     public CardMenuHost(Page page, Control surface, Action<object> activate, Func<CardView, MediaRow?>? homeRow = null,
-        Func<SkylineModalDialog?>? landingReader = null)
+        Func<SkylineModalDialog?>? landingReader = null, Action<object>? restoreGridCard = null)
     {
         _page = page;
         _surface = surface;
         _activate = activate;
         _homeRow = homeRow;
         _landingReader = landingReader;
+        _restoreGridCard = restoreGridCard;
         // All card pages have a full-page Grid. Appending the shared control leaves rail XAML/geometry alone.
         ((Grid)page.Content).Children.Add(_menu);
         page.PreviewKeyDown += OnKeyDown;
@@ -98,6 +100,9 @@ internal sealed class CardMenuHost
     internal XamlFocusRouter.Binding? RouterOverlay() => _reader?.RouterActions() ?? (IsOpen
         ? _menu.RouterZone()
         : null);
+
+    internal object? RouterOpener => _target?.Item;
+    internal void CloseForRouter() => Close(restore: false);
 
     private void OnKeyDown(object sender, KeyRoutedEventArgs args)
     {
@@ -415,7 +420,11 @@ internal sealed class CardMenuHost
         _target = null;
         _client = null;
         if (ReferenceEquals(_active, this)) _active = null;
-        if (restore && _loaded && origin is not null)
+        if (restore && _loaded && item is not null && _restoreGridCard is not null)
+        {
+            _restoreGridCard(item);
+        }
+        else if (restore && _loaded && origin is not null)
         {
             // No geometric focus search: the exact originating container restores its rail's position.
             FocusRetry.Until(_surface, () => !_loaded || !ReferenceEquals(origin.Content, item) || origin.Focus(FocusState.Programmatic));

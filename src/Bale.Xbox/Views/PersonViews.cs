@@ -27,4 +27,5 @@ internal sealed class PersonPageEntry(string personId)
     public bool FiltersLoaded { get; set; }
     public bool ShowAudiobooks { get; set; } = true;
     public string? ReturnItemId { get; set; }
+    public int ReturnItemIndex { get; set; }
 }

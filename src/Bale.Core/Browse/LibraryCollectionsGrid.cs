@@ -12,6 +12,7 @@ public sealed class LibraryCollectionsGrid
     public const int Columns = 6;
     public IReadOnlyList<LibraryCollectionRow> Rows { get; }
     public IReadOnlyList<LibraryCollectionCell> Cells { get; }
+    public int[] FocusRowStarts { get; }
 
     public LibraryCollectionsGrid(IReadOnlyList<LibraryCollectionSection> sections)
     {
@@ -43,6 +44,7 @@ public sealed class LibraryCollectionsGrid
         }
         Rows = rows;
         Cells = cells;
+        FocusRowStarts = rows.Where(row => row.Cells.Count > 0).Select(row => row.Cells[0].Index).ToArray();
     }
 
     // CollectionsTab's remembered ID is used only while it still exists; otherwise enter at the first card.

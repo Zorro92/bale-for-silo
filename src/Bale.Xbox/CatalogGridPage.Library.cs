@@ -28,8 +28,6 @@ public sealed partial class CatalogGridPage : IBackHandler
         // An entry from another profile shows "Row unavailable" over the whole page instead.
         if (_entry.IsCurrent(Session.Client) && ContentArea.Children.Remove(EmptyState)) GridStates.Children.Insert(0, EmptyState);
         EmptyState.ClearFiltersRequested += () => _ = ClearLibraryFiltersFromEmptyAsync();
-        EmptyState.UpRequested += () => _libraryToolbar?.FocusControls();
-        EmptyState.RightRequested += () => _libraryOverlay?.FocusAlphabet();
         _libraryInitialFocus = !_entry.Results.HasLoaded;
         if (source.IsCollection)
         {
@@ -57,12 +55,6 @@ public sealed partial class CatalogGridPage : IBackHandler
             _libraryToolbar.FocusFilter();
             _ = ChangeLibraryFilterAsync(source.Query.Filter.ApplyFacets(new()));
         };
-        _libraryToolbar.TopRequested += FocusAboveLibraryControls;
-        _libraryToolbar.ContentRequested += () =>
-        {
-            if (_cards.Count > 0) FocusAt(Math.Clamp(_lastFocusedIndex, 0, _cards.Count - 1));
-            else EmptyState.FocusClearFilters(); // TVLibraryGridView.swift:211-218: Down from the controls reaches Clear filters.
-        };
         _libraryOverlay.FilterChanged += filter => _ = ChangeLibraryFilterAsync(filter);
         _libraryOverlay.PreserveChanged += preserve =>
         {
@@ -74,7 +66,6 @@ public sealed partial class CatalogGridPage : IBackHandler
             Cards.IsEnabled = !open;
             _libraryToolbar.IsEnabled = !open;
         };
-        _libraryOverlay.GridRequested += RestoreLibraryGridFocus;
         _libraryOverlay.AlphabetWidthChanged += UpdateLibraryGridWidth;
         PreviewKeyDown += OnLibraryPreviewKeyDown;
         UpdateLibraryGridWidth();
@@ -160,20 +151,6 @@ public sealed partial class CatalogGridPage : IBackHandler
         await ChangeLibraryFilterAsync(cleared, focusTarget: toolbar.SortFocusTarget);
     }
 
-    private void OnErrorActionsPreviewKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Handled || ErrorClearFiltersButton.Visibility != Visibility.Visible || Direction(e.Key) is not { } direction) return;
-        e.Handled = true;
-        // components/StatusViews.kt lays Retry and its secondary action out vertically, not as a rail.
-        if (direction == GridDirection.Down && ReferenceEquals(FocusManager.GetFocusedElement(), RetryButton))
-            ErrorClearFiltersButton.Focus(FocusState.Keyboard);
-        else if (direction == GridDirection.Up)
-        {
-            if (ReferenceEquals(FocusManager.GetFocusedElement(), ErrorClearFiltersButton)) RetryButton.Focus(FocusState.Keyboard);
-            else ShellPage.Current?.FocusSelectedTab();
-        }
-    }
-
     partial void UpdateSourceState()
     {
         UpdatePersonalState();
@@ -208,21 +185,6 @@ public sealed partial class CatalogGridPage : IBackHandler
         }
     }
 
-    partial void OnGridTopUp(ref bool handled)
-    {
-        if (_libraryToolbar is null) return;
-        _libraryToolbar.FocusControls();
-        _grid.Scroller?.ChangeView(null, 0, null, true);
-        handled = true;
-    }
-
-    partial void OnGridRightEdge(int index, ref bool handled)
-    {
-        // TvAlphabetRail.kt's enter target is always All. This is a library-only grid-edge exception:
-        // horizontal card rails still stop at both ends, and every Up/Down remains column-preserving.
-        handled = FocusLibraryAlphabet(index);
-    }
-
     private bool FocusLibraryAlphabet(int index)
     {
         // Latch the departure before expansion reflows the grid. Unlike _lastFocusedIndex, this
@@ -235,12 +197,6 @@ public sealed partial class CatalogGridPage : IBackHandler
         return false;
     }
 
-    private void RestoreLibraryGridFocus()
-    {
-        if (_cards.Count > 0) FocusAt(Math.Clamp(_libraryAlphabetReturnIndex ?? _lastFocusedIndex, 0, _cards.Count - 1));
-        else if (!EmptyState.FocusClearFilters()) _libraryToolbar?.FocusControls();
-    }
-
     partial void RestoreSourceFocus(ref bool handled)
     {
         if (_libraryOverlay?.IsOpen == true)
@@ -250,35 +206,34 @@ public sealed partial class CatalogGridPage : IBackHandler
         }
         if (IsPersonalGrid && !IsInlinePersonalGrid && _entry.Results.Error is not null)
         {
-            FocusRetry.Until(ErrorPanel, () => !_active || RetryButton.Focus(FocusState.Programmatic));
+            RestoreWhenReady(ErrorPanel, () => RetryButton.Focus(FocusState.Programmatic));
             handled = true;
             return;
         }
         if (_librarySource is null || _libraryToolbar is null) return;
         if (_librarySource.IsCollection && (_entry.Results.Error is not null || _entry.Results.LoadMoreError is not null))
         {
-            FocusRetry.Until(ErrorPanel, () => !_active || RetryButton.Focus(FocusState.Programmatic));
+            RestoreWhenReady(ErrorPanel, () => RetryButton.Focus(FocusState.Programmatic));
             handled = true;
             return;
         }
         if (_libraryReloadFocus is { } target)
         {
             _libraryReloadFocus = null;
-            FocusRetry.Until(this, () => !_active || FocusReloadTarget(target));
+            RestoreWhenReady(this, () => FocusReloadTarget(target));
             handled = true;
         }
         else if ((!_librarySource.IsPersonal && !_librarySource.IsCollection && _libraryInitialFocus) || _cards.Count == 0)
         {
             _libraryInitialFocus = false;
-            FocusRetry.Until(this, () => !_active || (!IsInlinePersonalGrid && _entry.Results.Error is not null)
+            RestoreWhenReady(this, () => (!IsInlinePersonalGrid && _entry.Results.Error is not null)
                 || _entry.Results.Unavailable || FocusLibraryToolbar());
             handled = true;
         }
         else _libraryInitialFocus = false; // TvPersonalScreens.kt / TvLibraryCollectionDetailScreen.kt enter on the first card.
     }
 
-    private bool FocusLibraryToolbar() => _librarySource?.IsPersonal == true
-        ? _libraryToolbar?.FocusSort() == true : _libraryToolbar?.FocusControls() == true;
+    private bool FocusLibraryToolbar() => _libraryToolbar?.FocusSort() == true;
 
     internal bool ShowsLibrary(string libraryId, string? mediaScope) => _entry.IsCurrent(Session.Client)
         && _librarySource?.Query is { CollectionId: null } query && query.LibraryId == libraryId && query.MediaType == mediaScope;
@@ -293,7 +248,7 @@ public sealed partial class CatalogGridPage : IBackHandler
         }
         else if (_entry.Results.Error is not null) RetryButton.Focus(FocusState.Programmatic);
         else if (_cards.Count > 0) FocusAt(Math.Clamp(_lastFocusedIndex, 0, _cards.Count - 1));
-        else _libraryToolbar?.FocusControls();
+        else FocusLibraryToolbar();
     }
 
     private void OnLibraryPreviewKeyDown(object sender, KeyRoutedEventArgs e)

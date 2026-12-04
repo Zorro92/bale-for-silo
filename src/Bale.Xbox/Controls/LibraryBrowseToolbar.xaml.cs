@@ -1,11 +1,9 @@
 using Bale.Core.Browse;
 using Bale.Core.Text;
 using Bale.Xbox.Services;
-using Windows.System;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Input;
 
 namespace Bale.Xbox.Controls;
 
@@ -24,8 +22,6 @@ public sealed partial class LibraryBrowseToolbar : UserControl
     public event Action? SortRequested;
     public event Action? FilterRequested;
     public event Action? ClearRequested;
-    public event Action? ContentRequested;
-    public event Action? TopRequested;
 
     public void Update(LibraryBrowseFilter filter)
     {
@@ -49,9 +45,11 @@ public sealed partial class LibraryBrowseToolbar : UserControl
         ItemCount.Visibility = total > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    internal XamlFocusRouter.Binding RouterControls() =>
+        XamlFocusRouter.Controls("library-toolbar", [SortButton, FilterButton, ClearButton], focus: pill => FocusPill(pill));
+
     public Control FilterFocusTarget => FilterButton;
     public Control SortFocusTarget => SortButton;
-    public bool FocusControls() => _rail.Focus();
     public bool FocusSort() => FocusPill(SortButton);
     public void FocusFilter() => FocusPill(FilterButton);
 
@@ -79,26 +77,5 @@ public sealed partial class LibraryBrowseToolbar : UserControl
         var prefix = sender is FrameworkElement { Name: "SortButton" } ? "Sort"
             : sender is FrameworkElement { Name: "FilterButton" } ? "Filter" : "Clear";
         VisualStateManager.GoToState(this, prefix + (focused ? "Focused" : "Resting"), false);
-    }
-
-    private void OnControlsKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        // A collapsed optional item is still counted by ItemsControl; stop at the last visible pill.
-        if (ClearButton.Visibility != Visibility.Visible && ReferenceEquals(FocusManager.GetFocusedElement(), FilterButton)
-            && e.Key is VirtualKey.Right or VirtualKey.GamepadDPadRight or VirtualKey.GamepadLeftThumbstickRight)
-        {
-            e.Handled = true;
-            return;
-        }
-        if (e.Key is VirtualKey.Up or VirtualKey.GamepadDPadUp or VirtualKey.GamepadLeftThumbstickUp)
-        {
-            e.Handled = true;
-            TopRequested?.Invoke();
-        }
-        else if (e.Key is VirtualKey.Down or VirtualKey.GamepadDPadDown or VirtualKey.GamepadLeftThumbstickDown)
-        {
-            e.Handled = true;
-            ContentRequested?.Invoke();
-        }
     }
 }

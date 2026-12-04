@@ -47,7 +47,7 @@
     </VisualStateManager.VisualStateGroups>
     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
     <!-- rail-layout: non-card — TvLibraryBrowseControls.kt Sort / Filter / Clear filters pills. -->
-    <ItemsControl x:Name="Controls" IsTabStop="False" PreviewKeyDown="OnControlsKeyDown">
+    <ItemsControl x:Name="Controls" IsTabStop="False">
       <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Style="{StaticResource SkylineLibraryControlsRowStyle}" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
       <Button x:Name="SortButton" Style="{StaticResource SkylineLibraryControlStyle}" Click="OnSortClick" GotFocus="OnPillFocus" LostFocus="OnPillBlur">
         <StackPanel Style="{StaticResource SkylineLibraryControlContentStyle}">

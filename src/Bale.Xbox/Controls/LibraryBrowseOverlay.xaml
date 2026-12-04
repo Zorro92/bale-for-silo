@@ -47,7 +47,7 @@
       </VisualStateGroup>
     </VisualStateManager.VisualStateGroups>
     <ScrollViewer x:Name="AlphabetScroller" Style="{StaticResource SkylineLibraryAlphabetRailStyle}" Visibility="Collapsed" SizeChanged="OnAlphabetSizeChanged">
-      <ItemsControl x:Name="Alphabet" IsTabStop="False" VerticalAlignment="Center" PreviewKeyDown="OnAlphabetKeyDown"
+      <ItemsControl x:Name="Alphabet" IsTabStop="False" VerticalAlignment="Center"
                     GotFocus="OnAlphabetFocus" LostFocus="OnAlphabetBlur" ItemTemplateSelector="{StaticResource AlphabetTemplates}" />
     </ScrollViewer>
 
