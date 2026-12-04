@@ -131,9 +131,7 @@ Zones top to bottom. Entry rule in brackets. Edges not listed are `stop` (Left/R
 - **PM-Home-2** Until the viewer's first key press, a row that arrives above the focused one takes entry focus;
   after it, late rows never take focus (FR-11).
 - **PM-Home-3** Each row ends with Explore all (when the row has more); Select opens the row's grid; Back from
-  that grid returns to the Explore all card. Playback rows (Continue Watching, In Progress, Next Up) never end
-  with Explore all, even when cut at their limit (owner 2026-12-04; deviation: the official apps offer it on a cut
-  playback row).
+  that grid returns to the Explore all card.
 
 ### Detail (movie)
 - **PM-Movie-1** synopsis [when it has text] → actions [remembered, else Play] → sections in order: Cast,

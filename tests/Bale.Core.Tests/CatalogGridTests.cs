@@ -27,16 +27,16 @@ public class CatalogGridTests
         Assert.Equal(expected, row.OffersExploreAll);
     }
 
-    // Owner 2026-12-04 (PM-Home-3): playback rows never offer Explore all, whole or cut; other rows still do.
+    // SectionRowLimits.kt showsWholeList (Android d1c36e7be).
     [Theory]
-    [InlineData("continue_watching", 1, 1, 0, false)]
+    [InlineData("continue_watching", 1, 1, 0, false)] // whole list: the page would repeat it
     [InlineData("next_up", 3, 3, 10, false)]
-    [InlineData("in_progress", 2, 0, 0, false)]
-    [InlineData("continue_watching", 2, 5, 0, false)]   // more than it shows
-    [InlineData("continue_watching", 20, 20, 0, false)] // filled to the cap
-    [InlineData("next_up", 10, 10, 10, false)]          // filled to its item_limit
-    [InlineData("recent", 1, 1, 0, true)]
-    public void PlaybackRowsOfferNoExploreAll(string type, int cards, long total, long limit, bool expected)
+    [InlineData("in_progress", 2, 0, 0, true)]          // no total_count proves nothing
+    [InlineData("continue_watching", 2, 5, 0, true)]    // more than it shows
+    [InlineData("continue_watching", 20, 20, 0, true)]  // filled to the cap: cut there
+    [InlineData("next_up", 10, 10, 10, true)]           // filled to its item_limit
+    [InlineData("recent", 1, 1, 0, true)]               // only playback rows count their own list
+    public void APlaybackRowThatShowsItsWholeListOffersNoExploreAll(string type, int cards, long total, long limit, bool expected)
     {
         var row = new MediaRow("row", "Row", type, false, CardShape.Landscape,
             Enumerable.Range(1, cards).Select(id => Card(id.ToString())).ToList())
@@ -47,27 +47,6 @@ public class CatalogGridTests
         };
 
         Assert.Equal(expected, row.OffersExploreAll);
-    }
-
-    // SectionRowLimits.kt showsWholeList (Android d1c36e7be): still decides how dismissals change the count.
-    [Theory]
-    [InlineData("continue_watching", 1, 1, 0, true)]
-    [InlineData("next_up", 3, 3, 10, true)]
-    [InlineData("in_progress", 2, 0, 0, false)]         // no total_count proves nothing
-    [InlineData("continue_watching", 2, 5, 0, false)]
-    [InlineData("continue_watching", 20, 20, 0, false)]
-    [InlineData("next_up", 10, 10, 10, false)]
-    [InlineData("recent", 1, 1, 0, false)]              // only playback rows count their own list
-    public void APlaybackRowKnowsWhenItShowsItsWholeList(string type, int cards, long total, long limit, bool expected)
-    {
-        var row = new MediaRow("row", "Row", type, false, CardShape.Landscape,
-            Enumerable.Range(1, cards).Select(id => Card(id.ToString())).ToList())
-        {
-            TotalCount = total,
-            ItemLimit = limit,
-        };
-
-        Assert.Equal(expected, row.ShowsWholeList);
     }
 
     [Fact]
@@ -83,7 +62,7 @@ public class CatalogGridTests
         Assert.Equal(1, HomeCardDismissal.Remove([whole], Progress("a")).Single().TotalCount);
         var after = HomeCardDismissal.Remove([cut], Progress("1")).Single();
         Assert.Equal(20, after.TotalCount);
-        Assert.False(after.OffersExploreAll);
+        Assert.True(after.OffersExploreAll);
     }
 
     [Theory]
