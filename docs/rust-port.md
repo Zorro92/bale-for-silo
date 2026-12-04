@@ -448,8 +448,8 @@ rail control on it in Home rows.
 #### Rail model (phase 2) (2026-12-03)
 
 Home's and the library landings' slot rows (BrowsePage's `RowTemplate`) draw from the model; Detail, Calendar and rows
-without a slot layout keep the stock ListView. `bale-debug.sh rail-view [model|list]` switches rows built afterwards
-(memory only, default `model`) for a console A/B.
+without a slot layout keep the stock ListView. `bale-debug.sh rail-view [model|list]` switched rows built afterwards
+(memory only, default `model`) for a console A/B (removed in phase 3).
 
 - **`Controls/RailView.cs`**: a code-only `UserControl` → `Grid` (the edge fade clips it) → `RailViewport` (clips to the
   row; top/bottom focus headroom from the configured ListView's padding, so the row keeps its height) → `RailStrip`
@@ -480,6 +480,41 @@ BrowsePage.xaml), `RailSlotHold` and `RailSlotPlace` (`TryRestoreSlotOffset`, `S
 through `RailView` instead). Detail's rails need a `RailView` with the episode/cast/trailer templates, `Pin`/`Center`
 modes (season chips centre) and their own focus visuals; Calendar needs its pill/day selection driving `FocusAt` and its
 6-slot layout.
+
+#### Rail model (phase 3) (2026-12-03)
+
+The stock-ListView path for Home's, the library landings' and compact For You's slot rows is deleted after the console
+check of phase 2 (0.2.940: row ends, Explore all and its focus ring, Back from Detail, Explore all and playback returns,
+fast scrolling, Up/Down). The model is the only path for these rows; behaviour is unchanged.
+
+- **Deleted**: the `rail-view` debug switch (`RailViewMode`, `/rail-view`); the measured-panel swap
+  (`MediaRail.MeasuredItemsPanel`, `MeasuredHomeRail`, `Rail.PlaceStoredOffset`/`ClearMeasuredPanel`) and Rail's Home
+  focus-memory gate (`FocusMemoryEnabled`); in BrowsePage the slot waits and holds (`SlotSettleWaits`, `RailSettled`,
+  the slot branches of `TryRestoreRailOffset`, `TryFocusRow` and `RestoreCardFocus`, `ShowCardFocusAfterLayout`), the
+  per-row `Rail.Depart` (`DepartRails` is now `FixDepartFocus`: it only fixes the return focus), and Home focus memory's
+  ListView branches with their `GiveUp` panel fallback (`FocusStoredCard`, `PlaceStoredOffset`).
+- **Stays, and why**:
+  - `MediaRail`'s ListView: Detail, Calendar, Search, Requests and request-detail rails use it, and For You outside the
+    compact marquee has rows without a slot layout. On a slot row it stays collapsed and empty and only carries the
+    configured padding and margins the rail view copies.
+  - BrowsePage's ListView path for those non-slot rows: `FinishRailSetup` and `TryRestoreRailOffset` (plain offset
+    restore after the extent is measured), the `FocusRetry` loops in `FocusRow`/`RestoreCardFocus` (also used by rail
+    views not built yet), `Rail.Reveal`/`PinAfterLayout`.
+  - `Rail.cs`'s slot machinery (`RailSlotHold`/`RailSlotPlace`, `TryRestoreSlotOffset`, `SlotSettled`,
+    `ReleaseSlotHold`, the hold watch, `Depart`, `CaptureSlotOffset`, `_unloadedSlotOffset`, drift repair,
+    `TrySetSlotOffset`, `ScrollToSlot`, `ResetSlotPosition`): Detail's rails (episodes, cast, trailers, similar,
+    collections) set `SlotLayout` and use all of it; Calendar sets `RailSlotLayout.Calendar`.
+  - The legacy (non-focus-memory) Home return: shipping builds have no focus router (`XamlFocusRouter` and Home focus
+    memory are `DEBUG_SERVER` only), so it is the production path. Debug builds now start with `focus-router` on (a
+    saved `off` still switches it off); the switch stays while the legacy path exists.
+- **scroll-row** works on rail-view rows: it moves only the strip (`RailView.DebugPark`), never the model, so the next
+  Left/Right slides from the parked spot to the model's next slot. ListView rails and grids keep `ChangeView`.
+- **To move Detail and Calendar over later**, Detail needs a `RailView` with the episode/cast/trailer templates and
+  their focus visuals, `Pin`/`Center` modes (season chips centre), its section anchors and Memory return
+  (`DetailPage.Memory.cs` capture/restore through the model instead of `CaptureSlotOffset`/`TryRestoreSlotOffset`) and
+  layout v2's per-rail slots; Calendar needs its pill/day selection driving `FocusAt`, per-row memory and its 6-slot
+  layout. When both have moved, `Rail.cs`'s slot machinery and `RailSlotHold.cs` can go, and when shipping builds take the
+  router, the legacy Home return and the `focus-router` switch.
 
 ### Stays in C#
 

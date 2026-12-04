@@ -840,25 +840,18 @@ Home's rebuild (`BrowsePage.Tree.cs`, `Services/HomeRowVirtualization.cs`, `RowV
   `Rail.EnsureScroller` has wired the b57821c start-offset guard (Loaded already happened while it was collapsed). Focus
   entering a rail drops an offset still waiting there (`OnCardFocus`): the rail pins its card itself, as it was pinned
   when Home was left. Shared MediaCards (78ee2ab), dithered washes (09d4909/cf4a2e7) and `RailScrollState` are untouched.
-  A whole-slot row (Home and library landing rows, `Rail.SlotLayout`) instead goes back to its saved whole-pitch offset
-  exactly (`RailSlotLayout.RestoreOffset`: it waits until the row's items, Explore all included, and measured extent can
-  hold it, and moves only if the remembered card no longer shows there) and holds it (`RailSlotHold`) until the row shows
-  it and focus has come back on purpose: focus landing in the row on the way does not scroll it, the card takes focus
-  once the row shows the offset (`Rail.SlotSettled`; after 10 layout passes it takes focus where the row stands) and gets
-  its focus treatment again after the next layout, and every layout until the row shows the offset asks for it again,
-  also after the card took focus (0.2.883 let go at the focus and an end row stayed a pitch short). A jump keeps its
-  destination as the rail's offset until the ScrollViewer lays it out (`RailScrollState.Jump`); before that, 0.2.882
-  stepped from the old offset 0 and brought an end card back in slot 8. The offset a slot row is saved at is the slot
-  the rail put it at (`RailSlotPlace`), fixed when the page starts leaving (`Rail.Depart` from `PauseHomeForNavigation`
-  and `ReleaseBrowsePresentation`), never what its ScrollViewer reports then: the virtualizing `ItemsStackPanel` only
-  estimates the extent, and on 0.2.884 a 21-card row at its end reported 2452 epx (one card width past the 2364 it lays
-  out, `RailSlotLayout.ExtentWidth`) while a card had focus, fell back as focus left for Detail and moved the offset
-  1404 → 1316, which a focus restore snapped to 1296 and Home saved. A slot row the panel moves off its slot while the
-  page is on screen is put back (at most three times until the viewer or the rail moves it). Debug-server builds record
-  each slot row in `bale-debug.sh navlog` as `rail` lines (capture, depart, drift, restore, held, focus, shown) with its
-  item count, offset, slot, destination, held and resting offsets, scrollable width, extent, expected extent, viewport
-  and its items panel (width, realized and recycled containers, first and last realized item with their edges, any
-  container wider or narrower than a pitch) in epx.
+  That ListView path is now only for rows without a slot layout (For You outside the compact marquee). A whole-slot row
+  (Home, library landing and compact For You rows) is a `RailView` on the Rust rail model since phase 3 (2026-12-03,
+  docs/rust-port.md "Rail model"): its offset is the model's, exact and never read back from a ScrollViewer, so a return
+  places the saved offset at once (`RailView.PlaceSaved`, or Home focus memory's `PlaceAt`), binds the card and focuses it
+  in one pass, and Home saves the model's offset. The stock-ListView slot machinery these rows needed is deleted from the
+  Browse pages: the extent waits and hold (`RailSlotHold`, `Rail.SlotSettled`, 10 settle passes), the depart snapshot
+  (`Rail.Depart`), drift repair and the measured-panel swap (`MeasuredHomeRail`). It existed because the virtualizing
+  `ItemsStackPanel` only estimates its extent: on 0.2.884 a 21-card row at its end reported 2452 epx (one card width past
+  the 2364 it lays out) while a card had focus, fell back as focus left for Detail and moved the offset 1404 → 1316, which a
+  focus restore snapped to 1296 and Home saved. Detail's rails still use that machinery (`Rail.cs`) until they move to the
+  rail view. Debug-server builds record each slot row in `bale-debug.sh navlog` as `rail` lines (shown, restore, capture)
+  with the model's numbers (`kind=model`: items, offset, shown offset, extent, max offset, focus, pool and bound views).
 - **Memory:** a return creates one or two rows' cards and containers instead of twelve, and the rest only as scrolling
   reaches them, so Home holds less than the 0.2.849 rebuild until scrolled through, never more. The tree is still
   dropped and recreated, never re-attached, so the ~150 MiB re-attach cost stays avoided. Playback teardown,
