@@ -137,7 +137,22 @@ public sealed class LayoutCheckTests
 
         Assert.True(result.Pass, result.Format());
         Assert.Contains(result.Rows, row => row.Element == "card 9 (next)" && row.Measure == "slot left" && row.Expected == 922);
-        Assert.Contains(result.Notes, note => note.Contains("faded next card skipped", StringComparison.Ordinal));
+        Assert.Contains(result.Notes, note => note.Contains("faded edge cards skipped", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void FadedPreviousCaptionOnAScrolledRowIsExempt()
+    {
+        var slots = Tokens.Poster;
+        var elements = Screen(LayoutCheckPage.Home, LayoutCardShape.Poster).ToList();
+        var previous = slots.LeftPositions[0] - slots.Pitch;
+        var artTop = Tokens.FirstRowLine + Tokens.Heading.LineHeight + Tokens.GapMedium;
+        elements.Add(Text("Previous caption", previous, artTop + slots.Height + Tokens.GapSmall, slots.Width));
+
+        var result = LayoutCheck.Run(Tokens, LayoutCheckPage.Home, LayoutCardShape.Poster, elements);
+
+        Assert.True(result.Pass, result.Format());
+        Assert.Contains(result.Notes, note => note.Contains("faded edge cards skipped", StringComparison.Ordinal));
     }
 
     [Fact]

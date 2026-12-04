@@ -88,7 +88,7 @@ label centre lines always allow 1 epx. It checks:
   viewport stay in the tree and are never taken); its heading (season tabs on a series) at the first-row line, its left edge and height; the first
   row's cards left to right: slot left and width, artwork left, top, width and height; the faded next card's slot.
 - Content edges: no visible text or card left of the content left or right of the content right, except the
-  faded next card and texts that start in its slot. Only crossings are listed; a note counts what was checked.
+  faded next card and texts that start in its slot, and on a scrolled row texts that end before the first slot (the faded previous card). Only crossings are listed; a note counts what was checked.
   Text is measured by its own extent, not a stretched TextBlock's box.
 - Focus rings on screen end inside the safe area; the nearest section below the first row, by position, starts at
   y 540 or below. Elements wholly above the safe top or from y 540 down are not on screen and are not checked.

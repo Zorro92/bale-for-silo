@@ -367,8 +367,9 @@ public static class LayoutCheck
     }
 
     /// <summary>
-    /// No visible text or card crosses the content edges. The faded next card on the right (a card past the row's slot
-    /// count, and any text that starts inside its slot) is the spec's one exception; focus rings are checked separately.
+    /// No visible text or card crosses the content edges. The faded cards are the spec's exception: the next card on the
+    /// right (a card past the row's slot count, and any text that starts inside its slot) and, on a scrolled row, the
+    /// previous card on the left (text that ends before the first slot). Focus rings are checked separately.
     /// </summary>
     private static void CheckEdges(Checker check, List<LayoutElement> elements, CardSlots? slots)
     {
@@ -400,14 +401,16 @@ public static class LayoutCheck
         }
 
         check.Notes.Add($"content edges {Number(tokens.ContentLeft)}-{Number(tokens.ContentRight)}: {checkedCount} texts and cards checked"
-            + (exempt > 0 ? $", {exempt} in the faded next card skipped" : string.Empty));
+            + (exempt > 0 ? $", {exempt} in the faded edge cards skipped" : string.Empty));
     }
 
     /// <summary>Left edge of the card after the row's last full slot, the one the right margin fades.</summary>
     private static double NextCardLeft(CardSlots row) => row.LeftPositions[0] + row.Count * row.Pitch;
 
     private static bool InFadedSlot(Checker check, CardSlots row, LayoutElement element) =>
-        element.Bounds.X >= NextCardLeft(row) - check.Tolerance && element.Bounds.Bottom > check.Tokens.FirstRowLine;
+        element.Bounds.Bottom > check.Tokens.FirstRowLine
+        && (element.Bounds.X >= NextCardLeft(row) - check.Tolerance
+            || element.Bounds.Right <= row.LeftPositions[0] + check.Tolerance);
 
     private static void CheckFocusRings(Checker check, List<LayoutElement> elements)
     {
