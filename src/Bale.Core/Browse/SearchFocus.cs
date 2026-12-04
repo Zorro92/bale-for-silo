@@ -12,8 +12,20 @@ public sealed class SearchFocus
     public string? PersonId { get; private set; }
     public int PersonIndex { get; private set; }
 
-    /// <summary>The last return target was a person (RT-5: from a person page → that person).</summary>
-    public bool ReturnsToPerson => FocusedZone == FocusMap.SearchPeople;
+    /// <summary>The zone whose item the viewer opened last (results → Detail, people → person page).</summary>
+    public string? Opened { get; private set; }
+
+    /// <summary>
+    /// RT-5: from a person page → that person. Decided by what was opened, not by the last focus: while the page
+    /// leaves, focus can fall onto a portrait (seen on the console) and must not change the return target.
+    /// </summary>
+    public bool ReturnsToPerson => Opened == FocusMap.SearchPeople;
+
+    /// <summary>RT-3: from Detail → the result that opened it.</summary>
+    public bool ReturnsToResult => Opened == FocusMap.SearchResults;
+
+    /// <summary>The viewer opened the focused item of <paramref name="zone"/>.</summary>
+    public void NoteOpened(string zone) => Opened = zone;
 
     public void RememberResult(string contentId, int index)
     {
@@ -36,6 +48,7 @@ public sealed class SearchFocus
     public void Reset()
     {
         FocusedZone = null;
+        Opened = null;
         ResultId = null;
         ResultIndex = 0;
         PersonId = null;

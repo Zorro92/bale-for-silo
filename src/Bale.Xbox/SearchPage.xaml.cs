@@ -521,6 +521,8 @@ public sealed partial class SearchPage : Page, IRestoresFocus
         if (e.ClickedItem is SearchPersonView person)
         {
             _peopleRail.Remembered = person;
+            _focus.RememberPerson(person.Person.Id, _peopleViews.IndexOf(person));
+            _focus.NoteOpened(FocusMap.SearchPeople);
             ShellPage.Current?.Frame.Navigate(typeof(PersonPage), new PersonPageEntry(person.Person.Id));
         }
     }
@@ -542,7 +544,7 @@ public sealed partial class SearchPage : Page, IRestoresFocus
             return;
         }
 
-        if (_focus.FocusedZone == FocusMap.SearchResults && _focus.ResolveResult(ResultIds()) is { } index)
+        if (_focus.ReturnsToResult && _focus.ResolveResult(ResultIds()) is { } index)
         {
             // Not FocusResultAt: during the page return focus still moves between the outgoing and incoming page,
             // so "focus unchanged since the request" would drop the restore (seen on 0.2.958.1: a person took it).
@@ -555,8 +557,10 @@ public sealed partial class SearchPage : Page, IRestoresFocus
 
     private void OpenResult(object item)
     {
-        if (item is CardView { Card: var card })
+        if (item is CardView { Card: var card } view)
         {
+            if (_cards.IndexOf(view) is var index and >= 0) _focus.RememberResult(card.ContentId, index);
+            _focus.NoteOpened(FocusMap.SearchResults);
             ShellPage.Current?.OpenDetail(card.Type == "episode" && card.SeriesId is { } series ? series : card.ContentId);
         }
     }

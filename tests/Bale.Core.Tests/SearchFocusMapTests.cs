@@ -130,7 +130,12 @@ public sealed class SearchFocusMapTests
     {
         var memory = new SearchFocus();
         memory.RememberResult("b", 1);
+        memory.NoteOpened(FocusMap.SearchResults);
         Assert.False(memory.ReturnsToPerson);
+        Assert.True(memory.ReturnsToResult);
+        // A portrait taking focus while the page leaves does not change the return target.
+        memory.RememberPerson("p0", 0);
+        Assert.True(memory.ReturnsToResult);
         Assert.Equal(1, memory.ResolveResult(["a", "b", "c"]));
         Assert.Equal(3, memory.ResolveResult(["x", "y", "a", "b"]));
         // Gone: its neighbour at the old index.
@@ -152,6 +157,7 @@ public sealed class SearchFocusMapTests
         var memory = new SearchFocus();
         memory.RememberResult("b", 1);
         memory.RememberPerson("p2", 1);
+        memory.NoteOpened(FocusMap.SearchPeople);
         Assert.True(memory.ReturnsToPerson);
         Assert.Equal(2, memory.ResolvePerson(["p0", "p1", "p2"]));
         Assert.Null(memory.ResolvePerson(["p0", "p1"]));
@@ -159,10 +165,11 @@ public sealed class SearchFocusMapTests
         Assert.Equal(1, memory.ResolveResult(["a", "b"]));
 
         memory.NoteZone(FocusMap.SearchFilters);
-        Assert.False(memory.ReturnsToPerson);
+        Assert.True(memory.ReturnsToPerson);
         Assert.Equal(2, memory.ResolvePerson(["p0", "p1", "p2"]));
 
         memory.Reset();
+        Assert.False(memory.ReturnsToPerson);
         Assert.Null(memory.ResolveResult(["a", "b"]));
         Assert.Null(memory.ResolvePerson(["p2"]));
     }
