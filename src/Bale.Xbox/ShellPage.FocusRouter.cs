@@ -22,7 +22,7 @@ public sealed partial class ShellPage
         if (ContentFrame.Content is BrowsePage browse) browse.NoteHomeFocusInput();
     }
 
-    internal bool RoutesLandingFocus => ContentFrame.Content is BrowsePage or CalendarPage;
+    internal bool RoutesLandingFocus => ContentFrame.Content is BrowsePage or CalendarPage or SearchPage;
 
     internal bool RoutesGridFocus => ContentFrame.Content is CatalogGridPage or LibraryCollectionsPage;
 
@@ -42,16 +42,17 @@ public sealed partial class ShellPage
     {
         var browse = ContentFrame.Content as BrowsePage;
         var calendar = ContentFrame.Content as CalendarPage;
+        var search = ContentFrame.Content as SearchPage;
         // The reader owns directional input so its synopsis scrolls while Close holds focus.
         if (LandingSynopsisReader.IsOpen && input.Key != FocusInput.Back) return null;
         var tabs = _tabs.Select(ButtonFor).OfType<Control>();
         var topBar = XamlFocusRouter.Controls(FocusMap.TopBar, [SearchButton, .. tabs, AvatarButton],
-            selected: ButtonFor(_selected));
+            selected: _searchSelected ? SearchButton : ButtonFor(_selected));
         var menuAnchor = FocusManager.GetFocusedElement() as Control;
         var canEnterMenu = ReferenceEquals(menuAnchor, AvatarButton) ||
             menuAnchor?.DataContext is TabView { LibraryTab.Libraries.Count: > 0 } or TabView { Page: "foryou" };
 
-        var overlay = browse?.RouterCardOverlay ?? calendar?.RouterCardOverlay;
+        var overlay = browse?.RouterCardOverlay ?? calendar?.RouterCardOverlay ?? search?.RouterCardOverlay;
         var captures = true;
         if (overlay is null) (overlay, captures) = RouterShellOverlay(source);
 
@@ -74,6 +75,13 @@ public sealed partial class ShellPage
             cancelPendingFocus = calendar.RouterCancelPendingFocus;
             if (input.Key == FocusInput.Back) cancelPendingFocus();
         }
+        else if (search is not null)
+        {
+            // The query box's caret owns Left/Right until Right reaches the end of the text.
+            if (overlay is null && search.RouterLeavesToTextBox(source, input)) return null;
+            (map, bindings) = search.RouterMap(topBar, source);
+            cancelPendingFocus = search.RouterCancelPendingFocus;
+        }
         else return null;
 
         map = map with
@@ -92,8 +100,9 @@ public sealed partial class ShellPage
             Select(_tabs[0]);
             ButtonFor(_tabs[0])?.Focus(FocusState.Programmatic);
         }
-        // Calendar also consumes directions while focus is on a non-item inside its scroller.
-        return result ?? (calendar is not null && IsWithin(source, calendar) ? new FocusRoute(FocusRouteKind.Stop) : null);
+        // Calendar and Search also consume directions while focus is on a non-item inside their content.
+        return result ?? ((calendar is not null && IsWithin(source, calendar)) || (search is not null && IsWithin(source, search))
+            ? new FocusRoute(FocusRouteKind.Stop) : null);
     }
 
     private (XamlFocusRouter.Binding? Binding, bool Captures) RouterShellOverlay(DependencyObject? source)

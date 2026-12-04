@@ -3,7 +3,6 @@ using Bale.Core.Browse;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
 using Windows.Foundation;
-using Windows.System;
 using Windows.UI.Core;
 using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
@@ -40,8 +39,6 @@ public sealed partial class SearchPage : Page, IRestoresFocus
     private bool _loadingFilters;
     private bool _resultBringIntoViewHooked;
     private bool _pagingCheckQueued;
-    private CardView? _lastResult;
-    private SearchPersonView? _returnPerson;
     private CancellationTokenSource? _search;
 
     private bool ShowAudiobooks => _filters.Contains(SearchMediaFilter.Audiobooks);
@@ -49,17 +46,18 @@ public sealed partial class SearchPage : Page, IRestoresFocus
     public SearchPage()
     {
         InitializeComponent();
-        _results = MediaGrid.Attach(Results, _cards, MediaGridSpec.Search);
+        // Directions go through the shared focus router (SearchPage.FocusRouter.cs, FocusMap.Search).
+        _results = MediaGrid.Attach(Results, _cards, MediaGridSpec.Search, routed: true);
         if (LayoutV2.Enabled) ConfigureAlignedSearch();
         _results.Measure(RailSlotLayout.XboxCanvasWidth);
         Results.SizeChanged += (_, e) => _results.Measure(e.NewSize.Width);
         _cardMenu = new CardMenuHost(this, Results, OpenResult);
         _cardMenu.Changed += item => { if (item is CardView view) _state.UpdateCard(view.Card); };
         _results.Paused = () => _cardMenu.IsOpen;
-        _results.CardFocused += (_, card) =>
+        _results.CardFocused += (index, card) =>
         {
             HookResults();
-            _lastResult = card;
+            _focus.RememberResult(card.Card.ContentId, index);
             QueuePagingCheck();
         };
         _results.ViewChanged += QueuePagingCheck;
@@ -69,8 +67,6 @@ public sealed partial class SearchPage : Page, IRestoresFocus
         _filterRail.Entered += ScrollHeaderIntoView;
         _peopleRail = PeopleSection.Attach();
         _peopleRail.Entered += ScrollHeaderIntoView;
-        // TvCatalogGrid.kt / SearchView.swift: Up from the first row reaches people, else the filters; nothing sideways.
-        _results.UpFromTop = _ => _peopleViews.Count > 0 ? _peopleRail.Focus() : FocusSelectedFilter();
         SetFilterViews();
         _ready = true;
 
@@ -91,10 +87,9 @@ public sealed partial class SearchPage : Page, IRestoresFocus
             _typing.Stop();
             await SearchAsync(QueryBox.Text.Trim());
         };
-        Filters.PreviewKeyDown += OnFiltersPreviewKeyDown;
-        People.PreviewKeyDown += OnPeoplePreviewKeyDown;
-        QueryBox.PreviewKeyDown += OnQueryPreviewKeyDown;
-        ClearButton.PreviewKeyDown += OnClearPreviewKeyDown;
+        QueryBox.GotFocus += NoteFieldFocus;
+        ClearButton.GotFocus += NoteFieldFocus;
+        Filters.GotFocus += NoteFiltersFocus;
         Results.Loaded += (_, _) => HookResults();
         Results.ContainerContentChanging += (_, _) => QueuePagingCheck();
         Results.SizeChanged += (_, _) => QueuePagingCheck();
@@ -211,6 +206,12 @@ public sealed partial class SearchPage : Page, IRestoresFocus
             return;
         }
 
+        if (_filter != view.Filter)
+        {
+            _focus.Reset();
+            _focus.NoteZone(FocusMap.SearchFilters);
+        }
+
         _filter = view.Filter;
         foreach (var other in _filterViews)
         {
@@ -218,43 +219,6 @@ public sealed partial class SearchPage : Page, IRestoresFocus
         }
 
         await SearchAsync(QueryBox.Text.Trim());
-    }
-
-    private void OnQueryPreviewKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (IsDown(e.Key))
-        {
-            // TvSearchScreen.kt pins field → selected chip; a failed move must never go sideways.
-            e.Handled = true;
-            FocusSelectedFilter();
-        }
-        else if (IsRight(e.Key) && ClearButton.Visibility == Visibility.Visible
-            && QueryBox.SelectionLength == 0 && QueryBox.SelectionStart >= QueryBox.Text.Length)
-        {
-            // TvSearchScreen.kt takes Right to the clear button. Only from the end of the text, so a
-            // keyboard's Right still moves the caret through the query first.
-            e.Handled = true;
-            ClearButton.Focus(FocusState.Keyboard);
-        }
-    }
-
-    private void OnClearPreviewKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (IsDown(e.Key))
-        {
-            // TvHeroToggleIconButton downFocusRequester = the first filter chip, as from the field.
-            e.Handled = true;
-            FocusSelectedFilter();
-        }
-        else if (IsLeft(e.Key))
-        {
-            e.Handled = true;
-            QueryBox.Focus(FocusState.Keyboard);
-        }
-        else if (IsRight(e.Key))
-        {
-            e.Handled = true; // The row ends here.
-        }
     }
 
     private void OnClearClick(object sender, RoutedEventArgs e)
@@ -267,76 +231,13 @@ public sealed partial class SearchPage : Page, IRestoresFocus
         catch (Exception ex) { Log.Error("Search clear keyboard", ex); }
     }
 
-    private void OnFiltersPreviewKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.OriginalSource is not ToggleButton)
-        {
-            return;
-        }
-
-        if (IsUp(e.Key))
-        {
-            e.Handled = true;
-            QueryBox.Focus(FocusState.Programmatic);
-        }
-        else if (IsDown(e.Key))
-        {
-            e.Handled = true;
-            // TvSearchScreen.kt's first-content precedence is shared with the Core feedback model.
-            switch (_state.FirstContentTarget)
-            {
-                case SearchContentTarget.People:
-                    _peopleRail.Focus();
-                    break;
-                case SearchContentTarget.Titles:
-                    FocusResultAt(0);
-                    break;
-                case SearchContentTarget.Retry:
-                    RetryButton.Focus(FocusState.Programmatic);
-                    break;
-            }
-        }
-    }
-
-    private void OnPeoplePreviewKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (IsUp(e.Key))
-        {
-            e.Handled = true;
-            FocusSelectedFilter();
-        }
-        else if (IsDown(e.Key))
-        {
-            e.Handled = true;
-            if (_cards.Count > 0)
-            {
-                // TvSearchScreen.kt leaves people → grid spatial, beneath the focused portrait.
-                // Choose only the first grid row, never a sideways fallback in the people rail.
-                var focused = FocusManager.GetFocusedElement() as FrameworkElement;
-                var x = focused?.TransformToVisual(Results).TransformPoint(new Point(focused.ActualWidth / 2, 0)).X ?? 0;
-                var firstRow = _results.Containers().Where(container => _cards.IndexOf((CardView)container.Content) < _results.Columns);
-                var target = firstRow.OrderBy(container => Math.Abs(container.TransformToVisual(Results)
-                    .TransformPoint(new Point(container.ActualWidth / 2, 0)).X - x)).FirstOrDefault();
-                FocusResultAt(target is null ? 0 : _cards.IndexOf((CardView)target.Content));
-            }
-            else if (RetryButton.Visibility == Visibility.Visible)
-            {
-                RetryButton.Focus(FocusState.Programmatic);
-            }
-        }
-    }
-
-    private static bool IsUp(VirtualKey key) => key is VirtualKey.Up or VirtualKey.GamepadDPadUp or VirtualKey.GamepadLeftThumbstickUp;
-    private static bool IsDown(VirtualKey key) => key is VirtualKey.Down or VirtualKey.GamepadDPadDown or VirtualKey.GamepadLeftThumbstickDown;
-    private static bool IsLeft(VirtualKey key) => key is VirtualKey.Left or VirtualKey.GamepadDPadLeft or VirtualKey.GamepadLeftThumbstickLeft;
-    private static bool IsRight(VirtualKey key) => key is VirtualKey.Right or VirtualKey.GamepadDPadRight or VirtualKey.GamepadLeftThumbstickRight;
-
-    private void FocusResultAt(int index)
+    private void FocusResultAt(int index, Func<bool>? wanted = null, bool animate = true)
     {
         // Do not let deferred realization steal focus after the viewer moves or changes the query.
         var generation = _state.Generation;
         var origin = FocusManager.GetFocusedElement();
-        _results.FocusAt(index, () => generation == _state.Generation && ReferenceEquals(origin, FocusManager.GetFocusedElement()));
+        _results.FocusAt(index, () => generation == _state.Generation && ReferenceEquals(origin, FocusManager.GetFocusedElement())
+            && wanted?.Invoke() != false, animate: animate);
     }
 
     private void OnQueryChanged(object sender, TextChangedEventArgs e)
@@ -349,6 +250,9 @@ public sealed partial class SearchPage : Page, IRestoresFocus
 
         _typing.Stop();
         _search?.Cancel();
+        // A different query: the remembered result and person belong to the old results (RT-4 never follows them).
+        _focus.Reset();
+        _focus.NoteZone(FocusMap.SearchField);
         _state.ChangeQuery(QueryBox.Text, _filter);
         ClearPeople();
         if (_state.Query.Length == 0)
@@ -406,6 +310,13 @@ public sealed partial class SearchPage : Page, IRestoresFocus
             if (_state.Fail(request, ex))
             {
                 UpdatePresentation();
+                // ST-2: a failed search focuses Retry, unless the viewer is typing in the field.
+                if (SearchFocus.FocusRetryAfterFailure(_focus.FocusedZone) && RetryButton.Visibility == Visibility.Visible)
+                {
+                    var generation = _state.Generation;
+                    FocusRetry.Until(RetryButton, () => generation != _state.Generation
+                        || RetryButton.Visibility != Visibility.Visible || RetryButton.Focus(FocusState.Programmatic));
+                }
             }
         }
     }
@@ -465,7 +376,6 @@ public sealed partial class SearchPage : Page, IRestoresFocus
             }
 
             _cards.Clear();
-            _lastResult = null;
         }
 
         foreach (var card in _state.Items.Skip(_cards.Count))
@@ -562,13 +472,14 @@ public sealed partial class SearchPage : Page, IRestoresFocus
             EmptyBody.Text = feedback.Body;
             RetryButton.Content = feedback.ActionLabel ?? string.Empty;
         }
-        // TvSearchScreen.kt never moves focus on a debounced response, including errors: typing
-        // must stay in the field. Down from the chips reaches people, titles, then Try again.
+        // TvSearchScreen.kt never moves focus on a debounced response: typing stays in the field. A failed
+        // search outside the field focuses Retry (SearchAsync, ST-2). The router's map orders the rest.
     }
 
     private void OnFeedbackFocus(object sender, RoutedEventArgs e)
     {
         // TvSearchScreen.kt brings header item zero back when the feedback action gets focus.
+        NoteRetryFocus();
         ScrollHeaderIntoView();
     }
 
@@ -580,30 +491,11 @@ public sealed partial class SearchPage : Page, IRestoresFocus
         await SearchAsync(QueryBox.Text.Trim());
     }
 
-    private void OnFeedbackPreviewKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (IsUp(e.Key))
-        {
-            e.Handled = true;
-            if (_peopleViews.Count > 0)
-            {
-                _peopleRail.Focus();
-            }
-            else
-            {
-                FocusSelectedFilter();
-            }
-        }
-        else if (IsDown(e.Key))
-        {
-            e.Handled = true;
-        }
-    }
-
     private void OnPersonFocus(object sender, RoutedEventArgs e)
     {
-        if (e.OriginalSource is ContentControl { Content: SearchPersonView } item)
+        if (e.OriginalSource is ContentControl { Content: SearchPersonView person } item)
         {
+            _focus.RememberPerson(person.Person.Id, _peopleViews.IndexOf(person));
             CardFocus.Apply(item, focused: true);
             if (item.ContentTemplateRoot is FrameworkElement root && root.FindName("PersonName") is TextBlock name)
             {
@@ -628,29 +520,32 @@ public sealed partial class SearchPage : Page, IRestoresFocus
     {
         if (e.ClickedItem is SearchPersonView person)
         {
-            _returnPerson = person;
             _peopleRail.Remembered = person;
             ShellPage.Current?.Frame.Navigate(typeof(PersonPage), new PersonPageEntry(person.Person.Id));
         }
     }
 
-    /// <summary>Back from a detail page lands on the result that opened it.</summary>
+    /// <summary>
+    /// RT-3/RT-5/RT-7: Back from Detail lands on the result that opened it, found by content id (else its neighbour
+    /// at the old index); Back from a person page lands on that person. The card is placed without scroll animation.
+    /// </summary>
     public void RestoreFocus()
     {
-        if (_returnPerson is { } person && _peopleViews.Contains(person))
+        if (_focus.ReturnsToPerson)
         {
-            People.ScrollIntoView(person);
-            FocusRetry.Until(People, () => _peopleRail.FocusItem(person));
+            if (_focus.ResolvePerson(_peopleViews.Select(view => view.Person.Id).ToArray()) is { } personIndex)
+            {
+                var person = _peopleViews[personIndex];
+                People.ScrollIntoView(person);
+                FocusRetry.Until(People, () => !_peopleViews.Contains(person) || _peopleRail.FocusItem(person));
+            }
             return;
         }
 
-        if (_lastResult is null)
+        if (_focus.FocusedZone == FocusMap.SearchResults && _focus.ResolveResult(ResultIds()) is { } index)
         {
-            return;
+            FocusResultAt(index, animate: false);
         }
-
-        FocusRetry.Until(Results, () => _lastResult is { } last && _results.Container(last) is { } result
-            && result.Focus(FocusState.Programmatic));
     }
 
     private void OnResultClick(object sender, ItemClickEventArgs e) => OpenResult(e.ClickedItem);
@@ -659,7 +554,6 @@ public sealed partial class SearchPage : Page, IRestoresFocus
     {
         if (item is CardView { Card: var card })
         {
-            _returnPerson = null;
             ShellPage.Current?.OpenDetail(card.Type == "episode" && card.SeriesId is { } series ? series : card.ContentId);
         }
     }

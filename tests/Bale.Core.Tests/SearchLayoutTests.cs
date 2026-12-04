@@ -22,7 +22,7 @@ public class SearchLayoutTests
         var padding = Thickness(Attribute(Named("Results"), "Padding"));
         var slot = MediaGridLayout.Measure(RailSlotLayout.XboxCanvasWidth - padding.Left - padding.Right, MediaGridSpec.Search);
 
-        Assert.Contains("MediaGrid.Attach(Results, _cards, MediaGridSpec.Search);", code);
+        Assert.Contains("MediaGrid.Attach(Results, _cards, MediaGridSpec.Search, routed: true);", code);
         Assert.Contains("_results.Measure(RailSlotLayout.XboxCanvasWidth);", code);
         Assert.Equal((58d, 2d, 38d, 40d), padding);
         Assert.Equal(RailSlotLayout.Calendar, slot);

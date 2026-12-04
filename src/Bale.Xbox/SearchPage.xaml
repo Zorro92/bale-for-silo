@@ -84,7 +84,7 @@
               <TextBlock x:Name="EmptyTitle" Text="Search your library" Style="{StaticResource SkylineSearchFeedbackTitleStyle}" />
               <TextBlock x:Name="EmptyBody" Text="Find movies and series in one place." Style="{StaticResource SkylineSearchFeedbackBodyStyle}" />
               <Button x:Name="RetryButton" Content="Try again" Style="{StaticResource SkylineSearchRetryStyle}" Visibility="Collapsed"
-                      Click="OnRetryClick" GotFocus="OnFeedbackFocus" PreviewKeyDown="OnFeedbackPreviewKeyDown" />
+                      Click="OnRetryClick" GotFocus="OnFeedbackFocus" />
             </StackPanel>
           </Grid>
         </StackPanel>

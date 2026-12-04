@@ -238,8 +238,8 @@ public sealed class MediaGridTests
 
         var code = string.Concat(Directory.GetFiles(SrcRoot, page + "*.cs").Select(File.ReadAllText));
         Assert.Contains("private readonly ObservableCollection<CardView> _cards = [];", code);
-        var routeOption = page == "SearchPage" ? "" : ", routed: true";
-        Assert.Contains($"MediaGrid.Attach({grid}, _cards, MediaGridSpec.{preset}{routeOption});", code);
+        // Every media grid page, Search included, takes its directions from the shared focus router.
+        Assert.Contains($"MediaGrid.Attach({grid}, _cards, MediaGridSpec.{preset}, routed: true);", code);
         Assert.DoesNotMatch($@"\b{grid}\.(ItemsSource|ItemTemplate|ItemContainerStyle|ItemsPanel)\s*=", code);
         Assert.DoesNotContain("new CardView(", code);
     }
