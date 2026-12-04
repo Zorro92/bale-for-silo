@@ -153,6 +153,9 @@ public static class FocusRouter
         }
         if (current?.ZoneId == FocusMap.TopBar && EnterContent(map, includeBar: false) is { Kind: FocusRouteKind.Move } content)
             return content;
+        if (map.BackZone is { } backZone && current is { } address && address.ZoneId != backZone
+            && IndexOf(map.Zones, backZone) is var back && back >= 0 && map.Zones[back].Count > 0)
+            return Enter(map.Zones[back]);
         return new(map.Back switch
         {
             FocusBackDestination.Pop => FocusRouteKind.Pop,
