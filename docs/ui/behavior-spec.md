@@ -154,8 +154,9 @@ Zones top to bottom. Entry rule in brackets. Edges not listed are `stop` (Left/R
   first episode, in the same rail.
 - **PM-Series-6 [scaled] Loaded window:** the rail keeps the seasons nearest the one shown and reads the ones either side in
   the background, so a boundary is never a wait. How many is a platform value (TM-11). A boundary reached before
-  its season has loaded shows the next season's placeholder cards, which take focus once their episodes arrive
-  (focus stays on the last real card meanwhile; FR-11). Before 12-03 Bale held one season and stepped at the edge;
+  its season has loaded shows skeleton cards there, which cannot take focus; focus stays on the last real card
+  (FR-11). The arriving episodes replace the skeletons in place without moving focus or the offset, and the next
+  direction press moves onto them. Before 12-03 Bale held one season and stepped at the edge;
   that step broke silently once (no rule recorded it), which is why this rule names its tests.
 - **PM-Series-3-lite (fallback form of PM-Series-3):** the rail holds one season. Left on its first episode →
   `action previous season` (that season's last episode takes focus); Right on its last → `action next season` (its
