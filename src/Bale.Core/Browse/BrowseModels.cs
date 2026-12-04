@@ -160,16 +160,20 @@ public sealed record MediaRow(string Id, string Title, string SectionType, bool 
     {
         get
         {
-            if (SectionType.Trim().ToLowerInvariant() is not ("continue_watching" or "in_progress" or "next_up")) return false;
+            if (!IsPlaybackRow) return false;
             var limit = ItemLimit > 0 ? Math.Min(BrowseFeed.CardsPerRow, ItemLimit) : BrowseFeed.CardsPerRow;
             return Cards.Count < limit && TotalCount >= 1 && TotalCount <= Cards.Count;
         }
     }
 
+    /// <summary>Continue Watching, In Progress or Next Up: a row of titles the viewer is playing.</summary>
+    public bool IsPlaybackRow => SectionType.Trim().ToLowerInvariant() is "continue_watching" or "in_progress" or "next_up";
+
     // SectionRowLimits.kt offersExploreAll: even a short row can have titles hidden by Home's cross-row
-    // deduplication, unless it is a playback row known to hold its whole list.
-    // TvSkylineSectionFeed.kt: a row of collections shows every card and has no Explore all.
-    public bool OffersExploreAll => ExploreSource is not null && !Featured && !IsCollectionRow && Cards.Count > 0 && !ShowsWholeList;
+    // deduplication. TvSkylineSectionFeed.kt: a row of collections shows every card and has no Explore all.
+    // Deviation (owner 2026-12-04, behavior-spec PM-Home-3): playback rows never end with Explore all, even when
+    // cut at their limit (the official apps offer it on a cut playback row).
+    public bool OffersExploreAll => ExploreSource is not null && !Featured && !IsCollectionRow && !IsPlaybackRow && Cards.Count > 0;
 
     /// <summary>A row whose cards are collections, not titles (<c>collection_posters</c>).</summary>
     public bool IsCollectionRow => SectionType == CollectionRows.SectionType;
