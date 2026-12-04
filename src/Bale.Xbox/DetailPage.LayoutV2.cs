@@ -107,7 +107,7 @@ public sealed partial class DetailPage
         ConfigureV2EpisodeSkeleton();
 
         CastSection.UseLayoutV2(LayoutV2.Cast, setup: setup);
-        EpisodesSectionRail.UseLayoutV2(LayoutV2.Wide, hasHeading: false, setup: setup);
+        EpisodeShelf.UseLayoutV2(LayoutV2.Wide, hasHeading: false, setup: setup);
         TrailersSection.UseLayoutV2(LayoutV2.Wide, setup: setup);
         SimilarSection.UseLayoutV2(LayoutV2.Poster, setup: setup);
         CollectionsSection.UseLayoutV2(LayoutV2.Poster, setup: setup);

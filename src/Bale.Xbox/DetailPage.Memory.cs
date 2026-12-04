@@ -43,6 +43,8 @@ public sealed partial class DetailPage
             else enter();
         };
         rail.ItemInvoked += invoke;
+        rail.ItemFocused += (container, _) => ApplyCardFocus(container, focused: true);
+        rail.LostFocus += (_, args) => ApplyCardFocus(args.OriginalSource as ContentControl, focused: false);
 #if DEBUG_SERVER
         rail.DebugName = zone;
         rail.OffsetChanged += () => rail.DebugNote("shown", "");

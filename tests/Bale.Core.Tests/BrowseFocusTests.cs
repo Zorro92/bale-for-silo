@@ -93,7 +93,11 @@ public class BrowseFocusTests
         // A recycled container keeps its old Content: the live container comes from the list, never a panel scan.
         Assert.Contains("_list.ContainerFromItem(item) is DependencyObject container && Containers().Contains(container)", rail);
         Assert.DoesNotContain("Containers().FirstOrDefault(container => ReferenceEquals(ItemOf(container), item))", rail);
-        // The Detail page's collection row restores focus after a reload the same way.
-        Assert.Contains("_collectionsRail.Reveal(target);", source("DetailPage.Collections.cs"));
+        // RT-3: a reordered collection resolves its remembered card and slot before trying to focus it.
+        var collections = source("DetailPage.Collections.cs");
+        Assert.Contains("RememberRail(memory, CollectionsZone, _collectionsRail,", collections);
+        var place = collections.IndexOf("PlaceRememberedRail(memory, CollectionsZone, _collectionsRail)", StringComparison.Ordinal);
+        var refocus = collections.IndexOf("_collectionsRail.FocusItem(target, FocusState.Keyboard);", StringComparison.Ordinal);
+        Assert.True(place >= 0 && refocus > place);
     }
 }

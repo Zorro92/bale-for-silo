@@ -89,9 +89,9 @@ public sealed class MediaRailWiringTests
         Assert.Equal(["CastSection", "TrailersSection", "CollectionsSection", "SimilarSection"],
             sections.Elements(RailControl).Select(section => (string?)section.Attribute(Xaml + "Name")));
         var code = Source("DetailPage.Sections.cs");
-        var trailers = code.IndexOf("stops.Add((Trailers,", StringComparison.Ordinal);
+        var trailers = code.IndexOf("stops.Add((_trailersRail,", StringComparison.Ordinal);
         var movieCollections = code.IndexOf("if (_collectionsShown && !series)", StringComparison.Ordinal);
-        var similar = code.IndexOf("stops.Add((Similar,", StringComparison.Ordinal);
+        var similar = code.IndexOf("stops.Add((_similarRail,", StringComparison.Ordinal);
         Assert.True(trailers >= 0 && trailers < movieCollections && movieCollections < similar);
     }
 

@@ -148,7 +148,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             SupportingSections.Spacing = 0;
         }
 
-        _episodesRail = AttachDetailRail(EpisodesSectionRail, FocusMap.Episodes, LayoutV2.Wide, RailSlotLayout.HomeLandscape,
+        _episodesRail = AttachDetailRail(EpisodeShelf, FocusMap.Episodes, LayoutV2.Wide, RailSlotLayout.HomeLandscape,
             item => { if (item is EpisodeView episode) _ = PlayEpisodeAsync(episode); }, () => ScrollTo(0));
         _episodesRail.ItemFocused += (_, item) => OnEpisodeFocused(item as EpisodeView);
         _episodesRail.ReleaseUnboundCard = item => (item as EpisodeView)?.ReleaseStill();
@@ -663,7 +663,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         // loading must not replace the empty rail's skeleton with the final empty message.
         var pending = loading || _seasonsLoading;
         var empty = _episodeCount == 0;
-        EpisodesSectionRail.CardsVisibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        EpisodeShelf.CardsVisibility = empty ? Visibility.Collapsed : Visibility.Visible;
         EpisodesLoading.Visibility = pending && empty ? Visibility.Visible : Visibility.Collapsed;
         NoEpisodes.Visibility = !pending && empty ? Visibility.Visible : Visibility.Collapsed;
         ShowPlaybackSummary();
@@ -758,10 +758,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         ScrollTo(DetailFocusScroll.Target(top, section.ActualHeight, PageScroller.ViewportHeight,
             PageScroller.ScrollableHeight));
     }
-
-    private void OnCardFocus(object sender, RoutedEventArgs e) => ApplyCardFocus(e.OriginalSource as ContentControl, true);
-
-    private void OnCardBlur(object sender, RoutedEventArgs e) => ApplyCardFocus(e.OriginalSource as ContentControl, false);
 
     private void ApplyCardFocus(ContentControl? item, bool focused)
     {

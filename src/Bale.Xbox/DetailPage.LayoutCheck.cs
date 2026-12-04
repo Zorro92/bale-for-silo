@@ -36,7 +36,7 @@ public sealed partial class DetailPage
             // The following section is the nearest supporting section below the season tabs, by position.
             var below = Check.FollowingRow(candidates, DebugServer.TopOf(EpisodesSection));
             var following = below < 0 ? null : sections[below];
-            return new(LayoutCheckPage.DetailSeries, (FrameworkElement?)firstTab ?? SeasonBand, EpisodesSectionRail,
+            return new(LayoutCheckPage.DetailSeries, (FrameworkElement?)firstTab ?? SeasonBand, EpisodeShelf,
                 LayoutCardShape.Wide, following, following is null ? null : SectionName(following), Actions, buttons);
         }
 

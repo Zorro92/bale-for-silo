@@ -291,7 +291,7 @@ public sealed class XamlStartupSafetyTests
             .Select(File.ReadAllText).ToArray();
 
         // Mirror the item types at the C# ItemsSource assignments, including restored Detail entries.
-        AssertTemplate(controls["EpisodesSectionRail"].Single(), "ItemTemplate", "EpisodeView");
+        AssertTemplate(controls["EpisodeShelf"].Single(), "ItemTemplate", "EpisodeView");
         AssertSource(@"episodes\.Select\(episode => new EpisodeView\(");
         AssertSource(@"cards\.AddRange\(views\);[\s\S]+?_episodesRail\.ReplaceWindow\(cards, anchor\);");
         AssertSource(@"_episodeSeasons\[index\] = MakeEpisodeViews\(episodes\);");
@@ -318,7 +318,7 @@ public sealed class XamlStartupSafetyTests
         var collectionViews = File.ReadAllText(Path.Combine(XboxSrcRoot, "Views", "DetailViews.cs"));
         Assert.Matches(@"class CollectionExploreAllView\s*:\s*ExploreAllView\b", collectionViews);
 
-        var boundControls = new[] { "EpisodesSectionRail", "CastSection", "TrailersSection", "SimilarSection", "DetailFacts", "CollectionsSection" };
+        var boundControls = new[] { "EpisodeShelf", "CastSection", "TrailersSection", "SimilarSection", "DetailFacts", "CollectionsSection" };
         foreach (var name in boundControls)
         {
             Assert.All(sources, text => Assert.DoesNotMatch($@"\b{name}\.(ItemTemplate|ItemTemplateSelector|ItemContainerStyle)\s*=", text));
@@ -577,7 +577,7 @@ public sealed class XamlStartupSafetyTests
         Assert.DoesNotContain(XDocument.Load(Path.Combine(XboxXamlRoot, "DetailPage.xaml")).Descendants(),
             element => (string?)element.Attribute(Xaml + "Name") == "EpisodeHeading");
         Assert.DoesNotContain("SeasonBand.Children.Add(NoEpisodes);", detail);
-        Assert.Contains("AttachDetailRail(EpisodesSectionRail, FocusMap.Episodes, LayoutV2.Wide, RailSlotLayout.HomeLandscape", detail);
+        Assert.Contains("AttachDetailRail(EpisodeShelf, FocusMap.Episodes, LayoutV2.Wide, RailSlotLayout.HomeLandscape", detail);
         Assert.Contains("AttachDetailRail(TrailersSection, TrailersZone, LayoutV2.Wide, RailSlotLayout.HomeLandscape", detail);
         var sections = Source("DetailPage.Sections.cs");
         Assert.Contains("var leaf = !UsesSeriesLayout(detail);", sections);

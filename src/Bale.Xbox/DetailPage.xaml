@@ -12,7 +12,10 @@
        focus moves between the hero, season tabs and episodes. Supporting sections anchor below it. -->
   <Page.Resources>
     <DataTemplate x:Key="EpisodeSkeletonTemplate">
-      <Border Style="{StaticResource SkylineMediaGridSkeletonStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+      <Grid>
+        <Border x:Name="Art" Style="{StaticResource SkylineMediaGridSkeletonStyle}"
+                HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+      </Grid>
     </DataTemplate>
     <DataTemplate x:Key="CastTemplate" x:DataType="views:CastView">
       <StackPanel Width="{x:Bind CardWidth}" Spacing="0">
@@ -209,9 +212,9 @@
           </Grid>
           <!-- TvItemDetailScreen.kt keeps the rail footprint and tabs mounted on empty/failed loads. -->
           <Grid x:Name="EpisodeRailBand" Height="{StaticResource SkylineDetailEpisodeRailHeight}">
-            <controls:MediaRail x:Name="EpisodesSectionRail" ItemTemplate="{StaticResource SkylineEpisodeCardTemplate}"
+            <controls:MediaRail x:Name="EpisodeShelf" ItemTemplate="{StaticResource SkylineEpisodeCardTemplate}"
                                 ListStyle="{StaticResource SkylineDetailEpisodeRailStyle}"
-                                ModelPlaceholderTemplate="{StaticResource EpisodeSkeletonTemplate}" CardFocused="OnCardFocus" CardBlurred="OnCardBlur" />
+                                ModelPlaceholderTemplate="{StaticResource EpisodeSkeletonTemplate}" />
             <TextBlock x:Name="NoEpisodes" Text="No episodes available" Style="{StaticResource SkylineDetailNoEpisodesStyle}" Visibility="Collapsed" />
             <!-- TvDetailEpisodeRail.kt clips its five non-interactive skeleton cards to the rail,
                  not the page, so the last placeholder cannot spill into supporting sections. -->
@@ -260,21 +263,21 @@
         <StackPanel x:Name="SupportingSections" Margin="{StaticResource SkylineDetailLeafBodyInset}" Spacing="{StaticResource SkylineDetailSectionGap}">
           <controls:MediaRail x:Name="CastSection" Title="Cast &amp; Crew" Visibility="Collapsed"
                               HeaderLayoutStyle="{StaticResource SkylineDetailRailHeaderLayoutStyle}" HeaderGap="{StaticResource SkylineDetailPreviewHeaderGap}" ListStyle="{StaticResource SkylineDetailCastRailStyle}"
-                              ItemTemplate="{StaticResource CastTemplate}" CardFocused="OnCardFocus" CardBlurred="OnCardBlur" />
+                              ItemTemplate="{StaticResource CastTemplate}" />
 
           <controls:MediaRail x:Name="TrailersSection" Title="Trailers &amp; More" Visibility="Collapsed"
                               HeaderLayoutStyle="{StaticResource SkylineDetailRailHeaderLayoutStyle}" HeaderGap="{StaticResource SkylineDetailPreviewHeaderGap}" ListStyle="{StaticResource SkylineDetailExtraRailStyle}"
-                              ItemTemplate="{StaticResource TrailerTemplate}" CardFocused="OnCardFocus" CardBlurred="OnCardBlur" />
+                              ItemTemplate="{StaticResource TrailerTemplate}" />
 
-          <!-- The collection preview uses the same list and adds an Explore-All end card. -->
+          <!-- The collection preview uses the same rail and adds an Explore-All end card. -->
           <controls:MediaRail x:Name="CollectionsSection" HeaderLayoutStyle="{StaticResource SkylineDetailRailHeaderLayoutStyle}" HeaderGap="{StaticResource SkylineDetailPreviewHeaderGap}"
                               ListStyle="{StaticResource SkylineDetailRelatedRailStyle}" ItemTemplateSelector="{StaticResource SkylineBrowseTileTemplates}"
-                              CardFocused="OnCardFocus" CardBlurred="OnCardBlur" />
+                              />
 
           <controls:MediaRail x:Name="SimilarSection" Visibility="Collapsed"
                               HeaderLayoutStyle="{StaticResource SkylineDetailRailHeaderLayoutStyle}" HeaderGap="{StaticResource SkylineDetailPreviewHeaderGap}" ListStyle="{StaticResource SkylineDetailRelatedRailStyle}"
                               ItemTemplate="{StaticResource SkylineMediaCardTemplate}"
-                              CardFocused="OnCardFocus" CardBlurred="OnCardBlur" />
+                              />
           <Button x:Name="DetailsSection" Style="{StaticResource SkylineDetailFactsStopStyle}" Visibility="Collapsed"
                   GotFocus="OnDetailsFocus" AutomationProperties.Name="Details">
             <StackPanel Spacing="{StaticResource SkylineDetailFactsGap}">

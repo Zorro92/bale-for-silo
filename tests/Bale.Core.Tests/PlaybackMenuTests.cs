@@ -198,7 +198,11 @@ public sealed class PlaybackMenuTests
         Assert.Contains("RetireDetail(); // Also handles a deferred Unloaded", detail);
         Assert.Contains("PageContent.Children.Clear();", detail);
         Assert.Contains("Content = null;", detail);
-        Assert.Contains("_pendingDetailOffsets = rebuilt || CompactLayout ? saved.TreeView : null;", Source("DetailPage.Sections.cs"));
+        var detailSections = Source("DetailPage.Sections.cs");
+        Assert.Contains("_pendingDetailReturn = saved.TreeView;", detailSections);
+        Assert.Contains("RestoreDetailRailPositions(saved.TreeView.Cards);", detailSections);
+        Assert.True(frame.IndexOf("await returningDetail.PreparePlaybackReturnAsync(cancellation);", StringComparison.Ordinal)
+            < frame.IndexOf("restores.RestoreFocus();", StringComparison.Ordinal));
         var switches = new DebugReentrySwitches();
         Assert.True(switches.Enabled("playback-teardown"));
         Assert.False(switches.Enabled("home-tree"));

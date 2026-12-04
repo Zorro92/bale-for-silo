@@ -461,7 +461,9 @@ public sealed class HomeRowVirtualizationTests
         Assert.True(Section(Source("BrowsePage.xaml.cs"), "private void ReleaseBrowsePresentation(", "public static string LibraryParameter(")
             .IndexOf("FixDepartFocus();", Ordinal) >= 0);
         Assert.DoesNotContain("rail.Depart();", Source("BrowsePage.Tree.cs"));
-        Assert.Contains("(list.Tag as Rail)?.Depart();", Source("DetailPage.Sections.cs"));
+        Assert.DoesNotContain(".Depart();", Source("DetailPage.Sections.cs"));
+        Assert.Contains("RestoreDetailRailPositions(saved.TreeView.Cards);", Source("DetailPage.Sections.cs"));
+        Assert.Contains("rail.PlaceAt(position", Source("DetailPage.Memory.cs"));
         // The return's numbers reach navlog ("rail") in debug-server builds only.
         foreach (var file in new[] { "Services/Rail.cs", "Controls/RailView.cs", "BrowsePage.RailView.cs", "BrowsePage.Tree.cs" })
         {

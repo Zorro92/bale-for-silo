@@ -90,6 +90,7 @@ public sealed partial class DetailPage
                 if (previous >= 0) _selectedTab = _tabs[previous];
                 UpdateTabs();
                 SetEpisodesLoading(false);
+                QueueEpisodeNeighbours();
                 return;
             }
 
@@ -161,12 +162,17 @@ public sealed partial class DetailPage
         var pitch = _episodesRail.Layout.Pitch;
         var offset = _episodesRail.Layout.SnapOffset(_episodesRail.Count, (index - slot) * pitch);
         var position = new FocusMemoryPosition(index, slot, offset);
-        if (focus)
-        {
-            UpdateLayout();
-            _episodesRail.FocusAt(position, FocusState.Keyboard);
-        }
-        else _episodesRail.PlaceAt(position);
+        _episodesRail.PlaceAt(position);
+        if (!focus) return;
+        UpdateLayout();
+        if (_episodesRail.FocusItem(target, FocusState.Keyboard)) return;
+
+        // An episode route can resolve before the incoming page's first layout. The offset is already
+        // placed; only the initial XAML focus waits for the page to be connected (PM-Series-1, FR-10).
+        var generation = _focusGeneration;
+        var version = _episodeLoadVersion;
+        FocusRetry.Until(_episodesRail, () => !_active || generation != _focusGeneration
+            || version != _episodeLoadVersion || _episodesRail.FocusItem(target, FocusState.Keyboard));
     }
 
     private async Task<IReadOnlyList<EpisodeCard>?> ReadEpisodeSeasonAsync(int index)
