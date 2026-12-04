@@ -74,11 +74,12 @@ public class CalendarRailTests
     }
 
     [Fact]
-    public void DayRowEntryIsFirstFromTheStripAndRememberedBetweenRows_PM_Cal_1_PM_Cal_3()
+    public void TheRouterResolvesDayRowEntryFromCalendarFocusMemory_PM_Cal_1()
     {
-        var page = Source("CalendarPage.xaml.cs");
-        Assert.Contains("entry == CalendarFocusEntry.First || day.LastFocused is null", page);
-        Assert.Contains("rail.FocusItem(target, FocusState.Keyboard)", page);
+        var binding = Source("CalendarPage.FocusRouter.cs");
+        Assert.Contains("CalendarFocus.DayZone(day.Date)", binding);
+        Assert.Contains("Remembered = _memory.ResolveRail(id, ids, RailSlotLayout.Calendar)?.Index", binding);
+        Assert.Contains("FocusDay(day, index, bottomAlign)", binding);
     }
 
     private static string Source(string path) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", path));

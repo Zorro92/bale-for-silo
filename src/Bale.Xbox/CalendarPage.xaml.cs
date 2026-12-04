@@ -4,7 +4,6 @@ using Bale.Core.Browse;
 using Bale.Xbox.Controls;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
-using Windows.System;
 using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -75,7 +74,6 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
         _dateRail.EntryItem = () => _days.FirstOrDefault(day => day.Date == _selectedDay);
         _actionRail = Rail.Attach(StateActions);
         _actionRail.Pin = false;
-        PreviewKeyDown += OnPreviewKeyDown;
         GettingFocus += OnGettingFocus;
         // The calendar's day snap is the only vertical scrolling authority, including for controls.
         CalendarScroller.BringIntoViewRequested += (_, args) => args.Handled = true;
@@ -318,9 +316,9 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
 
             // PM-Cal-3: the day's first card, else the next day with events; none: focus stays on the day.
             if (_week.HasItems && DayShelves.Visibility == Visibility.Visible
-                && CalendarFocus.SelectDay(_week, _days.IndexOf(day)) is { } target)
+                && CalendarFocus.SelectDay(_week, _days.IndexOf(day)) is { } dayIndex)
             {
-                FocusDay(_days[target.DayIndex], target.Entry);
+                FocusDay(_days[dayIndex], cardIndex: 0);
             }
         }
     }
@@ -361,164 +359,21 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
         FocusRetry.Until(WeekDates, () => !_active || version != _focusVersion || _dateRail.Focus());
     }
 
-    private void FocusDay(CalendarDayView day, CalendarFocusEntry entry, bool bottomAlign = false)
+    private void FocusDay(CalendarDayView day, int cardIndex, bool bottomAlign = false)
     {
+        var card = day.Cards[cardIndex];
         var version = ++_focusVersion;
         FocusRetry.Until(DayShelves, () =>
         {
-            if (!_active || version != _focusVersion)
+            if (!_active || version != _focusVersion || !day.Cards.Contains(card))
             {
                 return true;
             }
 
             PinShelf(day, bottomAlign);
-            if (ShelfView(day) is not { Count: > 0 } rail)
-            {
-                return false;
-            }
-
-            // PM-Cal-1: a day row enters on its remembered card, PM-Cal-3 / the strip on its first. FocusItem keeps the row
-            // where it stands when the card is in view, so returning vertically never re-pins it sideways.
-            var target = entry == CalendarFocusEntry.First || day.LastFocused is null || rail.IndexOf(day.LastFocused) < 0
-                ? rail.CardAt(0)
-                : day.LastFocused;
-            return rail.FocusItem(target, FocusState.Keyboard);
+            // Vertical entry keeps the row in place when the target card is already visible.
+            return ShelfView(day)?.FocusItem(card, FocusState.Keyboard) == true;
         });
-    }
-
-    /// <summary>Every vertical move is explicit. Edges consume Up/Down even when focus cannot move.</summary>
-    private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Handled || _cardMenu.IsOpen) return;
-        try
-        {
-            var step = e.Key switch
-            {
-                VirtualKey.Up or VirtualKey.GamepadDPadUp or VirtualKey.GamepadLeftThumbstickUp => -1,
-                VirtualKey.Down or VirtualKey.GamepadDPadDown or VirtualKey.GamepadLeftThumbstickDown => 1,
-                _ => 0,
-            };
-            var source = e.OriginalSource as DependencyObject;
-            if (step == 0)
-            {
-                MoveBesideDates(source, e);
-                return;
-            }
-
-            // Never leave an unhandled vertical edge for geometric focus to turn into a sideways move.
-            e.Handled = true;
-            CalendarFocusRegion region;
-            var dayIndex = -1;
-            if (IsWithin(source, Filters))
-            {
-                region = CalendarFocusRegion.Filters;
-            }
-            else if (IsWithin(source, WeekStrip))
-            {
-                region = CalendarFocusRegion.WeekStrip;
-            }
-            else if (FocusedDay(source) is { } day)
-            {
-                region = CalendarFocusRegion.DayRow;
-                dayIndex = _days.IndexOf(day);
-            }
-            else if (IsWithin(source, StateActions))
-            {
-                region = CalendarFocusRegion.StateActions;
-            }
-            else
-            {
-                return;
-            }
-
-            if (CalendarFocus.Move(_week, region, step, dayIndex) is not { } target)
-            {
-                return;
-            }
-
-            // Keep the existing held-Up handoff: release before leaving shelves or controls.
-            if (step < 0 && e.KeyStatus.WasKeyDown
-                && (IsWithin(source, Controls) || region == CalendarFocusRegion.DayRow && target.Region == CalendarFocusRegion.WeekStrip))
-            {
-                return;
-            }
-
-            switch (target.Region)
-            {
-                case CalendarFocusRegion.TopBar:
-                    _focusVersion++;
-                    ShellPage.Current?.FocusSelectedTab();
-                    break;
-                case CalendarFocusRegion.Filters:
-                    FocusContent();
-                    break;
-                case CalendarFocusRegion.WeekStrip:
-                    FocusSelectedDay();
-                    break;
-                case CalendarFocusRegion.DayRow when DayShelves.Visibility == Visibility.Visible:
-                    FocusDay(_days[target.DayIndex], target.Entry, bottomAlign: region == CalendarFocusRegion.DayRow);
-                    break;
-                case CalendarFocusRegion.StateActions when StatePanel.Visibility == Visibility.Visible && !_loading:
-                    _focusVersion++;
-                    _actionRail.Remembered = null;
-                    _actionRail.Focus(FocusState.Keyboard);
-                    break;
-            }
-        }
-        catch (Exception ex)
-        {
-            e.Handled = true;
-            Log.Error("Calendar navigation", ex);
-        }
-    }
-
-    /// <summary>
-    /// Left/Right along the week strip (PM-Cal-2), decided by <see cref="CalendarFocus.MoveInWeekStrip"/> here on the page's
-    /// tunnelling pass, before the dates' Rail or the focus engine sees the key: the first day's Left reaches the
-    /// previous-week arrow and the last day's Right the next-week arrow.
-    /// </summary>
-    private void MoveBesideDates(DependencyObject? source, KeyRoutedEventArgs e)
-    {
-        var step = e.Key switch
-        {
-            VirtualKey.Left or VirtualKey.GamepadDPadLeft or VirtualKey.GamepadLeftThumbstickLeft => -1,
-            VirtualKey.Right or VirtualKey.GamepadDPadRight or VirtualKey.GamepadLeftThumbstickRight => 1,
-            _ => 0,
-        };
-        if (step == 0 || !IsWithin(source, WeekStrip))
-        {
-            return;
-        }
-
-        var day = IsWithin(source, WeekDates) ? _days.FirstOrDefault(view => ItemContainer(WeekDates, view) is { } container && IsWithin(source, container)) : null;
-        CalendarStripStop? from = day is not null ? CalendarStripStop.Day
-            : IsWithin(source, PreviousWeekButton) ? CalendarStripStop.PreviousWeek
-            : IsWithin(source, NextWeekButton) ? CalendarStripStop.NextWeek
-            : IsWithin(source, TodayButton) ? CalendarStripStop.Today
-            : null;
-        if (from is not { } stop)
-        {
-            return;
-        }
-
-        // FR-3: an end of the strip consumes the key; focus stays.
-        e.Handled = true;
-        var dayIndex = day is null ? -1 : _days.IndexOf(day);
-        switch (CalendarFocus.MoveInWeekStrip(stop, dayIndex, step, _days.Count, TodayButton.Visibility == Visibility.Visible))
-        {
-            case { Stop: CalendarStripStop.PreviousWeek }:
-                PreviousWeekButton.Focus(FocusState.Keyboard);
-                break;
-            case { Stop: CalendarStripStop.NextWeek }:
-                NextWeekButton.Focus(FocusState.Keyboard);
-                break;
-            case { Stop: CalendarStripStop.Today }:
-                TodayButton.Focus(FocusState.Keyboard);
-                break;
-            case { Stop: CalendarStripStop.Day, DayIndex: var index }:
-                ItemControl(WeekDates, _days[index])?.Focus(FocusState.Keyboard);
-                break;
-        }
     }
 
     private void OnGettingFocus(UIElement sender, GettingFocusEventArgs args)
@@ -526,7 +381,9 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
         if (_cardMenu.IsOpen) return;
         try
         {
-            if (!_returning && !IsWithin(args.OldFocusedElement, this) && IsWithin(args.NewFocusedElement, this)
+            // Only initial entry can redirect a focus request from outside the page. A card
+            // overlay in the shell needs to be able to return directly to its opener.
+            if (_entryPending && !_returning && !IsWithin(args.OldFocusedElement, this) && IsWithin(args.NewFocusedElement, this)
                 && ItemControl(Filters, _filters.First(view => view.Filter == _filter)) is { } filter)
             {
                 args.TrySetNewFocusedElement(filter);
@@ -554,13 +411,11 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
 
         // The page chooses every entry (PM-Cal-1/3); the view must not redirect it to its remembered card.
         rail.SuppressEntryRedirect = () => true;
-        rail.Remembered = day.LastFocused;
         rail.ItemInvoked += OpenCard;
         rail.ItemFocused += (_, item) =>
         {
             if (!_updating && !_returning && item is CalendarCardView card)
             {
-                day.LastFocused = card;
                 RememberCard(day, rail, card);
                 SelectDayOf(day);
             }
@@ -598,7 +453,9 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
     internal string DescribeFocusMemory()
     {
         var source = FocusManager.GetFocusedElement() as DependencyObject;
-        var zone = FocusedDay(source) is { } day ? CalendarFocus.DayZone(day.Date) : null;
+        var view = RailView.Of(source);
+        var day = view is null ? null : _days.FirstOrDefault(day => ReferenceEquals(view, ShelfView(day)));
+        var zone = day is null ? null : CalendarFocus.DayZone(day.Date);
         return XamlFocusRouter.DescribeMemory("Calendar", _memory, zone);
     }
 #endif
@@ -626,7 +483,6 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
             && ShellPage.Current is { } shell)
         {
             _returnTarget = new CalendarReturnTarget(day.Date, view.Item.ContentId, _days.IndexOf(day), day.Cards.IndexOf(view));
-            day.LastFocused = view;
             _returning = true;
             _focusVersion++;
             if (view.Item.SeriesEntry is { } series)
@@ -657,7 +513,6 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
         };
     }
 
-    /// <summary>Back belongs to the shell's normal content → tab → Home chain.</summary>
     public void RestoreFocus()
     {
         Log.Info($"Calendar: restore focus (target={_returnTarget is not null}, needsLoad={_needsLoad}, active={_active})");
@@ -718,7 +573,8 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
                 if (rail.FocusItem(card, FocusState.Programmatic) && rail.ContainerFor(card) is { FocusState: not FocusState.Unfocused })
                 {
                     Log.Info("Calendar: return target restored");
-                    day.LastFocused = card;
+                    RememberCard(day, rail, card);
+                    SelectDayOf(day);
                     _returnTarget = null;
                     _returning = false;
                     return true;
@@ -752,9 +608,6 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
 
     private RailView? ShelfView(CalendarDayView day) =>
         ItemContainer(DayShelves, day) is { } container ? Rail.FindChild<MediaRail>(container)?.ModelView : null;
-
-    private CalendarDayView? FocusedDay(DependencyObject? source) =>
-        _days.FirstOrDefault(day => ShelfView(day) is { } rail && IsWithin(source, rail));
 
     private static DependencyObject? ItemContainer(ItemsControl list, object item) =>
         list.ItemsPanelRoot?.Children.FirstOrDefault(container => container switch

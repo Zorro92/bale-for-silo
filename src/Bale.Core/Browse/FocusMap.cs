@@ -5,10 +5,10 @@ public enum FocusEntryRule { Remembered, Selected, First, Named }
 public enum FocusEdgeKind { Stop, NextZone, Named }
 public enum FocusBackDestination { Pop, Home, Exit }
 
-public readonly record struct FocusEdge(FocusEdgeKind Kind, string? ZoneId = null)
+public readonly record struct FocusEdge(FocusEdgeKind Kind, string? ZoneId = null, int? Item = null)
 {
     public static FocusEdge NextZone => new(FocusEdgeKind.NextZone);
-    public static FocusEdge Named(string zoneId) => new(FocusEdgeKind.Named, zoneId);
+    public static FocusEdge Named(string zoneId, int? item = null) => new(FocusEdgeKind.Named, zoneId, item);
 }
 
 public readonly record struct FocusAddress(string ZoneId, int Item);
@@ -39,6 +39,12 @@ public sealed record FocusOverlay(FocusZone Zone, bool CapturesDirections = true
 public sealed record FocusMap(IReadOnlyList<FocusZone> Zones, FocusBackDestination Back)
 {
     public const string TopBar = "top-bar";
+    public const string CalendarFilterPills = "calendar-filters";
+    public const string CalendarDates = "calendar-dates";
+    public const string CalendarPreviousWeek = "calendar-previous-week";
+    public const string CalendarNextWeek = "calendar-next-week";
+    public const string CalendarToday = "calendar-today";
+    public const string CalendarStateActions = "calendar-state-actions";
     public const string Synopsis = "synopsis";
     public const string Actions = "actions";
     public const string Seasons = "seasons";
@@ -57,6 +63,42 @@ public sealed record FocusMap(IReadOnlyList<FocusZone> Zones, FocusBackDestinati
         new([topBar with { Id = TopBar, EntryRule = FocusEntryRule.Selected, Down = FocusEdge.NextZone },
             .. rows.Where(zone => zone.Id != Synopsis).Select(zone => zone.WithVerticalNeighbors())],
             home ? FocusBackDestination.Exit : FocusBackDestination.Home);
+
+    public static FocusMap Calendar(FocusZone topBar, FocusZone filters, FocusZone dates,
+        FocusZone previousWeek, FocusZone nextWeek, FocusZone today, IEnumerable<FocusZone> dayRows, FocusZone? stateActions)
+    {
+        var rows = dayRows.Where(row => row.Count > 0)
+            .Select(row => (row with { EntryRule = FocusEntryRule.Remembered }).WithVerticalNeighbors()).ToArray();
+        var belowStrip = default(FocusEdge);
+        if (rows.Length > 0)
+        {
+            belowStrip = FocusEdge.Named(rows[0].Id);
+            rows[0] = rows[0] with { Up = FocusEdge.Named(CalendarDates) };
+            rows[^1] = rows[^1] with { Down = default };
+        }
+        else if (stateActions is { Count: > 0 })
+        {
+            belowStrip = FocusEdge.Named(CalendarStateActions);
+            rows = [stateActions with { Id = CalendarStateActions, EntryRule = FocusEntryRule.First,
+                Up = FocusEdge.Named(CalendarDates), Down = default }];
+        }
+
+        // Every stop on the strip has the same vertical neighbours. The arrows enter at their
+        // edge day horizontally, while vertical entry into the dates uses the selected day.
+        FocusZone Strip(FocusZone zone) => zone with { Up = FocusEdge.Named(CalendarFilterPills), Down = belowStrip };
+        return new([
+            topBar with { Id = TopBar, EntryRule = FocusEntryRule.Selected, Down = FocusEdge.NextZone },
+            filters with { Id = CalendarFilterPills, EntryRule = FocusEntryRule.Selected,
+                Up = FocusEdge.NextZone, Down = FocusEdge.Named(CalendarDates) },
+            Strip(previousWeek) with { Id = CalendarPreviousWeek, Right = FocusEdge.Named(CalendarDates, item: 0) },
+            Strip(dates) with { Id = CalendarDates, EntryRule = FocusEntryRule.Selected,
+                Left = FocusEdge.Named(CalendarPreviousWeek), Right = FocusEdge.Named(CalendarNextWeek) },
+            Strip(nextWeek) with { Id = CalendarNextWeek, Left = FocusEdge.Named(CalendarDates, item: dates.Count - 1),
+                Right = FocusEdge.Named(CalendarToday) },
+            Strip(today) with { Id = CalendarToday, Left = FocusEdge.Named(CalendarNextWeek) },
+            .. rows,
+        ], FocusBackDestination.Home) { DefaultContentZone = CalendarFilterPills };
+    }
 
     public static FocusMap Detail(FocusZone actions, IEnumerable<FocusZone> sections,
         FocusZone? seasons = null, FocusZone? episodes = null, bool hasSynopsis = false)

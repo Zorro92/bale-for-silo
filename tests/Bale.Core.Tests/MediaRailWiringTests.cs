@@ -99,11 +99,13 @@ public sealed class MediaRailWiringTests
     public void CalendarUsesTheBottomAnchorOnlyBetweenShelves()
     {
         var code = Source("CalendarPage.xaml.cs");
-        Assert.Contains("bottomAlign: region == CalendarFocusRegion.DayRow", code);
+        var binding = Source("CalendarPage.FocusRouter.cs");
+        Assert.Contains("var bottomAlign = IsWithin(source, DayShelves);", binding);
+        Assert.Contains("FocusDay(day, index, bottomAlign);", binding);
         Assert.Contains("bottomAlign ? top + shelf.ActualHeight - CalendarScroller.ViewportHeight : top", code);
-        Assert.Contains("FocusDay(_days[target.DayIndex], target.Entry);", code);
+        Assert.Contains("FocusDay(_days[dayIndex], cardIndex: 0);", code);
         // Returning vertically keeps the row where it stands: FocusItem scrolls only when the card is off its slots.
-        Assert.Contains("rail.FocusItem(target, FocusState.Keyboard)", code);
+        Assert.Contains("ShelfView(day)?.FocusItem(card, FocusState.Keyboard)", code);
     }
 
     private static string Resource(string name) => $"{{StaticResource {name}}}";

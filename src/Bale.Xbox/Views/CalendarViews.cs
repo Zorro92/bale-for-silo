@@ -46,9 +46,6 @@ public sealed partial class CalendarDayView : INotifyPropertyChanged
     public Visibility EmptyVisibility => Cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     public double HeaderOpacity => Cards.Count == 0 ? 0.45 : 1;
     public ObservableCollection<CalendarCardView> Cards { get; } = new();
-    // Only the shelf Rail uses this memory, including across re-created containers. The week
-    // strip deliberately follows Apple TV's selected-day defaultFocus (silo-apple PR #527).
-    public CalendarCardView? LastFocused { get; set; }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -57,14 +54,12 @@ public sealed partial class CalendarDayView : INotifyPropertyChanged
         if (Date != day.Date)
         {
             Cards.Clear();
-            LastFocused = null;
         }
 
         Date = day.Date;
         Header = day.Header(today);
         Today = Date == today;
         Selected = Date == selected;
-        var rememberedIndex = LastFocused is { } last ? Cards.IndexOf(last) : 0;
         var index = 0;
         foreach (var item in day.Items)
         {
@@ -90,11 +85,6 @@ public sealed partial class CalendarDayView : INotifyPropertyChanged
         while (Cards.Count > index)
         {
             Cards.RemoveAt(Cards.Count - 1);
-        }
-
-        if (LastFocused is not null && !Cards.Contains(LastFocused))
-        {
-            LastFocused = Cards.Count > 0 ? Cards[Math.Clamp(rememberedIndex, 0, Cards.Count - 1)] : null;
         }
 
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));

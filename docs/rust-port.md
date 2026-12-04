@@ -643,8 +643,15 @@ same card, Home row-end return, layout-check). Every card row on every page that
   `FocusRail` and `ItemIndex` (Detail's season chips); `HasFocusWithin`, `FindChild` and `Epx` helpers. Users: Calendar's
   filter pills, week dates and state actions, Detail's season chips, Search, Requests and Request Detail
   (`MediaRail.Attach` and its ListView), Settings pickers, profiles, Home section editor, dialogs and toolbars.
-- **Future work:** a `layout-check` Calendar page; Calendar, grids, Settings and Search on `XamlFocusRouter`/`FocusMap`
-  in the later router migration (Calendar keeps its own `CalendarFocus` handling until then).
+- **Future work:** a `layout-check` Calendar page and migrating grids, Settings and Search to the shared router.
+
+#### Focus router (Calendar)
+
+The shell supplies the top bar and overlays to `FocusMap.Calendar` and applies it through `XamlFocusRouter`.
+The filter and date bindings enter at their selected items. Named edges link the dates with the previous- and
+next-week buttons and Today when shown. Down from the strip and moves between shelves use the destination
+row's remembered card from Calendar's `FocusMemory`, with the first card as fallback. Calendar still handles
+Select on a day, updates selection as cards take focus, pins shelves vertically and restores the Detail opener.
 
 ### Stays in C#
 

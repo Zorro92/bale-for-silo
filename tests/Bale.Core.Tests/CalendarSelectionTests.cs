@@ -15,12 +15,12 @@ public class CalendarSelectionTests
 
     [Fact]
     public void SelectOnADayWithEventsFocusesItsFirstCard_PM_Cal_3() =>
-        Assert.Equal(new CalendarFocusTarget(CalendarFocusRegion.DayRow, CalendarFocusEntry.First, 2),
+        Assert.Equal(2,
             CalendarFocus.SelectDay(Week(2, 5), 2));
 
     [Fact]
     public void SelectOnAnEmptyDayFocusesTheNextDayWithEvents_PM_Cal_3() =>
-        Assert.Equal(new CalendarFocusTarget(CalendarFocusRegion.DayRow, CalendarFocusEntry.First, 5),
+        Assert.Equal(5,
             CalendarFocus.SelectDay(Week(1, 5), 3));
 
     [Fact]
@@ -44,13 +44,15 @@ public class CalendarSelectionTests
     public void ThePageSelectsWithoutMovingFocus_PM_Cal_3()
     {
         var page = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", "CalendarPage.xaml.cs"));
-        Assert.Contains("CalendarFocus.SelectDay(_week, _days.IndexOf(day)) is { } target", page);
+        Assert.Contains("CalendarFocus.SelectDay(_week, _days.IndexOf(day)) is { } dayIndex", page);
+        Assert.Contains("FocusDay(_days[dayIndex], cardIndex: 0);", page);
         Assert.Contains("SelectDayOf(day);", page);
         var select = page[page.IndexOf("private void SelectDayOf(", StringComparison.Ordinal)..];
         select = select[..select.IndexOf("\n    }\n", StringComparison.Ordinal)];
         Assert.DoesNotContain("Focus(", select);
         Assert.DoesNotContain("ChangeView", select);
         // The strip's entry is the selected day, so Up from a row lands on the card's day.
-        Assert.Contains("_dateRail.EntryItem = () => _days.FirstOrDefault(day => day.Date == _selectedDay);", page);
+        var binding = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", "CalendarPage.FocusRouter.cs"));
+        Assert.Contains("selected: _days.FirstOrDefault(day => day.Date == _selectedDay)", binding);
     }
 }

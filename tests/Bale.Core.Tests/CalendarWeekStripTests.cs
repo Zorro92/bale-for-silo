@@ -1,64 +1,55 @@
 using Bale.Core.Browse;
+using static Bale.Core.Browse.FocusInput;
+using static Bale.Core.Browse.FocusMap;
+using static Bale.Core.Tests.CalendarFocusMapTests;
 
 namespace Bale.Core.Tests;
 
-/// <summary>behavior-spec PM-Cal-2: the week strip's edges lead to the week arrows; FR-3: no wrap.</summary>
+/// <summary>PM-Cal-2 and FR-3: the week strip's named edges connect its stops in order without wrapping.</summary>
 public class CalendarWeekStripTests
 {
-    private static CalendarStripTarget? Move(CalendarStripStop from, int day, int step, bool today = false) =>
-        CalendarFocus.MoveInWeekStrip(from, day, step, dayCount: 7, todayShown: today);
-
-    [Fact]
-    public void LeftOnTheFirstDayGoesToThePreviousWeekButton_PM_Cal_2() =>
-        Assert.Equal(new CalendarStripTarget(CalendarStripStop.PreviousWeek), Move(CalendarStripStop.Day, 0, -1));
-
-    [Fact]
-    public void RightOnTheLastDayGoesToTheNextWeekButton_PM_Cal_2() =>
-        Assert.Equal(new CalendarStripTarget(CalendarStripStop.NextWeek), Move(CalendarStripStop.Day, 6, 1));
+    [Theory]
+    [InlineData(CalendarDates, 0, Left, CalendarPreviousWeek, 0)]
+    [InlineData(CalendarPreviousWeek, 0, Right, CalendarDates, 0)]
+    [InlineData(CalendarDates, 6, Right, CalendarNextWeek, 0)]
+    [InlineData(CalendarNextWeek, 0, Left, CalendarDates, 6)]
+    [InlineData(CalendarDates, 0, Right, CalendarDates, 1)]
+    [InlineData(CalendarDates, 3, Left, CalendarDates, 2)]
+    [InlineData(CalendarDates, 5, Right, CalendarDates, 6)]
+    [InlineData(CalendarNextWeek, 0, Right, CalendarToday, 0)]
+    [InlineData(CalendarToday, 0, Left, CalendarNextWeek, 0)]
+    public void TheStripKeepsItsStopsInOrder_PM_Cal_2(string from, int item, FocusInput input, string to, int target) =>
+        Assert.Equal(Move(to, target), Route(Map(today: true), from, item, input));
 
     [Theory]
-    [InlineData(0, 1, 1)]
-    [InlineData(3, -1, 2)]
-    [InlineData(5, 1, 6)]
-    public void DaysStepWithinTheWeek_PM_Cal_2(int day, int step, int expected) =>
-        Assert.Equal(new CalendarStripTarget(CalendarStripStop.Day, expected), Move(CalendarStripStop.Day, day, step));
+    [InlineData(CalendarPreviousWeek, 0, Left, true)]
+    [InlineData(CalendarNextWeek, 0, Right, false)]
+    [InlineData(CalendarToday, 0, Right, true)]
+    [InlineData(CalendarDates, 9, Right, true)]
+    public void TheStripStopsAtItsEnds_FR_3(string zone, int item, FocusInput input, bool today) =>
+        Assert.Equal(FocusRouteKind.Stop, Route(Map(today), zone, item, input).Kind);
 
-    [Fact]
-    public void TheArrowsLeadBackToTheirEdgeDay_PM_Cal_2()
+    [Theory]
+    [InlineData(CalendarPreviousWeek)]
+    [InlineData(CalendarDates)]
+    [InlineData(CalendarNextWeek)]
+    [InlineData(CalendarToday)]
+    public void AllStripStopsHaveTheSameVerticalNeighbors_FR_1(string zone)
     {
-        Assert.Equal(new CalendarStripTarget(CalendarStripStop.Day, 0), Move(CalendarStripStop.PreviousWeek, -1, 1));
-        Assert.Equal(new CalendarStripTarget(CalendarStripStop.Day, 6), Move(CalendarStripStop.NextWeek, -1, -1));
+        var map = Map(today: true, rows: [new("tue", 3) { Remembered = 1 }]);
+        Assert.Equal(Move(CalendarFilterPills, 1), Route(map, zone, 0, Up));
+        Assert.Equal(Move("tue", 1), Route(map, zone, 0, Down));
     }
 
     [Fact]
-    public void TheStripStopsAtItsEnds_FR_3()
+    public void TheShellRoutesCalendarWithoutAPageKeyHandler()
     {
-        Assert.Null(Move(CalendarStripStop.PreviousWeek, -1, -1));
-        Assert.Null(Move(CalendarStripStop.NextWeek, -1, 1, today: false));
-        Assert.Null(Move(CalendarStripStop.Today, -1, 1, today: true));
-        Assert.Null(Move(CalendarStripStop.Day, 9, 1));
-    }
-
-    [Fact]
-    public void TodayFollowsTheNextWeekButtonOnlyWhenShown()
-    {
-        Assert.Equal(new CalendarStripTarget(CalendarStripStop.Today), Move(CalendarStripStop.NextWeek, -1, 1, today: true));
-        Assert.Equal(new CalendarStripTarget(CalendarStripStop.NextWeek), Move(CalendarStripStop.Today, -1, -1, today: true));
-    }
-
-    [Fact]
-    public void ThePageDecidesStripMovesBeforeTheDatesRailOrTheFrameRouter_PM_Cal_2()
-    {
-        var page = Source("CalendarPage.xaml.cs");
-        // The page's tunnelling handler sees the key first and handles every strip key, days included.
-        Assert.Contains("PreviewKeyDown += OnPreviewKeyDown;", page);
-        Assert.Contains("CalendarFocus.MoveInWeekStrip(stop, dayIndex, step, _days.Count, TodayButton.Visibility == Visibility.Visible)", page);
-        Assert.DoesNotContain("IsWithin(source, WeekDates))\n        {\n            return;", page);
-        Assert.DoesNotContain("EdgeReached", page);
-        // The frame's focus router (App's tunnelling pass) routes only Detail and Browse landings; Calendar's keys reach the page.
-        var router = Source("Services/XamlFocusRouter.cs");
-        Assert.Contains("frame.Content is DetailPage || frame.Content is ShellPage { RoutesLandingFocus: true }", router);
-        Assert.Contains("internal bool RoutesLandingFocus => ContentFrame.Content is BrowsePage;", Source("ShellPage.FocusRouter.cs"));
+        var shell = Source("ShellPage.FocusRouter.cs");
+        Assert.Contains("ContentFrame.Content is BrowsePage or CalendarPage", shell);
+        Assert.Contains("XamlFocusRouter.Apply(map, bindings, source, input, overlay,", shell);
+        Assert.Contains("calendar?.RouterCardOverlay", shell);
+        Assert.DoesNotContain("PreviewKeyDown", Source("CalendarPage.xaml.cs"));
+        Assert.DoesNotContain("PreviewKeyDown", Source("CalendarPage.FocusRouter.cs"));
     }
 
     private static string Source(string path) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", path));

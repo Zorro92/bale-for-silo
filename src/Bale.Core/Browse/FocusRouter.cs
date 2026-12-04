@@ -44,6 +44,8 @@ public static class FocusRouter
             return next.Kind != FocusRouteKind.Stop ? next : Neighbor(map, zoneIndex, -1);
         }
 
+        if (!Contains(zone, item)) return default;
+
         if (zone.Id == FocusMap.TopBar && input == FocusInput.Down)
             return map.MenuAnchorItem == item ? new(FocusRouteKind.EnterMenu) : EnterContent(map, includeBar: false);
 
@@ -54,7 +56,7 @@ public static class FocusRouter
         {
             FocusEdgeKind.NextZone when input is FocusInput.Up or FocusInput.Down =>
                 Neighbor(map, zoneIndex, input == FocusInput.Up ? -1 : 1),
-            FocusEdgeKind.Named when IndexOf(map.Zones, edge.ZoneId) is var named && named >= 0 => Enter(map.Zones[named]),
+            FocusEdgeKind.Named when IndexOf(map.Zones, edge.ZoneId) is var named && named >= 0 => Enter(map.Zones[named], edge.Item),
             _ => default,
         };
     }
@@ -131,9 +133,10 @@ public static class FocusRouter
             : includeBar && map.Zones.FirstOrDefault(zone => zone.Id == FocusMap.TopBar) is { } bar ? Enter(bar) : default;
     }
 
-    private static FocusRoute Enter(FocusZone zone)
+    private static FocusRoute Enter(FocusZone zone, int? item = null)
     {
         if (zone.Count <= 0) return default;
+        if (Contains(zone, item)) return FocusRoute.Move(zone.Id, item!.Value);
         var preferred = zone.EntryRule switch
         {
             FocusEntryRule.Remembered => zone.Remembered,

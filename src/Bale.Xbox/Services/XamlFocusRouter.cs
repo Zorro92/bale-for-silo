@@ -190,7 +190,7 @@ internal static class XamlFocusRouter
 
     internal static FocusRoute? Apply(FocusMap map, IReadOnlyList<Binding> bindings, DependencyObject? source, Input input,
         Binding? overlay = null, Action? closeOverlay = null, Action? enterMenu = null, Action? onDirection = null,
-        Action<string>? namedEdge = null, Action? closeForRestore = null)
+        Action<string>? namedEdge = null, Action? closeForRestore = null, Func<FocusAddress, bool>? allowMove = null)
     {
         var current = overlay?.Address(source);
         for (var index = 0; current is null && index < bindings.Count; index++)
@@ -205,6 +205,7 @@ internal static class XamlFocusRouter
         switch (route.Kind)
         {
             case FocusRouteKind.Move when route.Target is { } target:
+                if (allowMove?.Invoke(target) == false) return new FocusRoute(FocusRouteKind.Stop);
                 var binding = overlay?.Zone.Id == target.ZoneId
                     ? overlay
                     : bindings.FirstOrDefault(zone => zone.Zone.Id == target.ZoneId);

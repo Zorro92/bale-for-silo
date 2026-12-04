@@ -22,11 +22,12 @@ public sealed partial class ShellPage
         if (ContentFrame.Content is BrowsePage browse) browse.NoteHomeFocusInput();
     }
 
-    internal bool RoutesLandingFocus => ContentFrame.Content is BrowsePage;
+    internal bool RoutesLandingFocus => ContentFrame.Content is BrowsePage or CalendarPage;
 
     internal FocusRoute? RouteLandingFocus(DependencyObject? source, XamlFocusRouter.Input input)
     {
-        if (ContentFrame.Content is not BrowsePage browse) return null;
+        var browse = ContentFrame.Content as BrowsePage;
+        var calendar = ContentFrame.Content as CalendarPage;
         // The reader owns directional input so its synopsis scrolls while Close holds focus.
         if (LandingSynopsisReader.IsOpen && input.Key != FocusInput.Back) return null;
         var tabs = _tabs.Select(ButtonFor).OfType<Control>();
@@ -36,29 +37,49 @@ public sealed partial class ShellPage
         var canEnterMenu = ReferenceEquals(menuAnchor, AvatarButton) ||
             menuAnchor?.DataContext is TabView { LibraryTab.Libraries.Count: > 0 } or TabView { Page: "foryou" };
 
-        var overlay = browse.RouterCardOverlay;
+        var overlay = browse?.RouterCardOverlay ?? calendar?.RouterCardOverlay;
         var captures = true;
         if (overlay is null) (overlay, captures) = RouterShellOverlay(source);
 
-        var rows = browse.RouterRows(source).ToArray();
-        IReadOnlyList<XamlFocusRouter.Binding> bindings = [topBar, .. rows];
-        var map = FocusMap.Landing(topBar.Zone, rows.Select(binding => binding.Zone), browse.RouterIsHome) with
+        FocusMap map;
+        IReadOnlyList<XamlFocusRouter.Binding> bindings;
+        Action cancelPendingFocus;
+        if (browse is not null)
         {
-            RememberedContent = browse.RouterRememberedContent,
+            var rows = browse.RouterRows(source).ToArray();
+            bindings = [topBar, .. rows];
+            map = FocusMap.Landing(topBar.Zone, rows.Select(binding => binding.Zone), browse.RouterIsHome) with
+            {
+                RememberedContent = browse.RouterRememberedContent,
+            };
+            cancelPendingFocus = browse.RouterCancelPendingFocus;
+        }
+        else if (calendar is not null)
+        {
+            (map, bindings) = calendar.RouterMap(topBar, source);
+            cancelPendingFocus = calendar.RouterCancelPendingFocus;
+            if (input.Key == FocusInput.Back) cancelPendingFocus();
+        }
+        else return null;
+
+        map = map with
+        {
             MenuAnchorItem = canEnterMenu ? topBar.Locate(source) : null,
             Overlay = overlay is null ? null : new FocusOverlay(overlay.Zone, captures),
         };
         var result = XamlFocusRouter.Apply(map, bindings, source, input, overlay,
             closeOverlay: () => { if (!CardMenuHost.CloseActive()) OnBack(); },
             enterMenu: () => OpenTopBarMenu(menuAnchor),
-            onDirection: browse.RouterCancelPendingFocus,
-            namedEdge: RouteCascadeEdge);
+            onDirection: cancelPendingFocus,
+            namedEdge: RouteCascadeEdge,
+            allowMove: calendar is null ? null : target => calendar.RouterAllowsMove(source, target, input));
         if (result?.Kind == FocusRouteKind.Home && _tabs.Count > 0)
         {
             Select(_tabs[0]);
             ButtonFor(_tabs[0])?.Focus(FocusState.Programmatic);
         }
-        return result;
+        // Calendar also consumes directions while focus is on a non-item inside its scroller.
+        return result ?? (calendar is not null && IsWithin(source, calendar) ? new FocusRoute(FocusRouteKind.Stop) : null);
     }
 
     private (XamlFocusRouter.Binding? Binding, bool Captures) RouterShellOverlay(DependencyObject? source)
