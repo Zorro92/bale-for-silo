@@ -66,7 +66,7 @@ public sealed partial class MediaRail : UserControl
         {
             _v2Fade?.Dispose();
             _v2Fade = EdgeFade.Attach(view, vertical: false);
-            view.PrepareCard = root => LayoutV2.PrepareCard(root, configured);
+            view.ConfigureCardPreparation(root => LayoutV2.PrepareCard(root, configured));
         }
         ModelHost.Visibility = _cardsVisibility;
         view.Items = _itemsSource as IList;
@@ -100,6 +100,7 @@ public sealed partial class MediaRail : UserControl
     internal void UseLayoutV2(RailSlotLayout slots, bool hasHeading = true, LayoutV2Setup? setup = null)
     {
         var firstConfiguration = _v2Slots is null;
+        var slotsChanged = _v2Slots != slots;
         var tokens = LayoutV2.Tokens;
         setup?.Remember(this, UseLayoutRoundingProperty);
         setup?.Remember(Cards, UseLayoutRoundingProperty, RailLayout.IsEnabledProperty, RailLayout.CardWidthProperty,
@@ -145,7 +146,8 @@ public sealed partial class MediaRail : UserControl
             Cards.ContainerContentChanging += PrepareV2Container;
         }
         Cards.ItemContainerStyle = _v2ItemStyle;
-        if (_view is { } view) view.PrepareCard = root => LayoutV2.PrepareCard(root, slots);
+        if (slotsChanged && _view is { } view)
+            view.ConfigureCardPreparation(root => LayoutV2.PrepareCard(root, slots));
 
         // A deferred Home row can attach after the first containers were prepared by XAML.
         for (var i = 0; i < Cards.Items.Count; i++)

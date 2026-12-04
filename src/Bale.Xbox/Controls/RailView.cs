@@ -45,6 +45,7 @@ public sealed partial class RailView : UserControl
     private INotifyCollectionChanged? _observed;
     private DataTemplateSelector? _selector;
     private DataTemplate? _template;
+    private Action<FrameworkElement>? _prepareCard;
     private TranslateTransform? _animationRebase;
     private bool _hasFocus;
 
@@ -190,8 +191,19 @@ public sealed partial class RailView : UserControl
         OffsetChanged?.Invoke();
     }
 
-    /// <summary>Per-card preparation after a view is bound and its template exists (layout v2's radii and rings).</summary>
-    internal Action<FrameworkElement>? PrepareCard { get; set; }
+    /// <summary>Prepares current and future card templates with the row's layout v2 geometry.</summary>
+    internal void ConfigureCardPreparation(Action<FrameworkElement> prepareCard)
+    {
+        _prepareCard = prepareCard;
+        // A landing rail may have bound its first window before layout v2 was configured.
+        foreach (var view in _pool)
+        {
+            if (view.Index < 0 || ReferenceEquals(view.Content, Placeholder)) continue;
+            view.NeedsPrepare = true;
+            MeasureCard(view);
+        }
+        _strip.InvalidateMeasure();
+    }
 
     /// <summary>While true, focus entering the row from outside is not redirected to <see cref="Remembered"/> (Home's focus memory routes it).</summary>
     internal Func<bool>? SuppressEntryRedirect { get; set; }
@@ -458,23 +470,26 @@ public sealed partial class RailView : UserControl
         view.HorizontalContentAlignment = placeholder ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
         view.Width = placeholder ? _layout.CardWidth : double.NaN;
         view.Height = placeholder ? _layout.CardHeight : double.NaN;
-        view.NeedsPrepare = !placeholder;
-        view.Measure(RailStrip.Unbounded);
-        Prepare(view);
+        view.NeedsPrepare = !placeholder && _prepareCard is not null;
+        MeasureCard(view);
     }
 
-    /// <summary>Layout v2's per-card preparation, once the bound card's template exists (now, or at the strip's next measure).</summary>
-    internal void Prepare(RailItem view)
+    /// <summary>Measures the card, applying layout v2 as soon as the bound card's template exists.</summary>
+    internal void MeasureCard(RailItem view)
     {
-        if (!view.NeedsPrepare || view.ContentTemplateRoot is not FrameworkElement root) return;
+        view.Measure(RailStrip.Unbounded);
+        if (!view.NeedsPrepare || _prepareCard is not { } prepare || view.ContentTemplateRoot is not FrameworkElement root) return;
         view.NeedsPrepare = false;
-        PrepareCard?.Invoke(root);
+        prepare(root);
+        // The caption line height and ring margins changed. The strip needs the prepared DesiredSize.
+        view.Measure(RailStrip.Unbounded);
     }
 
     /// <summary>The view leaves the row. Its card stays set (no template churn when it is bound again) until the tree is released.</summary>
     private void Unbind(RailItem view)
     {
         view.Index = -1;
+        view.NeedsPrepare = false;
         if (view.Visibility == Visibility.Collapsed) return;
         CardCaptionScroll.Stop(view);
         if (ReleaseUnboundCard is { } release && view.Content is { } item)
@@ -790,8 +805,8 @@ public sealed partial class RailStrip : Panel
         double height = 0;
         foreach (var child in Children)
         {
-            child.Measure(Unbounded);
-            if (child is RailItem { Index: >= 0 } view) _owner.Prepare(view);
+            if (child is RailItem { Index: >= 0 } view) _owner.MeasureCard(view);
+            else child.Measure(Unbounded);
             if (child.Visibility == Visibility.Visible) height = Math.Max(height, child.DesiredSize.Height);
         }
         return new Size(_owner.Extent, height);
