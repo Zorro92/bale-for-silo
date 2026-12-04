@@ -27,10 +27,10 @@ public class CatalogGridTests
         Assert.Equal(expected, row.OffersExploreAll);
     }
 
-    // SectionRowLimits.kt showsWholeList (Android d1c36e7be).
+    // tvOS SectionRow.swift showsWholeSection (owner 2026-12-04).
     [Theory]
     [InlineData("continue_watching", 1, 1, 0, false)] // whole list: the page would repeat it
-    [InlineData("next_up", 3, 3, 10, false)]
+    [InlineData("next_up", 3, 3, 10, true)]             // tvOS: Next Up always keeps it
     [InlineData("in_progress", 2, 0, 0, true)]          // no total_count proves nothing
     [InlineData("continue_watching", 2, 5, 0, true)]    // more than it shows
     [InlineData("continue_watching", 20, 20, 0, true)]  // filled to the cap: cut there

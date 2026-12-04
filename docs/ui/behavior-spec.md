@@ -131,7 +131,8 @@ Zones top to bottom. Entry rule in brackets. Edges not listed are `stop` (Left/R
 - **PM-Home-2** Until the viewer's first key press, a row that arrives above the focused one takes entry focus;
   after it, late rows never take focus (FR-11).
 - **PM-Home-3** Each row ends with Explore all (when the row has more); Select opens the row's grid; Back from
-  that grid returns to the Explore all card.
+  that grid returns to the Explore all card. Continue Watching and In Progress drop it only when they already show
+  their whole list; Next Up and every other row keep it (tvOS `SectionRow.swift` showsWholeSection; owner 2026-12-04).
 
 ### Detail (movie)
 - **PM-Movie-1** synopsis [when it has text] → actions [remembered, else Play] → sections in order: Cast,

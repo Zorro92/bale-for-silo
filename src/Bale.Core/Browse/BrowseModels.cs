@@ -151,16 +151,17 @@ public sealed record MediaRow(string Id, string Title, string SectionType, bool 
     public long ItemLimit { get; init; }
 
     /// <summary>
-    /// SectionRowLimits.kt showsWholeList (Android d1c36e7be, Apple 8655b06b): only a playback row (Continue
-    /// Watching, In Progress, Next Up) counts its own list; the server counts other rows after Home's cross-row
-    /// deduplication. It must report a total no larger than its cards and hold fewer cards than its limit
-    /// (item_limit when positive, capped at 20), because a row filled to its limit was cut there.
+    /// tvOS SectionRow.swift showsWholeSection (owner 2026-12-04: match tvOS): only Continue Watching and In Progress
+    /// count their own list. Next Up keeps Explore all, because it is cut at its limit before dismissed series are
+    /// dropped (Android's SectionRowLimits.kt also counts Next Up). The row must report a total no larger than its
+    /// cards and hold fewer cards than its limit (item_limit when positive, capped at 20), because a row filled to
+    /// its limit was cut there.
     /// </summary>
     public bool ShowsWholeList
     {
         get
         {
-            if (SectionType.Trim().ToLowerInvariant() is not ("continue_watching" or "in_progress" or "next_up")) return false;
+            if (SectionType.Trim().ToLowerInvariant() is not ("continue_watching" or "in_progress")) return false;
             var limit = ItemLimit > 0 ? Math.Min(BrowseFeed.CardsPerRow, ItemLimit) : BrowseFeed.CardsPerRow;
             return Cards.Count < limit && TotalCount >= 1 && TotalCount <= Cards.Count;
         }
