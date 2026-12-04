@@ -176,9 +176,10 @@ Zones top to bottom. Entry rule in brackets. Edges not listed are `stop` (Left/R
 ### Grids (Library Browse, History, Watchlist, Favorites, Collections, Section, Person)
 - **PM-Grid-1** header controls [first, Sort on Browse] → grid [remembered].
 - **PM-Grid-2** Down from a card with nothing directly below goes to the last card of the short last row; Down
-  on the last row stops. (all official clients; owner 12-02)
-- **PM-Grid-3** Library Browse: Right from the grid's last column → `zone A–Z rail`, and back (named exception to
-  FR-2). A–Z entry: the chosen letter, else All (Roku; tvOS picks the nearest by position).
+  on the last row stops, except onto a shown "load more" Retry below the grid. In a grouped grid (Collections)
+  only the grid's last row does this; a short row before a group heading stops. (all official clients; owner 12-02)
+- **PM-Grid-3** Library Browse: Right from the last card of a row (its last occupied column, so a short last row
+  counts) → `zone A–Z rail`; Left from the rail returns to that card (named exception to FR-2). A–Z entry: the chosen letter, else All (Roku; tvOS picks the nearest by position).
 
 ### Search
 - **PM-Search-1** field → filters → People rail → results grid. Empty results: focus stays in the field; a failed
