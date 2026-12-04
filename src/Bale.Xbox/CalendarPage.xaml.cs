@@ -73,7 +73,6 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
         _dateRail = Rail.Attach(WeekDates);
         _dateRail.Pin = false;
         _dateRail.EntryItem = () => _days.FirstOrDefault(day => day.Date == _selectedDay);
-        _dateRail.EdgeReached += step => (step < 0 ? PreviousWeekButton : NextWeekButton).Focus(FocusState.Keyboard);
         _actionRail = Rail.Attach(StateActions);
         _actionRail.Pin = false;
         PreviewKeyDown += OnPreviewKeyDown;
@@ -475,7 +474,11 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
         }
     }
 
-    /// <summary>The dates are a Rail; its two edges connect only to their own week's arrows.</summary>
+    /// <summary>
+    /// Left/Right along the week strip (PM-Cal-2), decided by <see cref="CalendarFocus.MoveInWeekStrip"/> here on the page's
+    /// tunnelling pass, before the dates' Rail or the focus engine sees the key: the first day's Left reaches the
+    /// previous-week arrow and the last day's Right the next-week arrow.
+    /// </summary>
     private void MoveBesideDates(DependencyObject? source, KeyRoutedEventArgs e)
     {
         var step = e.Key switch
@@ -484,45 +487,39 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
             VirtualKey.Right or VirtualKey.GamepadDPadRight or VirtualKey.GamepadLeftThumbstickRight => 1,
             _ => 0,
         };
-        if (step == 0 || !IsWithin(source, WeekStrip) || IsWithin(source, WeekDates))
+        if (step == 0 || !IsWithin(source, WeekStrip))
         {
             return;
         }
 
-        e.Handled = true;
-        if (IsWithin(source, PreviousWeekButton) && step > 0)
+        var day = IsWithin(source, WeekDates) ? _days.FirstOrDefault(view => ItemContainer(WeekDates, view) is { } container && IsWithin(source, container)) : null;
+        CalendarStripStop? from = day is not null ? CalendarStripStop.Day
+            : IsWithin(source, PreviousWeekButton) ? CalendarStripStop.PreviousWeek
+            : IsWithin(source, NextWeekButton) ? CalendarStripStop.NextWeek
+            : IsWithin(source, TodayButton) ? CalendarStripStop.Today
+            : null;
+        if (from is not { } stop)
         {
-            FocusDateEdge(_days[0]);
+            return;
         }
-        else if (IsWithin(source, NextWeekButton))
-        {
-            if (step < 0)
-            {
-                FocusDateEdge(_days[^1]);
-            }
-            else if (TodayButton.Visibility == Visibility.Visible)
-            {
-                TodayButton.Focus(FocusState.Keyboard);
-            }
-        }
-        else if (IsWithin(source, TodayButton) && step < 0)
-        {
-            NextWeekButton.Focus(FocusState.Keyboard);
-        }
-    }
 
-    private void FocusDateEdge(CalendarDayView day)
-    {
-        // Rail entry normally targets the selected day; crossing an arrow explicitly names an edge.
-        var entry = _dateRail.EntryItem;
-        _dateRail.EntryItem = () => day;
-        try
+        // FR-3: an end of the strip consumes the key; focus stays.
+        e.Handled = true;
+        var dayIndex = day is null ? -1 : _days.IndexOf(day);
+        switch (CalendarFocus.MoveInWeekStrip(stop, dayIndex, step, _days.Count, TodayButton.Visibility == Visibility.Visible))
         {
-            _dateRail.Focus(FocusState.Keyboard);
-        }
-        finally
-        {
-            _dateRail.EntryItem = entry;
+            case { Stop: CalendarStripStop.PreviousWeek }:
+                PreviousWeekButton.Focus(FocusState.Keyboard);
+                break;
+            case { Stop: CalendarStripStop.NextWeek }:
+                NextWeekButton.Focus(FocusState.Keyboard);
+                break;
+            case { Stop: CalendarStripStop.Today }:
+                TodayButton.Focus(FocusState.Keyboard);
+                break;
+            case { Stop: CalendarStripStop.Day, DayIndex: var index }:
+                ItemControl(WeekDates, _days[index])?.Focus(FocusState.Keyboard);
+                break;
         }
     }
 
