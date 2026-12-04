@@ -766,3 +766,14 @@ jobs:
           name: bale-xbox-x64${{ matrix.debug_server == 'false' && '-production' || '' }}
           path: out/
           if-no-files-found: error
+
+      # Debug-server runs only: compile the shipping configuration (BaleDebugServer=false) as well, so code that only
+      # builds with DEBUG_SERVER fails here, not in the next production run. A plain Build after the package is uploaded:
+      # no MSIX, no native AOT, nothing published (production runs build and package it in their own matrix entry).
+      - name: Compile check of the shipping build
+        if: matrix.debug_server == 'true'
+        run: >
+          msbuild src/Bale.Xbox/Bale.Xbox.csproj /restore /m /v:minimal
+          /p:Configuration=Release /p:Platform=x64
+          /p:BaleDebugServer=false
+          /p:GenerateAppxPackageOnBuild=false
