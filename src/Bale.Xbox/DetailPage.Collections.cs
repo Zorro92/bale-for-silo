@@ -106,7 +106,7 @@ public sealed partial class DetailPage
         if (hadFocus)
         {
             var index = key is null ? -1 : row.ReturnIndex(key);
-            if (XamlFocusRouter.Enabled && index < 0 && oldIndex >= 0)
+            if (index < 0 && oldIndex >= 0)
                 index = RouterReplacementIndex("collections", _collectionTiles.Count, oldIndex);
             var target = CollectionsView(index);
             var generation = ++_focusGeneration;

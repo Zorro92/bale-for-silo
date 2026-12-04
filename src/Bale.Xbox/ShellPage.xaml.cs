@@ -473,7 +473,7 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
             // TvTopMenuBar.kt samples openPanel on focus; retain the old preview until this delay ends.
             var delay = TopMenuPreviewTiming.Delay(
                 hasOpenPanel: _libraryMenu.IsOpen || _forYouMenu.IsOpen);
-            if (XamlFocusRouter.Enabled && RoutesLandingFocus)
+            if (RoutesLandingFocus)
                 delay = Bale.Core.Browse.FocusRouter.TopBarMenuDwell;
             _dwellTab = button;
             if (delay <= TimeSpan.Zero)

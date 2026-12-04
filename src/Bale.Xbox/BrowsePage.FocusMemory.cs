@@ -10,8 +10,6 @@ namespace Bale.Xbox;
 
 public sealed partial class BrowsePage
 {
-    private bool UsesHomeFocusMemory => IsHome && XamlFocusRouter.Enabled;
-
     private FocusMemory _homeFocusMemory = new();
     private int _homeFocusMove;
     private RowView? _homeFocusMoveRow;
@@ -19,7 +17,7 @@ public sealed partial class BrowsePage
 
     internal void GuardStoredHomeFocus(GettingFocusEventArgs args)
     {
-        if (UsesHomeFocusMemory && _homeFocusMoveRow is not null
+        if (IsHome && _homeFocusMoveRow is not null
             && (_homeFocusAllowedTarget is null || !XamlFocusRouter.Within(args.NewFocusedElement, _homeFocusAllowedTarget)))
             args.TryCancel();
     }
@@ -39,25 +37,9 @@ public sealed partial class BrowsePage
 
     internal void NoteHomeFocusInput()
     {
-        if (!UsesHomeFocusMemory) return;
+        if (!IsHome) return;
         _homeFocusMemory.NoteInput();
         CancelStoredHomeFocus();
-    }
-
-    internal void HomeFocusSwitchChanged()
-    {
-        CancelStoredHomeFocus();
-        if (!CanFocusHome) return;
-        // Home's rows are all slot rows on the rail model (ui-spec §6.7 rule 10).
-        for (var index = 0; index < _rows.Count; index++)
-            if (TreeModelView(index) is { } view)
-            {
-                view.Settle();
-                if (UsesHomeFocusMemory) view.PlaceAt(StoredRowItem(_rows[index]));
-            }
-
-        if (UsesHomeFocusMemory && !_cardMenu.IsOpen && IsInRows(FocusManager.GetFocusedElement() as DependencyObject))
-            RestoreStoredHomeFocus();
     }
 
     private void CancelStoredHomeFocus()
@@ -110,7 +92,7 @@ public sealed partial class BrowsePage
         var layouts = 0;
 #endif
         var reason = "row-not-laid-out";
-        bool Current() => move == _homeFocusMove && UsesHomeFocusMemory && CanFocusHome
+        bool Current() => move == _homeFocusMove && CanFocusHome
             && index < _rows.Count && _rows[index] == row && row.Cards.IndexOf(card) == position.Index;
 
         FocusRetry.Until(Rows, () =>

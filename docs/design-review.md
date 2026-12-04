@@ -335,9 +335,7 @@ inside the white fill, from the left edge (docs/ui/ui-spec.md §B.1, "Resume pro
   remaining time and the progress bar inside Resume, then try Restart and Trailer.
   Open More and exercise the available playback selectors and existing actions.
   Open and dismiss the synopsis reader from Home, a library landing, and Detail.
-- Repeat the directional, Back, and reader checks with `focus-router off` and
-  `focus-router on`. Relaunch with v2 off and confirm the v1 default and compact
-  previews still behave as before.
+- Relaunch with v2 off and confirm the v1 default and compact previews still behave as before.
 
 ## Related open decisions
 
@@ -358,16 +356,15 @@ Collected as we find them; a short note for the owner to send later.
 
 ## Focus router preview (owner 2026-12-02)
 
-A fresh debug install starts with the router on (since rail model phase 3, 2026-12-03; it was off before).
-Run `scripts/bale-debug.sh focus-router off` or `on` to switch live. The setting survives relaunch and `focus-router` with no arguments reports its state.
-Use `focus-router off` to run the same checks with the original handlers. Run the landing and Detail
+The router is part of every build since rail model phase 4 (2026-12-03); the `focus-router` switch and the original
+handlers it fell back to are gone (docs/rust-port.md "Rail model (phase 4: all builds)"). Run the landing and Detail
 checks with compact layout on, then spot-check the same routes with default layout. Drive real keys
 with `press` and `key`. Use `focus` and screenshots to check the focused control, heading and offset.
 
 | Rule | Home, Movies, Series and For You landings | Movie, series and episode Detail |
 |---|---|---|
 | 1. Vertical steps | From a card past the first slot, Down enters the next rail, then Up returns to the same card. Up from the first row enters the selected tab. Down from the last row stops. | Up from actions enters a cut-off synopsis and stops on the action when the text fits. On a movie, Down enters cast, trailers or posters, whichever comes first. On a series or routed episode, it enters the selected season, then episodes, then the visible supporting rows in their displayed order. |
-| 2. Horizontal boundaries | Go Left on the first card and Right on the last, including Explore All where present. Focus stays in that rail. | Check both ends of actions, season tabs and each card rail. With the router on, episode boundaries stop. With it off, the original season handoff can apply. |
+| 2. Horizontal boundaries | Go Left on the first card and Right on the last, including Explore All where present. Focus stays in that rail. | Check both ends of actions, season tabs and each card rail. Episode boundaries stop. |
 | 3. Entry targets | Visit a later rail, move across it, go Up and Down again. Entry selects its remembered card. An untouched rail starts on its first card. | Enter the actions after leaving a secondary action focused. Entry uses that action, or Play on a new page. Enter seasons from actions and episodes from seasons. They use the selected season and the remembered or next-up episode. |
 | 4. Empty zones | On empty or failed Home, move Up from the visible action to the bar, then Down. In an empty library, verify Back still goes Home. | Open a title missing cast or trailers, and a series with an empty season. Vertical moves skip empty rails and leave the remaining sections reachable. |
 | 5. Stable focus | Keep a card focused across a quiet refresh, then remove a focused Continue Watching card from its menu. Focus follows the surviving card or its neighbor. | Wait on an action while supporting sections load. Switch seasons and move into the old episode list before the replacement arrives. Focus stays on the current control or goes to the surviving episode or its neighbor. |
@@ -403,12 +400,11 @@ Back on Home content with the router on returns "not handled" so the system leav
 Back, so it stays; check with a controller. Not checked: overlays/dropdown Back order, card menus, item removal, return
 from Person/playback.
 
-Check Library Browse's partial last grid row and Calendar's Back behavior with both switch settings.
-Those pages still use their existing handlers.
+Check Library Browse's partial last grid row and Calendar's Back behavior. Those pages still use their existing handlers.
 
 ## Layout v2 overlays
 
-Repeat these checks with the focus router on and off. Compare with layout v2 off.
+Compare these checks with layout v2 off.
 After closing each overlay, run `scripts/bale-debug.sh layout-check` to confirm the page underneath is back at rest.
 
 - Open the Detail synopsis reader and a series reader from a landing card's **Details** action. Check the 62% scrim,

@@ -15,7 +15,7 @@ public sealed partial class BrowsePage
     {
         get
         {
-            if (UsesHomeFocusMemory)
+            if (IsHome)
                 return StoredHomeTarget() is { } target ? new(RowZone(target.Row), target.Card.Index) : null;
             if (_lastCard is { } last && last.Row >= 0 && last.Row < _rows.Count
                 && _rows[last.Row].Cards.IndexOf(last.Card) is var index && index >= 0)
@@ -24,7 +24,7 @@ public sealed partial class BrowsePage
         }
     }
 
-    private string RowZone(int index) => UsesHomeFocusMemory ? $"row/{_rows[index].Row.Id}" : $"row/{index}";
+    private string RowZone(int index) => IsHome ? $"row/{_rows[index].Row.Id}" : $"row/{index}";
 
     internal IEnumerable<XamlFocusRouter.Binding> RouterRows(DependencyObject? source)
     {
@@ -46,10 +46,10 @@ public sealed partial class BrowsePage
             var row = _rows[index];
             var rail = focusedRow == index ? TreeRailList(index)?.Tag as Rail : null;
             var view = focusedRow == index ? TreeModelView(index) : null;
-            var count = UsesHomeFocusMemory ? FocusMemory.ItemCount(row.Row) : row.IsRealized ? row.Cards.Count : row.Row.Cards.Count;
+            var count = IsHome ? FocusMemory.ItemCount(row.Row) : row.IsRealized ? row.Cards.Count : row.Row.Cards.Count;
             var zone = new FocusZone(RowZone(index), count, FocusEntryRule.Remembered)
             {
-                Remembered = UsesHomeFocusMemory ? StoredRowItem(row).Index
+                Remembered = IsHome ? StoredRowItem(row).Index
                     : XamlFocusRouter.Index(row.LastFocused is { } last ? row.Cards.IndexOf(last) : -1),
             };
 
@@ -57,7 +57,7 @@ public sealed partial class BrowsePage
                 : XamlFocusRouter.ItemIndex(rail, rail.ItemAtSource(target)),
                 (item, sameZone, request) =>
                 {
-                    if (UsesHomeFocusMemory) RouteStoredHomeFocus(rowIndex, item, view, sameZone, request);
+                    if (IsHome) RouteStoredHomeFocus(rowIndex, item, view, sameZone, request);
                     else if (sameZone && view is not null)
                         view.RouteTo(item, request.Key == FocusInput.Left ? -1 : request.Key == FocusInput.Right ? 1 : 0, request.Repeat);
                     else if (sameZone && rail is not null) XamlFocusRouter.FocusRail(rail, item, sameZone, request);

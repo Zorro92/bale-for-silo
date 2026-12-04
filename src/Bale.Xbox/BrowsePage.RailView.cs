@@ -23,10 +23,10 @@ public sealed partial class BrowsePage
     {
         if (IsHome)
         {
-            view.SuppressEntryRedirect = () => UsesHomeFocusMemory;
+            view.SuppressEntryRedirect = () => IsHome;
             shelf.SizeChanged += (_, args) =>
             {
-                if (UsesHomeFocusMemory) row.NoteMeasuredHeight(args.NewSize.Height);
+                if (IsHome) row.NoteMeasuredHeight(args.NewSize.Height);
             };
         }
 #if DEBUG_SERVER
@@ -35,7 +35,7 @@ public sealed partial class BrowsePage
         view.Remembered = row.LastFocused;
         view.ItemFocused += (_, item) =>
         {
-            if (!UsesHomeFocusMemory && !_updatingRows && !_returning && _returnFocus.Accepts(item))
+            if (!IsHome && !_updatingRows && !_returning && _returnFocus.Accepts(item))
             {
                 row.LastFocused = item as BrowseTileView;
             }
@@ -44,7 +44,7 @@ public sealed partial class BrowsePage
         view.ItemInvoked += OpenCard;
         view.OffsetChanged += QueueHomeArtwork;
         // Home's focus memory: the row stands where the store says (§6.7 rule 4), unless a focus move is placing it now.
-        if (UsesHomeFocusMemory)
+        if (IsHome)
         {
             if (!ReferenceEquals(row, _homeFocusMoveRow)) view.PlaceAt(StoredRowItem(row));
             return;

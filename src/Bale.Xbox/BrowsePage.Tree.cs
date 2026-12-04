@@ -19,9 +19,6 @@ public sealed partial class BrowsePage
     private Dictionary<string, double>? _pendingRowOffsets;
     private double _pendingVerticalOffset;
 
-    /// <summary>A rebuilt Home opens with its focused row pinned under the marquee (off for the re-entry "rail" ablation).</summary>
-    private bool _returnPinsRow;
-
     /// <summary>A rebuilt Home's return is being prepared: build only what it shows until its focus has settled.</summary>
     private bool _rowsAheadHeld;
     private bool _rowsAheadQueued;
@@ -137,7 +134,6 @@ public sealed partial class BrowsePage
         _rows.Clear();
         _lastCard = null;
         _pendingMarquee = null;
-        _returnPinsRow = false;
         if (IsHome)
         {
             if (!RebuildHomeRows(rows, view)) return false;
@@ -149,7 +145,7 @@ public sealed partial class BrowsePage
             _pendingVerticalOffset = view.VerticalOffset;
         }
         VisualStateManager.GoToState(this, "ContentState", false);
-        if (!UsesHomeFocusMemory)
+        if (!IsHome)
         {
             _lastCard = BrowseTreeRestore.Restore(_rows, view);
 #if DEBUG_SERVER
@@ -176,21 +172,21 @@ public sealed partial class BrowsePage
     {
         var shown = rows.Where(row => row.Cards.Count > 0).ToList();
         if (shown.Count == 0) return false;
-        var focused = BrowseFocus.Resolve(shown, view.Focus)?.SectionIndex;
-        if (UsesHomeFocusMemory) focused = _homeFocusMemory.ResolveZone(shown);
+        // Home's focus memory owns the return position (§6.7); the snapshot keeps row heights only.
+        var focused = _homeFocusMemory.ResolveZone(shown);
         var heights = HomeRowVirtualization.ResolveInnerRowHeights(shown, view.RowHeights,
             LayoutV2.Enabled ? LayoutV2.Tokens : null);
-        _returnPinsRow = true;
+        var pinsRow = true;
 #if DEBUG_SERVER
         // Re-entry ablation "rail" (docs/ui-memory.md): nothing re-pins, so the page stays at the offset it was left at.
-        _returnPinsRow = !DebugReentryOff("rail");
+        pinsRow = !DebugReentryOff("rail");
 #endif
         // The compact preview's first screen: the first row's lead gap tops the stack and every row pins on the landing line.
         var rowBottomMargin = CompactRowBottomMargin;
         var topPadding = CompactRowLeadGap(shown[0]);
         var focusedLeadGap = focused is { } index && index >= 0 && index < shown.Count ? CompactRowLeadGap(shown[index]) : 0;
         _pendingVerticalOffset = HomeRowVirtualization.ReturnVerticalOffset(heights, focused, view.VerticalOffset,
-            !_returnPinsRow, rowBottomMargin, topPadding, focusedLeadGap);
+            !pinsRow, rowBottomMargin, topPadding, focusedLeadGap);
         var railTops = Enumerable.Repeat(LayoutV2.Enabled ? LayoutV2.Tokens.HeadingRailTop : HomeRowVirtualization.EstimateRailTop, shown.Count).ToArray();
         var build = HomeRowVirtualization.RowsToBuild(heights, railTops,
             _pendingVerticalOffset, RowsViewportHeight, focused, buffer: 0, rowBottomMargin, topPadding);
@@ -212,7 +208,7 @@ public sealed partial class BrowsePage
     /// <summary>Before return focus, put the built rails and the page back without animating; rows built later restore their own.</summary>
     private void RestoreTreeOffsets()
     {
-        if (UsesHomeFocusMemory || _pendingTreeOffsets is not { } view) return;
+        if (IsHome || _pendingTreeOffsets is not { } view) return;
         _pendingTreeOffsets = null;
 #if DEBUG_SERVER
         var started = DebugHomeReturnTiming.Shared.Now();
@@ -220,7 +216,6 @@ public sealed partial class BrowsePage
         try
         {
             // PinRow's target: where layout put the focused row, even if Home's section layout changed rows above it since.
-            if (_returnPinsRow && _lastCard is { } last && RowPinOffset(last.Row) is { } top) _pendingVerticalOffset = top;
             RealizeVisibleRows(_pendingVerticalOffset);
             RestoreRailOffsets(force: false);
             RowsScroller.ChangeView(null, _pendingVerticalOffset, null, true);
@@ -441,7 +436,7 @@ public sealed partial class BrowsePage
     private BrowseTreeView CaptureTreeView()
     {
         // The page's focus memory as it was when it started leaving, not after its rows collapsed under the next page.
-        if (UsesHomeFocusMemory)
+        if (IsHome)
         {
             // Heights keep deferred row placeholders sized. The focus store supplies all return positions.
             var heightsByRow = new Dictionary<string, HomeRowHeight>(StringComparer.Ordinal);
@@ -533,7 +528,7 @@ public sealed partial class BrowsePage
     /// <summary>The page starts leaving: Back returns to the card focused now, whatever focus does while the page goes.</summary>
     private void FixDepartFocus()
     {
-        if (UsesHomeFocusMemory || _departFocus is not null || !_isLoaded) return;
+        if (IsHome || _departFocus is not null || !_isLoaded) return;
         _departFocus = BrowseTreeRestore.Snapshot(_rows, _lastCard);
 #if DEBUG_SERVER
         DebugNavigationHistory.Shared.Add("home", $"depart focus={DebugFocusAddress(_departFocus.Focus)}");

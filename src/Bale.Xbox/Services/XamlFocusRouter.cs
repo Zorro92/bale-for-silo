@@ -2,7 +2,6 @@
 using System.Text;
 #endif
 using Bale.Core.Browse;
-using Windows.Storage;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
@@ -13,8 +12,6 @@ namespace Bale.Xbox.Services;
 /// <summary>Connects the Core map to XAML focus. Rails and page entry/return retain their scroll ownership.</summary>
 internal static class XamlFocusRouter
 {
-    private const string SettingsKey = "DebugFocusRouter";
-    private static bool? _enabled;
     private static int _inputGeneration;
 
 #if DEBUG_SERVER
@@ -48,26 +45,8 @@ internal static class XamlFocusRouter
     }
 #endif
 
-    /// <summary>
-    /// On unless switched off (bale-debug.sh focus-router off, saved): the router and Home focus memory are the tested path
-    /// for the rail model's rows (docs/rust-port.md "Rail model (phase 3)"); off keeps the original handlers for an A/B.
-    /// </summary>
-    internal static bool Enabled => _enabled ??=
-        !(ApplicationData.Current.LocalSettings.Values.TryGetValue(SettingsKey, out var value) && value is false);
-
-    internal static string Describe() => $"focus-router={(Enabled ? "on" : "off")} (live, saved for next launch)\n";
-
-    internal static void SetEnabled(bool enabled)
-    {
-        var changed = Enabled != enabled;
-        ApplicationData.Current.LocalSettings.Values[SettingsKey] = enabled;
-        _enabled = enabled;
-        _inputGeneration++;
-        if (changed) ShellPage.Current?.LandingFocusSwitchChanged();
-    }
-
-    internal static bool Applies(Frame frame) => Enabled &&
-        (frame.Content is DetailPage || frame.Content is ShellPage { RoutesLandingFocus: true });
+    internal static bool Applies(Frame frame) =>
+        frame.Content is DetailPage || frame.Content is ShellPage { RoutesLandingFocus: true };
 
     internal static bool TryDirection(Frame frame, KeyRoutedEventArgs e)
     {
@@ -118,7 +97,7 @@ internal static class XamlFocusRouter
 
     internal readonly record struct Input(FocusInput Key, bool Repeat, int Generation)
     {
-        internal bool StillCurrent => Enabled && Generation == _inputGeneration;
+        internal bool StillCurrent => Generation == _inputGeneration;
         internal bool Horizontal => Key is FocusInput.Left or FocusInput.Right;
     }
 

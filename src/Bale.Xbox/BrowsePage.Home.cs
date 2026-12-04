@@ -44,8 +44,7 @@ public sealed partial class BrowsePage
             _homeEntryFocusVersion = _focusVersion;
         }
         var status = _homeState.Status;
-        VisualStateManager.GoToState(this, UsesHomeFocusMemory && status == HomeFeedStatus.Loading
-            ? "LoadingState" : status.ToString(), false);
+        VisualStateManager.GoToState(this, status == HomeFeedStatus.Loading ? "LoadingState" : status.ToString(), false);
         Log.Info(request.Quiet ? "Home: quiet refresh" : "Home: load");
 
         bool OwnsHome() => IsHome && ReferenceEquals(client, Session.Client) && client.ProfileId == profileId;
@@ -123,12 +122,11 @@ public sealed partial class BrowsePage
     {
         if (StoreDetachedRows(_homeState.Rows)) return;
         // Captured before the rows change, as the read itself did before this was split out.
-        var stored = UsesHomeFocusMemory ? StoredHomeTarget() : null;
-        var wasMoving = UsesHomeFocusMemory && _homeFocusMoveRow is not null;
+        var stored = StoredHomeTarget();
+        var wasMoving = _homeFocusMoveRow is not null;
         var previousCard = stored is { } old && _rows[old.Row].IsRealized
             ? _rows[old.Row].Cards.ElementAtOrDefault(old.Card.Index) : null;
         var previousContentId = (previousCard as CardView)?.Card.ContentId;
-        var previous = UsesHomeFocusMemory ? null : RememberedTarget();
         var restore = UpdateRows(_homeState.Rows, preserveFocus: request.Quiet && !_cardMenu.IsOpen);
         Log.Info($"Home: loaded {_rows.Count} rows");
         if (_rows.Count == 0)
@@ -137,32 +135,24 @@ public sealed partial class BrowsePage
         }
         else
         {
-            VisualStateManager.GoToState(this, UsesHomeFocusMemory ? "ContentState" : "Content", false);
+            VisualStateManager.GoToState(this, "ContentState", false);
             ShowMarquee((_lastCard?.Card as CardView) ?? _shownMarquee ?? FirstCard(), refresh: true);
 #if DEBUG_SERVER
             // Re-entry ablation "focus": a returning Home's refresh doesn't re-focus its remembered card either.
             if (DebugReentryOff("focus")) restore = false;
 #endif
-            if (UsesHomeFocusMemory)
-            {
-                if (CanFocusHome && !_homeReturnPending && !_homeEntryFocusPending && !_cardMenu.IsOpen
+            if (CanFocusHome && !_homeReturnPending && !_homeEntryFocusPending && !_cardMenu.IsOpen
 #if DEBUG_SERVER
-                    && !DebugReentryOff("focus")
+                && !DebugReentryOff("focus")
 #endif
-                    && StoredHomeTarget() is { } target
-                    && (restore || wasMoving || !_homeFocusMemory.HasInput))
-                {
-                    var nextCard = _rows[target.Row].Cards.ElementAtOrDefault(target.Card.Index);
-                    if (wasMoving || stored != target || !ReferenceEquals(previousCard, nextCard)
-                        || previousContentId != (nextCard as CardView)?.Card.ContentId)
-                        MoveStoredHomeFocus(target.Row, target.Card, restoring: true);
-                }
-            }
-            else if (CanFocusHome && restore)
+                && StoredHomeTarget() is { } target
+                && (restore || wasMoving || !_homeFocusMemory.HasInput))
             {
-                // TvSkylineSectionFeed.kt: unchanged rows never replay entry scrolling. Only a
-                // moved/removed target needs re-pinning; surviving containers keep their offsets.
-                RestoreCardFocus(preserveScroll: previous == RememberedTarget());
+                // §6.7: the store's target; unchanged rows never replay entry scrolling.
+                var nextCard = _rows[target.Row].Cards.ElementAtOrDefault(target.Card.Index);
+                if (wasMoving || stored != target || !ReferenceEquals(previousCard, nextCard)
+                    || previousContentId != (nextCard as CardView)?.Card.ContentId)
+                    MoveStoredHomeFocus(target.Row, target.Card, restoring: true);
             }
         }
         FocusPendingHomeEntry();
@@ -240,7 +230,7 @@ public sealed partial class BrowsePage
 
     private void HideHome(bool restoringFocus = false)
     {
-        if (UsesHomeFocusMemory) CancelStoredHomeFocus();
+        CancelStoredHomeFocus();
         CancelHomePrefetch();
         _homeReturnPending |= restoringFocus;
         _homeReturnVersion++;
@@ -368,7 +358,7 @@ public sealed partial class BrowsePage
         if (_rows.Count == 0) ShowEmpty(focus: false);
         else
         {
-            VisualStateManager.GoToState(this, UsesHomeFocusMemory ? "ContentState" : "Content", false);
+            VisualStateManager.GoToState(this, "ContentState", false);
             ShowMarquee((_lastCard?.Card as CardView) ?? FirstCard(), refresh: true);
         }
     }
@@ -387,7 +377,7 @@ public sealed partial class BrowsePage
         if (_rows.Count == 0) ShowEmpty(focus: false);
         else
         {
-            VisualStateManager.GoToState(this, UsesHomeFocusMemory ? "ContentState" : "Content", false);
+            VisualStateManager.GoToState(this, "ContentState", false);
             ShowMarquee((_lastCard?.Card as CardView) ?? FirstCard(), refresh: true);
         }
     }

@@ -360,11 +360,12 @@ public sealed class HomeRowVirtualizationTests
         Assert.Contains("_rowsAheadHeld = true;", rebuild);
         // The compact preview plans with its own row gap and the first row's lead gap, and every pin keeps a row
         // heading-aligned: Up/Down (PinRow), a return's re-read of the laid-out row and the reopening offset alike.
-        Assert.Contains("!_returnPinsRow, rowBottomMargin, topPadding, focusedLeadGap);", rebuild);
+        Assert.Contains("!pinsRow, rowBottomMargin, topPadding, focusedLeadGap);", rebuild);
         Assert.Contains("UpdateCompactLandingPadding();", rebuild);
         Assert.Contains("CompactRowBottomMargin, CompactRowLeadGap(0));", Section(tree, "private IReadOnlyList<int> PlanRows(", "\n    }\n"));
-        Assert.Contains("RowPinOffset(last.Row) is { } top) _pendingVerticalOffset = top;",
-            Section(tree, "private void RestoreTreeOffsets()", "\n    }\n"));
+        // Home's return re-reads the laid-out row through its focus memory (rail model phase 4: the legacy re-read is gone).
+        Assert.Contains("if (RowPinOffset(index) is not { } top) return false;",
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", "BrowsePage.FocusMemory.cs")));
         Assert.Contains("RowPinOffset(index) is { } top", Section(browse, "private void PinRow(", "\n    }\n"));
         Assert.Contains("UpdateCompactLandingPadding();", Section(browse, "private bool UpdateRows(", "private BrowseReturnTarget?"));
         var focus = Section(home, "private async Task RestoreHomeFocusAsync()", "catch (Exception error)");

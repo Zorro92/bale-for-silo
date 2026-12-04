@@ -22,11 +22,6 @@ public sealed partial class ShellPage
         if (ContentFrame.Content is BrowsePage browse) browse.NoteHomeFocusInput();
     }
 
-    internal void LandingFocusSwitchChanged()
-    {
-        if (ContentFrame.Content is BrowsePage browse) browse.HomeFocusSwitchChanged();
-    }
-
     internal bool RoutesLandingFocus => ContentFrame.Content is BrowsePage;
 
     internal FocusRoute? RouteLandingFocus(DependencyObject? source, XamlFocusRouter.Input input)

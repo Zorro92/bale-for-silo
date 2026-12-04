@@ -657,7 +657,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         if (selected is not null)
         {
             var focusEntry = entry?.EpisodeId is not null;
-            focusEntry &= !XamlFocusRouter.Enabled || openingFocusGeneration == _focusGeneration;
+            focusEntry &= openingFocusGeneration == _focusGeneration;
             await SelectTabAsync(selected, preferredEpisodeId: entry?.EpisodeId, focusEntry: focusEntry);
         }
         else
@@ -770,12 +770,9 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         // TvDetailEpisodeRail.kt hands focus to the replacement target. Keeping the old rail
         // mounted lets the viewer enter it while loading, not only through an edge transition.
         var focusRail = focusEdge || IsWithin(FocusManager.GetFocusedElement() as DependencyObject, Episodes);
-        if (XamlFocusRouter.Enabled)
-        {
-            focusEntry &= requestFocusGeneration == _focusGeneration;
-            if (focusRail && !focusEdge)
-                target = RoutedEpisodeReplacement(views) ?? target;
-        }
+        focusEntry &= requestFocusGeneration == _focusGeneration;
+        if (focusRail && !focusEdge)
+            target = RoutedEpisodeReplacement(views) ?? target;
         _swapping = focusRail;
         _shownSeason = season.Number;
         Episodes.ItemsSource = views;
@@ -838,7 +835,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     {
         var version = _episodeLoadVersion;
         var focusGeneration = _focusGeneration;
-        bool FocusStillWanted() => !XamlFocusRouter.Enabled || focusGeneration == _focusGeneration;
+        bool FocusStillWanted() => focusGeneration == _focusGeneration;
         if (_episodesRail.SlotLayout is { } slots)
         {
             // Keep the preferred episode near the middle when there is room, on the same

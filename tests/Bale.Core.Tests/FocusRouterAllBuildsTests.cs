@@ -20,7 +20,7 @@ public sealed class FocusRouterAllBuildsTests
     [InlineData("ShellPage.xaml.cs", "browse.GuardStoredHomeFocus(args)")]
     [InlineData("ShellPage.xaml.cs", "HomeFocusMemory = new();")]
     [InlineData("BrowsePage.xaml.cs", "_homeFocusMemory = shell.HomeFocusMemory;")]
-    [InlineData("BrowsePage.RailView.cs", "view.SuppressEntryRedirect = () => UsesHomeFocusMemory;")]
+    [InlineData("BrowsePage.RailView.cs", "view.SuppressEntryRedirect = () => IsHome;")]
     [InlineData("Services/CardMenuHost.cs", "internal XamlFocusRouter.Binding? RouterOverlay()")]
     [InlineData("Controls/SkylineModalDialog.xaml.cs", "internal XamlFocusRouter.Binding RouterActions()")]
     [InlineData("Controls/OverlayMenuPanel.xaml.cs", "internal XamlFocusRouter.Binding RouterZone(string id)")]
@@ -38,14 +38,41 @@ public sealed class FocusRouterAllBuildsTests
     }
 
     [Fact]
+    public void TheSwitchAndTheLegacyHomeReturnAreGone()
+    {
+        var router = Source("Services/XamlFocusRouter.cs");
+        Assert.DoesNotContain("DebugFocusRouter", router);
+        Assert.DoesNotContain("SetEnabled", router);
+        Assert.DoesNotContain("static bool Enabled", router);
+        Assert.DoesNotContain("/focus-router", Source("Services/DebugServer.cs"));
+        Assert.DoesNotContain("focus-router", File.ReadAllText(Path.Combine(RepoRoot(), "scripts", "bale-debug.sh")));
+        Assert.DoesNotContain("UsesHomeFocusMemory", Source("BrowsePage.FocusMemory.cs"));
+        Assert.DoesNotContain("HomeFocusSwitchChanged", Source("BrowsePage.FocusMemory.cs"));
+        Assert.DoesNotContain("LandingFocusSwitchChanged", Source("ShellPage.FocusRouter.cs"));
+        // Home's read applies the focus store only; the index-based RestoreCardFocus stays for the other landings.
+        var home = Source("BrowsePage.Home.cs");
+        Assert.DoesNotContain("RestoreCardFocus(", home);
+        Assert.DoesNotContain("RememberedTarget()", home);
+        Assert.DoesNotContain("_returnPinsRow", Source("BrowsePage.Tree.cs"));
+    }
+
+    [Fact]
     public void ShippingViewDropsDebugRegions()
     {
         const string source = "a\n#if DEBUG_SERVER\nb\n#if X\nc\n#endif\n#else\nd\n#endif\ne\n#if !DEBUG_SERVER\nf\n#endif";
         Assert.Equal("a\nd\ne\nf\n", Shipping(source));
     }
 
-    private static string ShippingSource(string path) =>
-        Shipping(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", path)));
+    private static string Source(string path) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", path));
+
+    private static string ShippingSource(string path) => Shipping(Source(path));
+
+    private static string RepoRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+            if (File.Exists(Path.Combine(directory.FullName, "scripts", "bale-debug.sh"))) return directory.FullName;
+        throw new DirectoryNotFoundException("repository root");
+    }
 
     /// <summary>The lines a build without DEBUG_SERVER compiles (other symbols count as defined; directives dropped).</summary>
     internal static string Shipping(string source)
