@@ -84,6 +84,9 @@ log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 if ! dotnet test tests/Bale.Core.Tests --nologo >"$log" 2>&1; then
   grep -E "error|Failed |Failed!|warning" "$log" | grep -vE "https?://|token|api_key" | head -40 >&2
+  # Keep the whole log: a failure that does not repeat (timing under load) can still be read afterwards.
+  kept="$(git rev-parse --git-common-dir)/bale-test-failures/$(date +%Y%m%d-%H%M%S)-$(git rev-parse --short HEAD).log"
+  mkdir -p "$(dirname "$kept")" && cp "$log" "$kept" && echo "pre-push: full test log kept in $kept" >&2
   echo "pre-push: tests or build failed; push stopped (git push --no-verify to override)." >&2
   exit 1
 fi

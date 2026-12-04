@@ -129,7 +129,15 @@ jobs:
           cargo test --release --locked
           cargo test --release --locked --features debug-probes
           cargo build --release --locked --features debug-probes
-      - run: dotnet test tests/Bale.Core.Tests --configuration Release
+      # A failure keeps its record: the trx names each failed test with its message and stack (artifact below).
+      - run: dotnet test tests/Bale.Core.Tests --configuration Release --logger "trx;LogFileName=bale-core-tests.trx" --results-directory test-results
+      - name: Upload test results after a failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bale-core-test-results
+          path: test-results/
+          if-no-files-found: ignore
       - run: dotnet build tools/Bale.Cli --configuration Release
 
   grain:
