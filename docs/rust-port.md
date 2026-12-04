@@ -594,7 +594,7 @@ card row uses the stock ListView any more. Card sizes are unchanged in every lay
   content id), written on every card focus with index and slot hints. The Detail return still locates the event in Core
   (`CalendarWeek.Locate`, which follows a corrected air date to its new day), then places the remembered slot with
   `PlaceAt` before focusing without animation. `focus-memory` lists the Calendar store while Calendar is shown; navlog
-  `rail` lines name the day zone. Calendar has no `layout-check` page.
+  `rail` lines name the day zone. Calendar has no `layout-check` page yet (future work, phase 7).
 - **Week strip (PM-Cal-2):** not a card rail; it stays an ItemsControl with its `Rail` for selected-day entry. Calendar is
   not routed by the frame's `XamlFocusRouter` (only Detail and Browse landings are), so its keys reach the page; every
   Left/Right in the strip is now decided in the page's `PreviewKeyDown` by `CalendarFocus.MoveInWeekStrip` (days, the
@@ -617,6 +617,34 @@ card row uses the stock ListView any more. Card sizes are unchanged in every lay
   (`Center`), Search, Requests and Request Detail rails (`MediaRail.Attach`), Settings pickers, profiles, dialogs and
   toolbars; `XamlFocusRouter.RailZone(Rail)`/`FocusRail`/`ItemIndex` and `Rail.ItemAtSource`/`FocusRoutedItem` serve the
   season chips. `MediaRail`'s ListView stays for Search and Requests.
+
+#### Rail model (phase 7: slot machinery deleted) (2026-12-03)
+
+Console check of 0.2.949 passed (week-strip edges, strip to first card, per-row memory, Detail opens once, Back to the
+same card, Home row-end return, layout-check). Every card row on every page that had a slot layout now draws in
+`RailView`, so `Rail.cs`'s slot machinery is gone.
+
+- **Calendar PM-Cal-3, both halves:** `CalendarFocus.SelectDay` (Select on a day: its first card, else the first card
+  of the next day with events in the shown week, else focus stays on the day) and `CalendarFocus.SelectedDayForCard`
+  (a focused card selects its day in the strip; selection state only, no focus move or scroll, so the strip's entry, the
+  selected day, is that card's day when Up leaves the rows).
+- **Deleted:** `Rail.SlotLayout` and everything behind it: `RailSlotHold.cs` (`RailSlotHold`, `RailSlotPlace`,
+  `HeldLayout`), `TryRestoreSlotOffset`, `SlotSettled`, `ReleaseSlotHold`, the hold watch (`WatchHold`, `OnHeldLayout`,
+  `HeldOffsetShows`, quiet passes), `Depart`, `CaptureSlotOffset`, `_unloadedSlotOffset`, drift repair in
+  `OnViewChanged` and the `scroll-row` park it honoured (`Rail.DebugParkedScroller`), `TrySetSlotOffset`,
+  `ScrollToSlot`, `SlotOffsetNow`, `ResetSlotPosition`, the slot branches of `Reveal`, `FocusFirst`, `OnGotFocus` and
+  `PrepareHorizontalStep`, and the slot navlog notes (`DebugNote`, `DebugSlotState`, `DebugPanelState`). Their tests
+  went with them.
+- **What `Rail.cs` still does** (non-card rails and stock lists): Left/Right edge stops with `EdgeReached` and held-key
+  pacing (`RailScrollState`); entry on `EntryItem`/`Remembered` in `GettingFocus`; `Pin` (focused item to the start
+  padding) and `Center` (season chips); `Reveal` (`ScrollIntoView`), `Focus`/`FocusItem` with
+  `preserveHorizontalOffset` (Requests, Request Detail: focus without pinning), `FocusFirst` (Requests); the list's
+  bring-into-view stops at the rail; `ItemAtSource`/`FocusRoutedItem` for `XamlFocusRouter.RailZone(Rail)`,
+  `FocusRail` and `ItemIndex` (Detail's season chips); `HasFocusWithin`, `FindChild` and `Epx` helpers. Users: Calendar's
+  filter pills, week dates and state actions, Detail's season chips, Search, Requests and Request Detail
+  (`MediaRail.Attach` and its ListView), Settings pickers, profiles, Home section editor, dialogs and toolbars.
+- **Future work:** a `layout-check` Calendar page; Calendar, grids, Settings and Search on `XamlFocusRouter`/`FocusMap`
+  in the later router migration (Calendar keeps its own `CalendarFocus` handling until then).
 
 ### Stays in C#
 
