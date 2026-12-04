@@ -76,9 +76,16 @@ public sealed partial class DetailPage
                     ReturnTo = readingSynopsis ? new FocusAddress(FocusMap.Synopsis, 0) : null,
                 },
             };
-        return XamlFocusRouter.Apply(map, bindings, source, input, overlay,
+        var fromEpisode = episodes?.Address(source);
+        var route = XamlFocusRouter.Apply(map, bindings, source, input, overlay,
             closeOverlay: () => { if (!CardMenuHost.CloseActive()) OnBack(); },
             onDirection: () => _focusGeneration++,
             closeForRestore: SynopsisReader.Hide);
+        // The frame routes Left/Right before the episode list sees the key, so Rail.EdgeReached never fires here:
+        // Left on the first episode or Right on the last continues into the neighbouring season.
+        if (route is { } stopped && episodes is not null
+            && FocusRouter.EdgeStep(stopped, fromEpisode, episodes.Zone.Count, input.Key) is var step and not 0)
+            _ = StepSeasonAsync(step);
+        return route;
     }
 }

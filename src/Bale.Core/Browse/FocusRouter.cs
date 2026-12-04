@@ -18,6 +18,16 @@ public static class FocusRouter
 {
     public static TimeSpan TopBarMenuDwell { get; } = TimeSpan.FromMilliseconds(250);
 
+    /// <summary>
+    /// -1 when <paramref name="route"/> stopped Left on a rail's first item, 1 when it stopped Right on its last, else 0.
+    /// Detail's episode rail continues into the previous or next season on that step (TvDetailEpisodeRail.kt).
+    /// </summary>
+    public static int EdgeStep(FocusRoute route, FocusAddress? from, int count, FocusInput input) =>
+        route.Kind != FocusRouteKind.Stop || from is not { } at || count <= 0 ? 0
+        : input == FocusInput.Left && at.Item == 0 ? -1
+        : input == FocusInput.Right && at.Item == count - 1 ? 1
+        : 0;
+
     public static FocusRoute Route(FocusMap map, FocusAddress? current, FocusInput input)
     {
         if (input == FocusInput.Back) return Back(map, current);

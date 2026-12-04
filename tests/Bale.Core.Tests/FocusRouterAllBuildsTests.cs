@@ -12,6 +12,7 @@ public sealed class FocusRouterAllBuildsTests
     [InlineData("BrowsePage.FocusMemory.cs", "private void MoveStoredHomeFocus(")]
     [InlineData("BrowsePage.FocusRouter.cs", "internal IEnumerable<XamlFocusRouter.Binding> RouterRows(")]
     [InlineData("DetailPage.FocusRouter.cs", "internal FocusRoute? RouteFocus(")]
+    [InlineData("DetailPage.FocusRouter.cs", "_ = StepSeasonAsync(step);")]
     [InlineData("ShellPage.FocusRouter.cs", "internal FocusRoute? RouteLandingFocus(")]
     [InlineData("ShellPage.FocusRouter.cs", "internal FocusMemory HomeFocusMemory")]
     [InlineData("App.xaml.cs", "XamlFocusRouter.TryDirection(frame, e)")]
