@@ -74,7 +74,7 @@ def favorites_empty():
 # ---------- Collection ----------
 def collection():
     o=[]; C.topbar(o,'Movies'); title(o,C.sample('collection_title', 'Collection 1'),'20 movies',y=GRID_HDR)
-    pills(o,['Play all','Shuffle'],0,GRID_HDR+(TITLE[1]-C.TAB_H)/2,right=True)
+    pills(o,['Sort: Release date','Filter'],-1,GRID_HDR+(TITLE[1]-C.TAB_H)/2,right=True)
     grid(o,GRID[2:]+GRID[:2])
     page("".join(o),'x-collection')
 # ---------- Search ----------

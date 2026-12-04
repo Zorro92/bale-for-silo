@@ -298,7 +298,7 @@ included) is not focusable; only Detail's synopsis opens the reader.
 
 1. Other pages (renders v12-grids, v12-other; generator docs/ui/ui-layout-pages.py imports the tokens):
    page header = title (12u on a 14u line) one L gap under the top bar, with the page's controls (sort/filter pills,
-   Play all, search filters) right-aligned on the same line; grids use the rail's card size (8×92.5 posters, badges
+   search filters) right-aligned on the same line; grids use the rail's card size (8×92.5 posters, badges
    on); A–Z becomes a "Jump to letter" control (no side strip, so grids keep the rail size). Every page that shows
    the top bar shows the landing's bar (§B.1 geometry), so the bar never moves between pages.
    **Grid pages** (Explore all, Watchlist, Favorites, History, Collection; owner 12-04, option G1, render
