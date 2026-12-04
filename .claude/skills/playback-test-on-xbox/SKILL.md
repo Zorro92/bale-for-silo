@@ -14,7 +14,7 @@ Needs `XBOX_HOST`, a development build (debug server on 8790) and the `Bale Test
   and that no other player is running:
   `curl -sk https://$XBOX_HOST:11443/api/resourcemanager/processes` (look for `uwp_dx12_player.exe`).
   If the user said "only when I say it's free", wait for that.
-- `./scripts/deploy-xbox.sh` installs the CI build of HEAD (waits for CI). Pull first.
+- `./scripts/deploy-xbox.sh <package folder>` installs a test build (pushes build no package since 2026-12-04).
 - Profile picker: use **Bale Test** only. Never Sign out / Change server.
 
 ## 1. Pick the clip with the CLI, not by guessing

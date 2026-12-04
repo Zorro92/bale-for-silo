@@ -174,9 +174,9 @@ on fxc errors and only warns when podman or the download is missing. Shaders sta
 file log after each MSIX build (the minimal console once hid a CsWinRT error entirely), and a failed build whose
 log names no error is rebuilt single-process at normal verbosity.
 CI skips Rust tests when GPU/libass/toolchain/CI inputs match the last successful push and reuses the input/rustc/target-keyed DLL plus libass notices; PRs and manual runs always test Rust.
-Bale is still in its build/debug phase, so pushes build only the debug-server package. Don't
-dispatch CI with `production=true` (the production package) unless the owner asks for it; debug-only
-changes are covered by the debug build and the tests. Then (the scripts find the console by `XBOX_HOST`, else `XBOX.lan`, `XBOX.local`, `XBOX`; see `docs/debug-tools.md`), `./scripts/deploy-xbox.sh` installs the CI build of HEAD and launches it,
+Pushes build no Windows package (owner 2026-12-04): CI builds the packages only when dispatched with
+`production=true`, which happens only when the owner asks for a production build. Console test packages are
+built by the main thread outside this repo. Then (the scripts find the console by `XBOX_HOST`, else `XBOX.lan`, `XBOX.local`, `XBOX`; see `docs/debug-tools.md`), `./scripts/deploy-xbox.sh <package folder>` installs a test build and launches it,
 and `scripts/bale-debug.sh` drives and inspects the app (keys, focus, `where`, `tree`, `open`/`play` by content id,
 screenshots, logs, debug switches). Full command reference and navigation advice: `docs/debug-tools.md`. Use
 `home`/`open` by content id rather than long key sequences, and stop after two navigation failures in a row.
@@ -184,7 +184,7 @@ screenshots, logs, debug switches). Full command reference and navigation advice
 **Verify every UI or behavior change on the console** by driving it with `bale-debug.sh` and taking a
 screenshot. Don't report a change as working from a successful build alone. The debug server
 (`Services/DebugServer.cs`, port 8790, unauthenticated and reachable from the whole LAN) is compiled only into
-builds that opt in with `-p:BaleDebugServer=true`: CI's debug-server package (the one `deploy-xbox.sh` installs)
+builds that opt in with `-p:BaleDebugServer=true`: the console test packages
 and `scripts/check-cswinrt.sh`. The default build is the shipping one (no debug server, no `inputInjectionBrokered`,
 channel `release`); never install a debug-server build on someone else's console. Store items: docs/store-readiness.md.
 

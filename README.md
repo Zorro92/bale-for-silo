@@ -57,11 +57,12 @@ Don't edit the generated files by hand.
 
 1. Put the console in [Developer Mode](https://learn.microsoft.com/windows/uwp/xbox-apps/devkit-activation)
    and turn on Device Portal in Dev Home.
-2. Push to `main`. CI builds a signed `.msix` on a Windows runner.
-3. Install and launch the newest build from Linux:
+2. Build a signed test `.msix` with the debug server (`-p:BaleDebugServer=true`). Pushes build no package: CI builds
+   Windows packages only when a production build is dispatched (`production=true`).
+3. Install and launch it from Linux:
 
    ```sh
-   XBOX_HOST=<your Xbox IP> ./scripts/deploy-xbox.sh
+   XBOX_HOST=<your Xbox IP> ./scripts/deploy-xbox.sh <folder with the .msix>
    ```
 
    Add `XBOX_USER` and `XBOX_PASS` if Device Portal asks for a login.
@@ -69,7 +70,7 @@ Don't edit the generated files by hand.
    If a launch fails with HTTP 400, `deploy-xbox.sh` says why: a signed-out console user (`scripts/xbox-signin.sh`), or
    an app that died at start (look for a crash dump with `scripts/bale-debug.sh alive`).
 5. Read Bale's log from the console: `XBOX_HOST=<your Xbox IP> ./scripts/xbox-logs.sh`
-6. Drive and inspect the running app from Linux (debug-server builds only, which CI's push builds are): `./scripts/bale-debug.sh log`, `press down a`, `type dune`, `focus`, `tree`. See `Services/DebugServer.cs`. A local build gets the debug server only with `-p:BaleDebugServer=true`; the default build is the one to ship (see `docs/store-readiness.md`).
+6. Drive and inspect the running app from Linux (debug-server builds only): `./scripts/bale-debug.sh log`, `press down a`, `type dune`, `focus`, `tree`. See `Services/DebugServer.cs`. A local build gets the debug server only with `-p:BaleDebugServer=true`; the default build is the one to ship (see `docs/store-readiness.md`).
 
 ## Contributing with an AI agent
 

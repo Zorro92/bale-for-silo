@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Installs a Bale build on an Xbox in Developer Mode through Windows Device Portal, then launches it.
 #
-#   XBOX_HOST=192.168.1.50 scripts/deploy-xbox.sh            the CI build of HEAD (waits for it; BALE_RUN_ID=<id> overrides)
-#   XBOX_HOST=192.168.1.50 scripts/deploy-xbox.sh <dir>      a package folder you already have
+#   XBOX_HOST=192.168.1.50 scripts/deploy-xbox.sh <dir>      a package folder (a local test build)
+#   XBOX_HOST=192.168.1.50 BALE_RUN_ID=<id> scripts/deploy-xbox.sh   a production CI run's package
 #
 # Set XBOX_USER and XBOX_PASS too if Device Portal authentication is turned on in Dev Home.
 set -euo pipefail
@@ -17,54 +17,17 @@ trap 'rm -rf "$WORK"' EXIT
 
 DIR="${1:-}"
 if [[ -z "$DIR" ]]; then
-  # Deploy the CI run for one exact commit, never "the newest successful run": right after a
-  # run finishes, GitHub's run list can still report the previous one as newest, and a failed
-  # run would silently fall back to an older build. BALE_RUN_ID=<id> picks a run explicitly.
+  # Pushes build no package (owner 2026-12-04: CI builds Windows packages only for a production run). Test
+  # packages are built locally and installed with the <dir> form; a CI run is installed by its id.
   RUN_ID="${BALE_RUN_ID:-}"
   if [[ -z "$RUN_ID" ]]; then
-    git -C "$ROOT" fetch -q origin main 2>/dev/null || true
-    SHA="$(git -C "$ROOT" rev-parse HEAD)"
-    if ! git -C "$ROOT" merge-base --is-ancestor "$SHA" origin/main 2>/dev/null; then
-      SHA="$(git -C "$ROOT" rev-parse origin/main)"
-      echo "Warning: HEAD isn't pushed; deploying origin/main (${SHA:0:7}) instead." >&2
-    fi
-    # CI skips documentation-only pushes (paths-ignore in ci.yml; keep DOCS_ONLY in step). Any run
-    # from HEAD back to the newest commit that touched anything else builds the same app, so take
-    # the newest of those commits that has a run.
-    # Rust job skips/DLL cache hits still produce a new MSIX for that commit; only the docs-only
-    # workflow exclusion permits looking back to an older commit's package.
-    DOCS_ONLY='\.md$|^docs/|^\.claude/'
-    CANDIDATES=("$SHA")
-    while (( ${#CANDIDATES[@]} < 50 )); do
-      LAST="${CANDIDATES[-1]}"
-      CHANGED="$(git -C "$ROOT" diff-tree --no-commit-id --name-only -r --root "$LAST")"
-      if [[ -z "$CHANGED" ]] || grep -qvE "$DOCS_ONLY" <<<"$CHANGED"; then break; fi
-      PARENT="$(git -C "$ROOT" rev-parse -q --verify "$LAST^" 2>/dev/null)" || break
-      CANDIDATES+=("$PARENT")
-    done
-    for _ in $(seq 40); do
-      RUNS="$(gh run list --workflow ci.yml --event push --branch main --limit 100 --json databaseId,headSha)"
-      for CANDIDATE in "${CANDIDATES[@]}"; do
-        RUN_ID="$(jq -r --arg sha "$CANDIDATE" 'map(select(.headSha == $sha)) | first | .databaseId // empty' <<<"$RUNS")"
-        if [[ -n "$RUN_ID" ]]; then
-          [[ "$CANDIDATE" != "$SHA" ]] && echo "${SHA:0:7} changes only docs since ${CANDIDATE:0:7}; using that commit's build."
-          SHA="$CANDIDATE"
-          break 2
-        fi
-      done
-      sleep 3
-    done
-    [[ -n "$RUN_ID" ]] || { echo "No CI run for ${SHA:0:7} after 2 minutes." >&2; exit 1; }
-    if [[ "$(gh run view "$RUN_ID" --json status -q .status)" != completed ]]; then
-      echo "Waiting for CI run $RUN_ID (${SHA:0:7})..."
-      gh run watch "$RUN_ID" >/dev/null || true
-    fi
-    CONCLUSION="$(gh run view "$RUN_ID" --json conclusion -q .conclusion)"
-    if [[ "$CONCLUSION" != success ]]; then
-      echo "CI run $RUN_ID for ${SHA:0:7} ended '$CONCLUSION'; not deploying an older build in its place." >&2
-      echo "Fix CI, or set BALE_RUN_ID to a specific run." >&2
-      exit 1
-    fi
+    echo "Pass a package folder (a local test build), or set BALE_RUN_ID to a production CI run." >&2
+    exit 2
+  fi
+  CONCLUSION="$(gh run view "$RUN_ID" --json conclusion -q .conclusion)"
+  if [[ "$CONCLUSION" != success ]]; then
+    echo "CI run $RUN_ID ended '$CONCLUSION'; not deploying it." >&2
+    exit 1
   fi
   DIR="$ROOT/.cache/build-$RUN_ID"
   if [[ ! -d "$DIR" ]]; then

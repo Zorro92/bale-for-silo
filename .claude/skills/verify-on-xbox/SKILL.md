@@ -5,12 +5,12 @@ description: Build Bale in CI, install it on the Xbox, drive it with real contro
 
 # Verify on Xbox
 
-Bale's Xbox app only builds on Windows (GitHub Actions), so verification happens on the real console.
+Verification of Bale's Xbox app happens on the real console.
 Never call a UI or behavior change done from a green build alone.
 
 Needs the console: the scripts use `XBOX_HOST`, else find it as `XBOX.lan`/`XBOX.local`/`XBOX` (ask the user for its name or IP only if none answers), `gh` signed in, and a debug-server build
-(the debug server on port 8790): CI's push builds are one (`-p:BaleDebugServer=true`; the project default is the
-shipping build without it).
+(the debug server on port 8790): console test packages are one (`-p:BaleDebugServer=true`; the project default is the
+shipping build without it). Pushes build no package (owner 2026-12-04); the main thread builds test packages.
 
 ## 1. Know what "right" is before looking
 
@@ -31,11 +31,8 @@ last-focused card, TvMainShell focusRestorer").
 ```sh
 export PATH=$HOME/.dotnet:$PATH
 dotnet test tests/Bale.Core.Tests            # Core must pass first
-git push                                     # CI builds the MSIX (~2 min)
-RID=$(gh run list --limit 1 --json databaseId -q '.[0].databaseId')
-gh run watch "$RID" --exit-status >/dev/null; gh run view "$RID" --json conclusion -q .conclusion
-gh run view "$RID" --log-failed | grep -E ' error ' | sed 's/.*Z //' | sort -u   # if it failed
-./scripts/deploy-xbox.sh                     # installs the newest build and launches it
+git push                                     # CI runs the Linux checks only
+./scripts/deploy-xbox.sh <package folder>    # installs a test build (newer version) and launches it
 ```
 
 Wait ~15 s for launch, then confirm it's alive: `./scripts/bale-debug.sh focus`.
@@ -46,9 +43,8 @@ If the debug port doesn't answer, check `./scripts/xbox-logs.sh` and that `Bale.
 **Never reinstall the version that is already installed** (same CI run, or forcing an old run). On
 2026-11-15 reinstalling 0.1.526 over itself left port 8790 silently dropped while Bale ran and logged
 "listening"; relaunches, further reinstalls and even a console restart didn't clear it. Installing
-a newer build did (docs/rust-port.md, slice 3). Every test install must be a newer CI build; to get
-one without a code change, `gh workflow run ci.yml --ref main` (new run number) or re-run the last
-run's jobs (the attempt number becomes the fourth version part, 0.2.N.1, .2, …).
+a newer build did (docs/rust-port.md, slice 3). Every test install must have a newer version than the
+installed one.
 Older builds are refused as downgrades anyway.
 
 Right after launch the profile picker has no focus for a moment: wait for `focus` to report the
