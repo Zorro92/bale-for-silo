@@ -180,7 +180,9 @@ Zones top to bottom. Entry rule in brackets. Edges not listed are `stop` (Left/R
   on the last row stops, except onto a shown "load more" Retry below the grid. In a grouped grid (Collections)
   only the grid's last row does this; a short row before a group heading stops. (all official clients; owner 12-02)
 - **PM-Grid-3** Library Browse: Right from the last card of a row (its last occupied column, so a short last row
-  counts) → `zone A–Z rail`; Left from the rail returns to that card (named exception to FR-2). A–Z entry: the chosen letter, else All (Roku; tvOS picks the nearest by position).
+  counts) → the A–Z chooser, the same overlay "Jump to letter" opens (layout v2 has no side strip, ui-spec B.2);
+  Left or Back from the chooser returns to that card (named exception to FR-2). A–Z entry: the chosen letter, else
+  All (Roku; tvOS picks the nearest by position). (owner 12-04)
 
 ### Search
 - **PM-Search-1** field → filters → People rail → results grid. Empty results: focus stays in the field; a failed

@@ -320,7 +320,11 @@ included) is not focusable; only Detail's synopsis opens the reader.
    details, 2-line bio (opens in full), details line ("Actor · N titles in your library"); first row "In Your
    Library" with type filter pills on the heading line (All N first, then Movies / Series / Music / Audiobooks
    only when nonzero, as Bale already loads them). Silo returns library titles only, so no not-in-library cards. Settings: categories in the first quarter, rows (label, value, ›) in the
-   rest, a help line under the rows. Search: field (half width) and type filters on one line, results grid.
+   rest, a help line under the rows. Search: field (half width) and type filters on one line (the result count as
+   caption text after the field when it fits), results grid with the grid pages' rows; the People rail, when there
+   is one, sits between the header and the results and scrolls away with them, after which result rows rest on the
+   grid pages' two lines (12-04). An empty state's one action (e.g. Clear filters) sits one M under the centred
+   text block, which stays centred on the screen.
 
 ## B.3 Overlays
 
