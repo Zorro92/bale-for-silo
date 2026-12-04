@@ -31,8 +31,11 @@ public sealed partial class LibraryBrowseToolbar : UserControl
         JumpButton.Visibility = showJump ? Visibility.Visible : Visibility.Collapsed;
         Loaded += (_, _) =>
         {
-            if (Controls.ItemsPanelRoot is StackPanel panel) panel.Spacing = LayoutV2.Tokens.GapSmall;
+            // StackPanel.Spacing also counts collapsed pills (Clear, Jump), which left gaps; leading margins don't.
+            if (Controls.ItemsPanelRoot is StackPanel panel) panel.Spacing = 0;
         };
+        foreach (var pill in new[] { FilterButton, ClearButton, JumpButton })
+            pill.Margin = new Thickness(LayoutV2.Tokens.GapSmall, 0, 0, 0);
         foreach (var button in new[] { SortButton, FilterButton, ClearButton, JumpButton })
         {
             LayoutV2.SizePill(button);

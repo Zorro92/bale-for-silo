@@ -81,7 +81,8 @@ public sealed partial class LibraryBrowseOverlay : UserControl
         var tokens = LayoutV2.Tokens;
         Panel.Width = tokens.MenuPanelWidth;
         Panel.Height = double.NaN;
-        Panel.Margin = new Thickness(0, tokens.SafeTop, 0, tokens.Platform.Height - tokens.SafeBottom);
+        // Below the top bar, which stays drawn above the overlay.
+        Panel.Margin = new Thickness(0, tokens.TopBarBottom + tokens.GapSmall, 0, tokens.Platform.Height - tokens.SafeBottom);
         Panel.Padding = new Thickness(tokens.MenuPanelPadding);
         PanelEyebrow.Text = "JUMP TO LETTER";
         PanelTitle.Visibility = PanelDivider.Visibility = Visibility.Collapsed;

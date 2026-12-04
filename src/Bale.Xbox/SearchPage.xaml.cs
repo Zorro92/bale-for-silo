@@ -544,7 +544,10 @@ public sealed partial class SearchPage : Page, IRestoresFocus
 
         if (_focus.FocusedZone == FocusMap.SearchResults && _focus.ResolveResult(ResultIds()) is { } index)
         {
-            FocusResultAt(index, animate: false);
+            // Not FocusResultAt: during the page return focus still moves between the outgoing and incoming page,
+            // so "focus unchanged since the request" would drop the restore (seen on 0.2.958.1: a person took it).
+            var generation = _state.Generation;
+            _results.FocusAt(index, () => generation == _state.Generation, animate: false);
         }
     }
 
