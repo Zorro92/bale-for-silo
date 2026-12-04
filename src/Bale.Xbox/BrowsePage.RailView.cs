@@ -7,7 +7,7 @@ using Windows.UI.Xaml.Controls;
 namespace Bale.Xbox;
 
 /// <summary>
-/// Rows whose cards are a <see cref="RailView"/> on the Rust rail model (ui-spec §6.7 rule 10, docs/rust-port.md "Rail model
+/// Rows whose cards are a <see cref="RailView"/> on the Rust rail model (ui-spec §2.3 rule 7, docs/rust-port.md "Rail model
 /// (phase 2)"). Their positions are the model's, so a return places a row's offset at once and binds its card before
 /// focusing it: none of the ListView path's extent waits, slot holds, drift repairs or retries apply to them.
 /// </summary>

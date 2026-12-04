@@ -703,7 +703,7 @@
     <Setter Property="Background" Value="Transparent" />
   </Style>
 
-  <!-- Library Browse uses the same panel surface and radius before the card feed arrives (ui-spec §5). -->
+  <!-- Library Browse uses the same panel surface and radius before the card feed arrives (ui-spec §B.4). -->
   <Style x:Key="SkylineMediaGridSkeletonStyle" TargetType="Border">
     <Setter Property="Background" Value="{StaticResource SkylineCardPlaceholder}" /><Setter Property="CornerRadius" Value="{StaticResource SkylineCardRadius}" />
     <Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="VerticalAlignment" Value="Top" />

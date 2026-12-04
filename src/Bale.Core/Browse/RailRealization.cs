@@ -1,7 +1,7 @@
 namespace Bale.Core.Browse;
 
 /// <summary>
-/// Which items a rail view binds to its fixed pool of card views (ui-spec §6.7 rule 10, docs/rust-port.md "Rail model
+/// Which items a rail view binds to its fixed pool of card views (ui-spec §2.3 rule 7, docs/rust-port.md "Rail model
 /// (phase 2)"), and which view gets which item. Pure: the view (Bale.Xbox Controls/RailView) asks
 /// <see cref="RailModel.Windows"/> for the windows and applies the result; nothing here reads XAML.
 /// </summary>

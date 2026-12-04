@@ -113,7 +113,7 @@ public sealed class MediaRailWiringTests
     [Fact]
     public void SlotRowsUseTheRailViewOnTheRailModel()
     {
-        // ui-spec §6.7 rule 10, phase 3: Home and landing slot rows always draw from the Rust rail model (no ListView switch).
+        // ui-spec §2.3 rule 7, phase 3: Home and landing slot rows always draw from the Rust rail model (no ListView switch).
         Assert.False(File.Exists(Path.Combine(AppContext.BaseDirectory, "xbox-src", "Services/RailViewMode.cs")));
         var browse = Source("BrowsePage.xaml.cs");
         // Phase 6: every Browse row, For You's v1 feed included, on its slot layout.

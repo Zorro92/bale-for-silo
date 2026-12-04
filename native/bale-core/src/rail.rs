@@ -1,4 +1,4 @@
-//! Rail model (ui-spec §6.7 rule 10, docs/rust-port.md "Rail model"): the slot grid of TV card rails, which cards a
+//! Rail model (ui-spec §2.3 rule 7, docs/rust-port.md "Rail model"): the slot grid of TV card rails, which cards a
 //! rail shows, fades and loads, focus moves along a rail, and the §6.7 focus-memory store. Nothing here reads a size
 //! back from a UI toolkit: every position comes from the slot layout and the item count.
 //!

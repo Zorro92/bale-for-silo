@@ -9,7 +9,7 @@ public readonly record struct FocusMemoryPosition(int Index, int Slot, double Of
 
 /// <summary>
 /// Focus for one landing page entry. Holds only identities and hints, independent of its visual tree. The store lives
-/// in Rust (native/bale-core/src/rail/focus.rs, ui-spec §6.7); ids cross as UTF-16, so they compare ordinally.
+/// in Rust (native/bale-core/src/rail/focus.rs, behavior-spec RT-1); ids cross as UTF-16, so they compare ordinally.
 /// </summary>
 public sealed class FocusMemory
 {

@@ -14,7 +14,7 @@ using Windows.UI.Xaml.Media.Animation;
 namespace Bale.Xbox.Controls;
 
 /// <summary>
-/// A card row drawn from the Rust rail model (ui-spec §6.7 rule 10; docs/rust-port.md "Rail model (phase 2)"), in place of
+/// A card row drawn from the Rust rail model (ui-spec §2.3 rule 7; docs/rust-port.md "Rail model (phase 2)"), in place of
 /// the stock ListView: every position comes from <see cref="RailModel"/> (card i at <c>X(i) − offset</c>, the exact extent),
 /// never from XAML layout. A fixed pool of <see cref="RailItem"/> views shows the cards around the offset and is rebound as
 /// the row moves (<see cref="RailRealization"/>); the card to focus is bound before focus moves to it; the row's offset is

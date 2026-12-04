@@ -16,7 +16,7 @@ public readonly record struct RailStep(bool Moved, int Index, double Offset)
 public readonly record struct RailWindows(ArtworkWindow Visible, ArtworkWindow OnScreen, ArtworkWindow WithEdges, ArtworkWindow Prefetch);
 
 /// <summary>
-/// One rail's model for a view that reads no size back from XAML (ui-spec §6.7 rule 10, docs/rust-port.md "Rail model
+/// One rail's model for a view that reads no size back from XAML (ui-spec §2.3 rule 7, docs/rust-port.md "Rail model
 /// (phase 1)"): positions on the slot grid, the exact extent, the whole-slot offset, focus moves with edge stops, and
 /// the windows to show, fade and load. The model lives in Rust (native/bale-core/src/rail/model.rs). Not thread-affine;
 /// calls are serialized by the native handle.

@@ -712,7 +712,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 
     private void ConfigureBrowseRail(MediaRail shelf, RowView row)
     {
-        // ui-spec §6.7 rule 10: every row draws from the Rust rail model (decided once, before the rail's first layout). For
+        // ui-spec §2.3 rule 7: every row draws from the Rust rail model (decided once, before the rail's first layout). For
         // You's v1 feed keeps its card sizes on a slot layout derived from them (HomeRowVirtualization.ForYouSlotLayout).
         shelf.UseModelView(LayoutV2.Enabled ? LayoutV2.LandingSlots(row.Row.Shape) : row.SlotLayout);
         if (LayoutV2.Enabled)

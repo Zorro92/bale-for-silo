@@ -26,7 +26,7 @@ public sealed record MenuArtworkPlan(IReadOnlyList<ArtworkSlot> Visible, IReadOn
 {
     public static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(150);
 
-    /// <summary>ui-spec §8 rule 6's load order for the rows' geometry (Rust: rail/artwork.rs).</summary>
+    /// <summary>ui-spec §B.5 rule 6's load order for the rows' geometry (Rust: rail/artwork.rs).</summary>
     public static unsafe MenuArtworkPlan For(IReadOnlyList<ArtworkRow> rows, ArtworkSlot? focus)
     {
         var native = new NativeArtworkRow[rows.Count];

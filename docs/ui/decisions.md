@@ -1,0 +1,77 @@
+# UI decision log
+
+Why the spec says what it says: who decided, when, which renders were compared and what was rejected. The rules
+themselves live only in `ui-spec.md` and `behavior-spec.md`; this file never overrides them. Render names refer to
+generator outputs (not in Git). Newest decisions are added under their area.
+
+## Foundation (ui-spec Part A)
+
+- **Font** (owner 12-02): Inter. Compared on real pages and rejected: Figtree (no Greek, Cyrillic or Vietnamese,
+  9 % smaller lowercase), Manrope (harder to read), plus 15 other open fonts checked for coverage.
+- **Badge font** (owner 12-03): Plus Jakarta Sans, the web client's badge font, for badge text on artwork only.
+- **Edge fade** (owner 12-02, made symmetric and seamless 12-03). Rejected: hard cut at the screen edge (chops
+  titles), cut at the safe line (no hint), and the first build's per-card 50 % → 0 fade starting at the safe line
+  (left side vanished, a visible line mid-scroll).
+- **Card badges** (owner 12-03: "no reason the badges should deviate from what I see on the Web"): drawn exactly as
+  the server's card-overlays settings and the web client say. The live picks of 12-03 (5 epx, 1 epx gap, Pill 0.3 em)
+  were made against Bale's non-matching rendering and were superseded by that rule; wide cards use the reference
+  size (owner 12-03 picked the same live). Caps centring fixed in the app 12-04 (0f4d214a) and in the renders 12-04
+  (09e07dde), after the renders were found still drawing the old badge.
+- **Small text** (12-01, concern 1): tvOS sizes over Microsoft's minimum (D10).
+
+## Hero and rows (ui-spec B.1)
+
+- **12-02:** Home's button band stays empty (option A: hero identical to Detail, nothing moves). Posters 8 across
+  (at 9 the badges cover too much); this lifts the first-row line to 314.5 so the hero synopsis is 2 lines (every
+  synopsis opens in full) and the logo slot stays 66 tall (render v10-p8-pages). Labels stay in mixed case.
+- **Details line** (owner 12-02): one plain line replaces the VERSION/AUDIO/SUBTITLES strip and the TMDB pill.
+- **Resume progress** (owner 12-03, "Tint"): replaces the progress bar band under the button.
+
+## Pages (ui-spec B.2)
+
+- **Top bar** everywhere the landing's bar, so it never moves between pages (12-04).
+- **Grid pages** (owner 12-04, option G1, render g1-aligned): replaces the bottom-anchored grid (v12-grids).
+  Fade under the header instead of content behind it: owner-approved direction 12-04.
+- **Empty states** centred on the screen, not in the box under the header (owner 12-04).
+- **A–Z**: no side strip at rest, so grids keep the rail size; "Jump to letter" control (v12). Chooser as a
+  right-edge column (owner 12-04, with input from people using the other clients: keep it on the right). Concepts
+  compared 12-04: A edge column, B letter row in the header, C side sheet, D letter wheel, E column in the last grid
+  slot; picked A+D "magnified column" (render x-library-az; spec text pending the owner's final OK).
+- **Calendar** (owner 12-02, option A, render v14-calendar-A): agenda. Rejected: day tiles (v12), stretched tiles
+  with thumbnails (v13), one poster row (v14-B). Owner 12-04 kept it over the hero/aligned options C1/C2.
+- **Person** (owner 12-02, option 2, render v15-person-options): plain background, no title backdrop.
+- **Search** (12-04): single header line; the People rail is a lead-in that scrolls away; result rows then rest on
+  the grid pages' lines.
+
+## Overlays (ui-spec B.3)
+
+- Render v16-overlays. Long lists capped with a half-row hint (owner 12-02, render v18-long-list); two-line rows with
+  details (owner 12-03, option C). Card menu "Details" entry (owner 12-02, concern 16).
+
+## Components and memory (ui-spec B.4, B.5)
+
+- Loading state, caption scroll (as tvOS) and decoded artwork in menus: owner 12-03. Top-bar menu settled and
+  console-checked 0.2.878 (tvOS dropdowns).
+
+## Owner's design concerns (from v1; review)
+
+Add each concern as the owner raises it. Once decided, put the rule in the spec and mark it here.
+
+| # | Date | Screen | Concern | Decision | Moved to |
+|---|---|---|---|---|---|
+| 1 | 12-01 | All | Small text: tvOS sizes vs Microsoft's minimum (D10) | tvOS sizes | §2 |
+| 2 | 12-01 | Home vs Detail | Title case differs between screens (upstream inconsistency) | open | |
+| 3 | 12-01 | Settings | "Ghost" focus marker left on General when moving to a profile | open: check tvOS | |
+| 4 | 12-01 | Top-bar library menu | Section column's top edge sits lower than the library column's | Match tvOS for now (owner 12-01): tvOS aligns the first section row with the focused library row (`TVCascadeSelector.swift:156-213`), not the panel tops; may revisit (same padding and header size in both panels) | §B.4 Top-bar menu |
+| 5 | 12-01 | Sign Out dialog | Third button truncated "Sign Out & Remove Se…" at tvOS's 130 epx buttons (the three-button form looks Android-TV-derived; check tvOS) | open | |
+| 6 | 12-01 | Sign-in (password) | Right-hand "Use your phone" panel is a tall mostly empty box | open: compare tvOS | |
+| 7 | 12-01 | Profile picker via Switch Profile | Back quits the app; tvOS reopens the previous profile on the page it was on | Fixed ad0065e8, console-checked 0.2.880 (Settings card, profile menu) | behavior-spec |
+| 8 | 12-01 | All rails (Calendar first) | Safe zone is a boundary for critical info; rails should rest on a fixed, symmetric slot grid and scroll in whole slots. Measured 0.2.880 Calendar (130 epx cards, 20 gap): start = cards 48..928 epx (6th 16 epx past the right line); focus on card 6 jumps to the end; end = 12..892 (first 36 epx past the left line, last 68 from the edge). 6 cards = 880 epx > 864 epx between the 48 lines (tvOS fits at its 40 inset) | Done c624644c, console-checked 0.2.881; replaced by the v2 tokens | §1, §2 |
+| 9 | 12-01 | Detail (owner reference screenshots, demo title) | Top area is an empty void: no wordmark, top bar or avatar | Owner 12-02: no bar; superseded by the v2 hero (B.1) | B.1 |
+| 10 | 12-01 | Landing marquee vs Detail hero | Title block looks different per page | Superseded by the shared v2 info box (B.1) | B.1 |
+| 11 | 12-01 | Detail rails | Rails start on the 48 line and end off-grid; series episode Detail shows a tall empty gap | v2 rows (B.1, §2.3); check the episode gap on the console | |
+| 12 | 12-02 | Search | When the results are scrolled, the People header and photo draw over the top bar (console 0.2.885) | Fixed by the grid mask's header stop (B.2, 12-04) | B.2 |
+| 13 | 12-02 | History | "YOUR LIBRARY / Watch History" header sits lower than other pushed-page titles | G1 header (B.2, 12-04); check History on the console | |
+| 14 | 12-02 | Detail cast rail (movie) | At rest the cast rail's role line falls below the bottom safe line | open: check on v2 | |
+| 15 | 12-02 | Parity process | D8 copied a tvOS removal that upstream made only as a side fix for touch-remote stray Up (silo-apple 89c015ca) | Rule: read the upstream commit before copying a removal (ui-spec §0) | §0 |
+| 16 | 12-02 | Home and library cards | No way to read a title's full details without opening its page | Owner 12-02: "Details" entry in the card menu opening the synopsis reader. A Y shortcut is a possible later step | B.3 |

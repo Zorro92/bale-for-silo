@@ -401,7 +401,7 @@ Pure decision logic in `src/Bale.Core`, in slices. Each slice:
 
 ### Rail model (owner 2026-12-03, next after the card overlays)
 
-ui-spec §6.7 rule 10 on Xbox. The model is Rust in `native/bale-core` behind the C ABI: slot math and the
+ui-spec §2.3 rule 7 on Xbox. The model is Rust in `native/bale-core` behind the C ABI: slot math and the
 row's exact extent (count × pitch), the offset for a remembered card, which indexes are visible, faded and
 prefetched, focus moves (neighbour, edge stops, Explore all), and the §6.7 focus-memory store. The XAML side
 is a thin rail control: it asks the model for positions and the offset, places a fixed pool of card views
@@ -411,7 +411,7 @@ list (measured panel swap, extent waits, drift repair, slot-offset retries). The
 `FocusMemory` tests become the port's differential tests. This is the first UI-logic slice; the XAML layer
 stays until a Rust UI (FerroUI) is proven on the console.
 
-Focus memory on Xbox (moved from ui-spec §6.7 rules 7–9 when behavior-spec.md took over, 12-03):
+Focus memory on Xbox (moved from ui-spec §6.7 rules 7–9 (old numbering) when behavior-spec.md took over, 12-03):
 `bale-debug.sh focus-memory` prints the store (page entries, zones, item ids, hints), so a wrong return shows
 what was remembered, not what the screen looked like. Each page that moves to the store deletes its old restore
 code (departure capture, drift repair, slot hold, `IRestoresFocus`/`FocusRetry` loops); layout v1's restore code

@@ -69,7 +69,7 @@ public sealed record FocusMap(IReadOnlyList<FocusZone> Zones, FocusBackDestinati
     public string? BackZone { get; init; }
 
     /// <summary>
-    /// A landing's info box is not focusable (ui-spec B.1, §6.3): a synopsis zone never joins the landing's order, so
+    /// A landing's info box is not focusable (ui-spec B.1, behavior-spec PM-*): a synopsis zone never joins the landing's order, so
     /// Up from the first row reaches the top bar. Only Detail's synopsis is a zone.
     /// </summary>
     public static FocusMap Landing(FocusZone topBar, IEnumerable<FocusZone> rows, bool home) =>

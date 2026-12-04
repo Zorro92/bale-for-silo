@@ -1,4 +1,4 @@
-//! One rail's model for a view that measures nothing (ui-spec §6.7 rule 10): positions, the exact extent, the
+//! One rail's model for a view that measures nothing (ui-spec §2.3 rule 7): positions, the exact extent, the
 //! whole-slot offset, focus moves with edge stops, and which indexes the view shows, fades and loads. The view
 //! places a fixed pool of card views at [`RailModel::x`] − offset and animates to [`RailModel::offset`].
 //!

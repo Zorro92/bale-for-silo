@@ -197,7 +197,7 @@ channel `release`); never install a debug-server build on someone else's console
 Most focus bugs so far were the same few, re-solved page by page. Don't hand-roll them: rows are `Services/Rail`,
 grids are `MediaGrid`, and focus restore, pinning and Back follow the shared building blocks described in
 `docs/ui/focus-building-blocks.md` (read it before changing any page's focus or keys). The focus router's rules are in
-`docs/ui/ui-spec.md` §6.
+`docs/ui/behavior-spec.md`.
 
 ## Platform docs (check before guessing)
 

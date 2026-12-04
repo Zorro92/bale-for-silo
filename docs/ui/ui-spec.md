@@ -30,6 +30,10 @@ Units: epx (effective pixels, 960 × 540 canvas at 1080p). Sources: an owner dec
 the official Silo apps (silo-apple/silo-android, file:line). Before copying something an official app removed or
 restricted, read the upstream commit and note its reason (owner 12-02: platform trade-offs are not binding).
 
+Why each rule is what it is (dates, renders compared, rejected options, the owner's concern list) is in
+`docs/ui/decisions.md`. The v1 rules some unmoved code still follows are in `docs/ui/archive/ui-spec-v1.md`; never
+take rules from there.
+
 ## 1. Principles
 
 1. **Geometry first.** Every number derives from the platform inputs plus named tokens (Part A); nothing is placed
@@ -60,7 +64,7 @@ every scale it uses turns into whole pixels). Everything else derives.
 | tvOS | 1920 × 1080 pt | 80 / 60 pt | 1 |
 | Roku | authored 1920 × 1080 px, shown ×2/3 at 720p | 96 / 54 px (action-safe) | 3 |
 
-Roku's step of 3 makes every position whole at 720p; the generator checks it. Details and sources: §2.6.
+Roku's step of 3 makes every position whole at 720p; the generator checks it. Details and sources: §2.5.
 
 ### 2.2 Tokens
 
@@ -83,10 +87,9 @@ Roku's step of 3 makes every position whole at 720p; the generator checks it. De
 | Aspects | posters 2:3, wide cards 16:9, cast photo square | |
 | Counts | hero synopsis 2 lines; one text line under every card (cast: name + role) | |
 
-**Font** (owner 12-02): Inter (Inter Variable, bundled), for every text style except card badges (Plus Jakarta Sans, as on the web; §2.3 rule 5), including text inside buttons (XAML
-buttons don't inherit the page font, so each one names it). Compared on real pages and rejected: Figtree (no Greek,
-Cyrillic or Vietnamese, 9 % smaller lowercase), Manrope (harder to read), plus 15 other open fonts checked for
-coverage. The BALE wordmark is artwork, not UI text. Mixed-case labels next to icons use the optical centre (§B.1).
+**Font:** Inter (Inter Variable, bundled) for every text style, including text inside buttons (XAML buttons don't
+inherit the page font, so each one names it). Card badges alone use Plus Jakarta Sans (§2.3 rule 5). The BALE
+wordmark is artwork, not UI text. Mixed-case labels next to icons use the optical centre (§B.1).
 
 **Colours** (fixed values, one table):
 
@@ -113,18 +116,14 @@ coverage. The BALE wordmark is artwork, not UI text. Mixed-case labels next to i
    aspect ratio (2:3, 16:9; cast photo = width snapped to u).
 3. First-row line = safe bottom − tallest first row of any page that shows the info box (Xbox 314.5). Row tops align
    on it on every page. Bottoms differ (cast ends 482.5, episodes 495.5).
-4. Edge fade (owner 12-02, made symmetric and seamless 12-03): every scrolling row and grid sits under one fixed
-   opacity mask, not a per-card effect. The mask is fully opaque inside the safe area (so focus rings, which end on
+4. Edge fade: every scrolling row and grid sits under one fixed opacity mask, not a per-card effect. The mask is fully opaque inside the safe area (so focus rings, which end on
    the safe line, are never dimmed) and falls linearly to 0 across the margin, from each safe line to the screen edge it
-   faces, the same on every edge (owner 12-03): right and left for rows, bottom and top for grids. No special cases: a
-   grid under a fixed header uses the same top ramp at the safe top line (content should never reach it; watch for any
-   that does). Cards move under the mask, so a card leaving or entering on either side fades continuously with no visible
+   faces, the same on every edge: right and left for rows, bottom and top for grids. No special cases: a
+   grid under a fixed header takes its top stop from the header (§B.2 grid pages). Cards move under the mask, so a card leaving or entering on either side fades continuously with no visible
    line or step, and a card scrolled past the left edge fades exactly like the next card on the right. The hint
    card on the right is just the next card in its slot; it lives only in the margin, so a TV that crops the margin
-   loses only the hint. Rejected: hard cut at the screen edge (chops titles), cut at the safe line (no hint), and
-   the first build's per-card 50 % → 0 fade starting at the safe line (left side vanished, a visible line mid-scroll).
-5. Card badges (owner 12-03: "no reason the badges should deviate from what I see on the Web"): Bale draws card
-   overlays exactly as Silo's settings say and as the web client draws them; no Bale floors, sizes or deviations.
+   loses only the hint.
+5. Card badges: Bale draws card overlays exactly as Silo's settings say and as the web client draws them; no Bale floors, sizes or deviations.
    - Source: the profile's `ui.card_overlays` document, else the server default (`defaults.card_overlays` from the
      overlay-config endpoint); `ui.card_overlays_enabled` turns badges off (the watch-status corner stays). Rules:
      silo-server `docs/architecture/card-overlays.md` and schema `contracts/settings/v1/schemas/card-overlays.json`;
@@ -136,84 +135,34 @@ coverage. The BALE wordmark is artwork, not UI text. Mixed-case labels next to i
    - Scale: every length is authored at the 185-unit reference poster and scales by card width ÷ 185 (on Bale's
      92.5 epx poster ×0.5: Pill text 10 → 5 epx, stack gap 4 → 2 epx, edge inset 8 → 4 epx, border 1 → 0.5 epx =
      1 px at 1080p). Wide cards use the reference size (web "fixed" mode), i.e. the same badge size as a reference
-     poster; on Bale that is the poster's ×0.5 (owner 12-03 picked the same live).
-   - Text box: line height = font size (web `leading-none`), caps centred; tracking as the preset says.
+     poster; on Bale that is the poster's ×0.5.
+   - Text box: line height = font size (web `leading-none`), caps centred: the capitals' middle sits on the badge's
+     centre line, from the font's own metrics (ascent, descent, cap height), never a hand-tuned margin; tracking as
+     the preset says.
    - Reference measured on the web client 12-03 (server default; the test profile has no own style): preset
      Classic. At a 183 px poster: Plus Jakarta Sans 600, 9.89 px, uppercase, tracking 0.025 em, line height = font
      size, padding 1.98 × 7.91 px, badge height 14.84 px, stack gap 3.95 px, inset 7.9 px, border 0.5 px white 15 %
      (one device pixel at DPR 2), fully round, fill black 60 %, white text, no shadow. On Bale's 92.5 epx poster
      that is 5 epx text, 1 × 4 epx padding, 8 epx tall (the hairline does not scale), 2 epx gap, 4 epx inset, a 1 px hairline at 1080p.
-     Font: card badges use the web's badge font, Plus Jakarta Sans (OFL, bundled), not Inter (owner 12-03); only
+     Font: card badges use the web's badge font, Plus Jakarta Sans (OFL, bundled), not Inter; only
      badge text on artwork, so menus and every other text style keep Inter and no layout token changes.
-   - The live picks of 12-03 (5 epx, 1 epx gap, Pill 0.3 em) were made against Bale's non-matching rendering and
-     are superseded by this rule; re-check on the console once the renderer matches.
 6. Rounding: every derived value is snapped down to the step. On rows, centre the leftover space on the platform
    grid. If one step remains after the split, it goes on the trailing side (Roku positions stay multiples of 3).
+7. **Rows and grids own their geometry (any platform).** A card's position is computed (index × pitch on the slot
+   grid, rule 2), never measured from or estimated by a list control. A row keeps a fixed pool of card views (the
+   visible slots plus the ones the edge fade shows, rule 4) and reuses them as it scrolls; the item to focus is
+   always built before focus moves to it; the row's scroll position is set and animated by the app, so nothing
+   moves without input (behavior-spec FR-6 / FR-7). The row's full extent is count × pitch, known exactly, never
+   estimated. How a platform builds this is its own choice (§2.5): the rule is only that no layout number is read
+   back from the toolkit. Keep the rail's model (positions, extent, offsets, visible indexes, focus moves, the
+   focus-memory store) separate from the views that draw it, so it can be written once and tested without a UI.
 
 ### 2.4 What each surface decides
 
 Card kinds and their minimum widths, which rows a page shows, the info box contents, the focus model (ring and
 D-pad here; touch on phones) and the overlay types. Part B is Bale's TV answer.
 
-### 2.5 Current build (v1, being replaced)
-
-Bale's code still implements the rules below until each page moves to `LayoutTokens` (§B.4). Kept so the code
-and this file can be compared during the move.
-
-#### v1 Rail sizing rule (settled 12-01, owner; Calendar first)
-
-Rail card sizes are derived, not copied. Inputs per rail: resting card count n, gap g, minimum breathing room b,
-card aspect. Safe width W = canvas − 2 × safe inset (Xbox 960 − 2 × 48 = 864 epx).
-
-- card width = floor to 0.5 of (W − 2b − (n − 1) g) / n; card height from the aspect (posters 2:3)
-- leftover breathing = (W − n × width − (n − 1) g) / 2, equal on both sides
-- 0.5 epx steps are whole pixels at 1080p (1 epx = 2 px, 4 px at 4K), so no edge is rounded unevenly
-- b covers the focused card's 1.05 growth and glow, so the resting cards stay inside the safe lines even when focused
-- art is requested at the card's pixel size (2 × epx), so the app never resamples posters
-
-Platform-independent: on tvOS (1920 pt canvas, Apple's 80 pt side inset, 40 pt gap, n 6, b 0) the rule gives
-tvOS's own 260 pt Calendar card. Apple HIG Layout: "Inset primary content 60 points from the top and bottom of the
-screen, and 80 points from the sides" and "Make partially hidden content look symmetrical". Android TV's 5 %
-overscan margin is 48 × 27 dp, the same as Xbox; Android's Calendar already uses 124 dp cards (18 dp gap,
-`TvCalendarScreen.kt:1409-1411`).
-
-| Rail | n | gap | b | card | resting span |
-|---|---|---|---|---|---|
-| Calendar day shelf | 6 | 20 | 10 | 124 × 186 | 58..902 epx (c624644c, console-checked 0.2.881) |
-| Home and library poster rows | 8 | 20 | 10 | 88 × 132 (unchanged size) | 58..902 epx (fbef9305…d7cb2f76, console-checked 0.2.885) |
-| Home and library landscape rows | 4 | 20 | 10 | 196 × 109 (was 180 × 100) | 58..902 epx (fbef9305…d7cb2f76, console-checked 0.2.885) |
-| Detail, Search People, Request Detail, cast | to decide | | | | |
-
-Scrolling (all rails using the rule): rest = slot grid; focus walks the visible slots; past slot n (or slot 1) the
-rail moves exactly one pitch (card + gap); the scroll offset is always a whole number of pitches, so the end looks
-like the start; index 0 restores offset 0. Rows of n or fewer cards never move.
-
-#### v1 Vertical rule (owner 12-02; draft, Detail first screen first)
-
-Counterpart of §2.1 for heights. Anchor the top block to the top safe line + margin and the first row's bottom
-(captions + focus growth) to the bottom safe line − margin; element heights come from the type ramp (lines × size ×
-Inter line spacing); every fixed gap is a multiple of one spacing unit (e.g. 4 epx, rounded to 0.5); a single flexible
-gap (between the actions/season row and the first row) absorbs differences between first-row kinds; logo slot = a
-2-line text title's height so logo and text titles take the same space; the Detail shift = bar top + bar height + one
-unit. Tests fail if a first-row kind doesn't fit. Replaces hand-tuned constants (first build 60f56056 used them).
-
-#### v1 Page model (owner 12-02)
-
-Every page's first screen: top region (bar on landing pages; shifted out of view on Detail) → info box, top-anchored
-right under it, fixed maximum size (title/logo slot = 2 title lines, 1 metadata line, up to 3 synopsis lines, 1 credit
-line, video-details strip) → middle, computed (Detail: actions row under the info box; series: season row directly
-above the rail; one flexible gap between) → exactly one complete rail, bottom-anchored (focused footprint on the bottom
-safe line − margin, left edge on the 58 epx frame). No peeking next-row heading: the next row is reached by scrolling.
-Same on Home, library landings and Detail, so opening Detail = the bar sliding away + the middle gaining actions.
-
-Update (owner 12-02, after 0.2.893): no shift on Detail (info box stays at the landing top; the bar fades out);
-first rows aligned by their headings on one fixed line (tallest row kind must fit); section gaps restored inside the
-info box (title · meta/synopsis/credit · video strip · actions); episode metadata shows "TV Show" + genres, no
-Season/Episode; backdrop + info box live in a shell-owned layer reused when Detail opens from a landing page (no
-re-decode). Owner 12-02 (mockups, final): title/logo slot top = bar bottom + one section gap (68 epx) on landing and Detail; 8 epx section gaps; one landscape size everywhere (4 slots × 196) incl. Detail episodes/trailers (fits with ~2 epx spare); row headings on one line per page type, so art tops align and only bottoms differ (confirmed on the Home mockup, option A); Detail first row hangs from the heading line (spare space at the bottom); poster rows never first on Detail: cast, else trailers, then More Like This; one poster size everywhere; Home's larger middle band accepted. Built fd7d61cc, console-checked 0.2.894 (12-02 night): info box reused Home→Detail (counters), positions match the mockups, demo-title trailers-first fits; peek fixed 661a18dd (checked 0.2.896).
-
-
-### 2.6 Porting notes (any platform)
+### 2.5 Porting notes (any platform)
 
 The spec is written in canvas units so a port reproduces it from its own numbers. A port supplies only:
 
@@ -231,7 +180,7 @@ The spec is written in canvas units so a port reproduces it from its own numbers
 | Roku | 1920 × 1080 px (`ui_resolutions=fhd`) | ×1 at FHD; ×2/3 on HD devices (SceneGraph autoscaling) | 3 px (Roku: "positioning items on 3-pixel boundaries, and specifying width, height, and spacing values that are divisible by three") | action-safe 96 / 53 px (90 %), title-safe 192 / 106 px (80 %) |
 
 Notes:
-- Rows and grids (§6.7 rule 10): Xbox replaces the stock ListView/GridView in rows with Bale's own slot panel
+- Rows and grids (§2.3 rule 7): Xbox replaces the stock ListView/GridView in rows with Bale's own slot panel
   (how Bale builds it: docs/rust-port.md, "Rail model")
   (stock lists estimate their extent from realized items and move the scroll offset when the estimate changes; they
   also scroll on focus by themselves). tvOS (UICollectionView with a fixed layout) and Android TV (a lazy row with
@@ -252,12 +201,11 @@ Notes:
 - Conformance test every port can run: for each rail, n resting cards plus focus growth inside the safe insets;
   start and end of a scrolled row on the same slot grid.
 
-
 # Part B: TV surface (Bale)
 
 ## B.1 Hero and rows
 
-1. Info box hangs from that line: L gap, buttons (Detail only; the band stays empty on landings), M, details line,
+1. Info box hangs from the first-row line (§2.3 rule 3): L gap, buttons (Detail only; the band stays empty on landings), M, details line,
    S, synopsis (2 lines, half the content width), S, metadata, M, logo slot. Logo slot = space down from the top
    bar's bottom + M, max 40u, identical on every page, so the hero never moves. Every band keeps its place when
    its text is empty or short (no synopsis: the details line stays on its own line, nothing moves up).
@@ -265,21 +213,20 @@ Notes:
    quality, mark watched) in "…", opened as a panel on the right content edge, bottom level with the buttons.
 3. Backdrop (tied to the grid): with C = content width, it spans from x = L + C/4 (where the horizontal scrim stops
    being opaque, so no hidden pixels are decoded) to the right screen edge, and from the top edge to the first-row
-   line + 4M (Xbox: x 267–960, 693 epx wide; replaces the hand-picked 70 % of the screen width). Scrims: horizontal scrim opaque to L + C/4, 60 % at L + C/2,
+   line + 4M (Xbox: x 267–960, 693 epx wide). Scrims: horizontal scrim opaque to L + C/4, 60 % at L + C/2,
    clear at L + 3C/4; vertical scrim clear to the details line, 85 % at the first-row line, opaque 4M below it.
    Person pages use no backdrop.
 
-**Decided 12-02:** Home's button band stays empty (A: hero identical to Detail, nothing moves). Posters: 8 across (92.5×138.5; owner 12-02: at 9 the badges cover too much); this lifts the first-row line to 314.5
-so the hero synopsis is 2 lines (owner 12-02; every synopsis opens in full) and the logo slot stays 66 tall (render v10-p8-pages).
-Xbox numbers: first-row line 314.5; logo 72.5–138.5, metadata 154.5, synopsis 178.5–210.5, details 218.5, buttons 250.5–290.5.
-Badges: as the server's card-overlays settings say, drawn like the web client (§2.3 rule 5).
+Xbox numbers: first-row line 314.5; logo 72.5–138.5, metadata 154.5, synopsis 178.5–210.5, details 218.5,
+buttons 250.5–290.5. Home's button band stays empty, so the hero is identical on Home and Detail. Posters 8 across
+(92.5×138.5). Badges: as the server's card-overlays settings say, drawn like the web client (§2.3 rule 5).
 
 Buttons and pills with an icon: the icon box is the body text size (6u, 12 epx). The icon box's centre and the label's
-optical centre sit on the button's centre line. Labels stay in mixed case (owner 12-02); the optical centre is halfway
+optical centre sit on the button's centre line. Labels stay in mixed case; the optical centre is halfway
 between the middle of the capitals and the middle of the lowercase, (cap height + x-height) / 4 above the baseline,
 with both heights read from the font (§2.2 Font), never a hand-tuned margin.
 
-Resume progress (owner 12-03, "Tint"; replaces the bar band): the Resume/Play button keeps the standard 20u height
+Resume progress: the Resume/Play button keeps the standard 20u height
 like every other button. Its watched share is shown as a tint inside the button: from the left edge to
 (watched fraction × button width), the white button fill becomes the progress tint (#C9CCD2), clipped by the
 button's own rounded outline; the label, icon and text colours do not change. The row stays 20u tall and the gap
@@ -289,173 +236,94 @@ Row headings on Detail show a count after the title when the row holds more item
 full list is already loaded (cast, trailers): body size, tertiary colour, one S gap. More Like This asks for twelve
 titles and carries no total, so it shows no count. A count never costs an extra request.
 
-Details line, every page with the info box (owner 12-02): "<credit> · <audio language> <channels> · Subtitles off|<language>
+Details line, every page with the info box: "<credit> · <audio language> <channels> · Subtitles off|<language>
 · HD|4K", parts the page doesn't know are left out (a landing may not know the default audio or subtitle track); never
 codec names (EAC3, AC3, AAC…), which stay in the selectors and badges. Focus on landings: the info box (synopsis
 included) is not focusable; only Detail's synopsis opens the reader.
 
 ## B.2 Pages
 
-1. Other pages (renders v12-grids, v12-other; generator docs/ui/ui-layout-pages.py imports the tokens):
-   page header = title (12u on a 14u line) one L gap under the top bar, with the page's controls (sort/filter pills,
-   search filters) right-aligned on the same line; grids use the rail's card size (8×92.5 posters, badges
-   on); A–Z becomes a "Jump to letter" control (no side strip, so grids keep the rail size). Every page that shows
-   the top bar shows the landing's bar (§B.1 geometry), so the bar never moves between pages.
-   **Grid pages** (Explore all, Watchlist, Favorites, History, Collection; owner 12-04, option G1, render
-   g1-aligned): the header's title line ends on the landing's logo-slot bottom (Xbox 138.5) instead of one L under
-   the bar, controls centred on that line. The first row's art starts one L gap below it (Xbox 162.5); the second
-   row's art top sits on the landing row's art top (first-row line + heading line + M; Xbox 350.5), so the focused
-   row keeps its height between a landing and its grid. The row gap derives from those two lines (Xbox 25.5 =
-   350.5 − 162.5 − (art + S + caption line)); rows scroll by whole pitches and rest on the same two lines; two full
-   rows fill the safe area and the next row starts in the bottom margin under the grid's edge fade. Nothing scrolls
-   behind the header or the bar: the grid's one fixed mask (rule 4) takes its top stop from the header, clear at the
-   header line's bottom (Xbox 138.5) and opaque at row 1's art top (162.5), linear across that L gap (owner-approved
-   direction 12-04; Search's People lead-in fades out there too). Replaces the
-   bottom-anchored grid (v12). **Empty states** (owner 12-04): the message (heading, and its one-line hint in caption
-   colour) is centred on the screen (W/2, H/2), not in the area under the header; the header stays as on the full
-   page. Calendar (owner 12-02, option A, render v14-calendar-A): agenda. Title line = "This Week" + day pills
-   (Mon 1 … Sun 7, dot = releases, selected = filled) + a type filter pill, right-aligned. Below, days with releases
-   as rows of 5 wide cards (min width 72u → 157.5×88.5 on Xbox; title + "S3 E5 · 9:00 PM" caption), bottom-anchored
-   (owner 12-04 kept this over the hero/aligned options C1/C2): two full days on screen, the next day fades in the
-   bottom margin. Rejected: day tiles (v12) and
-   stretched tiles with thumbnails (v13), one poster row (v14-B). Person (owner 12-02, option 2, render v15-person-options): plain background (no title backdrop, the
-   page is about the person); the info box with the round photo in the logo slot and the name beside it, birth
-   details, 2-line bio (opens in full), details line ("Actor · N titles in your library"); first row "In Your
-   Library" with type filter pills on the heading line (All N first, then Movies / Series / Music / Audiobooks
-   only when nonzero, as Bale already loads them). Silo returns library titles only, so no not-in-library cards. Settings: categories in the first quarter, rows (label, value, ›) in the
-   rest, a help line under the rows. Search: field (half width) and type filters on one line (the result count as
-   caption text after the field when it fits), results grid with the grid pages' rows; the People rail, when there
-   is one, sits between the header and the results and scrolls away with them, after which result rows rest on the
-   grid pages' two lines (12-04). An empty state's one action (e.g. Clear filters) sits one M under the centred
-   text block, which stays centred on the screen.
+Generator: `docs/ui/ui-layout-pages.py` (imports the tokens).
+
+1. **Page header and top bar.** Every page that shows the top bar shows the landing's bar (§B.1 geometry), so the
+   bar never moves between pages. Page header = title (12u on a 14u line) one L gap under the top bar, with the
+   page's controls (sort/filter pills, search filters) right-aligned on the same line. Grid pages place the line as
+   in item 2.
+2. **Grid pages** (Explore all, Watchlist, Favorites, History, Collection). Grids use the rail's card size
+   (8×92.5 posters, badges on). The header's title line ends on the landing's logo-slot bottom (Xbox 138.5),
+   controls centred on that line. The first row's art starts one L gap below it (Xbox 162.5); the second row's art
+   top sits on the landing row's art top (first-row line + heading line + M; Xbox 350.5), so the focused row keeps
+   its height between a landing and its grid. The row gap derives from those two lines (Xbox 25.5 = 350.5 − 162.5 −
+   (art + S + caption line)); rows scroll by whole pitches and rest on the same two lines; two full rows fill the
+   safe area and the next row starts in the bottom margin under the grid's edge fade. Nothing scrolls behind the
+   header or the bar: the grid's one fixed mask (§2.3 rule 4) takes its top stop from the header, clear at the
+   header line's bottom (Xbox 138.5) and opaque at row 1's art top (162.5), linear across that L gap.
+3. **A–Z.** No side strip at rest, so grids keep the rail size; the header carries a "Jump to letter" control.
+4. **Empty states.** The message (heading, and its one-line hint in caption colour) is centred on the screen
+   (W/2, H/2), not in the area under the header; the header stays as on the full page. An empty state's one action
+   (e.g. Clear filters) sits one M under the centred text block, which stays centred on the screen.
+5. **Search.** Field (half width) and type filters on one line (the result count as caption text after the field
+   when it fits), results grid with the grid pages' rows. The People rail, when there is one, sits between the
+   header and the results and scrolls away with them (it fades out at the header stop like any grid content), after
+   which result rows rest on the grid pages' two lines.
+6. **Calendar** (agenda). Title line = "This Week" + day pills (Mon 1 … Sun 7, dot = releases, selected = filled)
+   + a type filter pill, right-aligned. Below, days with releases as rows of 5 wide cards (min width 72u →
+   157.5×88.5 on Xbox; title + "S3 E5 · 9:00 PM" caption), bottom-anchored: two full days on screen, the next day
+   fades in the bottom margin.
+7. **Person.** Plain background (no title backdrop, the page is about the person); the info box with the round
+   photo in the logo slot and the name beside it, birth details, 2-line bio (opens in full), details line ("Actor ·
+   N titles in your library"); first row "In Your Library" with type filter pills on the heading line (All N first,
+   then Movies / Series / Music / Audiobooks only when nonzero, as Bale already loads them). Silo returns library
+   titles only, so no not-in-library cards.
+8. **Settings.** Categories in the first quarter, rows (label, value, ›) in the rest, a help line under the rows.
 
 ## B.3 Overlays
 
-1. Overlays (render v16-overlays; generator docs/ui/ui-layout-overlays.py): the page behind shows no focus ring.
-   Dialogs (reader, confirmations): 62% scrim, card half the content width, centred on the safe area, padding L,
+Generator: `docs/ui/ui-layout-overlays.py`.
+
+1. While an overlay is open, the page behind shows no focus ring.
+2. **Dialogs** (reader, confirmations): 62% scrim, card half the content width, centred on the safe area, padding L,
    corner 8u, title 10u on a 12u line, body text left-aligned for long text; buttons split the inner width (a single
    button is half of it, centred) (Xbox: inner width 426 − 2L = 378, so one button is 189 epx; two are (378 − M) / 2 = 181), the safe choice focused first, destructive text red. Reader = title, facts line,
-   tagline (italic, when Silo has one, as Android TV shows it), full synopsis, Close. Menus and pickers ("…",
+   tagline (italic, when Silo has one, as Android TV shows it), full synopsis, Close.
+3. **Menus and pickers** ("…",
    audio, subtitles, quality): a panel 128u wide, right-anchored on the content edge, as tall as its rows, bottom level with the button
-   that opened it; capped so it never rises past the safe top from there (owner 12-02: long lists must not take
-   the screen), showing whole rows plus a faded half row as the more-above/below hint; the header shows the count;
-   focus scrolls the list row by row (render v18-long-list), rows 24u in two lines, the choice on top (body) and its details below (caption, tertiary colour, never cut off unless longer than the row; owner 12-03, option C) or one line 20u when a row has no details, with › or ✓ on the right; a focused row's corner radius is half its height, like every pill, drill-in with a "‹ Title" header, 40% scrim.
-   The card menu (Menu on a card) is the same panel, anchored to the focused card instead of a button: its left
+   that opened it; capped so it never rises past the safe top from there (long lists must not take the screen), showing whole rows plus a faded half row as the more-above/below hint; the header shows the count;
+   focus scrolls the list row by row, rows 24u in two lines, the choice on top (body) and its details below (caption, tertiary colour, never cut off unless longer than the row) or one line 20u when a row has no details, with › or ✓ on the right; a focused row's corner radius is half its height, like every pill, drill-in with a "‹ Title" header, 40% scrim.
+4. **Card menu** (Menu on a card): the same panel, anchored to the focused card instead of a button: its left
    edge one M gap right of the card (or its right edge one M gap left of the card when that side has no room inside
    the content edges), its top level with the card's top, moved up only as far as needed to end on the safe bottom,
    and capped like any menu. Reader facts use the hero's metadata formatter; parts the card lacks (e.g. season
-   count) come from the item detail when the reader loaded it (owner 12-03).
+   count) come from the item detail when the reader loaded it.
 
-**Replaces when accepted:** title at y = 68 (bar-derived), text on the safe line while cards sit at 58, focus
-zoom with per-rail breathing, hand-picked card counts, TMDB pill (→ ★), VERSION/AUDIO/SUBTITLES strip (→ one
-plain details line + "…" menu).
+## B.4 Components
 
-## B.4 Build plan
+Shared components: a fix in one place fixes every screen (§1 rule 5). Code: MediaCard (`Themes/MediaCards.xaml`),
+MediaRail (`Controls/MediaRail.xaml`), MediaGrid (`Services/MediaGrid*.cs`), SkylineModalDialog,
+SettingsPickerSheet, SettingsValueRow, DetailActionPopover, EmptyStateView; player chrome in
+`docs/player-controls.md`.
 
-1. `LayoutTokens` in Bale.Core: platform inputs → every token and derived value above, with tests that match the
-   generator's numbers for Xbox, tvOS and Roku. No visible change.
-2. Home and Detail built behind layout v2 (`1d71e28a`), including library landings and movie/series Detail.
-   Console comparison is pending. Grids, Calendar, Person, Settings and overlays follow in later previews.
-3. A build check fails on literal layout sizes in XAML once every page reads `LayoutTokens`.
-
-## 3. Information architecture (TV) (draft)
-
-- **Top bar** (ShellPage): Home, library-type tabs, Calendar, Search, For You, profile menu. Order and dropdown
-  behaviour follow tvOS `TVTopMenuBar.swift`.
-- **Root pages**: Home, each library tab (Browse, Collections, …), Calendar, Search, Watchlist and Favorites.
-- **Pushed pages**: Detail (movie, series), Person, History, Section catalog, Collection detail, Request Detail,
-  Settings.
-- **Overlays**: the player, dialogs, pickers, popovers, top-bar menus.
-
-To fill in: the full map of what opens what, and which pages keep the top bar.
-
-## 4. Page frames (draft)
-
-For each frame: top inset, sides, what scrolls, where the first focus lands, and what Back does.
-
-| Frame | Pages | Top | Sides | Notes |
-|---|---|---|---|---|
-| Landing | Home, library Browse | marquee, 0 offset (D2) | 48 | marquee mirrors focus |
-| Under the bar | Calendar, Watchlist, Favorites, Collections | `SkylineTopBarClearance` 94 | 48 | |
-| Detail | movie and series Detail, Request Detail | hero | 48 | first screen pinned; the focused section is centred (D7) |
-| Pushed catalog | History, Section catalog, Collection detail | title | 48 (D4) | |
-| Full screen | Search (D5, follow-up pending) | | 48 | no top bar, like Detail |
-| Settings | Settings, Accounts | | 48 | rail and content |
-
-## 5. Components (draft)
-
-One subsection per shared component: purpose, where it is used, sizes (tokens), states (rest, focus, pressed,
-disabled, loading, empty) and focus rules.
-
-- **MediaCard** (`Themes/MediaCards.xaml`): the variants (poster, Home thumb, grid, Detail poster, episode, trailer,
-  cast circle), caption gaps 11 / 7 / 8, one focus treatment (scale 1.05, glow, caption brightens), caption
-  alignment per family (D3).
-  Loading state (owner 12-03): before its image arrives a card is its final shape and size, from the row's card
+- **Card loading state:** before its image arrives a card is its final shape and size, from the row's card
   shape (wide rows wide, poster rows poster), at its corner radius, filled flat with the panel surface (#1C1E23);
   rows keep their final height from the first frame, and nothing changes size or position when the image arrives.
   Never a placeholder of another shape, never a row built as posters and re-laid as wide cards.
-  Caption scroll (owner 12-03, as tvOS): a caption cut off with "…" stays cut off on every card except the focused
+- **Caption scroll** (as tvOS): a caption cut off with "…" stays cut off on every card except the focused
   one, whose title scrolls left inside the caption box: starts 1 s after focus settles, 30 epx/s, rests 1 s at the
   end, then starts again from the beginning after a 16 epx gap (one copy follows the other), and returns to "…" the
   moment focus leaves. The caption box keeps its size; both ends fade over 4 epx while it scrolls. A title that fits
-  never moves. (Not the hero "marquee" of §4.)
-- **MediaRail** (`Controls/MediaRail.xaml`): the header variants (Section 18, Request 15 + eyebrow), gaps, bleed,
-  scroll pinning (index 0 → offset 0).
-- **MediaGrid** (`Services/MediaGrid*.cs`): the presets (grid posters, catalog, Watchlist / Favorites 8 dense,
-  Search), 20 / 30 gaps.
-- **Section header and eyebrow**: sans 18, request 15, mono eyebrow (D9).
-- **Marquee**: Home full-bleed and library compact.
-- **Top-bar menu** (settled, console-checked 0.2.878): tvOS dropdowns, no scrim, 120 ms fade and scale both ways,
+  never moves.
+- **Top-bar menu** (tvOS dropdowns): no scrim, 120 ms fade and scale both ways,
   mono spaced uppercase header, leading icons; library menus show the library column and the section flyout at once
   (flyout follows after 150 ms rest, Right enters it); For You order Watchlist, Favorites, Recommendations; Up at
-  the first row and Back return to the tab; Down past the last row goes to the page content.
-- **SkylineModalDialog, SettingsPickerSheet, SettingsValueRow, DetailActionPopover, EmptyStateView.**
-- **Player chrome**: controls, Options panel, Next Up (`docs/player-controls.md`).
+  the first row and Back return to the tab; Down past the last row goes to the page content. The section column's
+  first row aligns with the focused library row, as on tvOS.
 
-## 6. Focus and input → `behavior-spec.md` (owner-approved 2026-12-03)
-
-What happens on input (focus moves, Back, returns, overlays, loading states, the player's keys, timing) now lives in
-`docs/ui/behavior-spec.md`, with rule IDs that tests cite. This section keeps its numbers so older references still
-resolve:
-
-| Was | Now (behavior-spec.md) |
-|---|---|
-| §6.1 Concepts | §1 Concepts |
-| §6.2 rules 1, 2, 3 | FR-1, FR-2, FR-4 |
-| §6.2 rules 4, 5 | FR-5, FR-6 / FR-7 |
-| §6.2 rule 6 (Back order) | BK-1 … BK-3 |
-| §6.2 rule 7 (return restores exactly) | RT-3, RT-7 |
-| §6.2 rule 8 (scrolling follows focus) | FR-8 |
-| §6.2 rule 9 (top bar) | TB-1 … TB-6 |
-| §6.3 Page maps | §6 (PM-*) |
-| §6.4 Player | §10 (PL-*) |
-| §6.6 Owner answers | FR-3, BK-1.4, PM-Grid-2, PM-Movie-2 |
-| §6.7 rules 1–3 (one store, written as focus moves, identity keys) | RT-1, RT-2 |
-| §6.7 rule 4 (position computed, never saved) | RT-3 |
-| §6.7 rule 5 (changed data) | RT-4 |
-| §6.7 rule 6 (lifetime) | RT-6 |
-| §6.7 rules 7–9 (debug readout, what goes away, tests) | Bale notes: `docs/rust-port.md` "Rail model" |
-| §7 Motion | §11 Timing (TM-*) |
-
-### 6.7 Rows own their geometry (layout; stays here)
-
-10. **Rows and grids own their geometry (any platform).** A card's position is computed (index × pitch on the slot
-   grid, §2.3), never measured from or estimated by a list control. A row keeps a fixed pool of card views (the
-   visible slots plus the ones the edge fade shows, §2.3 rule 4) and reuses them as it scrolls; the item to focus is
-   always built before focus moves to it; the row's scroll position is set and animated by the app, so nothing
-   moves without input (§6.2 rule 5). The row's full extent is count × pitch, known exactly, never estimated.
-   How a platform builds this is its own choice (porting notes, §2.6): the rule is only that no layout number is read
-   back from the toolkit. Keep the rail's model (positions, extent, offsets, visible indexes, focus moves, the
-   focus-memory store) separate from the views that draw it, so it can be written once and tested without a UI.
-
-## 7. Motion → `behavior-spec.md` §11 (TM-*)
-
-## 8. State and memory (draft)
+## B.5 State and memory
 
 What persists (per profile, per session, in memory), what rebuilds after playback, and the Home rebuild on return
 (deviation).
 
-**Decoded artwork in menus** (owner 12-03; follows the 11-30 rule "playback memory first, menu memory less critical"):
+**Decoded artwork in menus** (playback memory first, menu memory less critical; §1 rule 6):
 1. Menus may keep decoded card art in RAM for pages the viewer can go Back to (Home first, then library grids and
    Detail rails), at display size, least recently shown dropped first.
 2. The cap scales with the device: 5 % of the app's memory limit read at runtime (`MemoryManager.AppMemoryUsageLimit`;
@@ -465,11 +333,11 @@ What persists (per profile, per session, in memory), what rebuilds after playbac
 3. Playback entry empties it before the player starts (the encoded bytes stay in the 512 MiB disk cache); nothing is
    added while a playback session is open.
 4. Leaving playback: the page shown next is rebuilt from the row data already in memory (no network refetch), and the
-   cards its focus memory says were on screen (§6.7) are decoded from disk before the page appears, then the rest
+   cards its focus memory says were on screen (behavior-spec RT-1) are decoded from disk before the page appears, then the rest
    of the viewport, then the cache refills as pages are shown.
 5. Full: the least recently *shown* image is dropped first (a card counts as shown again every time it is on screen),
    never an image on screen now.
-6. Load order (owner 12-03), highest first: (1) the focused card, then the rest of its row's visible cards; (2) the
+6. Load order, highest first: (1) the focused card, then the rest of its row's visible cards; (2) the
    other visible rows' cards, top to bottom; (3) each visible row's faded edge cards and one slot ahead; (4) prefetch:
    the first viewport of the row below, then two more slots ahead in the focused row, then the row above. Nothing
    deeper; the rest loads as it comes into view. Disk cache first, network only for art never fetched.
@@ -480,27 +348,34 @@ What persists (per profile, per session, in memory), what rebuilds after playbac
 8. Debug: `bale-debug.sh image-cache` shows entries, bytes, the cap and the limit it came from, plus prefetch
    queued / done / cancelled counts.
 
-## 9. Owner's design concerns (open list)
+## B.6 Migration status
 
-Add each concern as the owner raises it. Once it is decided, move the result into the right section above and
-mark it here.
+`LayoutTokens` (Bale.Core) computes every token and derived value above from the platform inputs, with tests that
+match the generator's numbers for Xbox, tvOS and Roku. Pages move to it behind layout v2 one at a time; until a page
+has moved, its code still follows the v1 rules kept in `docs/ui/archive/ui-spec-v1.md` (for reading only).
 
-| # | Date | Screen | Concern | Decision | Moved to |
-|---|---|---|---|---|---|
-| 1 | 12-01 | All | Small text: tvOS sizes vs Microsoft's minimum (D10) | tvOS sizes | §2 |
-| 2 | 12-01 | Home vs Detail | Title case differs between screens (upstream inconsistency) | open | |
-| 3 | 12-01 | Settings | "Ghost" focus marker left on General when moving to a profile | open: check tvOS | |
-| 4 | 12-01 | Top-bar library menu | Section column's top edge sits lower than the library column's | open: tvOS aligns the first section row with the focused library row (`TVCascadeSelector.swift:156-213`), not the panel tops | Match tvOS for now (owner 12-01); may revisit (option: same padding and header size in both panels so tops and first rows line up) | §5 Top-bar menu |
-| 5 | 12-01 | Sign Out dialog | Third button truncated "Sign Out & Remove Se…" at tvOS's 130 epx buttons (the three-button form looks Android-TV-derived; check tvOS) | open | |
-| 6 | 12-01 | Sign-in (password) | Right-hand "Use your phone" panel is a tall mostly empty box | open: compare tvOS | |
-| 7 | 12-01 | Profile picker via Switch Profile | Back quits the app; tvOS reopens the previous profile on the page it was on | Fixed ad0065e8, console-checked 0.2.880 (Settings card, profile menu) | §6 |
-| 8 | 12-01 | All rails (Calendar first) | Safe zone is a boundary for critical info; rails should rest on a fixed, symmetric slot grid and scroll in whole slots. Measured 0.2.880 Calendar (130 epx cards, 20 gap): start = cards 48..928 epx (6th 16 epx past the right line); focus on card 6 jumps to the end; end = 12..892 (first 36 epx past the left line, last 68 from the edge). 6 cards = 880 epx > 864 epx between the 48 lines (tvOS fits at its 40 inset) | Done c624644c, console-checked 0.2.881; other rails next (screenshots first) | §1, §2.1 |
-| 9 | 12-01 | Detail (owner reference screenshots, demo title) | Top area is an empty void: no wordmark, top bar or avatar; moving content up would be awkward. tvOS has the same (no bar, hero top 116 pt = 58 epx, `TVDetailHero.swift:14`) | Owner 12-02: no bar after all (dimmed-bar preview dropped; art-forward rejected). Instead: info block moves up to the top safe line; cast as cards (8×88 slots, photo + name + role); first screen shows one full card row (movie: cast; series: season tabs + 4×196 episodes); all Detail rails on the slot grid. Rule (owner 12-02, fewer moving parts): Detail = landing shifted up by one constant (bar height); info block layout identical to the landing marquee; opening Detail slides the old page up by that shift while Detail fades in; no disabled bar kept in Detail. Info block = shared parts: TitleBlock (same on both pages), VideoDetailsStrip (badges on landing ↔ VERSION/AUDIO/SUBTITLES readout on Detail; only this swaps), Detail-only ActionsRow; season row in a computed gap below the actions (no fixed-height synopsis gap). Preview `layout detail-layout=compact` in progress (Sol) | |
-| 10 | 12-01 | Landing marquee vs Detail hero (owner reference screenshots) | Title block looks different per page: Detail synopsis runs wide into the art (tvOS hero content 1080 pt = 540 epx, 3 lines; marquee 880 / synopsis 780 pt = 440 / 390 epx, 2 lines); landing shows quality chips (480P, AAC STEREO) while Detail shows a VERSION / AUDIO / SUBTITLES text readout | open: one shared title-block component proposed 12-01 | |
-| 11 | 12-01 | Detail rails | Cast, trailers, collections, related and episode rails still start on the 48 line and end off-grid (not on §2.1 yet); series episode Detail shows a tall empty gap between a short synopsis and the Starring line | open | |
-| 12 | 12-02 | Search | When the results are scrolled, the People header and photo draw over the top bar (console 0.2.885) | open: bug | |
-| 13 | 12-02 | History | "YOUR LIBRARY / Watch History" header sits lower than other pushed-page titles | open | |
-| 14 | 12-02 | Detail cast rail (movie) | At rest the cast rail's role line falls below the bottom safe line (≈530 epx vs 513); a two-line name pushes it into the next line; two titles looked different only because one shot predated Stage 5 | open: fit names + roles inside 513 at rest (or show only names until focused) | |
-| 15 | 12-02 | Parity process | D8 copied a tvOS removal (synopsis reader) that upstream made only as a side fix for touch-remote stray Up (silo-apple 89c015ca). Copying a reference without its reason imports platform trade-offs | open: owner to review the upstream parity check / flow into Bale (should the daily parity review record why a reference changed?). Interim rule: read the upstream commit before copying a removal | |
-| 16 | 12-02 | Home and library cards | No way to read a title's full details without opening its page | Owner 12-02: add a "Details" entry to the card menu (Menu button) that opens the same synopsis reader as Detail (title, facts, tagline, full synopsis). A Y shortcut with an on-screen hint is a possible later step, not now | |
-| … | | | | | |
+| Page | On layout v2 |
+|---|---|
+| Home, library landings, movie and series Detail | yes |
+| Grid pages (CatalogGrid, LibraryCollections), Search, Shell top bar | yes |
+| Person | partly |
+| Calendar, Settings, overlays | not yet |
+
+Once every page reads `LayoutTokens`, a build check fails on literal layout sizes in XAML.
+
+## B.7 Information architecture (draft)
+
+- **Top bar** (ShellPage): Home, library-type tabs, Calendar, Search, For You, profile menu. Order and dropdown
+  behaviour follow tvOS `TVTopMenuBar.swift`.
+- **Root pages**: Home, each library tab (Browse, Collections, …), Calendar, Search, Watchlist and Favorites.
+- **Pushed pages**: Detail (movie, series), Person, History, Section catalog, Collection detail, Request Detail,
+  Settings.
+- **Overlays**: the player, dialogs, pickers, popovers, top-bar menus.
+
+To fill in: the full map of what opens what, and which pages keep the top bar.
+
+## Input, focus and motion
+
+What happens on input (focus moves, Back, returns, overlays, loading states, the player's keys, timing) lives in
+`docs/ui/behavior-spec.md`, with rule IDs that tests cite. Old section numbers of this file (§3–§9) are mapped in
+`docs/ui/archive/ui-spec-v1.md`.

@@ -11,6 +11,11 @@ This folder holds the UI specification and its tools. It is written to be platfo
   JSON file named by `BALE_MOCK_DATA`; without it they draw neutral placeholders. Never commit that file or renders
   made from it.
 - `behavior-spec.md`: what happens on input (focus, Back, returns, timing). Approved 12-03; replaces ui-spec §6/§7. Same workflow and ownership as `ui-spec.md`.
+- `decisions.md`: why the rules are what they are (owner decisions with dates, renders compared, rejected options,
+  the owner's concern list). Record each new decision here; the rule itself goes only in the spec.
+- `archive/ui-spec-v1.md`: the v1 rules that pages not yet on layout v2 still follow (`ui-spec.md` §B.6), and the
+  old section numbers. **Never take rules, numbers or decisions from the archive**; when a page moves to v2, its
+  v1 material there is history only. The full pre-cleanup spec is the Git tag `ui-spec-v1-final`.
 - `focus-building-blocks.md`: the shared focus building blocks pages must use.
 
 ## Workflow

@@ -1,4 +1,4 @@
-//! Which cards load their art (ui-spec §8 "Decoded artwork in menus"): `ArtworkWindow`, `MenuArtworkBudget` and
+//! Which cards load their art (ui-spec §B.5 "Decoded artwork in menus"): `ArtworkWindow`, `MenuArtworkBudget` and
 //! `MenuArtworkPlan`.
 
 use std::collections::HashSet;

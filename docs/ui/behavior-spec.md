@@ -262,7 +262,7 @@ from Roku/tvOS where Left/Right skip with hidden controls)
 | TM-9 | Player controls auto-hide | 5 s | |
 | TM-10 | [scaled] Season tab dwell before switching | per platform: Xbox 70 ms | Xbox has the headroom for tvOS's 70 ms (owner 12-03); Roku uses 300 ms, likely for its weaker hardware; a low-end platform picks a longer dwell |
 | TM-11 | [scaled] Seasons kept loaded on the episode rail (PM-Series-6) | per platform: Xbox 5, neighbours read in the background | tvOS keeps 5 (owner 12-03: match tvOS on Xbox); Roku keeps 3 and reads a neighbour 2 cards before the end, sized for 512 MB devices (Roku spec §5.9) |
-| TM-12 | Menu open fade | ~120 ms | from ui-spec §7 (draft); check against tvOS |
+| TM-12 | Menu open fade | ~120 ms | from the v1 ui-spec (draft); check against tvOS |
 
 ## 12. Platform input maps
 
