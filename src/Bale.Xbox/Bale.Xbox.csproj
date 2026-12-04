@@ -17,6 +17,10 @@
     <PublishProfile>win-$(Platform).pubxml</PublishProfile>
     <DisableRuntimeMarshalling>true</DisableRuntimeMarshalling>
     <EnableMsixTooling>true</EnableMsixTooling>
+    <!-- .NET 11's Native AOT publishes the native Bale.pdb, which the MSIX tooling packs next to the managed Bale.pdb
+         from the debug-symbols output group: two payload files named Bale.pdb (APPX1101). Only the native one
+         symbolizes crash dumps of the AOT exe, so the managed one stays out. -->
+    <IncludeDebugSymbolsProjectOutputGroup>false</IncludeDebugSymbolsProjectOutputGroup>
     <!-- Auto: also generate WinRT vtables for generic collections handed to XAML (ItemsSource = List<T>), which AOT can't do at runtime. -->
     <CsWinRTAotOptimizerEnabled>Auto</CsWinRTAotOptimizerEnabled>
     <!-- The generated vtables use unsafe code; without this CsWinRT silently skips them (CsWinRT1030). -->
