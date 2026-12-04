@@ -411,6 +411,7 @@ public sealed class LayoutCheckTests
     [InlineData("foryou", LayoutCheckPage.ForYou)]
     [InlineData("detail-movie", LayoutCheckPage.DetailMovie)]
     [InlineData("detail-series", LayoutCheckPage.DetailSeries)]
+    [InlineData("grid", LayoutCheckPage.Grid)]
     public void PageNamesRoundTrip(string name, LayoutCheckPage page)
     {
         Assert.True(LayoutCheck.TryParsePage(name, out var parsed));
@@ -439,7 +440,7 @@ public sealed class LayoutCheckTests
         var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "bale-debug.sh"));
         Assert.Contains("#   scripts/bale-debug.sh layout-check [page=", script);
         Assert.Contains("layout v2 is off", script);
-        Assert.Contains("page=(auto|home|library|foryou|detail-movie|detail-series)", script);
+        Assert.Contains("page=(auto|home|library|foryou|detail-movie|detail-series|grid)", script);
     }
 
     [Fact]

@@ -48,7 +48,8 @@ public sealed class MediaRailWiringTests
         // A row on the rail model fades its rail view, the others their ListView.
         Assert.Contains("EdgeFade.Attach(_view is null ? Cards : _view, vertical: false);", Source("Controls/MediaRail.xaml.cs"));
         Assert.Contains("if (LayoutV2.Enabled) EdgeFade.Attach(view, vertical: true);", Source("Services/MediaGrid.cs"));
-        Assert.Contains("if (LayoutV2.Enabled) EdgeFade.Attach(Scroller, vertical: true);", Source("LibraryCollectionsPage.xaml.cs"));
+        Assert.Matches(@"if \(LayoutV2.Enabled\)\s*\{\s*EdgeFade.Attach\(Scroller, vertical: true\);",
+            Source("LibraryCollectionsPage.xaml.cs"));
         // The row's list sits directly in the control: no per-card or per-row peek layer is left over.
         var rail = Document("Controls/MediaRail.xaml");
         Assert.DoesNotContain(rail.Descendants(), element => (string?)element.Attribute(Xaml + "Name") is "CardPeek" or "CardViewport");

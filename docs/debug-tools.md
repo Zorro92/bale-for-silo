@@ -71,15 +71,17 @@ Card badges have no layout previews: they follow the server's card-overlays sett
 badge sizes for a poster and a wide card (scale, font, padding, border, gap, inset, radius in epx) and, for the focused
 card, its badges per position. Kinds the renderer cannot draw yet are listed in `CardOverlayLayer`.
 
-`layout-check [page=auto|home|library|foryou|detail-movie|detail-series] [tolerance=0..4]` compares the resting layout v2
+`layout-check [page=auto|home|library|foryou|detail-movie|detail-series|grid] [tolerance=0..4]` compares the resting layout v2
 page with the positions `LayoutTokens` computes (`Bale.Core.Layout.LayoutCheck`, through `GET /layout-check`), so
 the spec numbers need no hand measuring. It prints one `PASS`, `FAIL` or `MISS` (element not found) line per check
 with the measured and expected epx, then notes and a `result: PASS|FAIL` line, and exits 1 on any failure. With
 layout v2 off it prints `layout v2 is off` and exits 0. `page=auto` (the default) names the page from the app:
 Home, a library landing, For You (the same landing checks), or Detail as `detail-series` when it shows season tabs
-and `detail-movie` otherwise; a named page must match the app. The tolerance defaults to 0.5 epx; icon and
+and `detail-movie` otherwise. Catalog grids and Search report as `grid`. A named page must match the app. The tolerance defaults to 0.5 epx; icon and
 label centre lines always allow 1 epx. It checks:
 
+- Catalog grids and Search: the initial catalog title line, resting poster boxes in both rows, and the empty
+  message centre when shown. In Search with People results, focus a poster to bring the grid to its resting lines.
 - Info box (from the shared hero layer): logo slot (`TitleSlot`), metadata row, synopsis (with its width) and
   details line: left edge, top and height of each band. A missing synopsis or details line is a note, not a failure.
 - Detail: the action row band, and per action button its top, height, icon centre and label optical centre
