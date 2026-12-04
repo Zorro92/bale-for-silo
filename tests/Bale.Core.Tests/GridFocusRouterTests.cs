@@ -11,6 +11,7 @@ public class GridFocusRouterTests
         FocusRouter.Route(map, new(zone, item), input);
     private static FocusRoute Move(string zone, int item) => new(FocusRouteKind.Move, new(zone, item));
 
+    // PM-Grid-1, RT-5 and BK-1.3.
     [Fact]
     public void OpensOnSortAndMovesBetweenTheFirstHeaderControlAndRememberedCard()
     {
@@ -24,6 +25,7 @@ public class GridFocusRouterTests
         Assert.Equal(FocusRouteKind.Pop, Key(map, "cards", 8, FocusInput.Back).Kind);
     }
 
+    // PM-Grid-2 and FR-1 through FR-3.
     [Fact]
     public void OnlyDownIntoTheShortLastRowCanShiftColumns()
     {
@@ -37,6 +39,7 @@ public class GridFocusRouterTests
         Assert.Equal(FocusRouteKind.Stop, Key(map, "cards", 3, FocusInput.Up).Kind);
     }
 
+    // PM-Grid-2 applies to the final visible row, including when collection headers split the grid.
     [Fact]
     public void GroupedGridSkipsLabelsAndStopsAtHolesInIntermediateRows()
     {
@@ -49,6 +52,7 @@ public class GridFocusRouterTests
         Assert.Equal(FocusRouteKind.Stop, Key(moreGroups, "cards", 5, FocusInput.Down).Kind);
     }
 
+    // PM-Grid-3.
     [Theory]
     [InlineData(null, 0)]
     [InlineData(12, 12)]
@@ -65,6 +69,7 @@ public class GridFocusRouterTests
         Assert.Equal(FocusRouteKind.Stop, Key(map, FocusMap.GridAlphabet, 27, FocusInput.Down).Kind);
     }
 
+    // ST-2 and FR-7.
     [Fact]
     public void RetryAndEmptyActionsRemainReachableAndRemovalUsesTheNeighbour()
     {
@@ -85,6 +90,7 @@ public class GridFocusRouterTests
         Assert.Equal(Move("empty", 0), Key(emptyMap, FocusMap.GridAlphabet, 10, FocusInput.Left));
     }
 
+    // OV-2, OV-3 and BK-1.
     [Fact]
     public void BackClosesTheCardMenuOntoItsOpenerBeforeItPops()
     {

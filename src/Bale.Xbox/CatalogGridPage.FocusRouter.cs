@@ -93,7 +93,9 @@ public sealed partial class CatalogGridPage
     private void RestoreCardMenuFocus(object item)
     {
         if (!_active) return;
-        if (_cards.Count > 0) FocusAt(Math.Clamp(CardIndex(item), 0, _cards.Count - 1));
+        if (_grid.Count > 0) FocusAt(Math.Clamp(CardIndex(item), 0, _grid.Count - 1));
+        else if (ErrorPanel.Visibility == Visibility.Visible)
+            RestoreWhenReady(ErrorPanel, () => RetryButton.Focus(FocusState.Programmatic));
         else if (EmptyState.OffersClearFilters)
             RestoreWhenReady(EmptyState, EmptyState.FocusClearFilters);
         else RestoreFocus();

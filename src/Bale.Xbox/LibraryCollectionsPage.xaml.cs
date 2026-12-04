@@ -151,7 +151,10 @@ public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
         if (!_active || _entry?.IsCurrent != true) return;
         if (_cards.Count > 0) FocusAt(RememberedCollection());
         else if (_error is not null)
-            FocusRetry.Until(ErrorPanel, () => !_active || RetryButton.Focus(FocusState.Programmatic));
+        {
+            var generation = ++_focusGeneration;
+            FocusRetry.Until(ErrorPanel, () => !_active || generation != _focusGeneration || RetryButton.Focus(FocusState.Programmatic));
+        }
     }
 
     private void FocusAt(int index, Func<bool>? wanted = null)
