@@ -109,6 +109,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         _seasonsRail.Center = true;
         _seasonsRail.EntryItem = () => _selectedTab;
         _seasonsRail.Entered += () => ScrollTo(0);
+        _seasonDwellTimer.Tick += OnSeasonDwell;
 
         _castRail = CastSection.Attach();
         _castRail.Entered += () => AnchorSection(CastSection);
@@ -667,7 +668,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     /// Specials are listed first but don't open a series on their own (CatalogModels.kt).
     /// </summary>
     private SeasonView? PlaySeasonTab() =>
-        _tabs.FirstOrDefault(tab => tab.Season?.Number == _detail?.PlaySeasonNumber)
+        _tabs.FirstOrDefault(tab => tab.Season is { IsSpecials: false } season && season.Number == _detail?.PlaySeasonNumber)
         ?? _tabs.FirstOrDefault(tab => tab.Season is { IsSpecials: false })
         ?? _tabs.FirstOrDefault();
 
@@ -750,42 +751,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         Cast.ItemsSource = detail.Cast.Take(24).Select(member => new CastView(member, _artworkOwner, CastSection.CardWidth, CompactLayout)).ToList();
         CastSection.SetLayoutV2ItemCount(Cast.Items.Count);
         if (!UsesLayoutV2) VisualStateManager.GoToState(this, UsesSeriesLayout(detail) ? "SeriesBody" : "LeafBody", useTransitions: false);
-    }
-
-    private async void OnSeasonFocus(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: SeasonView view } && !ReferenceEquals(view, _selectedTab))
-        {
-            try
-            {
-                // TvItemDetailScreen.kt's onSeasonSelected: a season pick puts its episode in the hero.
-                _seriesOverview = false;
-                await SelectTabAsync(view);
-            }
-            catch (Exception ex)
-            {
-                Log.Error("Season load", ex);
-            }
-        }
-    }
-
-    private async void OnSeasonClick(object sender, RoutedEventArgs e)
-    {
-        // A press re-checks the selected toggle; it can also retry an empty/failed season.
-        UpdateTabs();
-        if (sender is FrameworkElement { DataContext: SeasonView view }
-            && (!ReferenceEquals(view, _selectedTab) || _episodeCount == 0))
-        {
-            try
-            {
-                _seriesOverview = false;
-                await SelectTabAsync(view);
-            }
-            catch (Exception ex)
-            {
-                Log.Error("Season click", ex);
-            }
-        }
     }
 
     private static bool IsWithin(DependencyObject? element, DependencyObject ancestor)

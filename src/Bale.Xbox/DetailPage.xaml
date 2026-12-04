@@ -202,7 +202,7 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="views:SeasonView">
-                  <ToggleButton Style="{StaticResource SkylineChipStyle}" Click="OnSeasonClick" GotFocus="OnSeasonFocus" Loaded="OnTabLoaded" />
+                  <ToggleButton Style="{StaticResource SkylineChipStyle}" Click="OnSeasonClick" GotFocus="OnSeasonFocus" LostFocus="OnSeasonBlur" Loaded="OnTabLoaded" />
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>

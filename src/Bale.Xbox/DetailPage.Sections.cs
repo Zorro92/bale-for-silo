@@ -451,6 +451,7 @@ public sealed partial class DetailPage
         SynopsisReader.Hide();
         AttachSynopsis(null);
         _pageWork.Cancel();
+        StopSeasonDwell();
         _logoGrace.Stop();
         HideSelectorMenu(restoreFocus: false);
         HideMorePopover(restoreFocus: false);
