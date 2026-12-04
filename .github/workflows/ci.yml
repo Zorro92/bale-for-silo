@@ -767,8 +767,22 @@ jobs:
           path: out/
           if-no-files-found: error
 
+      # The XAML compiler's and CsWinRT's generated sources, to compare an experimental Linux XAML compile against.
+      - name: Upload generated XAML sources
+        if: matrix.debug_server == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: bale-xbox-xaml-generated
+          path: |
+            src/Bale.Xbox/obj/**/*.g.cs
+            src/Bale.Xbox/obj/**/*.g.i.cs
+            src/Bale.Xbox/obj/**/Generated Files/**
+            src/Bale.Xbox/obj/**/CsWinRT*/**
+          retention-days: 7
+          if-no-files-found: warn
+
       # Debug-server runs only: compile the shipping configuration (BaleDebugServer=false) as well, so code that only
-      # builds with DEBUG_SERVER fails here, not in the next production run. A plain Build after the package is uploaded:
+      # builds with DEBUG_SERVER fails here, not in the next production run. A plain Build, last because it rewrites obj:
       # no MSIX, no native AOT, nothing published (production runs build and package it in their own matrix entry).
       - name: Compile check of the shipping build
         if: matrix.debug_server == 'true'
