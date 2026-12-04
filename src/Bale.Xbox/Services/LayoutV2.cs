@@ -149,6 +149,9 @@ internal static class LayoutV2
         var radius = slots == Poster ? tokens.PosterRadius : tokens.CardRadius;
         if (root.FindName("CardSurface") is Grid surface)
             surface.CornerRadius = new CornerRadius(radius);
+        // The Explore all end card takes its row's card corners, like the title cards around it.
+        if (root.FindName("ExploreAll") is Control explore)
+            explore.CornerRadius = new CornerRadius(radius);
         if (root.FindName("FocusRing") is Border ring)
             Ring(ring, radius);
         if (root.FindName("EpisodeFocusRing") is Border episodeRing)

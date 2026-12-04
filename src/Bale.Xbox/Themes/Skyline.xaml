@@ -3581,10 +3581,12 @@
     <Setter Property="IsHitTestVisible" Value="False" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    <!-- Layout v2 sets the row's card radius here (LayoutV2.PrepareCard), so the card matches its row and fills the ring. -->
+    <Setter Property="CornerRadius" Value="{StaticResource SkylineCardRadius}" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ContentControl">
-          <Border x:Name="Surface" Background="#14FFFFFF" CornerRadius="{StaticResource SkylineCardRadius}">
+          <Border x:Name="Surface" Background="#14FFFFFF" CornerRadius="{TemplateBinding CornerRadius}">
             <VisualStateManager.VisualStateGroups>
               <VisualStateGroup x:Name="CardStates">
                 <VisualState x:Name="Resting" />
