@@ -45,6 +45,7 @@ public sealed partial class SearchPage
         QueryBox.CornerRadius = new CornerRadius(tokens.ButtonRadius);
         QueryBox.Padding = new Thickness(0, 0, tokens.GapMedium, 0);
         ClearButton.Width = ClearButton.Height = tokens.PillHeight;
+        ClearButton.CornerRadius = new CornerRadius(tokens.TabRadius);
         ClearButton.VerticalAlignment = VerticalAlignment.Center;
         ClearButton.Margin = new Thickness(tokens.GapSmall, 0, 0, 0);
 
