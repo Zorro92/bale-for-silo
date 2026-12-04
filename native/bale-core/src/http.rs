@@ -77,24 +77,62 @@ impl ureq::unversioned::resolver::Resolver for CachingResolver {
 /// a warm one; without this the next Rust open paid TCP and TLS handshakes (~0.4 s at 150 ms RTT).
 /// Failures are ignored; nothing is logged.
 pub fn warm(url: String) {
-    let _ = std::thread::Builder::new()
+    warming_add(&url, 1);
+    let key = url.clone();
+    let spawned = std::thread::Builder::new()
         .name("bale-http-warm".into())
         .spawn(move || {
-            if let Ok(response) = agent()
-                .get(&url)
-                .config()
-                .timeout_global(Some(Duration::from_secs(10)))
-                .build()
-                .call()
-            {
-                let mut body = response
-                    .into_body()
-                    .into_with_config()
-                    .limit(64 * 1024)
-                    .reader();
-                let _ = std::io::copy(&mut body, &mut std::io::sink());
-            }
+            warm_now(&url);
+            warming_add(&url, -1);
         });
+    if spawned.is_err() {
+        warming_add(&key, -1);
+    }
+}
+
+/// Warm-ups of `url` not finished yet: until 0, the connection may not be back in the pool.
+pub fn warming(url: &str) -> usize {
+    warming_counts()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .get(url)
+        .copied()
+        .unwrap_or(0)
+}
+
+fn warming_counts() -> &'static std::sync::Mutex<std::collections::HashMap<String, usize>> {
+    static COUNTS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, usize>>> =
+        std::sync::OnceLock::new();
+    COUNTS.get_or_init(Default::default)
+}
+
+fn warming_add(url: &str, delta: isize) {
+    let mut counts = warming_counts()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let count = counts.entry(url.to_owned()).or_default();
+    *count = count.saturating_add_signed(delta);
+    if *count == 0 {
+        counts.remove(url);
+    }
+}
+
+/// The warm-up request; the connection is back in the pool when this returns.
+fn warm_now(url: &str) {
+    if let Ok(response) = agent()
+        .get(url)
+        .config()
+        .timeout_global(Some(Duration::from_secs(10)))
+        .build()
+        .call()
+    {
+        let mut body = response
+            .into_body()
+            .into_with_config()
+            .limit(64 * 1024)
+            .reader();
+        let _ = std::io::copy(&mut body, &mut std::io::sink());
+    }
 }
 
 /// Kiota's `RetryHandler` defaults, which every C# media request goes through: 429, 503 and 504 are

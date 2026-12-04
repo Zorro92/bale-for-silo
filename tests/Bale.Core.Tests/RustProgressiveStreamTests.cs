@@ -149,9 +149,9 @@ public sealed class RustProgressiveStreamTests
         using var server = new LoopbackMediaServer(Payload);
         using var client = Client(server);
         RustTransport.WarmConnection(server.Uri);
-        var deadline = DateTime.UtcNow.AddSeconds(5);
-        while (server.HealthChecks == 0 && DateTime.UtcNow < deadline) await Task.Delay(10);
-        await Task.Delay(100);
+        // The server counts the health check before the client has read the reply and pooled the
+        // connection; wait for the warm-up itself to finish, or the open dials a second connection.
+        await WarmUpsFinished(server);
         Assert.Equal(1, server.HealthChecks);
         Assert.Equal(1, server.Connections);
         await using (var stream = await Open(client, rust: true))
@@ -161,16 +161,20 @@ public sealed class RustProgressiveStreamTests
         }
         // The open then warmed a spare: a new connection, or the first one when the read had already
         // finished and returned it. Either way the second open needs no new connection.
-        deadline = DateTime.UtcNow.AddSeconds(5);
-        while (server.HealthChecks < 2 && DateTime.UtcNow < deadline) await Task.Delay(10);
-        await Task.Delay(100);
+        await WarmUpsFinished(server);
         Assert.Equal(2, server.HealthChecks);
         var connections = server.Connections;
         Assert.InRange(connections, 1, 2);
         await using var second = await Open(client, rust: true);
-        // The server sees the spare's health check before the client returns that connection to the
-        // pool, so under load the second open can still find it busy and dial once more. Never a third.
+        // The second open's own spare may dial once more while the first spare serves it. Never a third.
         Assert.InRange(server.Connections, connections, 2);
+    }
+
+    private static async Task WarmUpsFinished(LoopbackMediaServer server)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (RustTransport.WarmsInFlight(server.Uri) != 0 && DateTime.UtcNow < deadline) await Task.Delay(10);
+        Assert.Equal(0, RustTransport.WarmsInFlight(server.Uri));
     }
 
     [Fact]

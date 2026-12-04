@@ -18,7 +18,7 @@ public static class RustTransport
         try
         {
             BaleCoreNative.EnsureLoaded();
-            var url = System.Text.Encoding.UTF8.GetBytes(new Uri(server, "/api/v1/health").AbsoluteUri);
+            var url = WarmUrl(server);
             fixed (byte* pointer = url) bale_core_http_warm(pointer, (nuint)url.Length);
         }
         catch (Exception)
@@ -27,5 +27,19 @@ public static class RustTransport
         }
     }
 
+    /// <summary>
+    /// How many <see cref="WarmConnection"/> calls for <paramref name="server"/> have not finished: until 0,
+    /// a warmed connection may not be back in the pool yet (the server has answered, the client not yet read it).
+    /// </summary>
+    internal static unsafe int WarmsInFlight(Uri server)
+    {
+        BaleCoreNative.EnsureLoaded();
+        var url = WarmUrl(server);
+        fixed (byte* pointer = url) return bale_core_http_warming(pointer, (nuint)url.Length);
+    }
+
+    private static byte[] WarmUrl(Uri server) => System.Text.Encoding.UTF8.GetBytes(new Uri(server, "/api/v1/health").AbsoluteUri);
+
+    [DllImport("bale_core", ExactSpelling = true)] private static extern unsafe int bale_core_http_warming(byte* url, nuint length);
     [DllImport("bale_core", ExactSpelling = true)] private static extern unsafe int bale_core_http_warm(byte* url, nuint length);
 }

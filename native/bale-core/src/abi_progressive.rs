@@ -273,6 +273,21 @@ pub unsafe extern "C" fn bale_core_http_warm(url: *const u8, url_len: usize) -> 
     }
 }
 
+/// How many warm-ups of `url` (`bale_core_http_warm`) have not finished yet, or -1 for invalid
+/// arguments. At 0 their connections are back in the pool.
+///
+/// # Safety
+/// `url` points to `url_len` readable UTF-8 bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bale_core_http_warming(url: *const u8, url_len: usize) -> i32 {
+    // SAFETY: the caller guarantees a readable range.
+    let Some(Ok(url)) = (unsafe { bytes(url, url_len) }).map(std::str::from_utf8) else {
+        return INVALID;
+    };
+    catch_unwind(AssertUnwindSafe(|| crate::http::warming(url)))
+        .map_or(INVALID, |n| i32::try_from(n).unwrap_or(i32::MAX))
+}
+
 /// A new WinRT `IInputStream` over the stream, as a raw ABI pointer owning one reference (the
 /// caller releases it). Its reads never fail. Null off Windows or for a null handle.
 ///
