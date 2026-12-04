@@ -205,8 +205,6 @@ internal sealed partial class DebugServer
     {
         if (IsParked(row.Owner)) return _scrollRowResting;
         _scrollRowParked = new(row.Owner);
-        // A ListView rail must not repair the parked drift; a rail view has no drift repair.
-        Rail.DebugParkedScroller = row.Owner is ScrollViewer scroller ? new(scroller) : null;
         _scrollRowResting = row.Offset;
         return _scrollRowResting;
     }
@@ -214,7 +212,6 @@ internal sealed partial class DebugServer
     private static void ForgetParkedRow()
     {
         _scrollRowParked = null;
-        Rail.DebugParkedScroller = null;
     }
 
     private static bool StopSlowScroll()

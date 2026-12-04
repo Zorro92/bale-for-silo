@@ -115,7 +115,7 @@ public sealed class MediaRailWiringTests
         var browse = Source("BrowsePage.xaml.cs");
         // Phase 6: every Browse row, For You's v1 feed included, on its slot layout.
         Assert.Contains("shelf.UseModelView(LayoutV2.Enabled ? LayoutV2.LandingSlots(row.Row.Shape) : row.SlotLayout);", browse);
-        // The stock-ListView slot machinery for these rows is gone (Detail's rails keep Rail.cs's slot hold).
+        // The stock-ListView slot machinery is gone, Rail.cs's slot hold included (phase 7).
         Assert.DoesNotContain("MeasuredItemsPanel", Source("Controls/MediaRail.xaml.cs"));
         Assert.DoesNotContain("MeasuredItemsPanel", Source("Services/Rail.cs"));
         Assert.DoesNotContain("FocusMemoryEnabled", Source("Services/Rail.cs"));

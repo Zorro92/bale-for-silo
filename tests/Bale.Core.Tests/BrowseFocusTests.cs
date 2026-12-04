@@ -86,7 +86,7 @@ public class BrowseFocusTests
         Assert.Contains("if (view.ContainerFor(card) is { } container) ApplyTileFocus(container, view, focused: true);", model);
         // Rail.Reveal stays for the stock rails other pages keep (Settings pickers, Requests).
         var rail = source(Path.Combine("Services", "Rail.cs"));
-        Assert.Contains("else if (_slotLayout is null)", rail);
+        Assert.DoesNotContain("_slotLayout", rail);
         Assert.Contains("view.ScrollIntoView(item, ScrollIntoViewAlignment.Leading);", rail);
         // A recycled container keeps its old Content: the live container comes from the list, never a panel scan.
         Assert.Contains("_list.ContainerFromItem(item) is DependencyObject container && Containers().Contains(container)", rail);

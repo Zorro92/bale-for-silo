@@ -392,64 +392,15 @@ public sealed class HomeRowVirtualizationTests
     [Fact]
     public void AReturnShowsTheSavedSlotOffsetBeforeItsCardTakesFocusAndDrawsTheFocusTreatment()
     {
+        // Rail.cs's slot machinery (holds, drift repair, slot snapshots) is gone: every card row is a rail view (phase 7).
         var rail = Source("Services/Rail.cs");
-        // A jump keeps its destination until the ScrollViewer lays it out; slot steps and snapshots start from it.
-        var jump = Section(rail, "private bool TrySetSlotOffset(", "internal static bool HasFocusWithin(");
-        Assert.True(jump.IndexOf("pending is { } destination", Ordinal) < jump.IndexOf(".ChangeView(", Ordinal));
-        Assert.Contains("if (there) _scrollState.Reset();", jump);
-        Assert.Contains("else _scrollState.Jump(offset);", jump);
-        // 0.2.884: the panel moved a row at its end 1404 → 1316 as focus left; a step from there snapped it to 1296.
-        // Steps start from the slot the rail put the row at, and a slot equal to the target puts a moved row back.
-        var step = Section(rail, "private void ScrollToSlot(", "internal double? CaptureSlotOffset(");
-        Assert.Contains("var currentOffset = SlotOffsetNow(scroller);", step);
-        Assert.Contains("_place.Slot ?? _scrollState.TargetOffset ?? scroller.HorizontalOffset;", step);
-        Assert.True(step.IndexOf("if (target == currentOffset)", Ordinal) < step.IndexOf("TrySetSlotOffset(scroller, target);", Ordinal));
-        Assert.Contains("_place.Put(target);", step);
-        Assert.Equal(2, jump.Split("_place.Put(offset);").Length - 1);
-        // The snapshot is the slot the viewer saw: fixed when the page starts leaving, never what the list reports then.
-        var capture = Section(rail, "internal double? CaptureSlotOffset(", "internal bool TryRestoreSlotOffset(");
-        Assert.True(capture.IndexOf("if (_place.Leaving) return _place.Snapshot(_hold.Saved, null);", Ordinal)
-            < capture.IndexOf("_place.Snapshot(_hold.Saved, _scroller?.HorizontalOffset) ?? _unloadedSlotOffset", Ordinal));
-        Assert.Contains("_place.Depart(snapshot);", capture);
-        // A row the panel moved off its slot is put back (unless the page is leaving: RailSlotPlace.Rested).
-        var rested = Section(rail, "private void OnViewChanged(", "private void ReleaseScroller(");
-        Assert.Contains("if (_place.Rested(scroller.HorizontalOffset) && _hold.Saved is null && _place.Slot is { } slot", rested);
-        // A panel that keeps re-estimating is left be after a few repairs, until the viewer or the rail moves the row.
-        Assert.Contains("&& _driftRepairs++ < MaxDriftRepairs)", rested);
-        Assert.Contains("_hold.Hold(slot);", rested);
-        Assert.Contains("_hold.ReturnFocus(shows: false);", rested);
-        // The restore waits for the items and extent it needs (RailSlotLayout.RestoreOffset) and holds the row there.
-        var restore = Section(rail, "internal bool TryRestoreSlotOffset(", "internal bool SlotSettled(");
-        Assert.Contains("layout.RestoreOffset(savedOffset, index, _list.Items.Count, scroller.ScrollableWidth, force)", restore);
-        Assert.Contains("if (_hold.Saved != savedOffset) _hold.Hold(savedOffset);", restore);
-        Assert.Contains("WatchHold();", restore);
-        // 0.2.883: the card's focus let go of a row a pitch short of its end. It now lets go only once the row shows it,
-        // and each layout asks for the offset again until then.
-        var release = Section(rail, "internal void ReleaseSlotHold(", "private bool HeldOffsetShows(");
-        Assert.Contains("_hold.ReturnFocus(HeldOffsetShows(Remembered));", release);
-        Assert.Contains("else WatchHold();", release);
-        var held = Section(rail, "private void OnHeldLayout(", "private void PinToStart(");
-        Assert.Contains("_hold.Layout(_hold.Saved is not null && HeldOffsetShows(Remembered))", held);
-        Assert.Contains("if (step != HeldLayout.Waiting) StopWatchingHold();", held);
-        var shows = Section(rail, "private bool HeldOffsetShows(", "private void WatchHold(");
-        Assert.Contains("TrySetSlotOffset(scroller, target);", shows);
-        // A jump clamped to the offset the row already had raises no ViewChanged: asked again after a few quiet passes.
-        Assert.Contains("if (_heldQuietPasses >= RailSlotHold.QuietPasses && !_scrollState.IsAnimating)", shows);
-        Assert.Contains("_heldQuietPasses++;", held);
-        Assert.Equal(2, Section(rail, "private void OnViewChanging(", "private void ReleaseScroller(").Split("_heldQuietPasses = 0;").Length - 1);
-        // Focus landing in a held row on the way, or a GotFocus a later move overtook, does not scroll a slot row, nor
-        // does the pin after a return's focus while the row is still held; other rails pin and centre as before.
+        foreach (var gone in new[] { "SlotLayout", "_place", "_hold", "_driftRepairs", "TrySetSlotOffset(", "ScrollToSlot(", "CaptureSlotOffset(", "Depart(" })
+            Assert.DoesNotContain(gone, rail);
+        Assert.False(File.Exists(Path.Combine(AppContext.BaseDirectory, "xbox-src", "Services", "RailSlotHold.cs")));
+        // Chips and stock lists still pin and centre on focus.
         var gotFocus = Section(rail, "private void OnGotFocus(", "private void OnLostFocus(");
-        Assert.Contains("if (_hold.Saved is null && !_place.Leaving && HasFocusWithin(element)) ScrollToSlot(element, slotLayout);", gotFocus);
-        Assert.Contains("else if (Pin) PinToStart(element);", gotFocus);
+        Assert.Contains("if (Pin) PinToStart(element);", gotFocus);
         Assert.Contains("else if (Center) CenterOn(element);", gotFocus);
-        Assert.Contains("if (_place.Leaving || _slotLayout is not { } layout || Scroller() is not { } scroller) return true;", shows);
-        // The viewer moving along the row ends the hold, and input reaching a row means its page is live.
-        var keys = Section(rail, "private void OnPreviewKeyDown(", "private void OnGettingFocus(");
-        Assert.True(keys.IndexOf("ReleaseHold();", Ordinal) < keys.IndexOf("_scrollState.ShouldDrop(", Ordinal));
-        Assert.True(keys.IndexOf("_place.Back();", Ordinal) < keys.IndexOf("_scrollState.ShouldDrop(", Ordinal));
-        Assert.Contains("_driftRepairs = 0;", keys);
-        Assert.Contains("_place.Back();", Section(rail, "list.Loaded += (_, _) =>", "list.Unloaded += (_, _) =>"));
         // Every way a Browse page leaves fixes its return focus first: card presses, Settings, profile switches and tab changes
         // all pause through PauseHomeForNavigation (before its Home-only part), the rest when it releases its presentation.
         // Its rows are rail views (phase 3): their offsets are the model's, so nothing departs per row.
@@ -462,12 +413,12 @@ public sealed class HomeRowVirtualizationTests
         Assert.Contains("RestoreDetailRailPositions(saved.TreeView.Cards);", Source("DetailPage.Sections.cs"));
         Assert.Contains("rail.PlaceAt(position", Source("DetailPage.Memory.cs"));
         // The return's numbers reach navlog ("rail") in debug-server builds only.
-        foreach (var file in new[] { "Services/Rail.cs", "Controls/RailView.cs", "BrowsePage.RailView.cs", "BrowsePage.Tree.cs" })
+        foreach (var file in new[] { "Controls/RailView.cs", "BrowsePage.RailView.cs", "BrowsePage.Tree.cs" })
         {
             Assert.Contains("DebugNote(", Source(file));
             Assert.DoesNotContain("DebugNote(", DebugShellCacheTests.ReleaseView(Source(file)));
         }
-        Assert.Contains("DebugNavigationHistory.Shared.Add(\"rail\", line);", rail);
+        Assert.Contains("DebugNavigationHistory.Shared.Add(\"rail\", line);", Source("Controls/RailView.cs"));
 
         var browse = Source("BrowsePage.xaml.cs");
         // A slot row's return is the rail view's: its saved offset is placed and its card bound and focused in one pass, with
