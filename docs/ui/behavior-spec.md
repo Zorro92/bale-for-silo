@@ -73,7 +73,7 @@ Pages react to abstract inputs. Each platform maps its keys to them (§12).
 - **FR-8 Scrolling follows focus.** A page scrolls only to keep the focused zone on its anchor line; a rail moves
   in whole slots (`ui-spec.md` §2.3). Nothing scrolls by itself.
 - **FR-9 Input during a page transition is dropped,** Back included, so a key never acts on a page that is
-  leaving or not yet shown. (Bale, recorded 12-03; transitions are short, TM-6)
+  leaving or not yet shown, and an accidental double press never goes two pages back. (owner 12-03)
 - **FR-10 A move the viewer makes wins** over any focus the app still meant to restore (a late restore after the
   viewer pressed a key is cancelled). (Roku l.541; Android D l.29)
 - **FR-11 Late content never takes focus,** except the page's entry before the viewer's first key (PM-Home-2).
@@ -133,13 +133,16 @@ Zones top to bottom. Entry rule in brackets. Edges not listed are `stop` (Left/R
 ### Detail (series, season, episode)
 - **PM-Series-1** synopsis → actions → season tabs [selected] → episodes [remembered, else the next-up episode]
   → sections as PM-Movie-1. Page entry: an episode route focuses that episode; otherwise Play.
-- **PM-Series-2 Season tabs:** moving focus onto a tab selects its season and loads its episodes (open question
-  Q1: dwell time). Specials come first; a series opens on a numbered season.
+- **PM-Series-2 Season tabs:** resting on a tab for TM-10 selects its season and loads its episodes; passing over
+  a tab faster loads nothing (owner 12-03: match tvOS). Specials come first; a series opens on a numbered season.
 - **PM-Series-3 Episode rail edges:** Left on the season's first episode → `action previous season` (its last
   episode takes focus); Right on the last → `action next season` (its first episode). At the series' first or last
   episode: stop. Repeats while a season loads are ignored (one load at a time). (tvOS/Android: one continuous rail
   across seasons; Bale steps at the edge.) Fixed 12-03 after it broke silently: no rule recorded it.
 - **PM-Series-4** The selected season tab follows the episode rail across a season step.
+- **PM-Series-5 After an episode finishes,** Back from the player focuses the next episode, crossing into the next
+  season when it was the season's last; Specials never come next. A partly watched episode keeps focus.
+  (owner 12-03; Roku l.1797)
 
 ### Calendar (Deviation: focus follows selection, owner 12-02)
 - **PM-Cal-1** top bar → filter pills [selected] → week strip [selected day] → day rows [remembered per row].
@@ -230,7 +233,7 @@ from Roku/tvOS where Left/Right skip with hidden controls)
 | TM-7 | Caption marquee start delay / rest at end | 1 s / 1 s | |
 | TM-8 | Player trigger hold → steady seek | 250 ms | owner map; Roku 300 ms |
 | TM-9 | Player controls auto-hide | 5 s | |
-| TM-10 | Season tab dwell before switching | 0 ms today | tvOS 70 ms, Roku 300 ms: open question Q1 |
+| TM-10 | Season tab dwell before switching | 70 ms | tvOS (owner 12-03); Roku 300 ms; Bale switched at once until then |
 
 ## 12. Platform input maps
 
@@ -258,13 +261,8 @@ from Roku/tvOS where Left/Right skip with hidden controls)
 
 ## 14. Open questions for the owner
 
-- **Q1** Season tab dwell: switch at once (today), 70 ms (tvOS) or 300 ms (Roku)? A dwell avoids loading every
-  season the viewer passes over.
 - **Q2** Episode rail: keep stepping seasons at the edge, or one continuous rail across seasons like tvOS/Android
   (needs the rail model to hold several seasons)?
-- **Q3** After an episode finishes and the viewer goes Back: stay on it, or move to the next episode (Roku: next,
-  crossing seasons forward, never into Specials)?
-- **Q4** Input during a transition (FR-9): keep dropping it, or queue one Back so a fast double press still works?
 
 ## 15. Not covered yet
 
