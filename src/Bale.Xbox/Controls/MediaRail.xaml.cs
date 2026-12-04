@@ -73,6 +73,14 @@ public sealed partial class MediaRail : UserControl
         return view;
     }
 
+    /// <summary>V1 geometry from the applied rail and item styles, before the first layout (FR-8).</summary>
+    internal RailSlotLayout FixedCardSlots(double canvasWidth)
+    {
+        var container = new ListViewItem { Style = Cards.ItemContainerStyle };
+        return RailSlotLayout.FromFixedCards(canvasWidth, Cards.Padding.Left, Cards.Padding.Right,
+            container.Margin.Left + container.Margin.Right, CardWidth, CardHeight);
+    }
+
     /// <summary>The rail view when this rail uses one (<see cref="UseModelView"/>), else null.</summary>
     internal RailView? ModelView => _view;
 

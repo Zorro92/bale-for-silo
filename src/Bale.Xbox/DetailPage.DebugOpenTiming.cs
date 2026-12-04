@@ -26,7 +26,7 @@ public sealed partial class DetailPage
         {
             timing.RecordLayoutPass();
             if (CastSection.Visibility != Visibility.Visible) timing.MarkCastRail(none: true);
-            else if (Cast.ContainerFromIndex(0) is FrameworkElement { ActualWidth: > 0 }) timing.MarkCastRail(none: false);
+            else if (_castRail.ContainerFor(_castRail.CardAt(0)) is FrameworkElement { ActualWidth: > 0 }) timing.MarkCastRail(none: false);
         }
         if (timing.IsActive && _active) return;
         LayoutUpdated -= OnDebugOpenLayout;

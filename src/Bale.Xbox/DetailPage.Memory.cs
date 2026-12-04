@@ -1,8 +1,10 @@
 using Bale.Core.Browse;
+using Bale.Xbox.Controls;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Input;
 
 namespace Bale.Xbox;
 
@@ -10,7 +12,13 @@ public sealed partial class DetailPage
 {
     private PlaybackTreeReturn? _playbackTreeReturn;
     private bool _playbackTreeTornDown;
-    private DetailTreeView? _pendingDetailOffsets;
+    private DetailTreeView? _pendingDetailReturn;
+    private string? _returnRail;
+    private bool _restoringDetailFocus;
+    private const string CastZone = "cast";
+    private const string TrailersZone = "trailers";
+    private const string CollectionsZone = "collections";
+    private const string SimilarZone = "similar";
 
     internal async Task PrepareEntryArtworkAsync(CancellationToken cancellation)
     {
@@ -21,50 +29,105 @@ public sealed partial class DetailPage
         finally { _artworkOwner.PreparingFromDisk = false; }
     }
 
-    private IEnumerable<(string Key, ItemsControl List)> DetailLists() =>
-        [(nameof(Seasons), Seasons), (nameof(Cast), Cast),
-         (nameof(Trailers), Trailers), (nameof(Similar), Similar), (nameof(CollectionsSection), CollectionsSection.List)];
-
-    private FocusMemoryItem? CaptureEpisodeFocus() =>
-        _episodesRail.Remembered is EpisodeView episode && _episodesRail.IndexOf(episode) is var index && index >= 0
-            ? new(episode.Episode.ContentId, index, RailRealization.SlotOf(index, _episodesRail.Offset, _episodesRail.Layout.Pitch))
-            : null;
-
-    private DetailTreeView CaptureDetailTreeView() => new(PageScroller.VerticalOffset,
-        DetailLists().ToDictionary(entry => entry.Key, entry =>
-            (entry.List.Tag as Rail)?.CaptureSlotOffset() ?? FindChild<ScrollViewer>(entry.List)?.HorizontalOffset ?? 0));
-
-    private void RestoreDetailTreeOffsets(Rail? focusRail, object? focusItem)
+    private RailView AttachDetailRail(MediaRail section, string zone, RailSlotLayout v2, RailSlotLayout compact,
+        Action<object> invoke, Action? enter = null)
     {
-        if (_pendingDetailOffsets is not { } saved) return;
-        _pendingDetailOffsets = null;
-        UpdateLayout();
-        foreach (var (key, list) in DetailLists())
+        var slots = UsesLayoutV2 ? v2 : CompactLayout ? compact : section.FixedCardSlots(LayoutV2.Tokens.Platform.Width);
+        var rail = section.UseModelView(slots)!;
+        section.AttachModel();
+        rail.SuppressEntryRedirect = () => true;
+        rail.Entered += () =>
         {
-            if (!saved.RailOffsets.TryGetValue(key, out var offset)) continue;
-            if (list.Tag is Rail { SlotLayout: not null } rail)
-            {
-                if (list.Items.Count == 0 || (rail == focusRail && focusItem is not null)) continue; // Restore with its card in RestoreSectionFocus.
-                var retries = 0;
-                FocusRetry.Until(list, () => !_active || RestoreDetailSlot(rail, offset, rail.Remembered, ++retries), attempts: 30);
-            }
-            else
-            {
-                FindChild<ScrollViewer>(list)?.ChangeView(offset, null, null, true);
-            }
+            if (_restoringDetailFocus) return;
+            if (enter is null) AnchorSection(section);
+            else enter();
+        };
+        rail.ItemInvoked += invoke;
+#if DEBUG_SERVER
+        rail.DebugName = zone;
+        rail.OffsetChanged += () => rail.DebugNote("shown", "");
+#endif
+        return rail;
+    }
+
+    private IEnumerable<(string Zone, RailView Rail)> DetailRails() =>
+        [(FocusMap.Episodes, _episodesRail), (CastZone, _castRail), (TrailersZone, _trailersRail),
+         (CollectionsZone, _collectionsRail), (SimilarZone, _similarRail)];
+
+    private static string DetailCardIdentity(object? card) => card switch
+    {
+        EpisodeView episode => episode.Episode.ContentId,
+        CastView cast => cast.Member.PersonId ?? string.Empty,
+        TrailerView trailer => trailer.Card.Key,
+        BrowseTileView tile => tile.Key,
+        _ => string.Empty, // Skeletons and cast without a server id use only the index hint.
+    };
+
+    private static void RememberRail(FocusMemory memory, string zone, RailView rail, object? card, bool focused)
+    {
+        var index = rail.IndexOf(card);
+        if (index < 0) return;
+        var slot = RailRealization.SlotOf(index, rail.Offset, rail.Layout.Pitch);
+        memory.RememberRail(zone, DetailCardIdentity(card), index, slot, rail.Layout, focused);
+    }
+
+    private static object? PlaceRememberedRail(FocusMemory memory, string zone, RailView rail,
+        int firstCard = 0, int? cardCount = null)
+    {
+        if (memory.ResolveRail(zone, rail.Cards.Select(DetailCardIdentity).ToArray(), rail.Layout) is not { } position
+            || (cardCount ?? rail.Count) is not > 0) return null;
+        var index = Math.Clamp(position.Index, firstCard, firstCard + (cardCount ?? rail.Count) - 1);
+        rail.PlaceAt(position with { Index = index });
+        var item = rail.CardAt(index);
+        rail.Remembered = item;
+#if DEBUG_SERVER
+        rail.DebugNote("restore", $"card={index} slot={position.Slot}");
+#endif
+        return item;
+    }
+
+    private void RecordReturnRail(string zone, RailView rail, object card)
+    {
+        _returnPlaybackFocus = null;
+        _returnRail = zone;
+        rail.Remembered = card;
+    }
+
+    private DetailTreeView CaptureDetailTreeView()
+    {
+        var memory = new FocusMemory();
+        foreach (var (zone, rail) in DetailRails())
+            RememberRail(memory, zone, rail, rail.Remembered, zone == _returnRail);
+        return new(PageScroller.VerticalOffset, FindChild<ScrollViewer>(Seasons)?.HorizontalOffset ?? 0, memory);
+    }
+
+    private void RestoreDetailRailPositions(FocusMemory memory)
+    {
+        foreach (var (zone, rail) in DetailRails())
+        {
+            if (rail == _episodesRail) PlaceRememberedRail(memory, zone, rail, _episodeStart, _episodeCount);
+            else PlaceRememberedRail(memory, zone, rail);
         }
+    }
+
+    private void RestoreDetailPagePosition()
+    {
+        if (_pendingDetailReturn is not { } saved) return;
+        UpdateLayout();
+        FindChild<ScrollViewer>(Seasons)?.ChangeView(saved.SeasonOffset, null, null, true);
         PageScroller.ChangeView(null, saved.VerticalOffset, null, true);
         UpdateLayout();
     }
 
-    private static bool RestoreDetailSlot(Rail rail, double offset, object? item, int attempt)
+#if DEBUG_SERVER
+    internal string DescribeFocusMemory()
     {
-        if (FindChild<ScrollViewer>(rail.List) is not { } scroller) return false;
-        // A collection refresh can shorten a row. Give its old extent time to settle before
-        // taking the nearest whole slot the refreshed row can show.
-        return rail.TryRestoreSlotOffset(scroller, offset, item, force: attempt >= 20)
-            && rail.SlotSettled(item);
+        var memory = CaptureDetailTreeView().Cards;
+        var source = FocusManager.GetFocusedElement() as DependencyObject;
+        var zone = DetailRails().FirstOrDefault(entry => entry.Rail.IndexAtSource(source) is not null).Zone;
+        return XamlFocusRouter.DescribeMemory("Detail", memory, zone);
     }
+#endif
 
     void IPlaybackMenuTree.TearDownForPlayback()
     {
@@ -165,18 +228,17 @@ public sealed partial class DetailPage
             TitleLogo.Source = null;
         }
 
-        // Drop realized containers and their one-time x:Bind models as well as unrealized items.
-        // Browse's cached tree and all journal snapshots, focus returns and scroll memories stay intact.
-        foreach (var (_, list) in DetailLists())
-            list.ItemsSource = null;
-        foreach (var rail in new[] { _seasonsRail, _castRail, _trailersRail, _similarRail, _collectionsRail })
-            rail.Remembered = null;
-        _episodesRail.Release();
+        // Retire the bounded pools and their bound artwork before the decoder allocates.
+        Seasons.ItemsSource = null;
+        _seasonsRail.Remembered = null;
+        foreach (var section in new[] { CastSection, TrailersSection, CollectionsSection, SimilarSection })
+            section.ItemsSource = null;
+        foreach (var (_, rail) in DetailRails()) rail.Release();
         _episodeSeasons.Clear();
         DetailFacts.ItemsSource = null;
         _tabs.Clear();
         _selectedTab = null;
-        _collectionTiles.Clear();
+        _collectionTiles = [];
         _similarCards = [];
         _collections = null;
         _detail = null;

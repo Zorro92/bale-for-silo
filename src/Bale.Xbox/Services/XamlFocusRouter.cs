@@ -35,8 +35,14 @@ internal static class XamlFocusRouter
             || !ReferenceEquals(client, Session.Client) || client.ProfileId != _homeProfile)
             return "focus-memory: no Home entry\n";
 
+        return DescribeMemory("Home", memory);
+    }
+
+    internal static string DescribeMemory(string page, FocusMemory memory, string? focusedZone = null)
+    {
         var output = new StringBuilder();
-        output.AppendLine($"Home focused-zone={(memory.FocusedZone is { } zoneId ? DebugNavigationHistory.Identity(zoneId) : "-")} input={(memory.HasInput ? "yes" : "no")}");
+        var zoneId = focusedZone ?? memory.FocusedZone;
+        output.AppendLine($"{page} focused-zone={(zoneId is not null ? DebugNavigationHistory.Identity(zoneId) : "-")} input={(memory.HasInput ? "yes" : "no")}");
         foreach (var (zone, item) in memory.Zones)
         {
             var itemId = item.ItemId == BrowseFocus.ExploreAllKey ? "<explore-all>" : DebugNavigationHistory.Identity(item.ItemId);

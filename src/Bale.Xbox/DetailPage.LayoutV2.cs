@@ -111,19 +111,7 @@ public sealed partial class DetailPage
         TrailersSection.UseLayoutV2(LayoutV2.Wide, setup: setup);
         SimilarSection.UseLayoutV2(LayoutV2.Poster, setup: setup);
         CollectionsSection.UseLayoutV2(LayoutV2.Poster, setup: setup);
-        SetSlots(_castRail, LayoutV2.Cast);
-        SetSlots(_trailersRail, LayoutV2.Wide);
-        SetSlots(_similarRail, LayoutV2.Poster);
-        SetSlots(_collectionsRail, LayoutV2.Poster);
-
         PageScroller.ViewChanged += (_, _) => UpdateCompactHeroScroll();
-
-        void SetSlots(Rail rail, Core.Browse.RailSlotLayout slots)
-        {
-            var original = rail.SlotLayout;
-            setup.OnRollback(() => rail.SlotLayout = original);
-            rail.SlotLayout = slots;
-        }
     }
 
     private void ConfigureV2EpisodeSkeleton()

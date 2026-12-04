@@ -17,5 +17,5 @@ internal sealed record BrowseTreeView(
     IReadOnlyDictionary<string, HomeRowHeight>? RowHeights = null,
     IReadOnlyList<string>? RowOrder = null);
 
-/// <summary>Detail playback-return offsets, alongside its existing data-only season/episode/focus journal entry.</summary>
-internal sealed record DetailTreeView(double VerticalOffset, IReadOnlyDictionary<string, double> RailOffsets);
+/// <summary>RT-3: restore card rails from identities and hints. The page and season chips retain their own offsets.</summary>
+internal sealed record DetailTreeView(double VerticalOffset, double SeasonOffset, FocusMemory Cards);

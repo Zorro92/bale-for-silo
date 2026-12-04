@@ -9,13 +9,6 @@ namespace Bale.Xbox;
 
 public sealed partial class DetailPage
 {
-    private static int RouterReplacementIndex(string zoneId, int count, int previousIndex)
-    {
-        var zone = new FocusZone(zoneId, count);
-        var map = new FocusMap([zone], FocusBackDestination.Pop);
-        return FocusRouter.Route(map, new FocusAddress(zoneId, previousIndex), FocusInput.ItemRemoved).Target?.Item ?? -1;
-    }
-
     internal FocusRoute? RouteFocus(DependencyObject? source, XamlFocusRouter.Input input)
     {
         var readingSynopsis = SynopsisReader.IsOpen;
@@ -39,10 +32,10 @@ public sealed partial class DetailPage
         foreach (var child in SupportingSections.Children)
         {
             if (child is not FrameworkElement { Visibility: Visibility.Visible }) continue;
-            if (ReferenceEquals(child, CastSection)) sections.Add(XamlFocusRouter.RailZone("cast", _castRail));
-            else if (ReferenceEquals(child, TrailersSection)) sections.Add(XamlFocusRouter.RailZone("trailers", _trailersRail));
-            else if (ReferenceEquals(child, CollectionsSection)) sections.Add(XamlFocusRouter.RailZone("collections", _collectionsRail));
-            else if (ReferenceEquals(child, SimilarSection)) sections.Add(XamlFocusRouter.RailZone("similar", _similarRail));
+            if (ReferenceEquals(child, CastSection)) sections.Add(XamlFocusRouter.RailZone(CastZone, _castRail));
+            else if (ReferenceEquals(child, TrailersSection)) sections.Add(XamlFocusRouter.RailZone(TrailersZone, _trailersRail));
+            else if (ReferenceEquals(child, CollectionsSection)) sections.Add(XamlFocusRouter.RailZone(CollectionsZone, _collectionsRail));
+            else if (ReferenceEquals(child, SimilarSection)) sections.Add(XamlFocusRouter.RailZone(SimilarZone, _similarRail));
             else if (ReferenceEquals(child, DetailsSection)) sections.Add(XamlFocusRouter.Controls("facts", [DetailsSection]));
         }
         if (ErrorPanel.Visibility == Visibility.Visible) sections.Add(XamlFocusRouter.Controls("retry", [RetryButton]));

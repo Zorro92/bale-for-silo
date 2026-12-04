@@ -1,3 +1,4 @@
+using Bale.Core.Browse;
 using Bale.Core.Detail;
 using Bale.Core.Playback;
 using Bale.Xbox.Services;
@@ -30,10 +31,9 @@ public sealed partial class DetailPage
                 || profile != client.ProfileId || (!fromEpisode && PlayTargetId != targetId)) return;
             if (playable.PlaysEpisodes) return;
             var selection = LaunchSelection(playable, _playbackSelections.For(playable), _playbackSelections.PendingAudioChoiceFor(playable));
-            _returnCastIndex = null;
-            _returnSimilarId = null;
-            _returnCollectionsKey = null;
-            _returnTrailerKey = null;
+            _returnRail = null;
+            if (fromEpisode && EpisodeViews.FirstOrDefault(view => view.Episode.ContentId == targetId) is { } episode)
+                RecordReturnRail(FocusMap.Episodes, _episodesRail, episode);
             _returnPlaybackFocus = new(targetId, fromEpisode ? targetId : null, overridePosition == 0.0);
             // ShellPage.OpenDetail already pushed Detail into the root PageFrame. Its own Frame
             // therefore covers all shell chrome and keeps Back on this exact Detail stack entry.

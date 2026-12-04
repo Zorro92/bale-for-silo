@@ -31,10 +31,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     private StackPanel TextTitle => Editorial.HeadingGroup;
     private TextBlock CreditLine => Editorial.Credit;
 
-    private ListView Cast => CastSection.List;
-    private ListView Trailers => TrailersSection.List;
-    private ListView Similar => SimilarSection.List;
-
     private DetailPreviewLayout? CompactDetail { get; } =
 #if DEBUG_SERVER
         DebugLayoutPreview.CompactDetail;
@@ -57,7 +53,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
 
     private readonly Rail _seasonsRail;
     private readonly RailView _episodesRail;
-    private readonly Rail _castRail;
+    private readonly RailView _castRail;
     private readonly CardMenuHost _cardMenu;
     private string _contentId = string.Empty;
     private ItemDetail? _detail;
@@ -111,16 +107,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         _seasonsRail.Entered += () => ScrollTo(0);
         _seasonDwellTimer.Tick += OnSeasonDwell;
 
-        _castRail = CastSection.Attach();
-        _castRail.Entered += () => AnchorSection(CastSection);
-
-        _trailersRail = TrailersSection.Attach();
-        _trailersRail.Entered += () => AnchorSection(TrailersSection);
-        _similarRail = SimilarSection.Attach();
-        _similarRail.Entered += () => AnchorSection(SimilarSection);
-        CollectionsSection.ItemsSource = _collectionTiles;
-        _collectionsRail = CollectionsSection.Attach();
-        _collectionsRail.Entered += () => AnchorSection(CollectionsSection);
         // The section joins the page only once it has a row (PlaceCollectionsSection).
         SupportingSections.Children.Remove(CollectionsSection);
 #if DEBUG_SERVER
@@ -132,11 +118,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
 #endif
         if (!UsesLayoutV2 && CompactDetail is { } compact)
         {
-            _castRail.SlotLayout = RailSlotLayout.HomePoster;
-            _trailersRail.SlotLayout = RailSlotLayout.HomeLandscape;
-            _similarRail.SlotLayout = RailSlotLayout.HomePoster;
-            _collectionsRail.SlotLayout = RailSlotLayout.HomePoster;
-
             var screen = compact.Screen;
             Background = null;
             Wash.Visibility = ArtBox.Visibility = Visibility.Collapsed;
@@ -167,17 +148,17 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             SupportingSections.Spacing = 0;
         }
 
-        _episodesRail = EpisodesSectionRail.UseModelView(LayoutV2.Wide)!;
-        EpisodesSectionRail.AttachModel();
-        _episodesRail.SuppressEntryRedirect = () => true;
-        _episodesRail.Entered += () => ScrollTo(0);
+        _episodesRail = AttachDetailRail(EpisodesSectionRail, FocusMap.Episodes, LayoutV2.Wide, RailSlotLayout.HomeLandscape,
+            item => { if (item is EpisodeView episode) _ = PlayEpisodeAsync(episode); }, () => ScrollTo(0));
         _episodesRail.ItemFocused += (_, item) => OnEpisodeFocused(item as EpisodeView);
-        _episodesRail.ItemInvoked += item => { if (item is EpisodeView episode) _ = PlayEpisodeAsync(episode); };
         _episodesRail.ReleaseUnboundCard = item => (item as EpisodeView)?.ReleaseStill();
-#if DEBUG_SERVER
-        _episodesRail.DebugName = "episodes";
-        _episodesRail.OffsetChanged += () => _episodesRail.DebugNote("shown", "");
-#endif
+        _episodesRail.EdgeReached += RetryEpisodeNeighbour;
+        var compactCast = RailSlotLayout.HomePoster with { CardHeight = RailSlotLayout.HomePoster.CardWidth };
+        _castRail = AttachDetailRail(CastSection, CastZone, LayoutV2.Cast, compactCast, item => _ = OpenCastAsync(item));
+        _trailersRail = AttachDetailRail(TrailersSection, TrailersZone, LayoutV2.Wide, RailSlotLayout.HomeLandscape,
+            item => { if (item is TrailerView view) _ = PlayTrailerAsync(view.Card, view); });
+        _similarRail = AttachDetailRail(SimilarSection, SimilarZone, LayoutV2.Poster, RailSlotLayout.HomePoster, OpenSimilar);
+        _collectionsRail = AttachDetailRail(CollectionsSection, CollectionsZone, LayoutV2.Poster, RailSlotLayout.HomePoster, OpenCollectionsItem);
 
         if (!CompactLayout)
         {
@@ -748,8 +729,8 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     {
         CastSection.Visibility = detail.ShowsSupportingSections && detail.Cast.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         // TvCastCrewSection.kt caps the rail at 24 people, preserving the server's cast order.
-        Cast.ItemsSource = detail.Cast.Take(24).Select(member => new CastView(member, _artworkOwner, CastSection.CardWidth, CompactLayout)).ToList();
-        CastSection.SetLayoutV2ItemCount(Cast.Items.Count);
+        CastSection.ItemsSource = detail.Cast.Take(24).Select(member => new CastView(member, _artworkOwner, CastSection.CardWidth, CompactLayout)).ToList();
+        CastSection.SetLayoutV2ItemCount(_castRail.Count);
         if (!UsesLayoutV2) VisualStateManager.GoToState(this, UsesSeriesLayout(detail) ? "SeriesBody" : "LeafBody", useTransitions: false);
     }
 
@@ -842,7 +823,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     /// <summary>
     /// TvDetailEpisodeRail.kt's onEpisodeSelected and tvOS quickPlayEpisode: the episode plays from its own saved position
     /// (startFromBeginning false), with the series page's return focus on its card. Keyboard and gamepad A reach this
-    /// through CardMenuHost, which swallows their ItemClick; a pointer click still raises ItemClick.
+    /// through CardMenuHost, and RailView invokes the same action for a pointer tap.
     /// </summary>
     private Task PlayEpisodeAsync(EpisodeView view) => OpenPlayerAsync(view.Episode.ContentId, null, fromEpisode: true);
 

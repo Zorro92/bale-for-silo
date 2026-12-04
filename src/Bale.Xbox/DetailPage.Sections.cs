@@ -1,5 +1,6 @@
 using Bale.Core.Browse;
 using Bale.Core.Detail;
+using Bale.Xbox.Controls;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
 using Windows.UI.Xaml;
@@ -11,14 +12,12 @@ namespace Bale.Xbox;
 
 public sealed partial class DetailPage
 {
-    private readonly Rail _trailersRail;
-    private readonly Rail _similarRail;
+    private readonly RailView _trailersRail;
+    private readonly RailView _similarRail;
     private IReadOnlyList<MediaCard> _similarCards = [];
     private CancellationTokenSource? _sectionLoad;
     private bool _similarLoaded;
     private bool _active;
-    private int? _returnCastIndex;
-    private string? _returnSimilarId;
     // Set on a page a title's More Like This rail opened (TvAppNavigation.kt openedFromRelatedRail).
     private bool _openedFromRelated;
     private int _focusGeneration;
@@ -28,7 +27,7 @@ public sealed partial class DetailPage
 
     private void ShowSupportingSections(ItemDetail detail)
     {
-        Trailers.ItemsSource = detail.Trailers.Select(card => new TrailerView(card, _artworkOwner,
+        TrailersSection.ItemsSource = detail.Trailers.Select(card => new TrailerView(card, _artworkOwner,
             TrailersSection.CardWidth, UsesLayoutV2 ? LayoutV2.Wide.CardHeight : CompactLayout ? RailSlotLayout.HomeLandscape.CardHeight : 132)).ToList();
         TrailersSection.Visibility = detail.ShowsSupportingSections && detail.Trailers.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         TrailersSection.SetLayoutV2ItemCount(detail.Trailers.Count);
@@ -79,7 +78,7 @@ public sealed partial class DetailPage
     {
         _similarCards = cards;
         _similarRail.Remembered = null;
-        Similar.ItemsSource = cards.Select(card => DetailPoster(card, SimilarSection.Title ?? string.Empty)).ToList();
+        SimilarSection.ItemsSource = cards.Select(card => DetailPoster(card, SimilarSection.Title ?? string.Empty)).ToList();
         SimilarSection.Visibility = cards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         // No heading count: SimilarAsync asks for twelve titles and the response carries no total (ui-spec §B.1).
         UpdateCompactSupportingGaps();
@@ -124,8 +123,6 @@ public sealed partial class DetailPage
 
     private void OnDetailsFocus(object sender, RoutedEventArgs e) => AnchorSection(DetailsSection);
 
-    private void OnSimilarClick(object sender, ItemClickEventArgs e) => OpenSimilar(e.ClickedItem);
-
     /// <summary>
     /// TvAppNavigation.kt navigateToTvRelatedItemDetail (238134a1b): the first pick from a title's More
     /// Like This rail pushes; a pick from a page such a rail opened replaces that page, so two Backs
@@ -135,13 +132,9 @@ public sealed partial class DetailPage
     private void OpenSimilar(object item)
     {
         if (item is not CardView { Card: var card } || card.ContentId == _contentId) return;
-        _returnCastIndex = null;
-        _returnPlaybackFocus = null;
-        _returnCollectionsKey = null;
-        _returnTrailerKey = null;
         if (!_openedFromRelated)
         {
-            _returnSimilarId = card.ContentId;
+            RecordReturnRail(SimilarZone, _similarRail, item);
             NavigateWithReturn(typeof(DetailPage), new RelatedDetailEntry(card.ContentId));
             return;
         }
@@ -159,9 +152,9 @@ public sealed partial class DetailPage
             frame.BackStack.RemoveAt(frame.BackStack.Count - 1);
     }
 
-    private async void OnCastClick(object sender, ItemClickEventArgs e)
+    private async Task OpenCastAsync(object item)
     {
-        if (_openingPerson || e.ClickedItem is not CastView view || Session.Client is not { } client)
+        if (_openingPerson || item is not CastView view || Session.Client is not { } client)
         {
             return;
         }
@@ -172,11 +165,7 @@ public sealed partial class DetailPage
             var personId = await client.People.ResolveAsync(view.Member);
             if (_active && ReferenceEquals(client, Session.Client) && !string.IsNullOrWhiteSpace(personId))
             {
-                _returnSimilarId = null;
-                _returnPlaybackFocus = null;
-                _returnCollectionsKey = null;
-                _returnTrailerKey = null;
-                _returnCastIndex = Cast.Items.IndexOf(view);
+                RecordReturnRail(CastZone, _castRail, view);
                 NavigateWithReturn(typeof(PersonPage), new PersonPageEntry(personId));
             }
         }
@@ -214,14 +203,14 @@ public sealed partial class DetailPage
             }
         }
 
-        if (CastSection.Visibility == Visibility.Visible) stops.Add((Cast, () => _castRail.Focus(FocusState.Keyboard)));
+        if (CastSection.Visibility == Visibility.Visible) stops.Add((_castRail, () => FocusRail(_castRail)));
         // TVSeriesDetailView.swift:302-309 places Collections before Trailers. TVMovieDetailView.swift:121-139
         // places Collections after Trailers and the optional Box Set section.
         var series = _detail?.IsSeries == true;
-        if (_collectionsShown && series) stops.Add((CollectionsSection, () => _collectionsRail.Focus(FocusState.Keyboard)));
-        if (TrailersSection.Visibility == Visibility.Visible) stops.Add((Trailers, () => _trailersRail.Focus(FocusState.Keyboard)));
-        if (_collectionsShown && !series) stops.Add((CollectionsSection, () => _collectionsRail.Focus(FocusState.Keyboard)));
-        if (SimilarSection.Visibility == Visibility.Visible) stops.Add((Similar, () => _similarRail.Focus(FocusState.Keyboard)));
+        if (_collectionsShown && series) stops.Add((CollectionsSection, () => FocusRail(_collectionsRail)));
+        if (TrailersSection.Visibility == Visibility.Visible) stops.Add((_trailersRail, () => FocusRail(_trailersRail)));
+        if (_collectionsShown && !series) stops.Add((CollectionsSection, () => FocusRail(_collectionsRail)));
+        if (SimilarSection.Visibility == Visibility.Visible) stops.Add((_similarRail, () => FocusRail(_similarRail)));
         if (DetailsSection.Visibility == Visibility.Visible) stops.Add((DetailsSection, () => DetailsSection.Focus(FocusState.Keyboard)));
         var index = stops.FindIndex(stop => IsWithin(source, stop.Region));
         var next = index + (direction == FocusNavigationDirection.Up ? -1 : 1);
@@ -230,6 +219,8 @@ public sealed partial class DetailPage
             stops[next].Focus();
         }
     }
+
+    private static bool FocusRail(RailView rail) => rail.FocusItem(rail.Remembered, FocusState.Keyboard);
 
     // TVMovieDetailView.swift:465 and TVSeriesDetailView.swift:1474 use 1.0 for trailers.
     private static void ApplyTrailerFocus(FrameworkElement root, bool focused)
@@ -247,22 +238,17 @@ public sealed partial class DetailPage
         long? SelectedSeason,
         long? ShownSeason,
         IReadOnlyDictionary<int, EpisodeCard[]> Episodes,
-        FocusMemoryItem? EpisodeFocus,
         bool EpisodesLoading,
         string? PlayEpisodeId,
         PlaybackSelectionState PlaybackSelections,
         IReadOnlyList<MediaCard> Similar,
         bool SimilarLoaded,
-        int? CastIndex,
-        string? SimilarId,
         PlaybackReturnFocus? PlaybackFocus,
         bool OpenedFromRelated,
         DetailHeroAction? HeroAction,
         ItemCollectionsRow? Collections,
-        string? CollectionsKey,
-        string? TrailerKey,
         PlaybackTreeReturn? TreeReturn,
-        DetailTreeView? TreeView);
+        DetailTreeView TreeView);
 
     private void NavigateWithReturn(Type page, object parameter)
     {
@@ -274,10 +260,9 @@ public sealed partial class DetailPage
         _playbackTreeReturn = new PlaybackTreeReturn();
         var saved = new DetailReturnEntry(detail, _tabs.Select(tab => tab.Season).OfType<SeasonChoice>().ToList(),
             _seriesOverview, _selectedTab?.Season?.Number, _shownSeason, _episodeSeasons.ToDictionary(entry => entry.Key, entry => entry.Value.Select(view => view.Episode).ToArray()),
-            CaptureEpisodeFocus(),
             _seasonsLoading || _episodesLoading, _playEpisode?.ContentId, _playbackSelections,
-            _similarCards, _similarLoaded, _returnCastIndex, _returnSimilarId, _returnPlaybackFocus, _openedFromRelated,
-            _heroAction, _collections, _returnCollectionsKey, _returnTrailerKey, _playbackTreeReturn,
+            _similarCards, _similarLoaded, _returnPlaybackFocus, _openedFromRelated,
+            _heroAction, _collections, _playbackTreeReturn,
             CaptureDetailTreeView());
         var frame = Frame;
         if (frame.Navigate(page, parameter) && frame.BackStack.Count > 0)
@@ -290,13 +275,9 @@ public sealed partial class DetailPage
     {
         var rebuilt = saved.TreeReturn?.TakeRebuild() == true;
         _artworkOwner.PreparingFromDisk = rebuilt;
-        _pendingDetailOffsets = rebuilt || CompactLayout ? saved.TreeView : null;
+        _pendingDetailReturn = saved.TreeView;
         _detail = saved.Detail;
         _contentId = saved.Detail.ContentId;
-        _returnCastIndex = saved.CastIndex;
-        _returnSimilarId = saved.SimilarId;
-        _returnCollectionsKey = saved.CollectionsKey;
-        _returnTrailerKey = saved.TrailerKey;
         _openedFromRelated = saved.OpenedFromRelated;
         _returnPlaybackFocus = saved.PlaybackFocus;
         _playbackSelections = saved.PlaybackSelections;
@@ -319,9 +300,8 @@ public sealed partial class DetailPage
                 _episodeSeasons[index] = MakeEpisodeViews(episodes);
             if (SeasonIndex(_shownSeason) is var shown && shown >= 0) PublishEpisodeWindow(shown, anchor: null);
             var current = EpisodeViews.FirstOrDefault(view => view.Episode.ContentId == saved.PlayEpisodeId);
-            var remembered = EpisodeViews.FirstOrDefault(view => view.Episode.ContentId == saved.EpisodeFocus?.ItemId) ?? current;
-            _episodesRail.Remembered = remembered;
-            if (remembered is not null) PlaceEpisode(remembered, saved.EpisodeFocus?.SlotHint ?? 0, focus: false);
+            _episodesRail.Remembered = current;
+            if (current is not null) PlaceEpisode(current, (_episodesRail.Layout.VisibleSlots - 1) / 2, focus: false);
             SetPlayEpisode(current?.Episode);
             UpdateTabs();
             ShowEditorial(saved.Detail, ShowingSeriesOverview ? null : _playEpisode);
@@ -331,6 +311,7 @@ public sealed partial class DetailPage
             else QueueEpisodeNeighbours();
         }
 
+        RestoreDetailRailPositions(saved.TreeView.Cards);
         LoadingRing.Visibility = Visibility.Collapsed;
         _ = RefreshRowsAsync();
         if (rebuilt)
@@ -347,10 +328,9 @@ public sealed partial class DetailPage
         {
             if (rebuilt && Frame is PageFrame frame) await frame.WhenTransitionSettledAsync();
             if (!_active || Session.Client is not { } client) return;
-            var entry = saved.SelectedSeason is { } number
-                ? new SeriesDetailEntry(saved.Detail.SeriesId ?? saved.Detail.ContentId, number, saved.PlayEpisodeId)
-                : null;
-            await LoadSeasonsAsync(client.Detail, saved.Detail, entry, saved.SeriesOverview);
+            if (_selectedTab is { } selected)
+                await SelectTabAsync(selected, preferredEpisodeId: saved.PlayEpisodeId);
+            else await LoadSeasonsAsync(client.Detail, saved.Detail, entry: null, saved.SeriesOverview);
         }
 
         async Task RefreshRowsAsync()
@@ -365,88 +345,39 @@ public sealed partial class DetailPage
 
     private void RestoreSectionFocus()
     {
-        var offsets = _pendingDetailOffsets?.RailOffsets;
         var generation = ++_focusGeneration;
-        if (_returnPlaybackFocus is { EpisodeId: null } playback)
+        var zone = _returnPlaybackFocus?.EpisodeId is not null ? FocusMap.Episodes : _pendingDetailReturn?.Cards.FocusedZone;
+        _restoringDetailFocus = true;
+        try
         {
-            RestoreDetailTreeOffsets(null, null);
-            var action = playback.StartOver && StartOverButton.Visibility == Visibility.Visible ? StartOverButton : PlayButton;
-            FocusRetry.Until(PageContent, () => !_active || generation != _focusGeneration || FocusAction(action));
-            return;
-        }
-
-        if (_returnPlaybackFocus?.EpisodeId is { } episodeId
-            && EpisodeViews.FirstOrDefault(view => view.Episode.ContentId == episodeId) is { } episode)
-        {
-            RestoreDetailTreeOffsets(null, null);
-            _episodesRail.FocusItem(episode, FocusState.Programmatic);
-            return;
-        }
-
-        ListView? list = null;
-        Rail? rail = null;
-        object? target = null;
-        if (_returnCastIndex is { } index && Cast.Items.Count > 0)
-        {
-            list = Cast;
-            rail = _castRail;
-            target = Cast.Items[Math.Clamp(index, 0, Cast.Items.Count - 1)];
-        }
-        else if (_returnSimilarId is { } id)
-        {
-            list = Similar;
-            rail = _similarRail;
-            target = Similar.Items.OfType<CardView>().FirstOrDefault(view => view.Card.ContentId == id);
-        }
-        else if (_returnTrailerKey is { } trailer)
-        {
-            // Back from an extra's player lands on the card that played it (DetailPage.Trailers.cs).
-            list = Trailers;
-            rail = _trailersRail;
-            target = Trailers.Items.OfType<TrailerView>().FirstOrDefault(view => view.Card.Key == trailer);
-        }
-        else if (_returnCollectionsKey is { } key && _collectionsShown && _collections is { } collections)
-        {
-            // TvItemCollectionsRow.returnIndex: the title, Explore all or "Also in" card that opened the page.
-            list = CollectionsSection.List;
-            rail = _collectionsRail;
-            target = CollectionsView(collections.ReturnIndex(key));
-        }
-
-        if (target is not null && rail is not null) rail.Remembered = target;
-        RestoreDetailTreeOffsets(rail, target);
-        if (list is not null && rail is not null && target is not null)
-        {
-            var slotReturn = rail.SlotLayout is not null;
-            var railKey = DetailLists().First(entry => entry.List == list).Key;
-            var slot = offsets?.GetValueOrDefault(railKey) ?? 0;
-            if (!slotReturn) list.ScrollIntoView(target);
-            var attempts = 60;
-            FocusRetry.Until(PageContent, () =>
+            RestoreDetailPagePosition();
+            if (zone is not null)
             {
-                if (!_active || generation != _focusGeneration) return true;
-                var visible = !slotReturn || RestoreDetailSlot(rail, slot, target, 61 - attempts);
-                if (visible && rail.FocusItem(target, preserveHorizontalOffset: slotReturn))
+                var rail = DetailRails().FirstOrDefault(entry => entry.Zone == zone).Rail;
+                var target = zone == FocusMap.Episodes && _returnPlaybackFocus?.EpisodeId is { } episodeId
+                    ? EpisodeViews.FirstOrDefault(view => view.Episode.ContentId == episodeId)
+                    : rail?.Remembered;
+                if (target is not null && rail is not null && rail.FocusItem(target, FocusState.Programmatic))
                 {
-                    if (slotReturn) rail.ReleaseSlotHold();
-                    return true;
+                    if (rail.ContainerFor(target) is { } container) ApplyCardFocus(container, focused: true);
+                    return;
                 }
-                return --attempts <= 0 && PlayButton.Focus(FocusState.Programmatic);
-            });
-        }
-        else
-        {
-            FocusRetry.Until(PageContent, () => !_active || generation != _focusGeneration
-                || (_lastFocused is { IsEnabled: true, Visibility: Visibility.Visible } control && FocusAction(control))
+            }
+
+            var action = _returnPlaybackFocus is { StartOver: true } && StartOverButton.Visibility == Visibility.Visible
+                ? StartOverButton : _returnPlaybackFocus is null ? HeroEntry() : PlayButton;
+            FocusRetry.Until(PageContent, () => !_active || generation != _focusGeneration || FocusAction(action)
                 || PlayButton.Focus(FocusState.Programmatic));
+        }
+        finally
+        {
+            _pendingDetailReturn = null;
+            _restoringDetailFocus = false;
         }
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
-        if (CompactLayout)
-            foreach (var (_, list) in DetailLists())
-                (list.Tag as Rail)?.Depart();
         _active = false;
         SynopsisReader.Hide();
         AttachSynopsis(null);

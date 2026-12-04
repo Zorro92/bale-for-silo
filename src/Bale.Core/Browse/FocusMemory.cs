@@ -67,6 +67,27 @@ public sealed class FocusMemory
         }
     }
 
+    /// <summary>RT-3: capture the identity and slot of a card in an already ordered rail.</summary>
+    public unsafe void RememberRail(string zone, string item, int index, int slot, RailSlotLayout layout, bool focused)
+    {
+        using var pins = new PinnedIds();
+        var nativeLayout = NativeSlotLayout.From(layout);
+        if (BaleCoreRail.bale_core_rail_memory_remember_card(_handle, pins.Text(zone), pins.Text(item), index, slot,
+            &nativeLayout, focused ? (byte)1 : (byte)0) == 0)
+            throw new BaleCoreException("focus memory remember rail failed");
+    }
+
+    /// <summary>RT-3: resolve a rail's item by identity and put it in its remembered slot where possible.</summary>
+    public unsafe FocusMemoryPosition? ResolveRail(string zone, IReadOnlyList<string> items, RailSlotLayout layout)
+    {
+        using var pins = new PinnedIds();
+        var ids = pins.List(items.Select((item, index) => item.Length == 0 ? $"\0slot:{index}" : item).ToArray());
+        var nativeLayout = NativeSlotLayout.From(layout);
+        NativeFocusPosition position;
+        return BaleCoreRail.bale_core_rail_memory_resolve_cards(_handle, pins.Text(zone), &ids, &nativeLayout, &position) != 0
+            ? new(position.Index, position.Slot, position.Offset) : null;
+    }
+
     /// <summary>Keep the latest order containing the focused row for the neighbour rule.</summary>
     public unsafe void ObserveRows(IReadOnlyList<MediaRow> rows)
     {

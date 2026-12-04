@@ -246,6 +246,8 @@ internal static unsafe class BaleCoreRail
     [DllImport(Library, ExactSpelling = true)] public static extern void bale_core_rail_memory_note_input(FocusMemoryHandle handle);
     [DllImport(Library, ExactSpelling = true)] public static extern byte bale_core_rail_memory_has_input(FocusMemoryHandle handle);
     [DllImport(Library, ExactSpelling = true)] public static extern int bale_core_rail_memory_remember(FocusMemoryHandle handle, NativeRows* rows, int rowIndex, int itemIndex, int slot, NativeSlotLayout* layout);
+    [DllImport(Library, ExactSpelling = true)] public static extern byte bale_core_rail_memory_remember_card(FocusMemoryHandle handle, NativeUtf16 zone, NativeUtf16 item, int index, int slot, NativeSlotLayout* layout, byte focused);
+    [DllImport(Library, ExactSpelling = true)] public static extern byte bale_core_rail_memory_resolve_cards(FocusMemoryHandle handle, NativeUtf16 zone, NativeUtf16List* items, NativeSlotLayout* layout, NativeFocusPosition* output);
     [DllImport(Library, ExactSpelling = true)] public static extern void bale_core_rail_memory_observe_rows(FocusMemoryHandle handle, NativeUtf16List* ids);
     [DllImport(Library, ExactSpelling = true)] public static extern int bale_core_rail_memory_resolve_zone(FocusMemoryHandle handle, NativeUtf16List* ids);
     [DllImport(Library, ExactSpelling = true)] public static extern byte bale_core_rail_memory_resolve_item(FocusMemoryHandle handle, NativeRows* rows, NativeSlotLayout* layout, NativeFocusPosition* output);

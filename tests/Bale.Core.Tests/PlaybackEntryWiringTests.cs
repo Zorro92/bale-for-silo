@@ -27,9 +27,11 @@ public sealed class PlaybackEntryWiringTests
     public void AnEpisodeCardsAPressAndAClickPlayTheSameEpisodePath()
     {
         var detail = Read("DetailPage.cs.txt");
-        // Keyboard and gamepad A reach the episode through CardMenuHost; a pointer click still raises ItemClick.
+        // Keyboard and gamepad A can use CardMenuHost. A pointer tap invokes the same action through RailView.
         Assert.Contains("if (item is EpisodeView episode) _ = PlayEpisodeAsync(episode);", detail);
-        Assert.Contains("_episodesRail.ItemInvoked += item => { if (item is EpisodeView episode) _ = PlayEpisodeAsync(episode); };", detail);
+        Assert.Contains("_episodesRail = AttachDetailRail(", detail);
+        Assert.Contains("item => { if (item is EpisodeView episode) _ = PlayEpisodeAsync(episode); }", detail);
+        Assert.Contains("rail.ItemInvoked += invoke;", Read("xbox-src/DetailPage.Memory.cs"));
         Assert.Contains("private Task PlayEpisodeAsync(EpisodeView view) => OpenPlayerAsync(view.Episode.ContentId, null, fromEpisode: true);", detail);
     }
 

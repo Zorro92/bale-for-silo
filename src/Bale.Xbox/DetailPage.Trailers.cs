@@ -2,7 +2,6 @@ using Bale.Core.Detail;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
 using Windows.System;
-using Windows.UI.Xaml.Controls;
 
 namespace Bale.Xbox;
 
@@ -16,22 +15,16 @@ public sealed partial class DetailPage
 {
     private const string PlaybackDetailsFailed = "Couldn't load playback details. Try again.";
 
-    private string? _returnTrailerKey;
     private bool _openingTrailer;
 
-    private async void OnTrailerClick(object sender, ItemClickEventArgs e)
-    {
-        if (e.ClickedItem is TrailerView view) await PlayTrailerAsync(view.Card);
-    }
-
-    private async Task PlayTrailerAsync(TrailerCard card)
+    private async Task PlayTrailerAsync(TrailerCard card, TrailerView? view = null)
     {
         try
         {
             switch (TrailerLaunch.For(card))
             {
                 case ExtraPlayback extra:
-                    await OpenExtraAsync(card, extra);
+                    await OpenExtraAsync(card, extra, view);
                     break;
                 case TrailerLink link:
                     await OpenTrailerLinkAsync(link.Link);
@@ -55,7 +48,7 @@ public sealed partial class DetailPage
     /// extra is no episode: it gets no Up Next, no series-page return and no saved track preference, and its progress is
     /// the extra's own on the server, never the title's (PlayerPage.UpNext.cs, PlayerTrackPreferences).
     /// </summary>
-    private async Task OpenExtraAsync(TrailerCard card, ExtraPlayback extra)
+    private async Task OpenExtraAsync(TrailerCard card, ExtraPlayback extra, TrailerView? view)
     {
         if (_openingPlayback || !_active || _detail is not { } owner || Session.Client is not { } client) return;
         _openingPlayback = true;
@@ -72,14 +65,11 @@ public sealed partial class DetailPage
                 return;
             }
 
-            _returnCastIndex = null;
-            _returnSimilarId = null;
-            _returnCollectionsKey = null;
+            _returnRail = null;
             _returnPlaybackFocus = null;
-            // Back from the player lands on this card, as on the Cast, More Like This and collection rails
-            // (RestoreSectionFocus) and as tvOS's focus engine returns it (TVItemDetailView.swift playTrailer). Android TV's
-            // default focus takes Play instead (TvItemDetailScreen.kt:600-643); docs/parity-backlog.md has the open question.
-            _returnTrailerKey = card.Key;
+            // The card that played the extra owns the return (TVItemDetailView.swift).
+            view ??= _trailersRail.Cards.OfType<TrailerView>().FirstOrDefault(tile => tile.Card.Key == card.Key);
+            if (view is not null) RecordReturnRail(TrailersZone, _trailersRail, view);
             NavigateWithReturn(typeof(PlayerPage),
                 new PlayerRequest(playable, LaunchSelection(playable, selection, pendingAudio: null), TrailerLaunch.StartPosition));
         }

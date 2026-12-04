@@ -87,7 +87,7 @@ namespace Bale.Xbox.Services;
 ///   GET  /image-cache    show the decoded Home card cache and its byte budget
 ///   POST /image-cache?mode=on|off  switch the cache live
 ///   GET  /artwork-loads   image I/O and stream decode counts for recent page loads
-///   GET  /focus-memory    show the Home entry and its remembered row/item ids and hints
+///   GET  /focus-memory    show the Home entry and active Detail card memory
 ///   GET  /reentry         Home re-entry memory ablations, each on|off (docs/ui-memory.md, "Home re-entry bisect")
 ///   POST /reentry?read=off&fade=on…  change any of them (memory only; all on after a restart); reset=1 turns all on
 ///   GET  /mem?gc=1        managed GC heap vs app memory (with its level), held pressure, memory events; gc=1 first forces a full collection + finalizers
@@ -505,7 +505,8 @@ internal sealed partial class DebugServer
 
             case ("GET", "/focus-memory"):
                 if (query.Count != 0) return ("400 Bad Request", "usage: GET /focus-memory\n");
-                return ("200 OK", await OnUiAsync(XamlFocusRouter.DescribeMemory));
+                return ("200 OK", await OnUiAsync(() => XamlFocusRouter.DescribeMemory()
+                    + (CurrentPage(out _) as DetailPage)?.DescribeFocusMemory()));
 
             case ("GET", "/reentry"):
                 if (query.Count != 0) return ("400 Bad Request", "usage: GET /reentry\n");

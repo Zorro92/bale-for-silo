@@ -1,13 +1,11 @@
-using System.Collections.ObjectModel;
 using Bale.Core;
 using Bale.Core.Browse;
 using Bale.Core.Detail;
+using Bale.Xbox.Controls;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
 using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Media;
 
 namespace Bale.Xbox;
 
@@ -25,13 +23,11 @@ public sealed partial class DetailPage
         new(card, title, DetailPosterWidth, DetailPosterHeight, MediaCardKind.DetailPoster, owner: _artworkOwner,
             layout: UsesLayoutV2 ? LayoutV2.Tokens : null) { HasCardMenu = hasCardMenu };
 
-    private readonly Rail _collectionsRail;
-    private readonly ObservableCollection<BrowseTileView> _collectionTiles = new();
+    private readonly RailView _collectionsRail;
+    private List<BrowseTileView> _collectionTiles = [];
     private ItemCollectionsRow? _collections;
     private CancellationTokenSource? _collectionsLoad;
     private bool _collectionsShown;
-    // The collections-row card a page was opened from (TvDetailReturnRail.Collections), by its ReturnIndex key.
-    private string? _returnCollectionsKey;
 
     private async Task LoadCollectionsAsync(ItemDetail detail)
     {
@@ -68,7 +64,7 @@ public sealed partial class DetailPage
             // The row went away under focus: go to the section above it, as Up would.
             if (hadFocus) MoveSectionFocus(focused, FocusNavigationDirection.Up);
             _collections = null;
-            _collectionTiles.Clear();
+            CollectionsSection.ItemsSource = _collectionTiles = [];
             _collectionsRail.Remembered = null;
             PlaceCollectionsSection(false);
             return;
@@ -93,47 +89,30 @@ public sealed partial class DetailPage
             return;
         }
 
-        var key = hadFocus ? FocusedCollectionsKey(focused) : null;
-        var oldIndex = key is not null ? previous?.ReturnIndex(key) ?? -1 : -1;
-        _collectionTiles.Clear();
-        foreach (var card in row.Cards)
-            _collectionTiles.Add(DetailPoster(card, row.Title, hasCardMenu: !row.IsPreview));
+        var memory = new FocusMemory();
+        RememberRail(memory, CollectionsZone, _collectionsRail,
+            _collectionsRail.ItemAtSource(focused) ?? _collectionsRail.Remembered, hadFocus);
+        var oldCards = previous?.IsPreview == row.IsPreview
+            ? _collectionTiles.OfType<CardView>().ToLookup(card => card.Key, StringComparer.Ordinal)
+            : null;
+        _collectionTiles = row.Cards.Select(card =>
+        {
+            var view = oldCards?[card.ContentId].FirstOrDefault();
+            if (view is null) return DetailPoster(card, row.Title, hasCardMenu: !row.IsPreview);
+            view.UpdateCard(card);
+            return view;
+        }).Cast<BrowseTileView>().ToList();
         if (row.IsPreview)
             _collectionTiles.Add(new CollectionExploreAllView(DetailPosterWidth, DetailPosterHeight));
 
-        _collectionsRail.Remembered = null;
+        CollectionsSection.ItemsSource = _collectionTiles;
         PlaceCollectionsSection(true);
+        var target = PlaceRememberedRail(memory, CollectionsZone, _collectionsRail);
         if (hadFocus)
         {
-            var index = key is null ? -1 : row.ReturnIndex(key);
-            if (index < 0 && oldIndex >= 0)
-                index = RouterReplacementIndex("collections", _collectionTiles.Count, oldIndex);
-            var target = CollectionsView(index);
-            var generation = ++_focusGeneration;
-            FocusRetry.Until(PageContent, () =>
-            {
-                if (!_active || generation != _focusGeneration) return true;
-                if (target is null) return _collectionsRail.Focus(FocusState.Keyboard);
-                if (_collectionsRail.FocusItem(target, FocusState.Keyboard)) return true;
-                // A reloaded row starts at its first card; a remembered card further along has no container yet.
-                _collectionsRail.Reveal(target);
-                return false;
-            });
+            UpdateLayout();
+            _collectionsRail.FocusItem(target, FocusState.Keyboard);
         }
-    }
-
-    /// <summary>The view at a <see cref="ItemCollectionsRow.ReturnIndex"/>: a title or Explore all, or an "Also in" card.</summary>
-    private BrowseTileView? CollectionsView(int index) =>
-        index >= 0 && index < _collectionTiles.Count ? _collectionTiles[index] : null;
-
-    private static string? FocusedCollectionsKey(DependencyObject? focused)
-    {
-        for (var node = focused; node is not null; node = VisualTreeHelper.GetParent(node))
-        {
-            if (node is ContentControl { Content: BrowseTileView tile }) return tile.Key;
-        }
-
-        return null;
     }
 
     /// <summary>
@@ -167,18 +146,6 @@ public sealed partial class DetailPage
         UpdateCompactSupportingGaps();
     }
 
-    private void OnCollectionClick(object sender, ItemClickEventArgs e)
-    {
-        try
-        {
-            OpenCollectionsItem(e.ClickedItem);
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Detail open collection", ex);
-        }
-    }
-
     private bool IsCollectionsItem(object item) =>
         item is BrowseTileView tile && _collectionTiles.Contains(tile);
 
@@ -193,30 +160,21 @@ public sealed partial class DetailPage
         switch (item)
         {
             case CollectionExploreAllView when row.Collection is { } collection:
-                OpenCollection(row, collection, ItemCollectionsRow.ExploreAllKey, client);
+                OpenCollection(row, collection, item, client);
                 break;
             case CardView { Card: { IsCollection: true } card }:
-                OpenCollection(row, card, card.ContentId, client);
+                OpenCollection(row, card, item, client);
                 break;
             case CardView { Card: var card }:
-                RecordCollectionsReturn(card.ContentId);
+                RecordReturnRail(CollectionsZone, _collectionsRail, item);
                 NavigateWithReturn(typeof(DetailPage), card.ContentId);
                 break;
         }
     }
 
-    private void OpenCollection(ItemCollectionsRow row, MediaCard collection, string key, SiloClient client)
+    private void OpenCollection(ItemCollectionsRow row, MediaCard collection, object item, SiloClient client)
     {
-        RecordCollectionsReturn(key);
+        RecordReturnRail(CollectionsZone, _collectionsRail, item);
         NavigateWithReturn(typeof(CatalogGridPage), new CatalogGridEntry(row.Open(collection, client.LibraryBrowse), client));
-    }
-
-    private void RecordCollectionsReturn(string key)
-    {
-        _returnCastIndex = null;
-        _returnSimilarId = null;
-        _returnPlaybackFocus = null;
-        _returnTrailerKey = null;
-        _returnCollectionsKey = key;
     }
 }

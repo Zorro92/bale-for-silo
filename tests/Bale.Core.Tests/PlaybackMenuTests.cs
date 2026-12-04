@@ -150,17 +150,25 @@ public sealed class PlaybackMenuTests
     }
 
     [Fact]
-    public void DetailReceiptRecordsOnlyAnActualTeardownAndItsOffsetsAreDataOnly()
+    public void DetailReceiptRecordsActualTeardownAndItsIdentityBasedRailMemoryIsDataOnly_RT_3_RT_7()
     {
         var receipt = new PlaybackTreeReturn();
         Assert.False(receipt.TakeRebuild());
         receipt.TornDown = true;
         Assert.True(receipt.TakeRebuild());
         Assert.False(receipt.TakeRebuild());
-        var saved = new DetailTreeView(120, new Dictionary<string, double> { ["Episodes"] = 360, ["Cast"] = 220 });
-        Assert.Equal(360, saved.RailOffsets["Episodes"]);
-        Assert.Equal(220, saved.RailOffsets["Cast"]);
+        var memory = new FocusMemory();
+        var layout = RailSlotLayout.HomeLandscape;
+        memory.RememberRail("episodes", "ep-c", 4, 1, layout, focused: true);
+        memory.RememberRail("cast", "person-c", 3, 1, layout, focused: false);
+        var saved = new DetailTreeView(120, 32, memory);
+        Assert.Equal("episodes", saved.Cards.FocusedZone);
+        Assert.Equal(new FocusMemoryPosition(3, 1, 2 * layout.Pitch),
+            saved.Cards.ResolveRail("episodes", ["ep-x", "ep-a", "ep-b", "ep-c", "ep-d", "ep-e"], layout));
+        Assert.Equal(new FocusMemoryPosition(3, 2, layout.Pitch),
+            saved.Cards.ResolveRail("cast", ["person-a", "person-b", "person-d", "person-e", "person-f"], layout));
         Assert.Equal(120, saved.VerticalOffset);
+        Assert.Equal(32, saved.SeasonOffset);
     }
 
     [Fact]

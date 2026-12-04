@@ -110,6 +110,23 @@ impl FocusMemory {
         slot: i32,
         layout: &SlotLayout,
     ) {
+        self.remember_card(row, item, index, slot, layout, true);
+        self.row_order = rows.to_vec();
+        let order = &self.row_order;
+        self.zones.retain(|(z, _)| order.contains(z));
+    }
+
+    /// Remember an already ordered rail item. Detail captures the positions of all its rails
+    /// before departure, with just the invoking rail owning focus (RT-1 through RT-3).
+    pub fn remember_card(
+        &mut self,
+        row: &[u16],
+        item: (Id, Option<Id>),
+        index: i32,
+        slot: i32,
+        layout: &SlotLayout,
+        focused: bool,
+    ) {
         let slot = clamp_i64(i64::from(slot), 0, i64::from(layout.visible_slots) - 1) as i32;
         let memory = FocusMemoryItem {
             item_id: item.0,
@@ -117,14 +134,13 @@ impl FocusMemory {
             slot_hint: slot,
             progress_key: item.1,
         };
-        self.focused_zone = Some(row.to_vec());
+        if focused {
+            self.focused_zone = Some(row.to_vec());
+        }
         match self.zones.iter_mut().find(|(z, _)| z == row) {
             Some(entry) => entry.1 = memory,
             None => self.zones.push((row.to_vec(), memory)),
         }
-        self.row_order = rows.to_vec();
-        let order = &self.row_order;
-        self.zones.retain(|(z, _)| order.contains(z));
     }
 
     /// Keep the latest order containing the focused row for the neighbour rule.

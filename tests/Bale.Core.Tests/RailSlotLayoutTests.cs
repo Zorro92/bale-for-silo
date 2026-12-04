@@ -91,14 +91,29 @@ public sealed class RailSlotLayoutTests
         Assert.Equal(0, layout.ScrollOffset(0, total, end));
 
         string Source(string file) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", file));
-        var preset = landscape ? "HomeLandscape" : "HomePoster";
-        Assert.Contains($"{rail}.SlotLayout = RailSlotLayout.{preset};", Source("DetailPage.xaml.cs"));
+        Assert.Contains($"{rail} = AttachDetailRail(", Source("DetailPage.xaml.cs"));
+        Assert.Contains("UsesLayoutV2 ? v2 : CompactLayout ? compact", Source("DetailPage.Memory.cs"));
         var heightMember = rail == "_castRail" ? "CardWidth" : "CardHeight";
         var token = landscape ? "landscape" : "poster";
         Assert.Contains($"SlotStyle(\"{style}\", {token}, {token}.{heightMember});", Source("Services/RailSlotTokens.cs"));
-        Assert.Contains("?.CaptureSlotOffset()", Source("DetailPage.Memory.cs"));
-        Assert.Contains("rail.TryRestoreSlotOffset(scroller, offset, item", Source("DetailPage.Memory.cs"));
-        Assert.Contains("?.Depart()", Source("DetailPage.Sections.cs"));
+        Assert.Contains("rail.PlaceAt(position", Source("DetailPage.Memory.cs"));
+        Assert.Contains("rail.FocusItem(target, FocusState.Programmatic)", Source("DetailPage.Sections.cs"));
+    }
+
+    [Theory]
+    [InlineData(180, 101, 20, 48, 6, 4, 200, 112)] // episodes, intentional right-edge bleed
+    [InlineData(100, 100, 30, 48, 48, 6, 130, 132)] // cast
+    [InlineData(235, 180, 24, 48, 48, 3, 259, 135)] // trailers, height includes captions for v1 headroom
+    [InlineData(110, 165, 22, 48, 48, 6, 132, 120)] // collections, related
+    public void DetailV1KeepsItsCardSizeAndPitchAndSnapsTheFinalWholeSlot_FR_8(
+        double width, double height, double gap, double left, double right, int visible, double pitch, double endPadding)
+    {
+        var layout = RailSlotLayout.FromFixedCards(960, left, right, gap, width, height);
+        Assert.Equal((width, height, pitch, visible, left, endPadding),
+            (layout.CardWidth, layout.CardHeight, layout.Pitch, layout.VisibleSlots, layout.SideInset, layout.TrailingInset));
+        using var rail = new RailModel(layout, visible + 2, exploreAll: false);
+        Assert.Equal(2 * pitch, rail.FocusAt(visible + 1, visible - 1));
+        Assert.Equal(layout.CanvasWidth + rail.Offset, rail.Extent);
     }
 
     [Fact]

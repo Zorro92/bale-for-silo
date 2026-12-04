@@ -58,6 +58,17 @@ public sealed record RailSlotLayout(
         new(tokens.Platform.Width, tokens.SafeLeft, slots.Count, tokens.GapMedium, tokens.FocusReach,
             slots.Width, slots.Height, slots.LeftPositions[0] - tokens.SafeLeft);
 
+    /// <summary>
+    /// Keep a v1 rail's configured card size, item gap and resting start. Derive the number of
+    /// whole cards that fit in the canvas so the model scrolls on the grid (FR-8).
+    /// </summary>
+    public static RailSlotLayout FromFixedCards(double canvasWidth, double left, double right, double gap,
+        double cardWidth, double cardHeight)
+    {
+        var slots = Math.Max(1, (int)Math.Floor((canvasWidth - left - right + gap) / (cardWidth + gap)));
+        return new(canvasWidth, left, slots, gap, 0, cardWidth, cardHeight, 0);
+    }
+
     public double SafeWidth => Metrics().SafeWidth;
     public double FrameWidth => Metrics().FrameWidth;
     public double SideInset => Metrics().SideInset;

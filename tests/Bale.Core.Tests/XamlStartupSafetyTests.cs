@@ -297,7 +297,7 @@ public sealed class XamlStartupSafetyTests
         AssertSource(@"_episodeSeasons\[index\] = MakeEpisodeViews\(episodes\);");
         foreach (var (name, source, itemType) in new[]
         {
-            ("CastSection", "Cast", "CastView"), ("TrailersSection", "Trailers", "TrailerView"),
+            ("CastSection", "CastSection", "CastView"), ("TrailersSection", "TrailersSection", "TrailerView"),
             ("DetailFacts", "DetailFacts", "DetailFactView"),
         })
         {
@@ -305,7 +305,7 @@ public sealed class XamlStartupSafetyTests
             AssertSource($@"\b{source}\.ItemsSource\s*=\s*[^;]+ => new {itemType}\(");
         }
         AssertTemplate(controls["SimilarSection"].Single(), "ItemTemplate", "CardView");
-        AssertSource(@"\bSimilar\.ItemsSource = cards\.Select\(card => DetailPoster\(");
+        AssertSource(@"\bSimilarSection\.ItemsSource = cards\.Select\(card => DetailPoster\(");
         AssertSource(@"\bCardView DetailPoster\(");
 
         var selector = Resolve(controls["CollectionsSection"].Single(), "ItemTemplateSelector");
@@ -313,12 +313,12 @@ public sealed class XamlStartupSafetyTests
         AssertTemplate(selector, "MediaTemplate", "CardView");
         AssertTemplate(selector, "ExploreTemplate", "ExploreAllView");
         AssertSource(@"\bCollectionsSection\.ItemsSource = _collectionTiles;");
-        AssertSource(@"\b_collectionTiles\.Add\(DetailPoster\(");
+        AssertSource(@"\b_collectionTiles = row\.Cards\.Select\([\s\S]+?return DetailPoster\(");
         AssertSource(@"\b_collectionTiles\.Add\(new CollectionExploreAllView\(");
         var collectionViews = File.ReadAllText(Path.Combine(XboxSrcRoot, "Views", "DetailViews.cs"));
         Assert.Matches(@"class CollectionExploreAllView\s*:\s*ExploreAllView\b", collectionViews);
 
-        var boundControls = new[] { "Episodes", "Cast", "Trailers", "Similar", "DetailFacts", "CollectionsSection" };
+        var boundControls = new[] { "EpisodesSectionRail", "CastSection", "TrailersSection", "SimilarSection", "DetailFacts", "CollectionsSection" };
         foreach (var name in boundControls)
         {
             Assert.All(sources, text => Assert.DoesNotMatch($@"\b{name}\.(ItemTemplate|ItemTemplateSelector|ItemContainerStyle)\s*=", text));
@@ -577,8 +577,8 @@ public sealed class XamlStartupSafetyTests
         Assert.DoesNotContain(XDocument.Load(Path.Combine(XboxXamlRoot, "DetailPage.xaml")).Descendants(),
             element => (string?)element.Attribute(Xaml + "Name") == "EpisodeHeading");
         Assert.DoesNotContain("SeasonBand.Children.Add(NoEpisodes);", detail);
-        Assert.Contains("EpisodesSectionRail.UseModelView(LayoutV2.Wide)", detail);
-        Assert.Contains("_trailersRail.SlotLayout = RailSlotLayout.HomeLandscape;", detail);
+        Assert.Contains("AttachDetailRail(EpisodesSectionRail, FocusMap.Episodes, LayoutV2.Wide, RailSlotLayout.HomeLandscape", detail);
+        Assert.Contains("AttachDetailRail(TrailersSection, TrailersZone, LayoutV2.Wide, RailSlotLayout.HomeLandscape", detail);
         var sections = Source("DetailPage.Sections.cs");
         Assert.Contains("var leaf = !UsesSeriesLayout(detail);", sections);
         Assert.Contains("var firstLeafSection = leaf;", sections);
