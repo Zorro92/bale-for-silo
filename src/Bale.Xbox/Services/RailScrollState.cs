@@ -26,9 +26,6 @@ internal sealed class RailScrollState
 
     public bool IsAnimating { get; private set; }
 
-    /// <summary>The destination of an active or requested scroll, which can be saved even between frames.</summary>
-    public double? TargetOffset { get; private set; }
-
     /// <summary>How long one held step takes: the last animated held cycle, else the last animation's length.</summary>
     public long PaceMs { get; private set; } = DefaultPaceMs;
 
@@ -74,7 +71,6 @@ internal sealed class RailScrollState
         var target = Math.Clamp(requestedOffset, 0, Math.Max(0, scrollableWidth));
         if (Math.Abs(target - offset) < 1) return null;
         IsAnimating = true;
-        TargetOffset = target;
         // A scroll cut short by the row's end is quicker than a full card step: it never sets the pace.
         _stepFull = Math.Abs(target - requestedOffset) < 1;
         _began = _stepFull ? nowMs ?? -1 : -1;
@@ -82,31 +78,14 @@ internal sealed class RailScrollState
         return target;
     }
 
-    /// <summary>
-    /// A view change without animation was asked for (a return's saved offset, a reveal). The ScrollViewer reports the
-    /// new offset only once it has laid out, so the destination stands for the rail's offset until ViewChanged: a focus
-    /// or reveal in between must step from it, not from the offset still reported (0 on a rebuilt Home rail).
-    /// </summary>
-    public void Jump(double target)
-    {
-        IsAnimating = false;
-        TargetOffset = target;
-        _began = -1;
-    }
-
     public void ViewChanging(double offset, double finalOffset)
     {
-        if (Math.Abs(finalOffset - offset) >= 1)
-        {
-            IsAnimating = true;
-            TargetOffset = finalOffset;
-        }
+        if (Math.Abs(finalOffset - offset) >= 1) IsAnimating = true;
     }
 
     public void ViewChanged(bool isIntermediate, long? nowMs = null)
     {
         IsAnimating = isIntermediate;
-        if (!isIntermediate) TargetOffset = null;
         if (isIntermediate || _began < 0 || nowMs is not { } now) return;
         // Only a stand-in until a held cycle is measured: never shorten a measured cycle.
         var animation = Math.Clamp(now - _began, MinPaceMs, MaxPaceMs);
@@ -117,7 +96,6 @@ internal sealed class RailScrollState
     public void Reset()
     {
         IsAnimating = false;
-        TargetOffset = null;
         _began = -1;
     }
 }

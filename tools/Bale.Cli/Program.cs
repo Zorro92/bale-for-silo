@@ -141,7 +141,7 @@ switch (command)
         return 0;
     }
 
-    case "profiles" or "home" or "logout" or "detail" or "search":
+    case "profiles" or "home" or "logout" or "detail" or "search" or "overlays":
     {
         using var client = await CliSession.ResumeAsync(identity, cts.Token);
         if (client is null)
@@ -178,6 +178,16 @@ switch (command)
                 Console.WriteLine($"{(profile.Id == client.ProfileId ? "*" : " ")} {profile.Name} [{profile.Id}] {marks}");
             }
 
+            return 0;
+        }
+
+        if (command == "overlays")
+        {
+            // The card-overlay settings this profile sees: its own document, else the server default.
+            var overlays = await client.ReadCardOverlaysAsync(cts.Token);
+            Console.WriteLine($"enabled={overlays.Enabled} source={overlays.Source} preset={overlays.Preset} images={overlays.Images.Count}");
+            if (overlays.Style is { } style) Console.WriteLine($"style: {style}");
+            Console.WriteLine(overlays.SourceDocument ?? "(no document)");
             return 0;
         }
 
@@ -314,7 +324,7 @@ catch (Bale.Core.Api.Models.Problem problem)
 
 static int Usage()
 {
-    Console.Error.WriteLine("usage: bale-cli <capability|pair-test|login> <server> | <profiles|home [--json] [--for-you]|detail <id>|search <query>|play-plan <id> [Bale Test] [--file <fileId>] [--subtitle <index|-1>] [--av1-max-height <1080|2160>] [--hdr10] [--fallback-claims] [--delivery auto|hls|remux] [--start <seconds>] [--reanchor <seconds>] [--inspect-hls] [--url-file <path>] [--save-head <path> <MiB>] [--save-range <path> <offset> <bytes>] [--hold <seconds>]|logout>");
+    Console.Error.WriteLine("usage: bale-cli <capability|pair-test|login> <server> | <profiles|home [--json] [--for-you]|detail <id>|search <query>|overlays|play-plan <id> [Bale Test] [--file <fileId>] [--subtitle <index|-1>] [--av1-max-height <1080|2160>] [--hdr10] [--fallback-claims] [--delivery auto|hls|remux] [--start <seconds>] [--reanchor <seconds>] [--inspect-hls] [--url-file <path>] [--save-head <path> <MiB>] [--save-range <path> <offset> <bytes>] [--hold <seconds>]|logout>");
     return 2;
 }
 

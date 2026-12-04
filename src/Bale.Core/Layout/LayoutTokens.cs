@@ -45,7 +45,6 @@ public sealed class LayoutTokens
     public const double PosterAspect = 2.0 / 3;
     public const double WideAspect = 16.0 / 9;
     public const double CastAspect = 1;
-    public const int BadgeScrimHeightInBadgeHeights = 3;
 
     // Inter Variable, the bundled UI font (src/Bale.Xbox/Assets/Fonts/InterVariable.ttf), in font units from its head,
     // hhea and OS/2 tables; LayoutTokensTests reads the file and checks them. The variable font's MVAR varies only the

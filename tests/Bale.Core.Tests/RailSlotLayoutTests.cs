@@ -271,8 +271,7 @@ public sealed class RailSlotLayoutTests
         const int count = 20;
         var state = new RailScrollState();
         // Navigate to Detail while the rail is still between the first two slots.
-        Assert.Equal(pitch, state.Begin(0, pitch, (count - slots) * pitch));
-        var saved = layout.SnapOffset(count, state.TargetOffset ?? pitch * 0.25);
+        var saved = layout.SnapOffset(count, state.Begin(0, pitch, (count - slots) * pitch) ?? pitch * 0.25);
         Assert.Equal(pitch, saved);
         Assert.Equal(pitch, layout.ScrollOffset(slots, count, saved));
         Assert.Equal(2 * pitch, layout.ScrollOffset(slots + 1, count, saved));
@@ -280,7 +279,7 @@ public sealed class RailSlotLayoutTests
         Assert.Equal(pitch, layout.SnapOffset(slots + 1, saved + pitch));
         Assert.Equal(0, layout.SnapOffset(slots, saved));
         state.ViewChanged(isIntermediate: false);
-        Assert.Null(state.TargetOffset);
+        Assert.False(state.IsAnimating);
     }
 
     [Theory]
@@ -318,20 +317,6 @@ public sealed class RailSlotLayoutTests
         var layout = RailSlotLayout.HomePoster;
         var pitch = layout.Pitch;
         var saved = 13 * pitch;
-
-        // The stale offset a rebuilt rail reports before its jump is laid out (0) puts card 18 in slot 8...
-        Assert.Equal(10 * pitch, layout.ScrollOffset(17, 21, currentOffset: 0));
-        // ...so a slot step must start from the jump's destination until the ScrollViewer reports it.
-        var state = new RailScrollState();
-        state.Jump(saved);
-        Assert.False(state.IsAnimating);
-        Assert.Equal(saved, state.TargetOffset);
-        Assert.Equal(saved, layout.ScrollOffset(17, 21, state.TargetOffset ?? 0));
-        state.ViewChanging(0, saved); // ScrollViewer starts the jump: same destination.
-        Assert.Equal(saved, state.TargetOffset);
-        state.ViewChanged(isIntermediate: false);
-        Assert.Null(state.TargetOffset);
-        Assert.False(state.IsAnimating);
 
         // Count known later: without Explore all (20 items) the row cannot hold 13 pitches yet; clamping now loses the end.
         Assert.Null(layout.RestoreOffset(saved, 17, itemCount: 20, scrollableWidth: 12 * pitch));
