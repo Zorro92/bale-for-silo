@@ -141,6 +141,13 @@ public sealed class MediaRailWiringTests
         Assert.DoesNotContain("ActualWidth", view);
         Assert.DoesNotContain("TransformToVisual", view);
         Assert.DoesNotContain(".ChangeView(", view);
+        // scroll-row parks a rail view's strip, never its model (the next step slides from the parked spot).
+        Assert.Contains("return ScrollRowTarget.Model(modelRail.Title ?? modelRail.Name, view);", Source("Services/DebugServer.ScrollRow.cs"));
+        var park = view[view.IndexOf("internal void DebugPark(", StringComparison.Ordinal)..];
+        park = park[..park.IndexOf("\n    }\n", StringComparison.Ordinal)];
+        Assert.Contains("_translate.X = -offset;", park);
+        Assert.DoesNotContain("_model.", park);
+        Assert.DoesNotContain("_offset =", park);
     }
 
     private static XElement Token(XDocument document, string key) =>

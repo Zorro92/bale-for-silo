@@ -589,6 +589,27 @@ public sealed partial class RailView : UserControl
     }
 
 #if DEBUG_SERVER
+    /// <summary>Where the strip shows now (bale-debug.sh scroll-row): the model's offset, or where scroll-row parked it.</summary>
+    internal double DebugShownOffset => VisualOffset();
+
+    internal double DebugMaxOffset => _maxOffset;
+
+    internal double DebugPitch => _pitch;
+
+    /// <summary>
+    /// bale-debug.sh scroll-row: shows the strip at <paramref name="offset"/> (off the card grid on purpose) without moving the
+    /// model, binding the cards that offset shows. Focus stays; the next step slides from here to the model's offset.
+    /// </summary>
+    internal void DebugPark(double offset)
+    {
+        if (_model is null) return;
+        StopStoryboard();
+        _scroll.Reset();
+        Realize(_shown, offset, _focus, FocusedIndex());
+        _shown = offset;
+        _translate.X = -offset;
+    }
+
     /// <summary>Names the row in navlog "rail" lines (Home and library rows: their row number).</summary>
     internal string DebugName { get; set; } = "rail";
 

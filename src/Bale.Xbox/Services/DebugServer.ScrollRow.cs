@@ -13,20 +13,31 @@ namespace Bale.Xbox.Services;
 /// <summary>
 /// bale-debug.sh scroll-row: parks the focused row (a MediaRail, horizontally) or grid (a MediaGrid's GridView,
 /// vertically) between cards, or walks it one card pitch in small non-animated steps, so the layout v2 edge fade can be
-/// checked while the scroller rests off the card grid. Only the ScrollViewer moves (ChangeView, no animation); focus and
+/// checked while the row rests off the card grid. A ListView rail or grid moves its ScrollViewer (ChangeView, no
+/// animation); a rail view on the rail model moves only its strip (RailView.DebugPark), never the model. Focus and
 /// EdgeFade are left alone. The parked state ends at the next key press or action=reset.
 /// </summary>
 internal sealed partial class DebugServer
 {
-    private sealed record ScrollRowTarget(string Kind, string Title, ScrollViewer Scroller, double Pitch, bool Vertical)
+    private sealed record ScrollRowTarget(string Kind, string Title, object Owner, double Pitch, bool Vertical,
+        Func<double> ReadOffset, Func<double> ReadScrollable, Action<double> Move)
     {
-        public double Offset => Vertical ? Scroller.VerticalOffset : Scroller.HorizontalOffset;
-        public double Scrollable => Vertical ? Scroller.ScrollableHeight : Scroller.ScrollableWidth;
-        public void MoveTo(double offset) =>
-            Scroller.ChangeView(Vertical ? null : offset, Vertical ? offset : null, null, disableAnimation: true);
+        public double Offset => ReadOffset();
+        public double Scrollable => ReadScrollable();
+        public void MoveTo(double offset) => Move(offset);
+
+        public static ScrollRowTarget Scroller(string kind, string title, ScrollViewer scroller, double pitch, bool vertical) =>
+            new(kind, title, scroller, pitch, vertical,
+                () => vertical ? scroller.VerticalOffset : scroller.HorizontalOffset,
+                () => vertical ? scroller.ScrollableHeight : scroller.ScrollableWidth,
+                offset => scroller.ChangeView(vertical ? null : offset, vertical ? offset : null, null, disableAnimation: true));
+
+        public static ScrollRowTarget Model(string title, RailView view) =>
+            new("MediaRail (rail model)", title, view, view.DebugPitch, false,
+                () => view.DebugShownOffset, () => view.DebugMaxOffset, view.DebugPark);
     }
 
-    private static WeakReference<ScrollViewer>? _scrollRowParked;
+    private static WeakReference<object>? _scrollRowParked;
     private static double _scrollRowResting;
     private static DispatcherTimer? _scrollRowSlow;
     private static bool _scrollRowKeyHooked;
@@ -62,7 +73,7 @@ internal sealed partial class DebugServer
         if (key == "action")
         {
             var stopped = StopSlowScroll();
-            if (row is null || !IsParked(row.Scroller))
+            if (row is null || !IsParked(row.Owner))
             {
                 ForgetParkedRow();
                 return ("200 OK", (stopped ? "slow scroll cancelled; " : string.Empty) + "no parked row\n");
@@ -112,7 +123,7 @@ internal sealed partial class DebugServer
     private static string DescribeScrollRow(ScrollRowTarget row, double? offset = null)
     {
         var at = offset ?? row.Offset;
-        var parked = IsParked(row.Scroller) ? $", parked (resting {Probe.Number(_scrollRowResting)} epx)" : string.Empty;
+        var parked = IsParked(row.Owner) ? $", parked (resting {Probe.Number(_scrollRowResting)} epx)" : string.Empty;
         var slow = _scrollRowSlow is not null ? ", slow scroll running" : string.Empty;
         return $"row: {row.Kind} \"{row.Title}\" ({(row.Vertical ? "vertical" : "horizontal")})\n"
             + $"offset: {Probe.Number(at)} epx of {Probe.Number(row.Scrollable)} epx{parked}{slow}\n"
@@ -139,10 +150,9 @@ internal sealed partial class DebugServer
         {
             switch (node)
             {
-                case MediaRail { ModelView: not null }:
-                    // The rail view has no ScrollViewer: its offset is the model's (phase 3 can park it through RailView).
-                    error = "the focused row uses the rail view on the rail model; scroll-row needs rail-view list\n";
-                    return null;
+                case MediaRail { ModelView: { } view } modelRail:
+                    // The rail view has no ScrollViewer: scroll-row moves its strip, and the model keeps its offset.
+                    return ScrollRowTarget.Model(modelRail.Title ?? modelRail.Name, view);
                 case MediaRail rail:
                     if (rail.DebugLayoutV2Slots is not { } slots || Rail.FindChild<ScrollViewer>(rail.List) is not { } railScroller)
                     {
@@ -150,7 +160,7 @@ internal sealed partial class DebugServer
                         return null;
                     }
 
-                    return new("MediaRail", rail.Title ?? rail.Name, railScroller, slots.Pitch, Vertical: false);
+                    return ScrollRowTarget.Scroller("MediaRail", rail.Title ?? rail.Name, railScroller, slots.Pitch, vertical: false);
                 case GridView grid:
                     if (Rail.FindChild<ScrollViewer>(grid) is not { } gridScroller || GridRowPitch(grid) is not { } rowPitch)
                     {
@@ -158,7 +168,7 @@ internal sealed partial class DebugServer
                         return null;
                     }
 
-                    return new("MediaGrid", ElementName(grid), gridScroller, rowPitch, Vertical: true);
+                    return ScrollRowTarget.Scroller("MediaGrid", ElementName(grid), gridScroller, rowPitch, vertical: true);
             }
         }
 
@@ -187,15 +197,16 @@ internal sealed partial class DebugServer
         return null;
     }
 
-    private static bool IsParked(ScrollViewer scroller) =>
-        _scrollRowParked is { } parked && parked.TryGetTarget(out var held) && ReferenceEquals(held, scroller);
+    private static bool IsParked(object owner) =>
+        _scrollRowParked is { } parked && parked.TryGetTarget(out var held) && ReferenceEquals(held, owner);
 
     /// <summary>The resting offset: kept while this row stays parked, else the row's offset now.</summary>
     private static double Remember(ScrollRowTarget row)
     {
-        if (IsParked(row.Scroller)) return _scrollRowResting;
-        _scrollRowParked = new(row.Scroller);
-        Rail.DebugParkedScroller = _scrollRowParked;
+        if (IsParked(row.Owner)) return _scrollRowResting;
+        _scrollRowParked = new(row.Owner);
+        // A ListView rail must not repair the parked drift; a rail view has no drift repair.
+        Rail.DebugParkedScroller = row.Owner is ScrollViewer scroller ? new(scroller) : null;
         _scrollRowResting = row.Offset;
         return _scrollRowResting;
     }

@@ -101,8 +101,10 @@ or a page without a first row yet, answers HTTP 409.
 `scroll-row [offset=-4..4|slow=1..60|reset]` holds the focused row between cards so the layout v2 edge fade can be
 checked in a console screenshot (~1 s) instead of mid-scroll (`DebugServer.ScrollRow.cs`, geometry in
 `Bale.Core.Layout.ScrollRowProbe`, through `GET`/`POST /scroll-row`). The row is the MediaRail that holds focus
-(scrolled sideways) or a MediaGrid's GridView (scrolled vertically). Only its ScrollViewer moves, with a
-non-animated `ChangeView`; focus and the edge fade are left alone, so the fade is seen as it really behaves.
+(scrolled sideways) or a MediaGrid's GridView (scrolled vertically). A ListView rail (Detail, Calendar, Search) or a grid
+moves only its ScrollViewer, with a non-animated `ChangeView`; a rail view on the Rust rail model (Home, landings, compact
+For You) moves only its card strip (`RailView.DebugPark`), never the model's offset, so the next Left/Right slides from
+the parked spot to the model's next slot. Focus and the edge fade are left alone, so the fade is seen as it really behaves.
 
 - No args: the row's title, offset and scroll range in epx, card pitch (a rail's layout v2 slot pitch; a grid's
   row pitch as its wrap panel lays out the realized rows) and the offset in cards.
