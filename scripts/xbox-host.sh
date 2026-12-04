@@ -30,3 +30,14 @@ xbox_host_help() {
   echo "Set XBOX_HOST to the console's name or IP (Dev Home shows it; also Settings > General > Network settings >" >&2
   echo "Advanced settings), or XBOX_HOST_CANDIDATES to the names to try. Developer Mode must be on." >&2
 }
+
+# The shared console lock (the machine-wide `xbox-lock` tool; threads take it instead of sending claim messages).
+# xbox_lock_check refuses (returns 1, with who holds it) when another holder has the console; a free console or a
+# missing tool passes, so the owner's own runs and other machines are unaffected. The holder name defaults to Bale.
+xbox_lock_check() {
+  command -v xbox-lock >/dev/null 2>&1 || return 0
+  xbox-lock check "${XBOX_LOCK_HOLDER:-Bale}" || {
+    echo "Console held by another thread; wait for it to release (xbox-lock status), or set XBOX_LOCK_HOLDER." >&2
+    return 1
+  }
+}

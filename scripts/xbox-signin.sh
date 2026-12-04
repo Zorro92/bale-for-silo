@@ -12,6 +12,7 @@ set -euo pipefail
 
 . "$(dirname "${BASH_SOURCE[0]}")/xbox-host.sh"
 xbox_host_resolve || { xbox_host_help; exit 2; }
+xbox_lock_check || exit 3
 BASE="https://$XBOX_HOST:11443"
 JAR="$(mktemp)"
 trap 'rm -f "$JAR"' EXIT

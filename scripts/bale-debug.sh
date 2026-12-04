@@ -311,6 +311,7 @@ curl() {
 }
 
 [[ -n "${XBOX_HOST:-}" ]] || { xbox_host_help; exit 2; }
+xbox_lock_check || exit 3
 HOST="$XBOX_HOST"
 BASE="http://$HOST:8790"
 

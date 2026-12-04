@@ -32,6 +32,7 @@ last-focused card, TvMainShell focusRestorer").
 export PATH=$HOME/.dotnet:$PATH
 dotnet test tests/Bale.Core.Tests            # Core must pass first
 scripts/push-main.sh                         # the pre-push hook runs the checks; no GitHub CI
+xbox-lock claim Bale "<what>" <minutes>      # shared console; release with xbox-lock release Bale "<state>"
 ./scripts/deploy-xbox.sh <package folder>    # installs a test build (newer version) and launches it
 ```
 
