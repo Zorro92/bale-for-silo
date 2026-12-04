@@ -447,15 +447,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
             // Existing rails outlive a refresh too; don't let their entry targets retain deleted cards.
             for (var i = 0; i < _rows.Count; i++)
             {
-                if (TreeModelView(i) is { } modelView)
-                {
-                    // The rail view follows its cards itself (RailView.ItemsChanged); only the entry target is the page's.
-                    modelView.Remembered = _rows[i].LastFocused;
-                    continue;
-                }
-                // Only rows without a slot layout (For You outside the compact marquee) keep the ListView's Rail.
-                if (Rows.ContainerFromIndex(i) is DependencyObject container && FindChild<ListView>(container) is { Tag: Rail rail })
-                    rail.Remembered = _rows[i].LastFocused;
+                // The rail view follows its cards itself (RailView.ItemsChanged); only the entry target is the page's.
+                if (TreeModelView(i) is { } modelView) modelView.Remembered = _rows[i].LastFocused;
             }
         }
         finally
@@ -495,12 +488,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
             return;
         }
 
-        // Focusing the row's ListView hands focus to its first card; its containers aren't reachable
-        // through ContainerFromIndex here, so don't look for them.
-        var row = Rows.ContainerFromIndex(0) is DependencyObject rowContainer ? FindChild<ListView>(rowContainer) : null;
-        var focused = TreeModelView(0) is { } view ? view.FocusItem(view.Remembered, FocusState.Programmatic)
-            : row?.Focus(FocusState.Programmatic) == true;
-        if (focused)
+        if (TreeModelView(0) is { } view && view.FocusItem(view.Remembered, FocusState.Programmatic))
         {
             _focusFirstRow = false;
             Rows.LayoutUpdated -= OnRowsLayoutUpdated;
@@ -544,8 +532,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
                 return;
             }
             // Focus positions this rail itself: an offset still waiting for the row's first layout must not pull it away.
-            if (sender is FrameworkElement { DataContext: RowView focusedRow }
-                && (focusedRow.SlotLayout is null || (!_updatingRows && !_returning)))
+            if (sender is FrameworkElement { DataContext: RowView focusedRow } && !_updatingRows && !_returning)
             {
                 _pendingRowOffsets?.Remove(focusedRow.Row.Id);
             }
@@ -580,7 +567,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     /// <summary>
     /// Up/Down move between rows the way Silo's TV rails do (TvMediaRow's focusRestorer): into the
     /// neighbouring row's last-focused card, or its first card on a first visit, instead of whichever
-    /// card happens to sit nearest on screen. A focused ListView restores its own last-focused item.
+    /// card happens to sit nearest on screen.
     /// Up from the first row falls through to the top bar.
     /// </summary>
     private void OnRowsKeyDown(object sender, KeyRoutedEventArgs e)
@@ -643,16 +630,11 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 
     private bool TryFocusRow(int index)
     {
-        if (TreeModelView(index) is { } modelView)
-        {
-            // The rail view's extent is exact: a saved offset is placed at once and its card bound before it takes focus.
-            RestoreModelOffset(_rows[index], modelView);
-            return modelView.FocusItem(modelView.Remembered, FocusState.Keyboard, animate: true);
-        }
-        if (Rows.ContainerFromIndex(index) is not DependencyObject container || FindChild<ListView>(container) is not { } target
-            // A rail built a moment ago has no card containers before its first layout: focus would stop on the bare list.
-            || target.ItemsPanelRoot is not { Children.Count: > 0 }) return false;
-        return target.Tag is Rail rail ? rail.Focus(FocusState.Keyboard) : target.Focus(FocusState.Keyboard);
+        // A row not attached yet has no rail view: the caller retries on the next layout pass.
+        if (TreeModelView(index) is not { } modelView) return false;
+        // The rail view's extent is exact: a saved offset is placed at once and its card bound before it takes focus.
+        RestoreModelOffset(_rows[index], modelView);
+        return modelView.FocusItem(modelView.Remembered, FocusState.Keyboard, animate: true);
     }
 
     /// <summary>The index of the row holding <paramref name="element"/>.</summary>
@@ -684,23 +666,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
                 return;
             }
 
-            if (TreeModelView(last.Row) is { } modelView)
-            {
-                if (modelView.ContainerFor(last.Card) is { } bound && !ReferenceEquals(bound, args.NewFocusedElement))
-                    args.TrySetNewFocusedElement(bound);
-                return;
-            }
-
-            if (Rows.ContainerFromIndex(last.Row) is not DependencyObject rowContainer
-                || FindChild<ListView>(rowContainer) is not { } list)
-            {
-                return;
-            }
-
-            if (LiveCard(list, last.Card) is { } card && !ReferenceEquals(card, args.NewFocusedElement))
-            {
-                args.TrySetNewFocusedElement(card);
-            }
+            if (TreeModelView(last.Row)?.ContainerFor(last.Card) is { } bound && !ReferenceEquals(bound, args.NewFocusedElement))
+                args.TrySetNewFocusedElement(bound);
         }
         catch (Exception ex)
         {
@@ -734,16 +701,6 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         return false;
     }
 
-    /// <summary>
-    /// <paramref name="card"/>'s live container in <paramref name="list"/>. Never a panel scan by Content: a recycled
-    /// container keeps its last Content (e66e0f58), and focus sent there sits off screen with no focus treatment.
-    /// </summary>
-    private static ContentControl? LiveCard(ListView list, object card) =>
-        list.ContainerFromItem(card) is ContentControl container
-        && list.ItemsPanelRoot?.Children.Cast<DependencyObject>().Contains(container) == true
-            ? container
-            : null;
-
     private void OnRailLoading(FrameworkElement sender, object args)
     {
         // Set the shape's slot style before the first layout of its card containers.
@@ -767,9 +724,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     }
 
     /// <summary>
-    /// Each row is a <see cref="Rail"/>: Left/Right stop at its ends, the focused card pins to the
-    /// start padding, and the row remembers its last card (kept on the RowView, which outlives its
-    /// recycled ListView).
+    /// Each row is a <see cref="RailView"/> on the Rust rail model: Left/Right stop at its ends and the row remembers its
+    /// last card (kept on the RowView, which outlives its recycled rail).
     /// </summary>
     private void OnRailLoaded(object sender, RoutedEventArgs e)
     {
@@ -783,32 +739,12 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
     {
 #if DEBUG_SERVER
         var started = DebugHomeReturnTiming.Shared.Now();
-        // A Browse row's rail is attached once per built ListView: more on a return means the rows were rebuilt.
+        // A Browse row's rail is attached once per built row: more on a return means the rows were rebuilt.
         DebugUiMemory.State.Count(DebugUiCounter.RailAttach);
 #endif
         ConfigureBrowseRail(shelf, row);
-        if (shelf.AttachModel() is { } modelView)
-        {
-            AttachModelRail(shelf, modelView, row);
-#if DEBUG_SERVER
-            DebugHomeReturnTiming.Shared.RecordRailAttach(started);
-#endif
-            return;
-        }
-        // A row without a slot layout (Home's rows all have one, so never on Home): the stock ListView with its Rail.
-        var rail = shelf.Attach();
-#if DEBUG_SERVER
-        rail.DebugName = "row" + (_rows.IndexOf(row) + 1);
-#endif
-        rail.Remembered = row.LastFocused;
-        rail.ItemFocused += (_, item) =>
-        {
-            if (!IsHome && !_updatingRows && !_returning && _returnFocus.Accepts(item))
-            {
-                row.LastFocused = item as BrowseTileView;
-            }
-        };
-        FinishRailSetup(shelf.List, row);
+        // Every Browse row draws in a rail view (ConfigureBrowseRail decided it before the first layout).
+        if (shelf.AttachModel() is { } modelView) AttachModelRail(shelf, modelView, row);
 #if DEBUG_SERVER
         DebugHomeReturnTiming.Shared.RecordRailAttach(started);
 #endif
@@ -1045,45 +981,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
                 return RestoreModelCardFocus(modelView, last.Row, last.Card, preserveScroll);
             }
 
-            if (!_isLoaded || Rows.ContainerFromIndex(last.Row) is not DependencyObject rowContainer
-                || FindChild<ListView>(rowContainer) is not { } row || row.ItemsPanelRoot is null)
-            {
-                return false;
-            }
-
-            // TvSkylineSectionFeed.kt restores identity without replaying entry scrolling on refresh.
-            // Suppress the page's ordinary GotFocus pinning while Rail preserves its own offset.
-            var returning = _returning;
-            _returning = true;
-            try
-            {
-                bool focused;
-                if (row.Tag is Rail rail)
-                {
-                    rail.Remembered = last.Card;
-                    focused = rail.FocusItem(last.Card, preserveHorizontalOffset: preserveScroll);
-                    // After playback Continue Watching moves the title to the front, often far off screen from where
-                    // the row was scrolled; reveal it so focus follows it there (TvReturnAdapters.kt, BrowseRows.bs followKey).
-                    if (!focused) rail.Reveal(last.Card);
-                    else if (!preserveScroll) rail.PinAfterLayout(last.Card);
-                }
-                else
-                {
-                    focused = LiveCard(row, last.Card)?.Focus(FocusState.Programmatic) == true;
-                }
-
-                if (!focused) return false;
-#if DEBUG_SERVER
-                if (DebugHomeReturnTiming.Shared.IsActive) DebugHomeReturnTiming.Shared.MarkFocused(DebugCardContainers());
-#endif
-                if (!preserveScroll) PinRow(row);
-                if (last.Card is CardView media) ShowMarquee(media);
-                return true;
-            }
-            finally
-            {
-                _returning = returning;
-            }
+            return false;
         }
     }
 

@@ -221,7 +221,7 @@ public sealed class DebugShellCacheTests
         var reattach = Section(production, "private void ReattachTree()", "private bool RebuildTreeRows(");
         Assert.True(reattach.IndexOf("RebuildTreeRows(IsHome ? _homeState.Rows : saved.Rows, saved.View);", Ordinal)
             < reattach.IndexOf("Rows.ItemsSource = _rows;", Ordinal));
-        var release = Section(production, "private int ReleaseTreeRows(bool keepArtwork = false)", "private ListView? TreeRailList(");
+        var release = Section(production, "private int ReleaseTreeRows(bool keepArtwork = false)", "/// <summary>The page starts leaving");
         Assert.Contains("resource.Release()", release);
         Assert.Contains("Rows.ItemsSource = null;", release);
         Assert.Contains("_rows.Clear();", release);

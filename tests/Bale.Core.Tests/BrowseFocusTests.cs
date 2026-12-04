@@ -75,19 +75,17 @@ public class BrowseFocusTests
         // Continue Watching puts the title just played first; focus follows it by identity...
         var rows = new[] { Row("continue_watching", "m8", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m9") };
         Assert.Equal(new BrowseReturnPosition(0, 0), BrowseFocus.Resolve(rows, new("continue_watching", "m8", 0, 7)));
-        // ...and a card the row scrolled away from has no container yet, so Home reveals it before focusing it.
+        // ...and every Browse row is a rail view (phase 6): RestoreModelCardFocus binds the card wherever it moved, jumps to
+        // it, scrolling the least that shows it, and puts its focus treatment on (a card that kept focus raises no GotFocus).
         var source = (string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", name));
         var browse = source("BrowsePage.xaml.cs");
-        Assert.Contains("if (!focused) rail.Reveal(last.Card);", browse);
-        // A card that kept focus while it moved raises no GotFocus; pin it once its container is laid out. (Slot rows are rail
-        // views since phase 3: RestoreModelCardFocus jumps to the card and scrolls the least that shows it.)
-        Assert.Contains("else if (!preserveScroll) rail.PinAfterLayout(last.Card);", browse);
         Assert.Contains("return RestoreModelCardFocus(modelView, last.Row, last.Card, preserveScroll);", browse);
-        Assert.Contains("_list.LayoutUpdated -= OnLayout;", source(Path.Combine("Services", "Rail.cs")));
-        Assert.True(browse.IndexOf("focused = rail.FocusItem(last.Card", StringComparison.Ordinal) < browse.IndexOf("rail.Reveal(last.Card)", StringComparison.Ordinal));
+        Assert.DoesNotContain("rail.Reveal(last.Card)", browse);
+        var model = source("BrowsePage.RailView.cs");
+        Assert.Contains("if (!view.FocusItem(card, FocusState.Programmatic)) return false;", model);
+        Assert.Contains("if (view.ContainerFor(card) is { } container) ApplyTileFocus(container, view, focused: true);", model);
+        // Rail.Reveal stays for the stock rails other pages keep (Settings pickers, Requests).
         var rail = source(Path.Combine("Services", "Rail.cs"));
-        Assert.Contains("if (ContainerFor(item) is not null || _list is not ListViewBase view || !view.Items.Contains(item))", rail);
-        Assert.Contains("TrySetSlotOffset(scroller, layout.ScrollOffset(", rail);
         Assert.Contains("else if (_slotLayout is null)", rail);
         Assert.Contains("view.ScrollIntoView(item, ScrollIntoViewAlignment.Leading);", rail);
         // A recycled container keeps its old Content: the live container comes from the list, never a panel scan.

@@ -140,12 +140,6 @@ internal sealed class Rail
     public ItemsControl List => _list;
 
     /// <summary>
-    /// Wires scroll ownership and the scroll content's BringIntoView suppression (b57821c) now, as the list's next Loaded
-    /// or first focus would. Home attaches a waiting row's rail after its ListView loaded, once the row is built.
-    /// </summary>
-    internal void EnsureScroller() => Scroller();
-
-    /// <summary>
     /// Focus the entry item. Vertical moves can keep the row's offset instead of re-pinning its
     /// remembered card; ordinary entry and Left/Right retain the shared positioning behavior.
     /// </summary>
@@ -185,27 +179,6 @@ internal sealed class Rail
         {
             view.ScrollIntoView(item, ScrollIntoViewAlignment.Leading);
         }
-    }
-
-    /// <summary>
-    /// Pins <paramref name="item"/> once the next layout has placed its container. Focusing a card that already has
-    /// focus raises no GotFocus, so a card moved within the rail (Continue Watching after playback) is not re-pinned.
-    /// </summary>
-    public void PinAfterLayout(object item)
-    {
-        void OnLayout(object? sender, object e)
-        {
-            _list.LayoutUpdated -= OnLayout;
-            if (ContainerFor(item) is not FrameworkElement element) return;
-            if (_slotLayout is { } slotLayout)
-            {
-                // A row still held at a return's offset gets there on its own (WatchHold); a leaving page's rows stay put.
-                if (_hold.Saved is null && !_place.Leaving) ScrollToSlot(element, slotLayout);
-            }
-            else if (Pin) PinToStart(element);
-            else if (Center) CenterOn(element);
-        }
-        _list.LayoutUpdated += OnLayout;
     }
 
     /// <summary>

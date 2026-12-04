@@ -72,13 +72,13 @@ public sealed class MediaRailWiringTests
 
         Assert.Contains("AttachRail(shelf, row);", Source("BrowsePage.xaml.cs"));
         Assert.Contains("AttachRail(shelf, row);", Source("BrowsePage.Tree.cs"));
-        // Slot rows are rail views (phase 3); the ListView's Rail is only for rows without a slot layout.
-        Assert.Contains("if (shelf.AttachModel() is { } modelView)", Source("BrowsePage.xaml.cs"));
+        // Every Browse row is a rail view (phase 6): no ListView Rail is attached on Browse any more.
+        Assert.Contains("if (shelf.AttachModel() is { } modelView) AttachModelRail(shelf, modelView, row);", Source("BrowsePage.xaml.cs"));
         Assert.DoesNotContain("rail.SlotLayout = row.SlotLayout;", Source("BrowsePage.xaml.cs"));
-        Assert.Contains("FinishRailSetup(shelf.List, row);", Source("BrowsePage.xaml.cs"));
+        Assert.DoesNotContain("shelf.Attach()", Source("BrowsePage.xaml.cs"));
+        Assert.DoesNotContain("FinishRailSetup(", Source("BrowsePage.Tree.cs"));
+        Assert.DoesNotContain("TryRestoreRailOffset(", Source("BrowsePage.Tree.cs"));
         Assert.Contains("if (_navigation is { } navigation) return navigation;", Source("Controls/MediaRail.xaml.cs"));
-        Assert.Contains("EnsureScroller();", Source("BrowsePage.Tree.cs"));
-        Assert.Contains("TryRestoreRailOffset(row, list", Source("BrowsePage.Tree.cs"));
     }
 
     [Fact]

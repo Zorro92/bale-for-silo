@@ -372,9 +372,8 @@ public sealed class HomeRowVirtualizationTests
         Assert.True(focus.IndexOf("await FocusRetry.WhenSettledAsync(this, CancellationToken.None);", Ordinal)
             < focus.IndexOf("ReleaseRowsAhead();", Ordinal));
         Assert.True(focus.IndexOf("RestoreTreeOffsets();", Ordinal) < focus.IndexOf("FocusContent();", Ordinal));
-        // Rails attached after Loaded get b57821c's scroll ownership before their offset comes back.
-        var restore = Section(tree, "private bool TryRestoreRailOffset(", "private void FinishRailSetup(");
-        Assert.True(restore.IndexOf("EnsureScroller();", Ordinal) < restore.IndexOf(".ChangeView(", Ordinal));
+        // Every Browse row is a rail view (phase 6): its offset comes back at once from the model, no ScrollViewer to wait for.
+        Assert.DoesNotContain("TryRestoreRailOffset(", tree);
 
         // The breakdown is debug-server only, and only the root frame's Back to the shell starts one.
         foreach (var file in new[] { "BrowsePage.xaml.cs", "BrowsePage.Tree.cs", "Services/PageFrame.xaml.cs", "Services/Artwork.cs" })
@@ -444,8 +443,6 @@ public sealed class HomeRowVirtualizationTests
         Assert.Contains("if (_hold.Saved is null && !_place.Leaving && HasFocusWithin(element)) ScrollToSlot(element, slotLayout);", gotFocus);
         Assert.Contains("else if (Pin) PinToStart(element);", gotFocus);
         Assert.Contains("else if (Center) CenterOn(element);", gotFocus);
-        Assert.Contains("if (_hold.Saved is null && !_place.Leaving) ScrollToSlot(element, slotLayout);",
-            Section(rail, "public void PinAfterLayout(", "public bool FocusFirst("));
         Assert.Contains("if (_place.Leaving || _slotLayout is not { } layout || Scroller() is not { } scroller) return true;", shows);
         // The viewer moving along the row ends the hold, and input reaching a row means its page is live.
         var keys = Section(rail, "private void OnPreviewKeyDown(", "private void OnGettingFocus(");
@@ -474,27 +471,25 @@ public sealed class HomeRowVirtualizationTests
 
         var browse = Source("BrowsePage.xaml.cs");
         // A slot row's return is the rail view's: its saved offset is placed and its card bound and focused in one pass, with
-        // its focus treatment put on (RestoreModelCardFocus). Only rows without a slot layout keep the ListView's Rail.
+        // its focus treatment put on (RestoreModelCardFocus). Every Browse row is a rail view since phase 6.
         var focus = Section(browse, "private void RestoreCardFocus(", "private void PrefetchAround(");
-        Assert.True(focus.IndexOf("RestoreModelCardFocus(modelView, last.Row, last.Card, preserveScroll)", Ordinal)
-            < focus.IndexOf("focused = rail.FocusItem(last.Card", Ordinal));
-        Assert.Contains("focused = LiveCard(row, last.Card)?.Focus(FocusState.Programmatic) == true;", focus);
+        Assert.Contains("RestoreModelCardFocus(modelView, last.Row, last.Card, preserveScroll)", focus);
+        Assert.DoesNotContain("ListView", focus);
         var model = Section(Source("BrowsePage.RailView.cs"), "private bool RestoreModelCardFocus(", "\n    }\n}");
         Assert.True(model.IndexOf("RestoreModelOffset(_rows[rowIndex], view);", Ordinal) < model.IndexOf("view.FocusItem(card, FocusState.Programmatic)", Ordinal));
         Assert.Contains("ApplyTileFocus(container, view, focused: true);", model);
         var entry = Section(browse, "private bool TryFocusRow(", "private int? RowIndexOf(");
         Assert.True(entry.IndexOf("RestoreModelOffset(_rows[index], modelView);", Ordinal)
             < entry.IndexOf("modelView.FocusItem(modelView.Remembered, FocusState.Keyboard, animate: true)", Ordinal));
-        // A recycled container keeps its last Content (e66e0f58): redirects take the card's live container, never a scan.
-        Assert.Contains("LiveCard(list, last.Card)", Section(browse, "private void OnRowsGettingFocus(", "private bool IsInRows("));
-        Assert.Contains("list.ContainerFromItem(card) is ContentControl container", browse);
+        // Redirects take the card's bound view in the rail view, never a panel scan by Content (e66e0f58).
+        Assert.Contains("TreeModelView(last.Row)?.ContainerFor(last.Card) is { } bound", Section(browse, "private void OnRowsGettingFocus(", "private bool IsInRows("));
         Assert.DoesNotContain("ReferenceEquals(c.Content, last.Card)", browse);
 
         var tree = Source("BrowsePage.Tree.cs");
-        // A rail view is put back at once; a ListView row (no slot layout) waits for its measured extent, forced on its last passes.
-        var restoreAll = Section(tree, "private void RestoreRailOffsets(", "private bool TryRestoreRailOffset(");
-        Assert.True(restoreAll.IndexOf("RestoreModelOffset(_rows[i], view);", Ordinal) < restoreAll.IndexOf("TryRestoreRailOffset(_rows[i], list, force);", Ordinal));
-        Assert.Contains("if (TryRestoreRailOffset(row, list, force: attempts <= 2) || --attempts <= 0) Stop();", tree);
+        // Every built rail view is put back at once (its extent is the model's).
+        var restoreAll = Section(tree, "private void RestoreRailOffsets(", "/// <summary>Builds the rows whose rails show at");
+        Assert.Contains("if (_rows[i].IsRealized && TreeModelView(i) is { } view) RestoreModelOffset(_rows[i], view);", restoreAll);
+        Assert.DoesNotContain("FinishRailSetup(", tree);
         Assert.DoesNotContain("RailSettled(", tree);
     }
 

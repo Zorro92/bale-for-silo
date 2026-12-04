@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Bale.Core.Browse;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
@@ -12,7 +11,6 @@ namespace Bale.Xbox;
 
 public sealed partial class BrowsePage
 {
-    private readonly ConditionalWeakTable<ScrollViewer, object> _artworkScrollers = new();
     private HashSet<CardView> _homeArtworkWindow = new();
     private bool _homeArtworkQueued;
     private bool _preparePlaybackArtwork;
@@ -66,29 +64,16 @@ public sealed partial class BrowsePage
         for (var index = 0; index < _rows.Count; index++)
         {
             var row = _rows[index];
-            if (row.SlotLayout is not { } layout) continue;
+            var layout = row.SlotLayout;
             var count = row.IsRealized ? row.Cards.Count : FocusMemory.ItemCount(row.Row);
             geometry[index] = new(count, layout.VisibleSlots, default, default);
             if (!row.IsRealized || RowTop(index) is not { } rowTop) continue;
             var artTop = rowTop + heading;
             if (artTop >= bottom || artTop + row.CardHeight <= top) continue;
-            if (TreeModelView(index) is { } view)
-            {
-                // The rail view's windows at its offset (the destination of a running scroll), from the Rust model.
-                var windows = view.RowWindows;
-                geometry[index] = new(count, layout.VisibleSlots, windows.Visible, windows.WithEdges);
-                continue;
-            }
-            if (TreeRailList(index) is not { } list || FindChild<ScrollViewer>(list) is not { ViewportWidth: > 0 } scroller) continue;
-            if (!_artworkScrollers.TryGetValue(scroller, out _))
-            {
-                _artworkScrollers.Add(scroller, new());
-                scroller.ViewChanged += (_, _) => QueueHomeArtwork();
-            }
-            var first = Math.Clamp((int)Math.Floor(scroller.HorizontalOffset / layout.Pitch), 0, count);
-            var last = Math.Min(count, (int)Math.Ceiling(scroller.HorizontalOffset / layout.Pitch) + layout.VisibleSlots);
-            var window = ArtworkWindow.ForRail(layout, count, scroller.HorizontalOffset, scroller.ViewportWidth);
-            geometry[index] = new(count, layout.VisibleSlots, new(first, last), window);
+            if (TreeModelView(index) is not { } view) continue;
+            // The rail view's windows at its offset (the destination of a running scroll), from the Rust model.
+            var windows = view.RowWindows;
+            geometry[index] = new(count, layout.VisibleSlots, windows.Visible, windows.WithEdges);
         }
 
         ArtworkSlot? focus = _lastCard is { } lastCard && lastCard.Row >= 0 && lastCard.Row < _rows.Count
