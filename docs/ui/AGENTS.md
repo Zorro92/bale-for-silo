@@ -10,6 +10,7 @@ This folder holds the UI specification and its tools. It is written to be platfo
   formulas (`uv run python -I docs/ui/ui-layout-gen.py xbox|tvos|roku [peek]`). Sample content comes from a private
   JSON file named by `BALE_MOCK_DATA`; without it they draw neutral placeholders. Never commit that file or renders
   made from it.
+- `behavior-spec.md`: what happens on input (focus, Back, returns, timing). Draft 12-03, awaiting owner approval.
 - `focus-building-blocks.md`: the shared focus building blocks pages must use.
 
 ## Workflow

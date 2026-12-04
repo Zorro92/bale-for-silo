@@ -1,0 +1,272 @@
+# Bale behaviour specification (draft)
+
+Status: **draft 2026-12-03, awaiting owner approval.** On approval it replaces §6 (Focus and input) and §7 (Motion)
+of `ui-spec.md`, which then point here. Until then `ui-spec.md` §6 stays the source of truth where they differ.
+
+This file says **what happens** on a TV surface: which input does what, where focus goes, what Back does, how a
+page comes back, and how long things take. `ui-spec.md` says **what it looks like**: tokens, formulas, layout and
+look. Both are platform-neutral: no rule here names a toolkit, a language or a class. How Bale builds a rule goes
+in `docs/rust-port.md` or the code; platform differences go in §12.
+
+## 0. How to use this file
+
+- **Rule IDs.** Every rule has an ID (`FR-3`, `PM-Detail-4`). An ID is never reused or renumbered; a removed rule
+  stays with "(removed, date, reason)". Tests that check a rule cite its ID in their name or a comment, so a
+  failing test names the rule it guards and a rule with no test is easy to find.
+- **Testable first.** A rule is written so a pure model (no UI) can check it: given a page map, the focused place
+  and an input, the result is a place, "stop", or a named action. Rules that only a device can check say so.
+- **Sources.** tvOS is the reference (owner rule): `silo-apple/docs/tvos-focus.md`, then Roku's client spec
+  (`silo-roku/docs/spec.md` §5, which copies tvOS and lists its own differences), then Android TV
+  (`silo-android` focus hardening design 2026-08-04 and `tv/ui/focus/`). A rule from an owner decision carries
+  its date. Before copying something an official app removed, read the upstream commit and note why.
+- **Deviations** from the official apps are marked **Deviation** with the owner's date and reason, and listed
+  in §13.
+- **Changes** follow the UI workflow (`docs/ui/AGENTS.md`): this file first, approved by the owner, then code.
+  Written by the main thread only.
+
+## 1. Concepts
+
+- **Place:** where focus is: a zone and an item in it (`zone`, `item`). Items are named by identity (§7), never by
+  screen position.
+- **Zone:** a band of the page that takes focus as one unit: top bar, Detail actions, season tabs, a rail, a grid,
+  a pill row, a dialog. Zones are stacked top to bottom in page order.
+- **Entry rule:** where focus lands when a zone is entered: `remembered` (the zone's last item), `selected` (the
+  selected tab, pill, day or season), `first`, or a named item (Play).
+- **Edge:** what a zone does at each of its four edges: `stop`, `next zone` (Up/Down only), `zone <name>` (a named
+  neighbour), or `action <name>` (the page does something instead of moving focus, e.g. step the season).
+- **Page map:** a page's zones in order, with their entry rules and edges (§6). Every page that takes input has one.
+- **Overlay:** a dialog, picker, popover or opened menu above the page. While one is open it is the only zone that
+  can take focus.
+- **Focus owner:** the one thing that decides where focus goes for a zone. Each zone has exactly one; nothing else
+  moves focus in it.
+
+## 2. Inputs
+
+Pages react to abstract inputs. Each platform maps its keys to them (§12).
+
+| ID | Input | Meaning |
+|---|---|---|
+| IN-1 | Left, Right, Up, Down | move focus (§3) |
+| IN-2 | Select | activate the focused item |
+| IN-3 | Back | §5 |
+| IN-4 | Shoulder left/right, trigger left/right, page up/down | player only (§10); never page a scroller elsewhere |
+| IN-5 | Menu / Options | the focused card's menu (where the page has one) |
+
+- **IN-6 Every action is reachable with the directional keys, Select and Back alone.** No pointer, no Tab.
+- **IN-7 Holds are timed from press and release,** never by counting key repeats (Roku §5.7). A held direction
+  repeats at the pace of §11 (TM-3); a repeat is a move like any other but may be dropped when the page is not
+  ready for it (FR-9).
+
+## 3. Focus rules (every page; a page may not override them except where its map names an exception)
+
+- **FR-1 Vertical never horizontal.** Up/Down move between zones, or between grid rows in the same column; they
+  never move focus sideways. (owner)
+- **FR-2 Horizontal stays in the zone.** Left/Right move within a zone and stop at its ends. They leave the zone
+  only through a named edge in the page map (`zone`/`action`).
+- **FR-3 No wrap.** Rows, grids, tabs and menus stop at their ends. (owner 12-02: "Left from the first card: stop")
+- **FR-4 Entering a zone uses its entry rule,** never the geometrically nearest item.
+- **FR-5 No traps.** Every zone has a way out by a direction or Back. A zone with nothing focusable is skipped.
+- **FR-6 Focus never moves without input,** except: the focused item disappears (it goes to its neighbour, FR-7),
+  a page or overlay opens, or an overlay closes (it returns to its opener, OV-3).
+- **FR-7 Item removed:** focus goes to the item now at the same index (the one after it), else the one before;
+  an emptied zone hands focus to the next zone below, else above. (tvOS; Roku l.1229)
+- **FR-8 Scrolling follows focus.** A page scrolls only to keep the focused zone on its anchor line; a rail moves
+  in whole slots (`ui-spec.md` §2.3). Nothing scrolls by itself.
+- **FR-9 Input during a page transition is dropped,** Back included, so a key never acts on a page that is
+  leaving or not yet shown. (Bale, recorded 12-03; transitions are short, TM-6)
+- **FR-10 A move the viewer makes wins** over any focus the app still meant to restore (a late restore after the
+  viewer pressed a key is cancelled). (Roku l.541; Android D l.29)
+- **FR-11 Late content never takes focus,** except the page's entry before the viewer's first key (PM-Home-2).
+- **FR-12 Disabled items are skipped** by moves and are never an entry target. (Android D §4)
+
+## 4. Top bar and menus (landing pages)
+
+- **TB-1** The bar shows on landing pages only (Home, libraries, For You, Calendar); Detail, Search, grids and
+  the player have none.
+- **TB-2 Up from the first content zone goes to the selected tab,** not the tab above the focused card. (tvOS l.181)
+- **TB-3 Down from a tab** returns to the page's remembered zone and item (§7), or opens the tab's menu where it
+  has one (TB-4).
+- **TB-4 Menu states:** `closed` → `preview` (opened by resting on a tab for TM-4; the bar keeps focus) →
+  `entered` (Down or Select; the menu owns focus, the rest of the bar is inert). Moving to another tab closes a
+  preview. (tvOS "Top Menu Ownership")
+- **TB-5** In an entered menu: Up past the first item returns to its tab; Down past the last closes it and enters
+  the page content; Select closes it and focuses the destination; Back returns focus to the tab, then closes.
+  Focus moves before the menu closes, so nothing is ever left focused on a closed menu. (tvOS l.238–256)
+- **TB-6 Choosing a page** from the bar or a menu enters it at its entry place (PM-*-1), scrolled to the top.
+
+## 5. Back
+
+**BK-1 Order, first match wins:**
+1. close the topmost overlay (focus returns to its opener, OV-3);
+2. focus in the top bar or an opened menu → return focus to the page content (remembered place);
+3. on a pushed page (Detail, grid, Search, Settings, person) → pop to the previous page, which comes back as §7 says;
+4. on a landing page other than Home → Home (owner 12-02);
+5. on Home → leave the app. No exit confirmation (no official app has one).
+
+- **BK-2 One press, one step.** Back never acts twice on one press, and a Back that arrives during a transition
+  is dropped (FR-9).
+- **BK-3** The profile picker opened by Switch profile returns to the previous profile on Back.
+- **BK-4** Search: Back from the results goes to the search field; the next Back leaves Search. (Roku l.1276)
+- **BK-5** Settings: Back from content goes to the category rail; the next Back leaves Settings. (tvOS l.176)
+- **BK-6** Player: §10 (PL-6).
+
+## 6. Page maps
+
+Zones top to bottom. Entry rule in brackets. Edges not listed are `stop` (Left/Right) and `next zone` (Up/Down).
+
+### Home and library landings
+- **PM-Home-1** top bar [selected tab] → rows [remembered]. Page entry: the first card of the first row, whatever
+  its shape (owner 12-03).
+- **PM-Home-2** Until the viewer's first key press, a row that arrives above the focused one takes entry focus;
+  after it, late rows never take focus (FR-11).
+- **PM-Home-3** Each row ends with Explore all (when the row has more); Select opens the row's grid; Back from
+  that grid returns to the Explore all card.
+
+### Detail (movie)
+- **PM-Movie-1** synopsis [when it has text] → actions [remembered, else Play] → sections in order: Cast,
+  Trailers, Box set, Related, Details. Page entry: Play (or Resume).
+- **PM-Movie-2** Up from the actions goes to the synopsis whenever it has text; Select on it opens the reader;
+  Back closes the reader onto the synopsis; Down returns to the remembered action. No synopsis: Up stops.
+  (owner 12-02, twice)
+- **PM-Movie-3** The Details table is one focus stop. Placeholders and sections still loading take no focus.
+
+### Detail (series, season, episode)
+- **PM-Series-1** synopsis → actions → season tabs [selected] → episodes [remembered, else the next-up episode]
+  → sections as PM-Movie-1. Page entry: an episode route focuses that episode; otherwise Play.
+- **PM-Series-2 Season tabs:** moving focus onto a tab selects its season and loads its episodes (open question
+  Q1: dwell time). Specials come first; a series opens on a numbered season.
+- **PM-Series-3 Episode rail edges:** Left on the season's first episode → `action previous season` (its last
+  episode takes focus); Right on the last → `action next season` (its first episode). At the series' first or last
+  episode: stop. Repeats while a season loads are ignored (one load at a time). (tvOS/Android: one continuous rail
+  across seasons; Bale steps at the edge.) Fixed 12-03 after it broke silently: no rule recorded it.
+- **PM-Series-4** The selected season tab follows the episode rail across a season step.
+
+### Calendar (Deviation: focus follows selection, owner 12-02)
+- **PM-Cal-1** top bar → filter pills [selected] → week strip [selected day] → day rows [remembered per row].
+- **PM-Cal-2** Week strip edges: Left on the first day → `zone previous-week button`; Right on the last →
+  `zone next-week button`.
+- **PM-Cal-3** Select on a day focuses its first card (or the next day with events). The selected day follows the
+  focused card.
+
+### Grids (Library Browse, History, Watchlist, Favorites, Collections, Section, Person)
+- **PM-Grid-1** header controls [first, Sort on Browse] → grid [remembered].
+- **PM-Grid-2** Down from a card with nothing directly below goes to the last card of the short last row; Down
+  on the last row stops. (all official clients; owner 12-02)
+- **PM-Grid-3** Library Browse: Right from the grid's last column → `zone A–Z rail`, and back (named exception to
+  FR-2). A–Z entry: the chosen letter, else All (Roku; tvOS picks the nearest by position).
+
+### Search
+- **PM-Search-1** field → filters → People rail → results grid. Empty results: focus stays in the field; a failed
+  search focuses Retry.
+
+### Settings
+- **PM-Settings-1** category rail [selected] ↔ content rows: Right enters the content, Left returns to the rail
+  (named exception to FR-2).
+
+### Overlays
+- **PM-Overlay-1** One zone [first safe action; a destructive dialog defaults to Cancel]. Directions never leave it.
+
+## 7. Returns and focus memory
+
+What comes back when the viewer returns to a page (Back, end of playback, closing an overlay).
+
+- **RT-1 One store, written as focus moves,** never read from the screen when the page leaves. Each page entry on
+  the back stack keeps its focused zone and, per zone, its remembered item. (owner 12-03, after ~25 fixes that read
+  position back from the screen)
+- **RT-2 Keys are identities:** zone = the row's server id; item = the content id. A grid uses the content id; a
+  profile list the profile id; Calendar day + content id. Index and on-screen slot are kept only as hints for an
+  item that is gone. (Android D §3)
+- **RT-3 Position is computed, never saved:** on return, find the item by id (else the index hint, FR-7), put it in
+  its remembered slot where the row allows, and lay the page out at those offsets before its first frame.
+- **RT-4 Changed data:** item moved in its row → follow the id, keep its slot where possible; item gone → its
+  neighbour at the old index; row gone → the nearest row below, else above; rows added above → the remembered row
+  keeps the anchor line. An item is never followed into a different row.
+- **RT-5 Return targets:** from Detail → the card that opened it; from a row's grid → Explore all; from a person
+  page → the cast card; from the player → the page that started playback, on the same item, with its data re-read
+  (Continue Watching updated; Deviation: Home re-reads its rows during playback, owner 11-29).
+- **RT-6 Lifetime:** a page entry's memory lives while the entry is on the back stack; Home's survives tab switches
+  and playback. Ids and small numbers only.
+- **RT-7** The return shows the focus visual and does not animate the scroll (the page appears in place).
+
+## 8. Overlays
+
+- **OV-1 Opening** an overlay remembers its opener, makes everything behind it unfocusable, and focuses its entry
+  item (PM-Overlay-1).
+- **OV-2** While open, it is the only zone (FR-2 and FR-5 apply inside it).
+- **OV-3 Closing** (Back, a choice, or Cancel) returns focus to the opener; if the opener is gone, FR-7 applies on
+  the page. (Android D §2; tvOS l.174)
+
+## 9. Loading, empty and error states
+
+- **ST-1 Every page has a focus owner from its first frame.** While content loads, focus sits on something that can
+  hold it (the bar, a placeholder or the page's first control); Up from there reaches the bar on landing pages.
+- **ST-2** An empty page or zone offers an action (Refresh, Back); an error offers Retry. Focus goes to that action.
+- **ST-3** A row that fails to load is left out; the other rows stay usable.
+- **ST-4** Loading spinners never take focus and never trap it.
+
+## 10. Player
+
+The player keeps its own input handling; only Back and overlay rules come from this file. (owner map, Deviation
+from Roku/tvOS where Left/Right skip with hidden controls)
+
+- **PL-1** Controls hidden: any direction reveals the controls; Select pauses and shows them / resumes.
+- **PL-2** Triggers: tap = 10 s back / 30 s forward, applied on release; hold longer than TM-8 = steady
+  rewind/fast-forward.
+- **PL-3** Shoulders: previous/next chapter.
+- **PL-4** Controls hide after TM-9 without input.
+- **PL-5** Media-remote keys keep the platform's standard mapping.
+- **PL-6 Back order:** close an open panel or menu → hide the controls → stop and leave (RT-5).
+
+## 11. Timing
+
+| ID | What | Value | Sources and notes |
+|---|---|---|---|
+| TM-1 | Focus visual change | 120 ms | |
+| TM-2 | Rail scroll animation | 250 ms, ease-out cubic | Bale; owner to feel-test |
+| TM-3 | Held-direction pace in rails | 250 ms default, adapts 80–600 ms to how long a move takes to draw | Bale; no official value |
+| TM-4 | Menu preview dwell on a tab | 250 ms | tvOS/Roku |
+| TM-5 | Hero and prefetch settle (focus rest before the hero changes art / prefetch plans) | 150 ms | Roku l.848 |
+| TM-6 | Page transition (input dropped, FR-9) | the page fade (`ui-spec.md` motion) | |
+| TM-7 | Caption marquee start delay / rest at end | 1 s / 1 s | |
+| TM-8 | Player trigger hold → steady seek | 250 ms | owner map; Roku 300 ms |
+| TM-9 | Player controls auto-hide | 5 s | |
+| TM-10 | Season tab dwell before switching | 0 ms today | tvOS 70 ms, Roku 300 ms: open question Q1 |
+
+## 12. Platform input maps
+
+| Input | Xbox (gamepad / media remote) | Keyboard | Notes |
+|---|---|---|---|
+| directions | D-pad, left stick | arrows | |
+| Select | A | Enter, Space | |
+| Back | B (system Back) | Escape, Backspace | Backspace edits text while a text field has focus |
+| Menu/Options | Menu | | |
+| shoulders / triggers | LB/RB, LT/RT | Page Up/Down | player only (IN-4) |
+| player stats | View | I | debug readout |
+
+(Other platforms add their column when they need one: tvOS Siri Remote, Roku remote.)
+
+## 13. Deviations from the official apps
+
+| Rule | Ours | Theirs | Owner |
+|---|---|---|---|
+| PM-Cal-* | focus follows the selected pill/day; per-row memory | tvOS: geometric | 12-02 |
+| PM-Movie-2 | synopsis reader on Up (any text) | tvOS dropped its reader | 12-02 |
+| PM-Series-3 | season step at the rail's edge | one continuous rail across seasons | (records current behaviour; Q2) |
+| PL-1, PL-2 | directions reveal controls; triggers skip | Left/Right skip with hidden controls | owner player map |
+| RT-5 | Home re-reads its rows during playback | re-read after return | 11-29 |
+| BK-1.4 | Back from a landing page goes to Home | same as Roku (tab content → tab → Home) | 12-02 |
+
+## 14. Open questions for the owner
+
+- **Q1** Season tab dwell: switch at once (today), 70 ms (tvOS) or 300 ms (Roku)? A dwell avoids loading every
+  season the viewer passes over.
+- **Q2** Episode rail: keep stepping seasons at the edge, or one continuous rail across seasons like tvOS/Android
+  (needs the rail model to hold several seasons)?
+- **Q3** After an episode finishes and the viewer goes Back: stay on it, or move to the next episode (Roku: next,
+  crossing seasons forward, never into Specials)?
+- **Q4** Input during a transition (FR-9): keep dropping it, or queue one Back so a fast double press still works?
+
+## 15. Not covered yet
+
+Text input and on-screen keyboard focus; long-press menus; focus when the focused item is removed while an overlay is
+open; Requests pages. Add rules here before building those.
