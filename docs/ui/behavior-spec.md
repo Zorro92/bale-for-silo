@@ -19,10 +19,16 @@ in `docs/rust-port.md` or the code; platform differences go in §12.
   (`silo-roku/docs/spec.md` §5, which copies tvOS and lists its own differences), then Android TV
   (`silo-android` focus hardening design 2026-08-04 and `tv/ui/focus/`). A rule from an owner decision carries
   its date. Before copying something an official app removed, read the upstream commit and note why.
-- **Platform-dependent values.** A value that trades responsiveness against work (a dwell before loading, a prefetch
-  depth, how much stays loaded) is set per platform from what its hardware can afford, and the table says why.
-  An official app's value may reflect its device's limits rather than a design choice (Roku's 300 ms season dwell
-  likely does), so read it as "what that device needed", not a rule (owner 12-03).
+- **Resource classes (owner 12-03).** Every rule that costs memory, network or CPU beyond the plain page carries
+  a class, so a platform knows what it must check before adopting it:
+  - **[core]** (low risk): costs nothing extra; the same on every platform. Untagged rules are core.
+  - **[scaled]** (low risk): the same behaviour everywhere, with a value each platform sets from what its hardware
+    affords (a dwell, a window size, a prefetch depth): see the per-platform columns in §11.
+  - **[variant]** (high risk on constrained devices): the rule names a full form and a lighter fallback form, and
+    each platform picks one by its tier (§16). A platform takes the fallback only when even the smallest scaled
+    value of the full form doesn't fit; shrinking the value comes first.
+  An official app's choice may reflect its device's limits rather than design (Roku's 300 ms season dwell and its
+  3-season window are sized for 512 MB devices), so read it as "what that device needed", not a rule.
 - **Deviations** from the official apps are marked **Deviation** with the owner's date and reason, and listed
   in §13.
 - **Changes** follow the UI workflow (`docs/ui/AGENTS.md`): this file first, approved by the owner, then code.
@@ -137,19 +143,23 @@ Zones top to bottom. Entry rule in brackets. Edges not listed are `stop` (Left/R
 ### Detail (series, season, episode)
 - **PM-Series-1** synopsis → actions → season tabs [selected] → episodes [remembered, else the next-up episode]
   → sections as PM-Movie-1. Page entry: an episode route focuses that episode; otherwise Play.
-- **PM-Series-2 Season tabs:** resting on a tab for TM-10 selects its season and loads its episodes; passing over
+- **PM-Series-2 [scaled] Season tabs:** resting on a tab for TM-10 selects its season and loads its episodes; passing over
   a tab faster loads nothing (owner 12-03: match tvOS). Specials come first; a series opens on a numbered season.
-- **PM-Series-3 One continuous episode rail** holds the episodes of the loaded seasons back to back, in season
+- **PM-Series-3 [variant] One continuous episode rail** (full form) holds the episodes of the loaded seasons back to back, in season
   order (Specials first). Left/Right move across a season boundary like any other card; the rail stops only at the
   series' first and last episode. (owner 12-03: match tvOS; Roku l.1613)
 - **PM-Series-4** The selected season tab follows focus across a boundary (moving focus along the rail does not
   load anything by itself beyond PM-Series-6). Selecting a season tab (PM-Series-2) moves the rail to that season's
   first episode, in the same rail.
-- **PM-Series-6 Loaded window:** the rail keeps the seasons nearest the one shown and reads the ones either side in
+- **PM-Series-6 [scaled] Loaded window:** the rail keeps the seasons nearest the one shown and reads the ones either side in
   the background, so a boundary is never a wait. How many is a platform value (TM-11). A boundary reached before
   its season has loaded shows the next season's placeholder cards, which take focus once their episodes arrive
   (focus stays on the last real card meanwhile; FR-11). Before 12-03 Bale held one season and stepped at the edge;
   that step broke silently once (no rule recorded it), which is why this rule names its tests.
+- **PM-Series-3-lite (fallback form of PM-Series-3):** the rail holds one season. Left on its first episode →
+  `action previous season` (that season's last episode takes focus); Right on its last → `action next season` (its
+  first episode); stop at the series' ends; repeats while a season loads are ignored. For a platform that cannot
+  keep even one neighbouring season loaded (§16).
 - **PM-Series-5 After an episode finishes,** Back from the player focuses the next episode, crossing into the next
   season when it was the season's last; Specials never come next. A partly watched episode keeps focus.
   (owner 12-03; Roku l.1797)
@@ -243,8 +253,8 @@ from Roku/tvOS where Left/Right skip with hidden controls)
 | TM-7 | Caption marquee start delay / rest at end | 1 s / 1 s | |
 | TM-8 | Player trigger hold → steady seek | 250 ms | owner map; Roku 300 ms |
 | TM-9 | Player controls auto-hide | 5 s | |
-| TM-10 | Season tab dwell before switching | per platform: Xbox 70 ms | Xbox has the headroom for tvOS's 70 ms (owner 12-03); Roku uses 300 ms, likely for its weaker hardware; a low-end platform picks a longer dwell |
-| TM-11 | Seasons kept loaded on the episode rail (PM-Series-6) | per platform: Xbox 5, neighbours read in the background | tvOS keeps 5 (owner 12-03: match tvOS on Xbox); Roku keeps 3 and reads a neighbour 2 cards before the end, sized for 512 MB devices (Roku spec §5.9) |
+| TM-10 | [scaled] Season tab dwell before switching | per platform: Xbox 70 ms | Xbox has the headroom for tvOS's 70 ms (owner 12-03); Roku uses 300 ms, likely for its weaker hardware; a low-end platform picks a longer dwell |
+| TM-11 | [scaled] Seasons kept loaded on the episode rail (PM-Series-6) | per platform: Xbox 5, neighbours read in the background | tvOS keeps 5 (owner 12-03: match tvOS on Xbox); Roku keeps 3 and reads a neighbour 2 cards before the end, sized for 512 MB devices (Roku spec §5.9) |
 
 ## 12. Platform input maps
 
@@ -277,3 +287,16 @@ None open.
 
 Text input and on-screen keyboard focus; long-press menus; focus when the focused item is removed while an overlay is
 open; Requests pages. Add rules here before building those.
+
+## 16. Platform tiers
+
+Which form each **[variant]** rule takes, and where the **[scaled]** values come from. A platform joins this table
+when a client for it is planned; its tier is set from measured limits, never guessed.
+
+| Platform | Tier | Measured limits | Variant choices |
+|---|---|---|---|
+| Xbox Series X\|S, One (Bale) | full | app memory 3328 MiB, GPU budget 2857 MiB (Series X, measured 11-20) | PM-Series-3 full (owner 12-03: minimal risk on Xbox) |
+| Roku (official app, for reference) | constrained | 512 MB devices (Roku spec, implementation plan §4.8) | PM-Series-3 full with a 3-season window: it shrinks the window rather than falling back |
+
+Roku shows the order to follow: shrink the **[scaled]** value first; take a fallback form only when the smallest
+window still doesn't fit.
