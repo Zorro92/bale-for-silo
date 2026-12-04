@@ -766,3 +766,17 @@ jobs:
           name: bale-xbox-x64${{ matrix.debug_server == 'false' && '-production' || '' }}
           path: out/
           if-no-files-found: error
+
+      # The XAML compiler's and CsWinRT's generated sources, to compare an experimental Linux XAML compile against.
+      - name: Upload generated XAML sources
+        if: matrix.debug_server == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: bale-xbox-xaml-generated
+          path: |
+            src/Bale.Xbox/obj/**/*.g.cs
+            src/Bale.Xbox/obj/**/*.g.i.cs
+            src/Bale.Xbox/obj/**/Generated Files/**
+            src/Bale.Xbox/obj/**/CsWinRT*/**
+          retention-days: 7
+          if-no-files-found: warn
