@@ -26,7 +26,7 @@
                           HeaderGap="{StaticResource SkylineRowHeaderGap}" ItemsSource="{x:Bind Cards}"
                           ItemTemplate="{StaticResource SkylineCalendarCardTemplate}" ListStyle="{StaticResource SkylineCalendarCardRailStyle}"
                           CardsVisibility="{x:Bind EventVisibility, Mode=OneWay}"
-                          CardClick="OnCardClick" CardFocused="OnCardFocus" CardBlurred="OnCardBlur" Loaded="OnRailLoaded">
+                          CardFocused="OnCardFocus" CardBlurred="OnCardBlur" Loading="OnRailLoading" Loaded="OnRailLoaded">
         <controls:MediaRail.EmptyContent>
           <StackPanel Orientation="Horizontal" Margin="{StaticResource SkylineCalendarSafeInset}" Spacing="{StaticResource SkylineCalendarControlGap}"
                       Visibility="{x:Bind EmptyVisibility, Mode=OneWay}">

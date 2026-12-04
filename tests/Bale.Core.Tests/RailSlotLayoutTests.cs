@@ -541,9 +541,9 @@ public sealed class RailSlotLayoutTests
         Assert.DoesNotMatch(@"\bSource\s*=|MergedDictionaries\s*\[|resources\[[^\]]+\]\s*=", tokensSource);
         Assert.Contains("resources.MergedDictionaries.Add(overlay);", tokensSource);
 
-        // CalendarPage opts its shelves into whole-slot scrolling; CalendarViews requests the card's logical width (2x at 1080p).
+        // CalendarPage draws its shelves on the rail model's whole-slot layout; CalendarViews requests the card's logical width (2x at 1080p).
         var calendarPage = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", "CalendarPage.xaml.cs"));
-        Assert.Contains("rail.SlotLayout = RailSlotLayout.Calendar;", calendarPage);
+        Assert.Contains("shelf.UseModelView(RailSlotLayout.Calendar);", calendarPage);
         var calendarViews = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", "Views", "CalendarViews.cs"));
         Assert.Contains("RailSlotLayout.Calendar.CardWidth", calendarViews);
     }

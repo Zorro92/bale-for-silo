@@ -25,6 +25,8 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
     private readonly Rail _dateRail;
     private readonly Rail _actionRail;
     private readonly CardMenuHost _cardMenu;
+    // RT-1/RT-6: the page's own focus-memory store (Rust), written as focus moves in a day row; zones are days (RT-2).
+    private readonly FocusMemory _memory = new();
     private CalendarFilter _filter = CalendarFilters.FromPreference(AppSettings.CalendarFilter);
     private DateOnly _today = DateOnly.FromDateTime(DateTime.Now);
     private DateOnly _weekStart;
@@ -373,19 +375,17 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
             }
 
             PinShelf(day, bottomAlign);
-            if (ShelfList(day) is not { Tag: Rail rail })
+            if (ShelfView(day) is not { Count: > 0 } rail)
             {
                 return false;
             }
 
-            if (entry == CalendarFocusEntry.First || day.LastFocused is null)
-            {
-                return rail.FocusFirst(FocusState.Keyboard);
-            }
-
-            // Only day rows restore memory. Returning vertically must not re-pin the row sideways.
-            rail.Remembered = day.LastFocused;
-            return rail.Focus(FocusState.Keyboard, preserveHorizontalOffset: true);
+            // PM-Cal-1: a day row enters on its remembered card, PM-Cal-3 / the strip on its first. FocusItem keeps the row
+            // where it stands when the card is in view, so returning vertically never re-pins it sideways.
+            var target = entry == CalendarFocusEntry.First || day.LastFocused is null || rail.IndexOf(day.LastFocused) < 0
+                ? rail.CardAt(0)
+                : day.LastFocused;
+            return rail.FocusItem(target, FocusState.Keyboard);
         });
     }
 
@@ -543,22 +543,55 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
         }
     }
 
+    /// <summary>Day rows draw from the Rust rail model on the 6-slot Calendar layout, decided before the rail's first layout.</summary>
+    private void OnRailLoading(FrameworkElement sender, object args)
+    {
+        if (sender is MediaRail shelf) shelf.UseModelView(RailSlotLayout.Calendar);
+    }
+
     private void OnRailLoaded(object sender, RoutedEventArgs e)
     {
-        if (sender is MediaRail { List.Tag: null, DataContext: CalendarDayView day } shelf)
+        // DayShelves holds the same seven day views for the page's life, so a shelf's day never changes.
+        if (sender is not MediaRail { IsAttached: false, DataContext: CalendarDayView day } shelf || shelf.AttachModel() is not { } rail)
         {
-            var rail = shelf.Attach();
-            rail.SlotLayout = RailSlotLayout.Calendar;
-            rail.Remembered = day.LastFocused;
-            rail.ItemFocused += (_, item) =>
-            {
-                if (!_updating && !_returning)
-                {
-                    day.LastFocused = item as CalendarCardView;
-                }
-            };
+            return;
         }
+
+        // The page chooses every entry (PM-Cal-1/3); the view must not redirect it to its remembered card.
+        rail.SuppressEntryRedirect = () => true;
+        rail.Remembered = day.LastFocused;
+        rail.ItemInvoked += OpenCard;
+        rail.ItemFocused += (_, item) =>
+        {
+            if (!_updating && !_returning && item is CalendarCardView card)
+            {
+                day.LastFocused = card;
+                RememberCard(day, rail, card);
+            }
+        };
+#if DEBUG_SERVER
+        rail.DebugName = CalendarFocus.DayZone(day.Date);
+        rail.OffsetChanged += () => rail.DebugNote("shown", "");
+#endif
     }
+
+    /// <summary>RT-1: written as focus moves: the day's zone, the card's id, index and slot (hints for a card that is gone).</summary>
+    private void RememberCard(CalendarDayView day, RailView rail, CalendarCardView card)
+    {
+        var index = rail.IndexOf(card);
+        if (index < 0) return;
+        _memory.RememberRail(CalendarFocus.DayZone(day.Date), card.Item.ContentId, index,
+            RailRealization.SlotOf(index, rail.Offset, rail.Layout.Pitch), rail.Layout, focused: true);
+    }
+
+#if DEBUG_SERVER
+    internal string DescribeFocusMemory()
+    {
+        var source = FocusManager.GetFocusedElement() as DependencyObject;
+        var zone = FocusedDay(source) is { } day ? CalendarFocus.DayZone(day.Date) : null;
+        return XamlFocusRouter.DescribeMemory("Calendar", _memory, zone);
+    }
+#endif
 
     private void OnCardFocus(object sender, RoutedEventArgs e)
     {
@@ -576,8 +609,6 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
             CardFocus.Apply(item, focused: false);
         }
     }
-
-    private void OnCardClick(object sender, ItemClickEventArgs e) => OpenCard(e.ClickedItem);
 
     private void OpenCard(object item)
     {
@@ -662,10 +693,19 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
             }
 
             PinShelf(day);
-            if (ShelfList(day) is { Tag: Rail rail })
+            if (ShelfView(day) is { Count: > 0 } rail)
             {
+                // RT-3: the card by id (Core already followed it across days), in its remembered slot where the row allows,
+                // placed before focus so the return does not animate (RT-7).
+                var ids = rail.Cards.Select(item => (item as CalendarCardView)?.Item.ContentId ?? string.Empty).ToArray();
+                if (_memory.ResolveRail(CalendarFocus.DayZone(day.Date), ids, rail.Layout) is { } position
+                    && position.Index == location.ItemIndex)
+                {
+                    rail.PlaceAt(position);
+                }
+
                 rail.Remembered = card;
-                if (rail.Focus() && ItemControl(rail.List, card) is { FocusState: not FocusState.Unfocused })
+                if (rail.FocusItem(card, FocusState.Programmatic) && rail.ContainerFor(card) is { FocusState: not FocusState.Unfocused })
                 {
                     Log.Info("Calendar: return target restored");
                     day.LastFocused = card;
@@ -677,7 +717,7 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
 
             if (++attempts >= 50)
             {
-                Log.Info($"Calendar: return target focus gave up (list={ShelfList(day) is not null}, tag={ShelfList(day)?.Tag is Rail})");
+                Log.Info($"Calendar: return target focus gave up (rail={ShelfView(day) is not null})");
                 _returnTarget = null;
                 FocusContent();
                 return true;
@@ -700,11 +740,11 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
 
     private void ScrollToControls() => CalendarScroller.ChangeView(null, 0, null);
 
-    private ListView? ShelfList(CalendarDayView day) =>
-        ItemContainer(DayShelves, day) is { } container ? Rail.FindChild<ListView>(container) : null;
+    private RailView? ShelfView(CalendarDayView day) =>
+        ItemContainer(DayShelves, day) is { } container ? Rail.FindChild<MediaRail>(container)?.ModelView : null;
 
     private CalendarDayView? FocusedDay(DependencyObject? source) =>
-        _days.FirstOrDefault(day => ShelfList(day) is { } list && IsWithin(source, list));
+        _days.FirstOrDefault(day => ShelfView(day) is { } rail && IsWithin(source, rail));
 
     private static DependencyObject? ItemContainer(ItemsControl list, object item) =>
         list.ItemsPanelRoot?.Children.FirstOrDefault(container => container switch

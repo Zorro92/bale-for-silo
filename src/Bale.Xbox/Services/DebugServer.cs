@@ -506,7 +506,8 @@ internal sealed partial class DebugServer
             case ("GET", "/focus-memory"):
                 if (query.Count != 0) return ("400 Bad Request", "usage: GET /focus-memory\n");
                 return ("200 OK", await OnUiAsync(() => XamlFocusRouter.DescribeMemory()
-                    + (CurrentPage(out _) as DetailPage)?.DescribeFocusMemory()));
+                    + (CurrentPage(out _) as DetailPage)?.DescribeFocusMemory()
+                    + (CurrentPage(out _) as CalendarPage)?.DescribeFocusMemory()));
 
             case ("GET", "/reentry"):
                 if (query.Count != 0) return ("400 Bad Request", "usage: GET /reentry\n");
