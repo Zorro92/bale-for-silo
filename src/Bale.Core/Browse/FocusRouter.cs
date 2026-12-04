@@ -51,7 +51,7 @@ public static class FocusRouter
 
         var inside = InZone(zone, item, input);
         if (inside.Kind != FocusRouteKind.Stop) return inside;
-        var edge = EdgeOf(zone, input);
+        var edge = EdgeOf(zone, input, item);
         return edge.Kind switch
         {
             FocusEdgeKind.NextZone when input is FocusInput.Up or FocusInput.Down =>
@@ -61,13 +61,14 @@ public static class FocusRouter
         };
     }
 
-    private static FocusEdge EdgeOf(FocusZone zone, FocusInput input) => input switch
+    private static FocusEdge EdgeOf(FocusZone zone, FocusInput input, int item = 0) => input switch
     {
         FocusInput.Left => zone.Left,
         FocusInput.Right => zone.Right,
-        FocusInput.Up => zone.Up,
-        // A missing lower grid cell is a stop even when some cells exist in that row.
+        FocusInput.Up when !zone.UseGridPageEdges || GridRow(zone, item).Start == 0 => zone.Up,
         FocusInput.Down when zone.Layout != FocusZoneLayout.Grid => zone.Down,
+        // Only the last row can hand off to Retry. A gap before an intermediate grouped row is a stop.
+        FocusInput.Down when zone.UseGridPageEdges && GridRow(zone, item).End == zone.Count => zone.Down,
         _ => default,
     };
 
@@ -81,6 +82,7 @@ public static class FocusRouter
         if (item < 0 || item >= zone.Count) return default;
         var target = zone.Layout switch
         {
+            FocusZoneLayout.Grid when zone.UseGridPageEdges => GridPageTarget(zone, item, input),
             FocusZoneLayout.Grid when input is FocusInput.Left or FocusInput.Right or FocusInput.Up or FocusInput.Down =>
                 CatalogGridNavigation.Move(item, zone.Count, zone.Columns, GridDirectionOf(input)),
             FocusZoneLayout.Horizontal when input == FocusInput.Left => item - 1,
@@ -90,6 +92,46 @@ public static class FocusRouter
             _ => item,
         };
         return target != item && target >= 0 && target < zone.Count ? FocusRoute.Move(zone.Id, target) : default;
+    }
+
+    private static int GridPageTarget(FocusZone zone, int item, FocusInput input)
+    {
+        var (start, end) = GridRow(zone, item);
+        switch (input)
+        {
+            case FocusInput.Left when item > start:
+                return item - 1;
+            case FocusInput.Right when item + 1 < end:
+                return item + 1;
+            case FocusInput.Up when start > 0:
+            {
+                var previous = GridRow(zone, start - 1);
+                var target = previous.Start + item - start;
+                return target < previous.End ? target : item;
+            }
+            case FocusInput.Down when end < zone.Count:
+            {
+                var next = GridRow(zone, end);
+                var target = end + item - start;
+                if (target < next.End) return target;
+                return next.End == zone.Count ? next.End - 1 : item;
+            }
+            default:
+                return item;
+        }
+    }
+
+    private static (int Start, int End) GridRow(FocusZone zone, int item)
+    {
+        if (zone.GridRowStarts is { Length: > 0 } starts)
+        {
+            var row = Array.BinarySearch(starts, item);
+            if (row < 0) row = ~row - 1;
+            return (starts[row], row + 1 < starts.Length ? starts[row + 1] : zone.Count);
+        }
+        var columns = Math.Max(1, zone.Columns);
+        var start = item / columns * columns;
+        return (start, start + Math.Min(columns, zone.Count - start));
     }
 
     private static GridDirection GridDirectionOf(FocusInput input) => input switch

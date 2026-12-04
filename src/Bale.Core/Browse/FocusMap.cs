@@ -17,6 +17,10 @@ public readonly record struct FocusAddress(string ZoneId, int Item);
 public sealed record FocusZone(string Id, int Count, FocusEntryRule EntryRule = FocusEntryRule.First,
     FocusZoneLayout Layout = FocusZoneLayout.Horizontal, int Columns = 1)
 {
+    // Grouped grids supply the first item index of each card row. Full-span labels have no focus index.
+    public int[]? GridRowStarts { get; init; }
+    internal bool UseGridPageEdges { get; init; }
+
     public int? Remembered { get; init; }
     public int? Selected { get; init; }
     public int? NamedItem { get; init; }
@@ -45,6 +49,7 @@ public sealed record FocusMap(IReadOnlyList<FocusZone> Zones, FocusBackDestinati
     public const string CalendarNextWeek = "calendar-next-week";
     public const string CalendarToday = "calendar-today";
     public const string CalendarStateActions = "calendar-state-actions";
+    public const string GridAlphabet = "alphabet";
     public const string Synopsis = "synopsis";
     public const string Actions = "actions";
     public const string Seasons = "seasons";
@@ -98,6 +103,40 @@ public sealed record FocusMap(IReadOnlyList<FocusZone> Zones, FocusBackDestinati
             Strip(today) with { Id = CalendarToday, Left = FocusEdge.Named(CalendarNextWeek) },
             .. rows,
         ], FocusBackDestination.Home) { DefaultContentZone = CalendarFilterPills };
+    }
+
+    public static FocusMap Grid(IEnumerable<FocusZone> headers, FocusZone cards, FocusZone? stateActions = null,
+        FocusZone? retryFooter = null, FocusZone? alphabet = null, int? alphabetReturn = null)
+    {
+        var zones = headers.Where(zone => zone.Count > 0).ToList();
+        zones.Add(cards with
+        {
+            Layout = FocusZoneLayout.Grid,
+            UseGridPageEdges = true,
+            Right = alphabet is { Count: > 0 } ? FocusEdge.Named(GridAlphabet) : default,
+        });
+        if (stateActions is { Count: > 0 })
+            zones.Add(stateActions with { Right = alphabet is { Count: > 0 } && cards.Count == 0
+                ? FocusEdge.Named(GridAlphabet) : default });
+        if (retryFooter is { Count: > 0 }) zones.Add(retryFooter);
+
+        // The alphabet is beside the grid, outside the vertical order.
+        for (var index = 0; index < zones.Count; index++)
+            zones[index] = zones[index] with
+            {
+                Up = index > 0 ? FocusEdge.NextZone : default,
+                Down = index < zones.Count - 1 ? FocusEdge.NextZone : default,
+            };
+
+        if (alphabet is { Count: > 0 })
+        {
+            var left = cards.Count > 0 ? FocusEdge.Named(cards.Id, alphabetReturn)
+                : stateActions is { Count: > 0 } ? FocusEdge.Named(stateActions.Id)
+                : zones.FirstOrDefault(zone => zone.Count > 0) is { } header ? FocusEdge.Named(header.Id) : default;
+            zones.Add(alphabet with { Id = GridAlphabet, EntryRule = FocusEntryRule.Selected,
+                Layout = FocusZoneLayout.Vertical, Left = left });
+        }
+        return new(zones, FocusBackDestination.Pop);
     }
 
     public static FocusMap Detail(FocusZone actions, IEnumerable<FocusZone> sections,
