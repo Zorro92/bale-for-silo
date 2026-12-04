@@ -24,8 +24,9 @@ in `docs/rust-port.md` or the code; platform differences go in §12.
   - **[core]** (low risk): costs nothing extra; the same on every platform. Untagged rules are core.
   - **[scaled]** (low risk): the same behaviour everywhere, with a value each platform sets from what its hardware
     affords (a dwell, a window size, a prefetch depth): see the per-platform columns in §11.
-  - **[variant]** (high risk on constrained devices): the rule names a full form and a lighter fallback form, and
-    each platform picks one by its tier (§16). A platform takes the fallback only when even the smallest scaled
+  - **[variant]** (high risk on constrained devices): the rule names a full form (high-risk route) and a lighter
+    fallback form (low-risk route). Which one a client takes is its developer's design choice, guided by the
+    platform's tier (§16) and recorded there. A platform takes the fallback only when even the smallest scaled
     value of the full form doesn't fit; shrinking the value comes first.
   An official app's choice may reflect its device's limits rather than design (Roku's 300 ms season dwell and its
   3-season window are sized for 512 MB devices), so read it as "what that device needed", not a rule.
