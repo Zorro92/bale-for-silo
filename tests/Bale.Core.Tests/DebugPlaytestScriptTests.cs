@@ -1704,6 +1704,9 @@ public class DebugPlaytestScriptTests
             info.Environment["BALE_CURL_EXIT_CODE"] = exitCode.ToString(System.Globalization.CultureInfo.InvariantCulture);
             info.Environment["BALE_CURL_HTTP_STATUS"] = httpStatus;
             info.Environment["XDG_STATE_HOME"] = Path.Combine(directory, "state");
+            // A private, empty console lock: the real one may be held by another thread while tests run.
+            info.Environment["XBOX_LOCK_DIR"] = Path.Combine(directory, "xbox-lock");
+            info.Environment.Remove("XBOX_LOCK_HOLDER");
             info.Environment.Remove("BALE_DEBUG_COMMAND_LOG");
             using var process = Process.Start(info)!;
             var stdout = process.StandardOutput.ReadToEndAsync();
