@@ -33,15 +33,19 @@ def pills(o,items,sel,y,x=None,right=False):
     p="".join(f"<div class=t style='height:{C.TAB_H}px;line-height:{C.TAB_H}px;padding:0 {C.G_M}px;border-radius:{C.TAB_H/2}px;{'background:#fff;color:#111;font-weight:600' if i==sel else 'background:rgba(255,255,255,.1);color:#d6d6d6'}'>{C.E(t)}</div>" for i,t in enumerate(items))
     pos=f"right:{C.W-C.R}px" if right else f"left:{x if x is not None else C.L}px"
     o.append(f"<div class=row style='{pos};top:{y}px'>{p}</div>")
-def grid(o,items,rows,badges=True,focus=0,fade=True):
-    # bottom-anchored: the last full row's title ends one M gap above the safe bottom, so the next row starts on it and fades
-    # across the bottom margin under the grid's one fixed mask (C.grid_mask)
+# Grid pages (ui-spec B.2, owner 12-04 option G1): the header's title line ends on the landing's logo-slot bottom;
+# row 1's art starts one L gap below it, row 2's art top sits on the landing row's art top, and the row gap derives
+# from those two lines. Rows rest on the same two lines; the next row starts in the bottom margin under the fade.
+GRID_HDR=C.IB['logo'][1]-TITLE[1]                  # header line top, so its bottom is the logo-slot bottom
+GRID_ROW1=C.IB['logo'][1]+C.G_L                    # row 1 art top
+GRID_ROW2=C.LINE+C.TXT['head'][1]+C.G_M            # landing row art top
+def grid(o,items,rows=None,badges=True,focus=0,fade=True):
     n,w,xs=C.fit(C.MINW['poster']); h=C.fl(w*1.5)
-    pitch=h+C.G_S+C.TXT['body'][1]+C.G_M; top=C.B-rows*pitch
+    pitch=GRID_ROW2-GRID_ROW1                      # art + S + caption line + derived gap
     g=o; o=[]
-    for r in range(rows+(1 if fade else 0)):
+    for r in range(3):
         for c in range(n):
-            i=r*n+c; x=xs[c]; y=top+r*pitch
+            i=r*n+c; x=xs[c]; y=GRID_ROW1+r*pitch
             o.append(f"{C.artwork(items[i%len(items)].get("image"), f"left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:{C.POSTER_RAD}px;object-fit:cover", f"a{' ring' if i==focus else ''}")}")
             if badges:
                 top_b,bot=C.PB[i%len(C.PB)]; f=C.BADGE_FS; pb=0.4*f; hh=f+2*pb; ins=2*C.u
@@ -50,19 +54,28 @@ def grid(o,items,rows,badges=True,focus=0,fade=True):
                 if bot: o.append(f"<div class=a style='left:{x+ins}px;top:{y+h-ins-hh}px'>{pc(C.E(bot))}</div>")
             o.append(f"<div class='a t' style='left:{x}px;top:{y+h+C.G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;{'' if i==focus else 'color:#c8ccd2'}'>{C.E(items[i%len(items)]["title"])}</div>")
     C.masked(g, o, C.grid_mask() if fade else "")
-    return top,n,w
+    return GRID_ROW1,n,w
+def empty_state(o,heading,hint):
+    # Centred on the screen, not on the area under the header (owner 12-04).
+    block=C.TXT['head'][1]+C.G_S+C.TXT['cap'][1]
+    o.append(f"<div class=a style='left:0;width:{C.W}px;top:{(C.H-block)/2}px;text-align:center'><div class=h>{C.E(heading)}</div><div class=cap style='margin-top:{C.G_S}px'>{C.E(hint)}</div></div>")
 # ---------- Library browse (grid + A–Z rail) ----------
 def library_grid(g=False):
-    o=[]; C.topbar(o,'Movies'); title(o,'Movies','1,284 titles')
-    pills(o,['Sort: Recently added','Genre: All','Jump to letter'],-1,HDR_TOP,right=True)
-    grid(o,GRID,2)
+    o=[]; C.topbar(o,'Movies'); title(o,'Movies','1,284 titles',y=GRID_HDR)
+    pills(o,['Sort: Recently added','Genre: All','Jump to letter'],-1,GRID_HDR+(TITLE[1]-C.TAB_H)/2,right=True)
+    grid(o,GRID)
     if g: C.guides(o)
     page("".join(o),'x-library-grid'+('-g' if g else ''))
+def favorites_empty():
+    o=[]; C.topbar(o,'For You'); title(o,'Favorites',y=GRID_HDR)
+    pills(o,['Movies','Series'],0,GRID_HDR+(TITLE[1]-C.TAB_H)/2,right=True)
+    empty_state(o,'No favorite movies','Favorite a movie and it shows up here.')
+    page("".join(o),'x-favorites-empty')
 # ---------- Collection ----------
 def collection():
-    o=[]; C.topbar(o,'Movies'); title(o,C.sample('collection_title', 'Collection 1'),'20 movies')
-    pills(o,['Play all','Shuffle'],0,HDR_TOP,right=True)
-    grid(o,GRID[2:]+GRID[:2],2)
+    o=[]; C.topbar(o,'Movies'); title(o,C.sample('collection_title', 'Collection 1'),'20 movies',y=GRID_HDR)
+    pills(o,['Play all','Shuffle'],0,GRID_HDR+(TITLE[1]-C.TAB_H)/2,right=True)
+    grid(o,GRID[2:]+GRID[:2])
     page("".join(o),'x-collection')
 # ---------- Search ----------
 def search():
@@ -72,7 +85,7 @@ def search():
     fw=C.fl((C.R-C.L)/2)
     o.append(f"<div class='a ring' style='left:{C.L}px;top:{y}px;width:{fw}px;height:{C.BTN_H}px;border-radius:{C.BTN_H/2}px;background:rgba(255,255,255,.1);display:flex;align-items:center;gap:{C.G_S}px;padding:0 {8*C.u}px;font-size:{C.TXT['body'][0]}px'><svg width='{8*C.u}' height='{8*C.u}' viewBox='0 0 24 24'><circle cx='11' cy='11' r='6.5' fill='none' stroke='#fff' stroke-width='2.2'/><path d='M16 16l4.5 4.5' stroke='#fff' stroke-width='2.2' stroke-linecap='round'/></svg>{C.E(C.sample("search_query", "Title"))}<span style='width:{C.u}px;height:{8*C.u}px;background:#fff;opacity:.8'></span></div>")
     pills(o,['All','Movies','Series','People'],0,y+(C.BTN_H-C.TAB_H)/2,right=True)
-    grid(o,GRID,2,focus=-1)
+    grid(o,GRID,focus=-1)
     page("".join(o),'x-search')
 # ---------- Person ----------
 def person():
@@ -244,6 +257,7 @@ if __name__ == "__main__":
     library_grid()
     library_grid(True)
     collection()
+    favorites_empty()
     search()
     person()
     calendar()

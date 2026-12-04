@@ -299,12 +299,22 @@ included) is not focusable; only Detail's synopsis opens the reader.
 1. Other pages (renders v12-grids, v12-other; generator docs/ui/ui-layout-pages.py imports the tokens):
    page header = title (12u on a 14u line) one L gap under the top bar, with the page's controls (sort/filter pills,
    Play all, search filters) right-aligned on the same line; grids use the rail's card size (8×92.5 posters, badges
-   on) and are bottom-anchored so the last full row ends one M gap above the safe bottom and the next row fades in
-   the margin, the vertical twin of rule 6; A–Z becomes a "Jump to letter" control (no side strip, so grids keep
-   the rail size). Calendar (owner 12-02, option A, render v14-calendar-A): agenda. Title line = "This Week" + day pills
+   on); A–Z becomes a "Jump to letter" control (no side strip, so grids keep the rail size). Every page that shows
+   the top bar shows the landing's bar (§B.1 geometry), so the bar never moves between pages.
+   **Grid pages** (Explore all, Watchlist, Favorites, History, Collection; owner 12-04, option G1, render
+   g1-aligned): the header's title line ends on the landing's logo-slot bottom (Xbox 138.5) instead of one L under
+   the bar, controls centred on that line. The first row's art starts one L gap below it (Xbox 162.5); the second
+   row's art top sits on the landing row's art top (first-row line + heading line + M; Xbox 350.5), so the focused
+   row keeps its height between a landing and its grid. The row gap derives from those two lines (Xbox 25.5 =
+   350.5 − 162.5 − (art + S + caption line)); rows scroll by whole pitches and rest on the same two lines; two full
+   rows fill the safe area and the next row starts in the bottom margin under the grid's edge fade. Replaces the
+   bottom-anchored grid (v12). **Empty states** (owner 12-04): the message (heading, and its one-line hint in caption
+   colour) is centred on the screen (W/2, H/2), not in the area under the header; the header stays as on the full
+   page. Calendar (owner 12-02, option A, render v14-calendar-A): agenda. Title line = "This Week" + day pills
    (Mon 1 … Sun 7, dot = releases, selected = filled) + a type filter pill, right-aligned. Below, days with releases
    as rows of 5 wide cards (min width 72u → 157.5×88.5 on Xbox; title + "S3 E5 · 9:00 PM" caption), bottom-anchored
-   like grids: two full days on screen, the next day fades in the bottom margin. Rejected: day tiles (v12) and
+   (owner 12-04 kept this over the hero/aligned options C1/C2): two full days on screen, the next day fades in the
+   bottom margin. Rejected: day tiles (v12) and
    stretched tiles with thumbnails (v13), one poster row (v14-B). Person (owner 12-02, option 2, render v15-person-options): plain background (no title backdrop, the
    page is about the person); the info box with the round photo in the logo slot and the name beside it, birth
    details, 2-line bio (opens in full), details line ("Actor · N titles in your library"); first row "In Your
