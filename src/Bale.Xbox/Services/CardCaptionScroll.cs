@@ -25,7 +25,9 @@ internal sealed partial class CardCaptionScroll : IDisposable
     private int _unarrangedFrames;
     private Canvas? _strip;
     private CaptionScroll.Motion _motion;
-    private Visual? _titleVisual;
+    private Visual? _stripVisual;
+    private RectangleGeometry? _originalClip;
+    private bool _originalHidden;
 
     private CardCaptionScroll(ContentControl item, TextBlock title)
     {
@@ -120,28 +122,22 @@ internal sealed partial class CardCaptionScroll : IDisposable
         }
     }
 
-    // Commit an arranged, on-screen frame of the replacement before hiding the original.
+    // Wait for layout, then switch from the original to the replacement in one render pass.
     private void OnRendering(object? sender, object args)
     {
-        if (_overlay is not { } overlay || _strip is not { } strip || !Rail.HasFocusWithin(_item))
+        if (_overlay is not { } overlay || _strip is not { } strip || !_title.IsLoaded
+            || !ReferenceEquals(_title.Parent, overlay.Parent) || !Rail.HasFocusWithin(_item))
         {
             Note("stop stale-render");
             Dispose();
             return;
         }
-        if (!strip.IsLoaded || strip.ActualWidth <= 0)
+        if (!strip.IsLoaded || strip.ActualWidth <= 0 || strip.ActualHeight <= 0)
         {
             Note("skip unarranged-strip");
             if (++_unarrangedFrames >= 3) Dispose();
             return;
         }
-        if (overlay.Opacity == 0)
-        {
-            overlay.Opacity = 1;
-            Note("start replacement-frame");
-            return;
-        }
-
         DetachRendering();
         try
         {
@@ -157,8 +153,13 @@ internal sealed partial class CardCaptionScroll : IDisposable
             animation.InsertKeyFrame((float)(_motion.AfterRest / _motion.Duration), -(float)_motion.Overflow, linear);
             animation.InsertKeyFrame(1, -(float)_motion.RepeatOffset, linear);
             visual.Properties.StartAnimation("Translation.X", animation);
-            _titleVisual = ElementCompositionPreview.GetElementVisual(_title);
-            _titleVisual.IsVisible = false;
+            _stripVisual = visual;
+            // The static title owns the line box and may have an OpacityTransition. A XAML clip
+            // keeps that box intact and avoids asking Composition for the title's visual.
+            _originalClip = _title.Clip;
+            _title.Clip = new RectangleGeometry { Rect = new Rect(0, 0, 0, 0) };
+            _originalHidden = true;
+            overlay.Opacity = 1;
             Note("start scrolling");
         }
         catch (Exception ex)
@@ -205,18 +206,23 @@ internal sealed partial class CardCaptionScroll : IDisposable
 
     private void RemoveVisuals()
     {
-        if (_titleVisual is { } original) original.IsVisible = true;
-        _titleVisual = null;
         DetachRendering();
-        if (_overlay is { } overlay)
+        if (_originalHidden)
         {
-            if (_strip is { } strip)
-                ElementCompositionPreview.GetElementVisual(strip).Properties.StopAnimation("Translation.X");
-            if (overlay.Parent is Panel parent) parent.Children.Remove(overlay);
+            _title.Clip = _originalClip;
+            _originalClip = null;
+            _originalHidden = false;
+        }
+        if (_overlay is { Parent: Panel parent } overlay)
+        {
+            parent.Children.Remove(overlay);
             Note("stop removed-strip");
         }
         _overlay = null;
         _strip = null;
+        var visual = _stripVisual;
+        _stripVisual = null;
+        visual?.Properties.StopAnimation("Translation.X");
     }
 
     public void Dispose()

@@ -455,6 +455,7 @@ public sealed partial class RailView : UserControl
         var placeholder = ReferenceEquals(item, Placeholder);
         if (!ReferenceEquals(view.Content, item))
         {
+            CardCaptionScroll.Stop(view);
             if (view.Content is { } previous) ReleaseUnboundCard?.Invoke(previous);
             if (PlaceholderTemplate is not null)
             {
