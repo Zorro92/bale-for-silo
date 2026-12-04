@@ -316,13 +316,11 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
                 date.Select(_selectedDay);
             }
 
-            if (_week.HasItems && DayShelves.Visibility == Visibility.Visible)
+            // PM-Cal-3: the day's first card, else the next day with events; none: focus stays on the day.
+            if (_week.HasItems && DayShelves.Visibility == Visibility.Visible
+                && CalendarFocus.SelectDay(_week, _days.IndexOf(day)) is { } target)
             {
-                PinShelf(day);
-                if (day.Cards.Count > 0)
-                {
-                    FocusDay(day, CalendarFocusEntry.First);
-                }
+                FocusDay(_days[target.DayIndex], target.Entry);
             }
         }
     }
@@ -564,12 +562,27 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
             {
                 day.LastFocused = card;
                 RememberCard(day, rail, card);
+                SelectDayOf(day);
             }
         };
 #if DEBUG_SERVER
         rail.DebugName = CalendarFocus.DayZone(day.Date);
         rail.OffsetChanged += () => rail.DebugNote("shown", "");
 #endif
+    }
+
+    /// <summary>
+    /// PM-Cal-3: the selected day follows the focused card. Only the strip's selection state changes (no focus, no scroll),
+    /// so the strip's entry (the selected day) is this card's day when Up leaves the rows.
+    /// </summary>
+    private void SelectDayOf(CalendarDayView day)
+    {
+        if (CalendarFocus.SelectedDayForCard(_week, _days.IndexOf(day), _selectedDay) is not { } date) return;
+        _selectedDay = date;
+        foreach (var view in _days)
+        {
+            view.Select(_selectedDay);
+        }
     }
 
     /// <summary>RT-1: written as focus moves: the day's zone, the card's id, index and slot (hints for a card that is gone).</summary>

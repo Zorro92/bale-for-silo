@@ -101,7 +101,7 @@ public sealed class MediaRailWiringTests
         var code = Source("CalendarPage.xaml.cs");
         Assert.Contains("bottomAlign: region == CalendarFocusRegion.DayRow", code);
         Assert.Contains("bottomAlign ? top + shelf.ActualHeight - CalendarScroller.ViewportHeight : top", code);
-        Assert.Contains("FocusDay(day, CalendarFocusEntry.First);", code);
+        Assert.Contains("FocusDay(_days[target.DayIndex], target.Entry);", code);
         // Returning vertically keeps the row where it stands: FocusItem scrolls only when the card is off its slots.
         Assert.Contains("rail.FocusItem(target, FocusState.Keyboard)", code);
     }
