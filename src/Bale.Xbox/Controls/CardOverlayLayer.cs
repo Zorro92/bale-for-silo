@@ -308,8 +308,10 @@ public sealed partial class CardOverlayLayer : UserControl
         FontFamily = BadgeFont,
         FontWeight = new FontWeight { Weight = (ushort)m.Weight },
         FontSize = m.FontSize, CharacterSpacing = m.Tracking,
-        LineHeight = m.FontSize, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, TextLineBounds = TextLineBounds.Tight,
-        IsTextScaleFactorEnabled = false, VerticalAlignment = VerticalAlignment.Center,
+        // Caps centred (ui-spec §2.3 rule 5): the normal line box, pulled into a FontSize-tall box by the font's metrics.
+        // BlockLineHeight with Tight bounds left the capitals about 1 px low at 1080p.
+        TextLineBounds = TextLineBounds.Full, Margin = new Thickness(0, m.TextMarginTop, 0, m.TextMarginBottom),
+        IsTextScaleFactorEnabled = false, VerticalAlignment = VerticalAlignment.Top,
         TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Brush(ink),
     };
 

@@ -229,6 +229,34 @@ public sealed class LayoutTokensTests
     }
 
     [Fact]
+    public void JakartaConstantsMatchTheBundledBadgeFont()
+    {
+        var font = ReadInterTables(Path.Combine(AppContext.BaseDirectory, "PlusJakartaSans.ttf"));
+        Assert.Equal(CardOverlayMetrics.JakartaUnitsPerEm, font.UnitsPerEm);
+        Assert.Equal(CardOverlayMetrics.JakartaCapHeightUnits, font.CapHeight);
+        Assert.Equal(CardOverlayMetrics.JakartaAscentUnits, font.HheaAscender);
+        Assert.Equal(-CardOverlayMetrics.JakartaDescentUnits, font.HheaDescender);
+        Assert.Equal(CardOverlayMetrics.JakartaAscentUnits, font.TypoAscender);
+        Assert.Equal(-CardOverlayMetrics.JakartaDescentUnits, font.TypoDescender);
+    }
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(10)]
+    public void BadgeCapsAreCentredInTheirTextBox(double fontSize)
+    {
+        var m = new CardOverlayMetrics(1, fontSize, 0, 0, 0, 0, 0, 0, 0, 600, 25, true, false, false);
+        const double em = 1.0 / CardOverlayMetrics.JakartaUnitsPerEm;
+        double lineBox = (CardOverlayMetrics.JakartaAscentUnits + CardOverlayMetrics.JakartaDescentUnits) * em * fontSize;
+        // The margins shrink the line box to exactly the FontSize-tall text box ...
+        Assert.Equal(fontSize, lineBox + m.TextMarginTop + m.TextMarginBottom, 9);
+        // ... and put the capitals' middle on its middle.
+        double baseline = m.TextMarginTop + CardOverlayMetrics.JakartaAscentUnits * em * fontSize;
+        double capsMiddle = baseline - CardOverlayMetrics.JakartaCapHeightUnits * em * fontSize / 2;
+        Assert.Equal(fontSize / 2, capsMiddle, 9);
+    }
+
+    [Fact]
     public void TwelveEpxInterLabelOpticalCentreIsLiftedToTheButtonCentreLine()
     {
         var layout = LayoutTokens.Xbox;

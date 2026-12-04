@@ -13,6 +13,22 @@ public readonly record struct CardOverlayMetrics(double Scale, double FontSize, 
     public double Height => FontSize + 2 * (PaddingBlock + Border);
     public double StatusReserve => StatusSize + EdgeInset;
 
+    // Plus Jakarta Sans, the bundled badge font (src/Bale.Xbox/Assets/Fonts/PlusJakartaSans.ttf), in font units from its
+    // head, hhea and OS/2 tables (USE_TYPO_METRICS is set and typo = hhea); LayoutTokensTests reads the file and checks
+    // them. The variable font's MVAR varies only the x-height and strikeout, so these hold for every weight.
+    public const int JakartaUnitsPerEm = 1000;
+    public const int JakartaAscentUnits = 1038;
+    public const int JakartaDescentUnits = 222; // as a positive value
+    public const int JakartaCapHeightUnits = 745;
+
+    // ui-spec §2.3 rule 5, "caps centred": the label keeps its normal line box (ascent + descent) and is pulled into the
+    // FontSize-tall text box by these margins, so the capitals' middle (half the cap height above the baseline) sits on
+    // the box's middle. Negative: the line box is taller than the text box.
+    public double TextMarginTop =>
+        FontSize * (0.5 - (JakartaAscentUnits - JakartaCapHeightUnits / 2.0) / JakartaUnitsPerEm);
+    public double TextMarginBottom =>
+        FontSize * (1 - (double)(JakartaAscentUnits + JakartaDescentUnits) / JakartaUnitsPerEm) - TextMarginTop;
+
     private readonly record struct Preset(double Font, double Inline, double Block, double Border, double Radius, double Gap,
         double Icon, double IconGap, int Weight, int Tracking, bool BoxShadow = false, bool TextShadow = false);
 
