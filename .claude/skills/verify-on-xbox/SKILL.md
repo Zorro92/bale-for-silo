@@ -31,7 +31,7 @@ last-focused card, TvMainShell focusRestorer").
 ```sh
 export PATH=$HOME/.dotnet:$PATH
 dotnet test tests/Bale.Core.Tests            # Core must pass first
-git push                                     # CI runs the Linux checks only
+scripts/push-main.sh                         # the pre-push hook runs the checks; no GitHub CI
 ./scripts/deploy-xbox.sh <package folder>    # installs a test build (newer version) and launches it
 ```
 
@@ -40,7 +40,7 @@ If the debug port doesn't answer, check `./scripts/xbox-logs.sh` and that `Bale.
 (`curl -sk https://$XBOX_HOST:11443/api/resourcemanager/processes`); a fresh `deploy-xbox.sh` of a
 **newer** build has restored the port before.
 
-**Never reinstall the version that is already installed** (same CI run, or forcing an old run). On
+**Never reinstall the version that is already installed** (same package, or an older one). On
 2026-11-15 reinstalling 0.1.526 over itself left port 8790 silently dropped while Bale ran and logged
 "listening"; relaunches, further reinstalls and even a console restart didn't clear it. Installing
 a newer build did (docs/rust-port.md, slice 3). Every test install must have a newer version than the

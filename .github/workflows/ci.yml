@@ -1,13 +1,9 @@
 name: CI
 
-# Documentation-only changes build nothing. scripts/deploy-xbox.sh mirrors these paths to find the
-# build of a docs-only HEAD.
+# Owner 2026-12-04: GitHub CI runs only when dispatched by hand, for a production build (production=true) or a
+# one-off check. Pushes and pull requests run nothing here: the pre-push hook (scripts/git-hooks/pre-push) runs the
+# Linux checks locally, and console test packages come from the Linux toolkit.
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['**.md', 'docs/**', '.claude/**']
-  pull_request:
-    paths-ignore: ['**.md', 'docs/**', '.claude/**']
   workflow_dispatch:
     inputs:
       production:

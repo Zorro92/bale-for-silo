@@ -57,8 +57,8 @@ Don't edit the generated files by hand.
 
 1. Put the console in [Developer Mode](https://learn.microsoft.com/windows/uwp/xbox-apps/devkit-activation)
    and turn on Device Portal in Dev Home.
-2. Build a signed test `.msix` with the debug server (`-p:BaleDebugServer=true`). Pushes build no package: CI builds
-   Windows packages only when a production build is dispatched (`production=true`).
+2. Build a signed test `.msix` with the debug server (`-p:BaleDebugServer=true`). Pushes run no GitHub CI (the pre-push hook
+   checks locally): CI builds Windows packages only when a production build is dispatched (`production=true`).
 3. Install and launch it from Linux:
 
    ```sh

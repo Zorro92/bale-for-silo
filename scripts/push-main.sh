@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Push to origin main through the pre-push hook, stop at the first failure with its reason, then print the
-# CI run of the pushed commit. For agents: never chain the CI wait after a push with `;`.
+# Push to origin main through the pre-push hook (the local checks; GitHub CI runs only on a manual production
+# dispatch since 2026-12-04) and stop at the first failure with its reason.
 #   scripts/push-main.sh [refspec]       default HEAD:main
-# Exit: 0 = pushed, "run <id> <sha>" printed; 1 = push or hook failed (reason printed); 2 = no CI run after 2 min.
+# Exit: 0 = pushed, "pushed <sha>" printed; 1 = push or hook failed (reason printed).
 set -uo pipefail
 ref=${1:-HEAD:main}
 log=$(mktemp); trap 'rm -f "$log"' EXIT
@@ -16,11 +16,4 @@ if ! git push origin "$ref" >"$log" 2>&1; then
   exit 1
 fi
 clean <"$log" | grep -E "Passed!|check-cswinrt:|check-fxc:|recreated|docs only"
-sha=$(git rev-parse HEAD)
-for _ in $(seq 1 24); do
-  run=$(gh run list --commit "$sha" --json databaseId -q '.[0].databaseId' 2>/dev/null)
-  if [[ -n "$run" ]]; then echo "run $run ${sha:0:7}"; exit 0; fi
-  sleep 5
-done
-echo "push-main: pushed ${sha:0:7} but no CI run appeared in 2 min (docs-only push? see paths-ignore in ci.yml)" >&2
-exit 2
+echo "pushed $(git rev-parse --short HEAD)"
