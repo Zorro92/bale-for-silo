@@ -19,6 +19,10 @@ in `docs/rust-port.md` or the code; platform differences go in §12.
   (`silo-roku/docs/spec.md` §5, which copies tvOS and lists its own differences), then Android TV
   (`silo-android` focus hardening design 2026-08-04 and `tv/ui/focus/`). A rule from an owner decision carries
   its date. Before copying something an official app removed, read the upstream commit and note why.
+- **Platform-dependent values.** A value that trades responsiveness against work (a dwell before loading, a prefetch
+  depth, how much stays loaded) is set per platform from what its hardware can afford, and the table says why.
+  An official app's value may reflect its device's limits rather than a design choice (Roku's 300 ms season dwell
+  likely does), so read it as "what that device needed", not a rule (owner 12-03).
 - **Deviations** from the official apps are marked **Deviation** with the owner's date and reason, and listed
   in §13.
 - **Changes** follow the UI workflow (`docs/ui/AGENTS.md`): this file first, approved by the owner, then code.
@@ -233,7 +237,7 @@ from Roku/tvOS where Left/Right skip with hidden controls)
 | TM-7 | Caption marquee start delay / rest at end | 1 s / 1 s | |
 | TM-8 | Player trigger hold → steady seek | 250 ms | owner map; Roku 300 ms |
 | TM-9 | Player controls auto-hide | 5 s | |
-| TM-10 | Season tab dwell before switching | 70 ms | tvOS (owner 12-03); Roku 300 ms; Bale switched at once until then |
+| TM-10 | Season tab dwell before switching | per platform: Xbox 70 ms | Xbox has the headroom for tvOS's 70 ms (owner 12-03); Roku uses 300 ms, likely for its weaker hardware; a low-end platform picks a longer dwell |
 
 ## 12. Platform input maps
 
