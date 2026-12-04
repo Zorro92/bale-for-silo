@@ -139,11 +139,17 @@ Zones top to bottom. Entry rule in brackets. Edges not listed are `stop` (Left/R
   → sections as PM-Movie-1. Page entry: an episode route focuses that episode; otherwise Play.
 - **PM-Series-2 Season tabs:** resting on a tab for TM-10 selects its season and loads its episodes; passing over
   a tab faster loads nothing (owner 12-03: match tvOS). Specials come first; a series opens on a numbered season.
-- **PM-Series-3 Episode rail edges:** Left on the season's first episode → `action previous season` (its last
-  episode takes focus); Right on the last → `action next season` (its first episode). At the series' first or last
-  episode: stop. Repeats while a season loads are ignored (one load at a time). (tvOS/Android: one continuous rail
-  across seasons; Bale steps at the edge.) Fixed 12-03 after it broke silently: no rule recorded it.
-- **PM-Series-4** The selected season tab follows the episode rail across a season step.
+- **PM-Series-3 One continuous episode rail** holds the episodes of the loaded seasons back to back, in season
+  order (Specials first). Left/Right move across a season boundary like any other card; the rail stops only at the
+  series' first and last episode. (owner 12-03: match tvOS; Roku l.1613)
+- **PM-Series-4** The selected season tab follows focus across a boundary (moving focus along the rail does not
+  load anything by itself beyond PM-Series-6). Selecting a season tab (PM-Series-2) moves the rail to that season's
+  first episode, in the same rail.
+- **PM-Series-6 Loaded window:** the rail keeps the seasons nearest the one shown and reads the ones either side in
+  the background, so a boundary is never a wait. How many is a platform value (TM-11). A boundary reached before
+  its season has loaded shows the next season's placeholder cards, which take focus once their episodes arrive
+  (focus stays on the last real card meanwhile; FR-11). Before 12-03 Bale held one season and stepped at the edge;
+  that step broke silently once (no rule recorded it), which is why this rule names its tests.
 - **PM-Series-5 After an episode finishes,** Back from the player focuses the next episode, crossing into the next
   season when it was the season's last; Specials never come next. A partly watched episode keeps focus.
   (owner 12-03; Roku l.1797)
@@ -238,6 +244,7 @@ from Roku/tvOS where Left/Right skip with hidden controls)
 | TM-8 | Player trigger hold → steady seek | 250 ms | owner map; Roku 300 ms |
 | TM-9 | Player controls auto-hide | 5 s | |
 | TM-10 | Season tab dwell before switching | per platform: Xbox 70 ms | Xbox has the headroom for tvOS's 70 ms (owner 12-03); Roku uses 300 ms, likely for its weaker hardware; a low-end platform picks a longer dwell |
+| TM-11 | Seasons kept loaded on the episode rail (PM-Series-6) | per platform: Xbox 5, neighbours read in the background | tvOS keeps 5 (owner 12-03: match tvOS on Xbox); Roku keeps 3 and reads a neighbour 2 cards before the end, sized for 512 MB devices (Roku spec §5.9) |
 
 ## 12. Platform input maps
 
@@ -258,15 +265,13 @@ from Roku/tvOS where Left/Right skip with hidden controls)
 |---|---|---|---|
 | PM-Cal-* | focus follows the selected pill/day; per-row memory | tvOS: geometric | 12-02 |
 | PM-Movie-2 | synopsis reader on Up (any text) | tvOS dropped its reader | 12-02 |
-| PM-Series-3 | season step at the rail's edge | one continuous rail across seasons | (records current behaviour; Q2) |
 | PL-1, PL-2 | directions reveal controls; triggers skip | Left/Right skip with hidden controls | owner player map |
 | RT-5 | Home re-reads its rows during playback | re-read after return | 11-29 |
 | BK-1.4 | Back from a landing page goes to Home | same as Roku (tab content → tab → Home) | 12-02 |
 
 ## 14. Open questions for the owner
 
-- **Q2** Episode rail: keep stepping seasons at the edge, or one continuous rail across seasons like tvOS/Android
-  (needs the rail model to hold several seasons)?
+None open.
 
 ## 15. Not covered yet
 
