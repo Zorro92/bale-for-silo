@@ -79,8 +79,10 @@ public class BrowseFocusTests
         var source = (string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", name));
         var browse = source("BrowsePage.xaml.cs");
         Assert.Contains("if (!focused) rail.Reveal(last.Card);", browse);
-        // A card that kept focus while it moved raises no GotFocus; pin it once its container is laid out.
-        Assert.Contains("else if (!preserveScroll || rail.SlotLayout is not null) rail.PinAfterLayout(last.Card);", browse);
+        // A card that kept focus while it moved raises no GotFocus; pin it once its container is laid out. (Slot rows are rail
+        // views since phase 3: RestoreModelCardFocus jumps to the card and scrolls the least that shows it.)
+        Assert.Contains("else if (!preserveScroll) rail.PinAfterLayout(last.Card);", browse);
+        Assert.Contains("return RestoreModelCardFocus(modelView, last.Row, last.Card, preserveScroll);", browse);
         Assert.Contains("_list.LayoutUpdated -= OnLayout;", source(Path.Combine("Services", "Rail.cs")));
         Assert.True(browse.IndexOf("focused = rail.FocusItem(last.Card", StringComparison.Ordinal) < browse.IndexOf("rail.Reveal(last.Card)", StringComparison.Ordinal));
         var rail = source(Path.Combine("Services", "Rail.cs"));

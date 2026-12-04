@@ -7,9 +7,8 @@
     Background="{StaticResource SkylineBackground}">
 
   <Page.Resources>
-    <ItemsPanelTemplate x:Key="MeasuredHomeRail"><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
     <DataTemplate x:Key="RowTemplate" x:DataType="views:RowView">
-      <controls:MediaRail MeasuredItemsPanel="{StaticResource MeasuredHomeRail}" Margin="{StaticResource SkylineRowGap}" MinHeight="{x:Bind MinimumHeight, Mode=OneWay}"
+      <controls:MediaRail Margin="{StaticResource SkylineRowGap}" MinHeight="{x:Bind MinimumHeight, Mode=OneWay}"
                           Title="{x:Bind Title, Mode=OneWay}" HeaderLayoutStyle="{StaticResource SkylineBrowseHeaderLayoutStyle}"
                           HeaderGap="{StaticResource SkylineRowHeaderGap}"
                           ItemsSource="{x:Bind Cards}" ItemTemplateSelector="{StaticResource SkylineBrowseTileTemplates}"

@@ -86,8 +86,6 @@ namespace Bale.Xbox.Services;
 ///                         action=reset cancels a slow walk and returns to the resting offset
 ///   GET  /focus-router    show whether the shared landing and Detail focus router is enabled
 ///   POST /focus-router?mode=on|off  switch live and save for the next launch
-///   GET  /rail-view       show which view Home and landing slot rows use: model (RailView on the Rust rail model) or list
-///   POST /rail-view?mode=model|list  switch (memory only, default model); rows built afterwards use it (RailViewMode)
 ///   GET  /image-cache    show the decoded Home card cache and its byte budget
 ///   POST /image-cache?mode=on|off  switch the cache live
 ///   GET  /artwork-loads   image I/O and stream decode counts for recent page loads
@@ -308,7 +306,7 @@ internal sealed partial class DebugServer
         var target = new Uri("http://bale" + parts[1]);
         var path = target.AbsolutePath.TrimEnd('/');
         var query = ParseQuery(target.Query, out var duplicateQueryKeys);
-        if (duplicateQueryKeys && path is ("/layout" or "/layout-check" or "/scroll-row" or "/focus-router" or "/rail-view" or "/reentry" or "/open" or "/play" or "/play-url" or "/home" or "/navlog" or "/playtest-ffmpeg" or "/ffmpeg-tune" or "/delivery" or "/stats-rows" or "/frame-trace" or "/display-match" or "/gc" or "/frame-delivery" or "/frame-log" or "/stream-adapter" or "/player-backend" or "/start-budget" or "/seek-watchdog" or "/media-fault" or "/captions" or "/engine-target" or "/output-depth" or "/av1-decoder" or "/rav1g-tune" or "/av1-claim" or "/memprobe" or "/mem-pressure" or "/idle-test" or "/gpu-timing" or "/audio-out-test" or "/webview-test"))
+        if (duplicateQueryKeys && path is ("/layout" or "/layout-check" or "/scroll-row" or "/focus-router" or "/reentry" or "/open" or "/play" or "/play-url" or "/home" or "/navlog" or "/playtest-ffmpeg" or "/ffmpeg-tune" or "/delivery" or "/stats-rows" or "/frame-trace" or "/display-match" or "/gc" or "/frame-delivery" or "/frame-log" or "/stream-adapter" or "/player-backend" or "/start-budget" or "/seek-watchdog" or "/media-fault" or "/captions" or "/engine-target" or "/output-depth" or "/av1-decoder" or "/rav1g-tune" or "/av1-claim" or "/memprobe" or "/mem-pressure" or "/idle-test" or "/gpu-timing" or "/audio-out-test" or "/webview-test"))
             return ("400 Bad Request", "query keys must appear at most once\n");
 
         switch (method, path)
@@ -522,19 +520,6 @@ internal sealed partial class DebugServer
                 {
                     XamlFocusRouter.SetEnabled(query["mode"] == "on");
                     return XamlFocusRouter.Describe();
-                }));
-
-            case ("GET", "/rail-view"):
-                if (query.Count != 0) return ("400 Bad Request", "usage: GET /rail-view\n");
-                return ("200 OK", await OnUiAsync(RailViewMode.Describe));
-
-            case ("POST", "/rail-view"):
-                if (query.Count != 1 || query.GetValueOrDefault("mode") is not ("model" or "list"))
-                    return ("400 Bad Request", "usage: POST /rail-view?mode=model|list\n");
-                return ("200 OK", await OnUiAsync(() =>
-                {
-                    RailViewMode.UseModel = query["mode"] == "model";
-                    return RailViewMode.Describe();
                 }));
 
             case ("GET", "/reentry"):

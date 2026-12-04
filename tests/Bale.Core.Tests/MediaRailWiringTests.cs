@@ -72,7 +72,9 @@ public sealed class MediaRailWiringTests
 
         Assert.Contains("AttachRail(shelf, row);", Source("BrowsePage.xaml.cs"));
         Assert.Contains("AttachRail(shelf, row);", Source("BrowsePage.Tree.cs"));
-        Assert.Contains("rail.SlotLayout = row.SlotLayout;", Source("BrowsePage.xaml.cs"));
+        // Slot rows are rail views (phase 3); the ListView's Rail is only for rows without a slot layout.
+        Assert.Contains("if (shelf.AttachModel() is { } modelView)", Source("BrowsePage.xaml.cs"));
+        Assert.DoesNotContain("rail.SlotLayout = row.SlotLayout;", Source("BrowsePage.xaml.cs"));
         Assert.Contains("FinishRailSetup(shelf.List, row);", Source("BrowsePage.xaml.cs"));
         Assert.Contains("if (_navigation is { } navigation) return navigation;", Source("Controls/MediaRail.xaml.cs"));
         Assert.Contains("EnsureScroller();", Source("BrowsePage.Tree.cs"));
@@ -107,10 +109,25 @@ public sealed class MediaRailWiringTests
     [Fact]
     public void SlotRowsUseTheRailViewOnTheRailModel()
     {
-        // ui-spec §6.7 rule 10, phase 2: Home and landing slot rows draw from the Rust rail model by default.
-        Assert.Contains("internal static bool UseModel { get; set; } = true;", Source("Services/RailViewMode.cs"));
+        // ui-spec §6.7 rule 10, phase 3: Home and landing slot rows always draw from the Rust rail model (no ListView switch).
+        Assert.False(File.Exists(Path.Combine(AppContext.BaseDirectory, "xbox-src", "Services/RailViewMode.cs")));
         var browse = Source("BrowsePage.xaml.cs");
-        Assert.Contains("shelf.UseModelView(RailViewMode.UseModel && row.SlotLayout is not null ? slots : null);", browse);
+        Assert.Contains("shelf.UseModelView(row.SlotLayout is not null ? slots : null);", browse);
+        // The stock-ListView slot machinery for these rows is gone (Detail's rails keep Rail.cs's slot hold).
+        Assert.DoesNotContain("MeasuredItemsPanel", Source("Controls/MediaRail.xaml.cs"));
+        Assert.DoesNotContain("MeasuredItemsPanel", Source("Services/Rail.cs"));
+        Assert.DoesNotContain("FocusMemoryEnabled", Source("Services/Rail.cs"));
+        Assert.DoesNotContain("MeasuredHomeRail", File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-xaml", "BrowsePage.xaml")));
+        foreach (var file in new[] { "BrowsePage.xaml.cs", "BrowsePage.Tree.cs", "BrowsePage.FocusMemory.cs" })
+        {
+            var source = Source(file);
+            Assert.DoesNotContain("SlotSettled(", source);
+            Assert.DoesNotContain("TryRestoreSlotOffset(", source);
+            Assert.DoesNotContain("ReleaseSlotHold(", source);
+            Assert.DoesNotContain("PlaceStoredOffset(", source);
+            Assert.DoesNotContain("ShowCardFocusAfterLayout(", source);
+            Assert.DoesNotContain(".Depart()", source);
+        }
         var view = Source("Controls/RailView.cs");
         // The card to focus is bound before focus moves to it, and the row moves after focus.
         var move = view[view.IndexOf("private bool Move(", StringComparison.Ordinal)..];

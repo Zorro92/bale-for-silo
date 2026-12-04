@@ -54,17 +54,12 @@ public sealed partial class BrowsePage
     {
         CancelStoredHomeFocus();
         if (!CanFocusHome) return;
+        // Home's rows are all slot rows on the rail model (ui-spec §6.7 rule 10).
         for (var index = 0; index < _rows.Count; index++)
             if (TreeModelView(index) is { } view)
             {
                 view.Settle();
                 if (UsesHomeFocusMemory) view.PlaceAt(StoredRowItem(_rows[index]));
-            }
-            else if (TreeRailList(index) is { Tag: Rail rail } list)
-            {
-                if (!UsesHomeFocusMemory) rail.ClearMeasuredPanel();
-                rail.ResetSlotPosition();
-                if (UsesHomeFocusMemory) FinishRailSetup(list, _rows[index]);
             }
 
         if (UsesHomeFocusMemory && !_cardMenu.IsOpen && IsInRows(FocusManager.GetFocusedElement() as DependencyObject))
@@ -86,16 +81,16 @@ public sealed partial class BrowsePage
     private FocusMemoryPosition StoredRowItem(RowView row) =>
         row.SlotLayout is { } slots ? _homeFocusMemory.ResolveItem(row.Row, slots) : default;
 
-    private void RouteStoredHomeFocus(int index, int item, Rail? rail, RailView? view, bool sameZone, XamlFocusRouter.Input input)
+    private void RouteStoredHomeFocus(int index, int item, RailView? view, bool sameZone, XamlFocusRouter.Input input)
     {
         var row = _rows[index];
         var position = StoredRowItem(row);
-        if (sameZone && input.Horizontal && (rail is not null || view is not null) && row.SlotLayout is { } slots)
+        if (sameZone && input.Horizontal && view is not null && row.SlotLayout is { } slots)
         {
             var step = input.Key == FocusInput.Left ? -1 : 1;
-            if (view is not null ? !view.PrepareStep(step, input.Repeat) : !rail!.PrepareHorizontalStep(step, input.Repeat)) return;
+            if (!view.PrepareStep(step, input.Repeat)) return;
             // A rail view steps from the offset it stands at (the model's), as its own Left/Right does.
-            var offset = slots.ScrollOffset(item, FocusMemory.ItemCount(row.Row), view?.Offset ?? position.Offset);
+            var offset = slots.ScrollOffset(item, FocusMemory.ItemCount(row.Row), view.Offset);
             position = new(item, item - (int)Math.Round(offset / slots.Pitch), offset);
         }
         MoveStoredHomeFocus(index, position, restoring: false);
@@ -158,28 +153,18 @@ public sealed partial class BrowsePage
                     return false;
                 }
             }
-            if (TreeModelView(index) is { } view)
-            {
-                // §6.7 rule 4 on the rail model: the offset is placed (a step slides after focus), the card bound, then focused.
-                reason = "focus-rejected";
-                if (!FocusStoredModelCard(view, card, position, restoring) || view.ContainerFor(card) is not { } bound) return false;
-                view.Remembered = card;
-                Focused(view, bound);
-                view.DebugNote("shown", $"card={position.Index}");
-                return true;
-            }
-            reason = "offset-not-ready";
-            if (TreeRailList(index) is not { Tag: Rail rail } list || !rail.PlaceStoredOffset(position.Offset, returning: restoring)) return false;
-            reason = "card-not-realized";
-            if (LiveCard(list, card) is not { } container) return false;
+            reason = "row-not-built";
+            if (TreeModelView(index) is not { } view) return false;
+            // §6.7 rule 4 on the rail model: the offset is placed (a step slides after focus), the card bound, then focused.
             reason = "focus-rejected";
-            if (!FocusStoredCard(rail, card, container)) return false;
-            rail.Remembered = card;
-            Focused(list, container);
+            if (!FocusStoredModelCard(view, card, position, restoring) || view.ContainerFor(card) is not { } bound) return false;
+            view.Remembered = card;
+            Focused(view, bound);
+            view.DebugNote("shown", $"card={position.Index}");
             return true;
         }
 
-        void Focused(FrameworkElement list, ContentControl container)
+        void Focused(RailView view, ContentControl container)
         {
             _homeFocusMemory.Remember(VisibleFocusRows(), index, position.Index, position.Slot, slots);
             if (!ReferenceEquals(_lastCard?.Card, card)) CancelHomePrefetch();
@@ -187,8 +172,8 @@ public sealed partial class BrowsePage
             QueueHomeArtwork();
             row.LastFocused = card;
             _homeFocusMoveRow = null;
-            if (!restoring) PinRow(list);
-            ShowStoredCard(list, card, container, restoring);
+            if (!restoring) PinRow(view);
+            ShowStoredCard(view, card, container, restoring);
             if (DebugHomeReturnTiming.Shared.IsActive) DebugHomeReturnTiming.Shared.MarkFocused(DebugCardContainers());
             DebugNavigationHistory.Shared.Add("home", $"focus-memory {(restoring ? "restore" : "move")} page=Home row={rowId} item={itemId}"
                 + $" index={position.Index} slot={position.Slot} offset={Rail.Epx(position.Offset)} layouts={layouts}");
@@ -201,27 +186,10 @@ public sealed partial class BrowsePage
             {
                 if (!Current()) return;
                 DebugNavigationHistory.Shared.Add("home", $"focus-memory gave-up row={rowId} item={itemId} reason={reason}");
-                if (TreeModelView(index) is { } view)
-                {
-                    // The model binds the card before focus moves: only a row not in the tree yet gets here. Enter where it stands.
-                    _homeFocusAllowedTarget = view;
-                    if (view.FocusItem(null, FocusState.Keyboard)) PinRow(view);
-                    return;
-                }
-                if (TreeRailList(index) is not { Tag: Rail rail } list) return;
-                // A virtualizing panel can run out of layouts. Keep the fallback in the intended rail.
-                foreach (var candidate in row.Cards.Select((tile, i) => (tile, distance: Math.Abs(i - position.Index)))
-                    .OrderBy(candidate => candidate.distance))
-                {
-                    if (LiveCard(list, candidate.tile) is not { } container || !FocusStoredCard(rail, candidate.tile, container)) continue;
-                    PinRow(list);
-                    ShowStoredCard(list, candidate.tile, container, immediate: true);
-                    return;
-                }
-
-                // An empty ItemsPanel can still accept focus on its list while its first cards lay out.
-                _homeFocusAllowedTarget = list;
-                list.Focus(FocusState.Keyboard);
+                // The model binds the card before focus moves: only a row not in the tree yet gets here. Enter where it stands.
+                if (TreeModelView(index) is not { } view) return;
+                _homeFocusAllowedTarget = view;
+                if (view.FocusItem(null, FocusState.Keyboard)) PinRow(view);
             }
             catch (Exception ex) { Log.Error("Home focus memory fallback", ex); }
             finally
@@ -230,17 +198,6 @@ public sealed partial class BrowsePage
                 _homeFocusMoveRow = null;
             }
         }
-    }
-
-    private bool FocusStoredCard(Rail rail, BrowseTileView card, ContentControl container)
-    {
-        if (Rail.HasFocusWithin(container)) return true;
-        _homeFocusAllowedTarget = container;
-        try
-        {
-            return rail.FocusItem(card, FocusState.Keyboard, preserveHorizontalOffset: true) && Rail.HasFocusWithin(container);
-        }
-        finally { _homeFocusAllowedTarget = null; }
     }
 
     /// <summary>
@@ -262,10 +219,9 @@ public sealed partial class BrowsePage
         finally { _homeFocusAllowedTarget = null; }
     }
 
-    private void ShowStoredCard(FrameworkElement list, BrowseTileView card, ContentControl container, bool immediate)
+    private void ShowStoredCard(RailView view, BrowseTileView card, ContentControl container, bool immediate)
     {
-        ApplyTileFocus(container, list, focused: true);
-        if (list is ListView stock) ShowCardFocusAfterLayout(stock, card);
+        ApplyTileFocus(container, view, focused: true);
         if (card is not CardView media) return;
         _marqueeTimer.Stop();
         if (immediate) ShowMarquee(media);

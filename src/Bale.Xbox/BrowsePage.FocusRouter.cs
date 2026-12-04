@@ -58,7 +58,7 @@ public sealed partial class BrowsePage
                 : XamlFocusRouter.ItemIndex(rail, rail.ItemAtSource(target)),
                 (item, sameZone, request) =>
                 {
-                    if (UsesHomeFocusMemory) RouteStoredHomeFocus(rowIndex, item, rail, view, sameZone, request);
+                    if (UsesHomeFocusMemory) RouteStoredHomeFocus(rowIndex, item, view, sameZone, request);
                     else if (sameZone && view is not null)
                         view.RouteTo(item, request.Key == FocusInput.Left ? -1 : request.Key == FocusInput.Right ? 1 : 0, request.Repeat);
                     else if (sameZone && rail is not null) XamlFocusRouter.FocusRail(rail, item, sameZone, request);

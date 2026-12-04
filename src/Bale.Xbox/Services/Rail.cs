@@ -65,8 +65,8 @@ internal sealed class Rail
         };
         list.Unloaded += (_, _) =>
         {
-            // Home may take its tree snapshot after the child list has unloaded.
-            if (!UsesFocusMemory && _slotLayout is not null && _scroller is { } scroller)
+            // A page may take its snapshot (Detail's memory) after the child list has unloaded.
+            if (_slotLayout is not null && _scroller is { } scroller)
                 _unloadedSlotOffset = _place.Snapshot(_hold.Saved, scroller.HorizontalOffset);
             StopWatchingHold();
             ReleaseScroller();
@@ -75,61 +75,6 @@ internal sealed class Rail
     }
 
     public static Rail Attach(ItemsControl list) => new(list);
-
-#if DEBUG_SERVER
-    internal Func<bool>? FocusMemoryEnabled { get; set; }
-
-    internal ItemsPanelTemplate? MeasuredItemsPanel { get; set; }
-    private FrameworkElement? _measuredScrollContent;
-
-    internal bool PlaceStoredOffset(double offset, bool returning = false)
-    {
-        if (Scroller() is not { ViewportWidth: > 0 } scroller) return false;
-        if (_slotLayout is { } layout && MeasuredItemsPanel is { } panel)
-        {
-            var count = _list.Items.Count;
-            var extent = Math.Max(scroller.ViewportWidth, layout.ExtentWidth(count));
-            var extentReady = Math.Abs(scroller.ExtentWidth - extent) < RailSlotLayout.OffsetTolerance;
-            var nearEnd = offset > 0 && offset >= layout.MaxOffset(count) - layout.Pitch;
-            if (!ReferenceEquals(_list.ItemsPanel, panel) && nearEnd && (returning || !extentReady))
-            {
-                // Home rails have at most twenty media cards and Explore all. At the end, replace
-                // the virtual estimate with their actual layout before allowing the focus move.
-                ResetSlotPosition();
-                _list.ItemsPanel = panel;
-                return false;
-            }
-            if (ReferenceEquals(_list.ItemsPanel, panel))
-            {
-                // The stock measured panel on Xbox reports the items and left inset but can omit
-                // the trailing inset. Size the scroll content itself so the last slot can reach its stop.
-                if (scroller.Content is not FrameworkElement content) return false;
-                _measuredScrollContent = content;
-                if (content.Width != extent)
-                {
-                    ResetSlotPosition();
-                    content.Width = extent;
-                    return false;
-                }
-                if (!extentReady) return false;
-            }
-        }
-        if (!TrySetSlotOffset(scroller, offset)) return false;
-        return Math.Abs(scroller.HorizontalOffset - offset) < RailSlotLayout.OffsetTolerance;
-    }
-
-    internal void ClearMeasuredPanel()
-    {
-        _measuredScrollContent?.ClearValue(FrameworkElement.WidthProperty);
-        _measuredScrollContent = null;
-        if (MeasuredItemsPanel is { } panel && ReferenceEquals(_list.ItemsPanel, panel))
-            _list.ClearValue(ItemsControl.ItemsPanelProperty);
-    }
-
-    private bool UsesFocusMemory => FocusMemoryEnabled?.Invoke() == true;
-#else
-    private bool UsesFocusMemory => false;
-#endif
 
     /// <summary>Slide the focused item to the rail's start padding (cards), or only reveal it (chips).</summary>
     public bool Pin
@@ -375,7 +320,7 @@ internal sealed class Rail
         // Runs inside the focus engine: nothing here may throw.
         try
         {
-            if (UsesFocusMemory || IsInside(args.OldFocusedElement) || !IsInside(args.NewFocusedElement)
+            if (IsInside(args.OldFocusedElement) || !IsInside(args.NewFocusedElement)
                 || Target() is not { } target || ReferenceEquals(target, args.NewFocusedElement))
             {
                 return;
@@ -400,7 +345,6 @@ internal sealed class Rail
 
             var entered = !_hasFocus;
             _hasFocus = true;
-            if (UsesFocusMemory) return;
             Remembered = item;
             if (!_preserveHorizontalOffset && container is FrameworkElement element)
             {
@@ -610,8 +554,8 @@ internal sealed class Rail
         // An unmeasured extent would make ChangeView clamp at an intermediate offset. Try again after layout.
         if (offset > scroller.ScrollableWidth + RailSlotLayout.OffsetTolerance) return false;
         var pending = _scrollState.TargetOffset;
-        // Rails never scroll vertically. A non-virtualizing panel (MeasuredHomeRail) lets a focus bring-into-view move
-        // the ScrollViewer down by the top padding, which clips the focus ring flat at the card's top (0.2.935).
+        // Rails never scroll vertically: a focus bring-into-view that moved the ScrollViewer down by the top padding would
+        // clip the focus ring flat at the card's top (0.2.935).
         var level = scroller.VerticalOffset == 0;
         var there = Math.Abs(scroller.HorizontalOffset - offset) < RailSlotLayout.OffsetTolerance && level;
         if ((pending is { } destination && Math.Abs(destination - offset) < RailSlotLayout.OffsetTolerance)
@@ -723,7 +667,7 @@ internal sealed class Rail
     {
         _heldQuietPasses = 0;
         _scrollState.ViewChanged(e.IsIntermediate, Environment.TickCount64);
-        if (UsesFocusMemory || e.IsIntermediate || _slotLayout is null || sender is not ScrollViewer scroller || !_list.IsLoaded) return;
+        if (e.IsIntermediate || _slotLayout is null || sender is not ScrollViewer scroller || !_list.IsLoaded) return;
 #if DEBUG_SERVER
         // bale-debug.sh scroll-row parks this row off its slot on purpose; don't repair that drift.
         if (DebugParkedScroller is { } parked && parked.TryGetTarget(out var held) && ReferenceEquals(held, scroller)) return;

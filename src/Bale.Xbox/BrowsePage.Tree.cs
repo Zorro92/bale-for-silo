@@ -22,12 +22,6 @@ public sealed partial class BrowsePage
     /// <summary>A rebuilt Home opens with its focused row pinned under the marquee (off for the re-entry "rail" ablation).</summary>
     private bool _returnPinsRow;
 
-    /// <summary>
-    /// Layout passes a slot row's card waits for the row to show its restored offset (Rail.SlotSettled) before taking focus
-    /// anyway: a row that cannot show it any more, such as one a refresh shortened, is entered where it stands.
-    /// </summary>
-    private const int SlotSettleWaits = 10;
-
     /// <summary>A rebuilt Home's return is being prepared: build only what it shows until its focus has settled.</summary>
     private bool _rowsAheadHeld;
     private bool _rowsAheadQueued;
@@ -250,9 +244,8 @@ public sealed partial class BrowsePage
     }
 
     /// <summary>
-    /// Puts every built rail back; <paramref name="force"/> also where the extent measured so far looks too short. A slot
-    /// rail is never forced here: clamping before its extent is measured would lose an end position, so it keeps waiting
-    /// in FinishRailSetup (forced only on its last passes).
+    /// Puts every built rail back: a rail view at once (its extent is the model's), a ListView row (no slot layout) once
+    /// measured, <paramref name="force"/> also where the extent measured so far looks too short.
     /// </summary>
     private void RestoreRailOffsets(bool force)
     {
@@ -260,7 +253,7 @@ public sealed partial class BrowsePage
         {
             if (!_rows[i].IsRealized) continue;
             if (TreeModelView(i) is { } view) RestoreModelOffset(_rows[i], view);
-            else if (TreeRailList(i) is { } list) TryRestoreRailOffset(_rows[i], list, force && _rows[i].SlotLayout is null);
+            else if (TreeRailList(i) is { } list) TryRestoreRailOffset(_rows[i], list, force);
         }
     }
 
@@ -272,20 +265,11 @@ public sealed partial class BrowsePage
     private bool TryRestoreRailOffset(RowView row, ListView list, bool force)
     {
         if (FindChild<ScrollViewer>(list) is not { } scroller) return false;
-        var rail = list.Tag as Rail;
-        rail?.EnsureScroller();
+        (list.Tag as Rail)?.EnsureScroller();
         if (_pendingRowOffsets is null || !_pendingRowOffsets.TryGetValue(row.Row.Id, out var offset)) return true;
-        if (row.SlotLayout is not null)
-        {
-            // Asked for once the row can hold it; the rail then holds it (and steps from it) until focus comes back.
-            if (rail is null || !rail.TryRestoreSlotOffset(scroller, offset, row.LastFocused, force)) return false;
-        }
-        else
-        {
-            // ItemsStackPanel knows the rail's extent only after measuring its cards: an earlier ChangeView would clamp short.
-            if (!force && offset > 0 && scroller.ScrollableWidth < offset - 1) return false;
-            if (Math.Abs(scroller.HorizontalOffset - offset) >= 0.5 && !scroller.ChangeView(offset, null, null, true)) return false;
-        }
+        // ItemsStackPanel knows the rail's extent only after measuring its cards: an earlier ChangeView would clamp short.
+        if (!force && offset > 0 && scroller.ScrollableWidth < offset - 1) return false;
+        if (Math.Abs(scroller.HorizontalOffset - offset) >= 0.5 && !scroller.ChangeView(offset, null, null, true)) return false;
         _pendingRowOffsets.Remove(row.Row.Id);
         return true;
     }
@@ -293,14 +277,14 @@ public sealed partial class BrowsePage
     /// <summary>A rail attached before its first layout restores its offset on the layout passes that follow (at most 20).</summary>
     private void FinishRailSetup(ListView list, RowView row)
     {
-        if (RailSettled(list, row, force: false)) return;
+        if (TryRestoreRailOffset(row, list, force: false)) return;
         var attempts = 20;
         void OnLayout(object? sender, object e)
         {
             try
             {
                 // The last passes put the offset back even if the measured extent still looks short (cards removed).
-                if (RailSettled(list, row, force: attempts <= 2) || --attempts <= 0) Stop();
+                if (TryRestoreRailOffset(row, list, force: attempts <= 2) || --attempts <= 0) Stop();
             }
             catch (Exception ex)
             {
@@ -316,21 +300,6 @@ public sealed partial class BrowsePage
         }
         list.LayoutUpdated += OnLayout;
         list.Unloaded += OnUnloaded;
-    }
-
-    /// <summary>
-    /// The rail's offset is back. A slot rail must also show it laid out (Rail.SlotSettled, asked for again if something
-    /// moved the row): a row the return does not focus has nothing else to put it back once its extent is measured.
-    /// </summary>
-    private bool RailSettled(ListView list, RowView row, bool force)
-    {
-#if DEBUG_SERVER
-        if (UsesHomeFocusMemory)
-            return ReferenceEquals(row, _homeFocusMoveRow) || list.Tag is not Rail storedRail
-                || storedRail.PlaceStoredOffset(StoredRowItem(row).Offset);
-#endif
-        return TryRestoreRailOffset(row, list, force)
-            && (row.SlotLayout is null || list.Tag is not Rail rail || rail.SlotSettled(row.LastFocused));
     }
 
     /// <summary>Builds the rows whose rails show at <paramref name="verticalOffset"/> (a scroll's destination) and the focused row.</summary>
@@ -494,8 +463,8 @@ public sealed partial class BrowsePage
             if (_pendingRowOffsets is not null && _pendingRowOffsets.TryGetValue(id, out var waiting)) offsets[id] = waiting;
             // The rail view's offset is the model's: exact, never read back from a ScrollViewer.
             else if (TreeModelView(i) is { } view) offsets[id] = view.Offset;
-            else if (TreeRailList(i) is { } list
-                && ((list.Tag as Rail)?.CaptureSlotOffset() ?? FindChild<ScrollViewer>(list)?.HorizontalOffset) is { } offset)
+            // A row without a slot layout (For You outside the compact marquee) reads its ListView's ScrollViewer.
+            else if (TreeRailList(i) is { } list && FindChild<ScrollViewer>(list)?.HorizontalOffset is { } offset)
             {
                 offsets[id] = offset;
             }
@@ -505,8 +474,6 @@ public sealed partial class BrowsePage
             {
                 if (_pendingRowOffsets?.ContainsKey(id) != true && TreeModelView(i) is { } capturedView)
                     capturedView.DebugNote("capture", $"saved={Rail.Epx(saved)}");
-                else if (_pendingRowOffsets?.ContainsKey(id) != true && TreeRailList(i)?.Tag is Rail captured)
-                    captured.DebugNote("capture", $"saved={Rail.Epx(saved)}");
                 else
                     DebugNavigationHistory.Shared.Add("rail", $"row{i + 1} capture waiting saved={Rail.Epx(saved)}");
             }
@@ -565,22 +532,14 @@ public sealed partial class BrowsePage
     private ListView? TreeRailList(int index) =>
         Rows.ContainerFromIndex(index) is DependencyObject container ? FindChild<ListView>(container) : null;
 
-    /// <summary>
-    /// The page starts leaving: every slot row's snapshot is the offset the viewer saw (Rail.Depart). As focus leaves a
-    /// row its virtualizing panel can re-estimate the extent and move the ScrollViewer (0.2.884: one card width).
-    /// </summary>
-    private void DepartRails()
+    /// <summary>The page starts leaving: Back returns to the card focused now, whatever focus does while the page goes.</summary>
+    private void FixDepartFocus()
     {
-        if (UsesHomeFocusMemory) return;
-        if (_departFocus is null && _isLoaded)
-        {
-            _departFocus = BrowseTreeRestore.Snapshot(_rows, _lastCard);
+        if (UsesHomeFocusMemory || _departFocus is not null || !_isLoaded) return;
+        _departFocus = BrowseTreeRestore.Snapshot(_rows, _lastCard);
 #if DEBUG_SERVER
-            DebugNavigationHistory.Shared.Add("home", $"depart focus={DebugFocusAddress(_departFocus.Focus)}");
+        DebugNavigationHistory.Shared.Add("home", $"depart focus={DebugFocusAddress(_departFocus.Focus)}");
 #endif
-        }
-        for (var i = 0; i < _rows.Count; i++)
-            if (TreeRailList(i)?.Tag is Rail rail) rail.Depart();
     }
 
 #if DEBUG_SERVER
