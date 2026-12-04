@@ -91,6 +91,9 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         if (LayoutV2.Enabled)
         {
             UseLayoutRounding = false;
+            LegacyEmptyMessage.Children.Clear();
+            EmptyPanel.Children.Clear();
+            EmptyPanel.Children.Add(LayoutV2.ScreenCentredMessage(EmptyTitle, EmptyMessage, RefreshButton, out _));
             LandingContent.Margin = new Thickness(0);
             RowsScroller.Margin = LayoutV2.TopGap(LayoutV2.Tokens.FirstRowLine);
             Rows.Padding = new Thickness(0, 0, 0, LayoutV2.Tokens.LandingViewportHeight);
