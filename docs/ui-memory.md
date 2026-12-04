@@ -825,8 +825,10 @@ Home's rebuild (`BrowsePage.Tree.cs`, `Services/HomeRowVirtualization.cs`, `RowV
   (`HomeRowVirtualization.RowsToBuild`, buffer 0); a row whose header alone peeks in at the bottom waits. That offset is
   the focused row's top in the rebuilt stack (`ReturnVerticalOffset`): the rows above are placeholders of their measured
   heights, so it equals the saved offset when nothing changed and follows the row when a refresh moved it.
-  `RestoreTreeOffsets` re-reads that top from layout (`RowTop`, where `PinRow` scrolls), so a section layout changed in
-  Settings still reopens exactly on the row, with no pin animation.
+  Home's focus memory re-reads that top from layout when it restores the card (`MoveStoredHomeFocus` → `RowPinOffset`,
+  where `PinRow` scrolls), so a section layout changed in Settings still reopens exactly on the row, with no pin
+  animation. (Until rail model phase 4, 2026-12-03, shipping builds did this in `RestoreTreeOffsets` on the legacy
+  index-based Home return; that path is gone and every build uses the focus memory.)
 - **After the return**, once `RestoreHomeFocusAsync` has settled focus (the shell is starting its fade), the rows one
   beyond the visible rails and the focused row are built, one per `CoreDispatcherPriority.Low` callback
   (`QueueRowsAhead`, held while a return is prepared so it never adds to it). Every later focus move or finished scroll

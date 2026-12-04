@@ -504,17 +504,44 @@ fast scrolling, Up/Down). The model is the only path for these rows; behaviour i
     `ReleaseSlotHold`, the hold watch, `Depart`, `CaptureSlotOffset`, `_unloadedSlotOffset`, drift repair,
     `TrySetSlotOffset`, `ScrollToSlot`, `ResetSlotPosition`): Detail's rails (episodes, cast, trailers, similar,
     collections) set `SlotLayout` and use all of it; Calendar sets `RailSlotLayout.Calendar`.
-  - The legacy (non-focus-memory) Home return: shipping builds have no focus router (`XamlFocusRouter` and Home focus
-    memory are `DEBUG_SERVER` only), so it is the production path. Debug builds now start with `focus-router` on (a
-    saved `off` still switches it off); the switch stays while the legacy path exists.
+  - The legacy (non-focus-memory) Home return: shipping builds had no focus router yet, so it was the production path
+    until phase 4 below removed it.
 - **scroll-row** works on rail-view rows: it moves only the strip (`RailView.DebugPark`), never the model, so the next
   Left/Right slides from the parked spot to the model's next slot. ListView rails and grids keep `ChangeView`.
 - **To move Detail and Calendar over later**, Detail needs a `RailView` with the episode/cast/trailer templates and
   their focus visuals, `Pin`/`Center` modes (season chips centre), its section anchors and Memory return
   (`DetailPage.Memory.cs` capture/restore through the model instead of `CaptureSlotOffset`/`TryRestoreSlotOffset`) and
   layout v2's per-rail slots; Calendar needs its pill/day selection driving `FocusAt`, per-row memory and its 6-slot
-  layout. When both have moved, `Rail.cs`'s slot machinery and `RailSlotHold.cs` can go, and when shipping builds take the
-  router, the legacy Home return and the `focus-router` switch.
+  layout. When both have moved, `Rail.cs`'s slot machinery and `RailSlotHold.cs` can go.
+
+#### Rail model (phase 4: all builds) (2026-12-03)
+
+Owner decision 2026-12-03, after the phase 3 console check of the focus-memory return (Back from Detail at a row end in
+141 ms with no snap, Explore all and playback returns, fast scrolling, Up/Down): the §6.7 focus-memory store, the XAML
+focus router and Home's focus-memory return are part of every build, not only `DEBUG_SERVER` ones.
+
+- **Moved out of `DEBUG_SERVER`**: `Services/XamlFocusRouter.cs`, `BrowsePage.FocusRouter.cs`, `ShellPage.FocusRouter.cs`
+  (with the shell-owned `HomeFocusMemory`), `DetailPage.FocusRouter.cs`, `BrowsePage.FocusMemory.cs`; the App key
+  hooks (`TryDirection`, `TryBack`, the repeat-Back guard, `NoteLandingFocusInput`); the shell's Home focus guard and
+  top-bar menu dwell; Browse's focus-memory wiring (store hand-off, row observation, `PlaceAt` on attach, measured row
+  heights, apply/return restores); Detail's focus generations and routed replacements (episodes, collections); the
+  overlay zones (`CardMenuHost.RouterOverlay`, card/More/selector menus, `OverlayMenuPanel`, dialogs, sign-out) and
+  `Rail.ItemAtSource`/`FocusRoutedItem`.
+- **Stays debug-only**: `bale-debug.sh focus-memory` (`XamlFocusRouter.DescribeMemory`, `TrackHome`), navlog `home`
+  and `rail` lines (`RailView.DebugNote`), the Home return breakdown and the re-entry ablations. A focus move that
+  gives up logs its reason (`Home: focus memory gave up (…)`) in every build.
+- **Deleted**: the `focus-router` switch (`XamlFocusRouter.Enabled`/`Describe`/`SetEnabled`, the saved
+  `DebugFocusRouter` setting, `/focus-router`, the `bale-debug.sh` command, `HomeFocusSwitchChanged` and
+  `LandingFocusSwitchChanged`) and the legacy Home return it fell back to: `UsesHomeFocusMemory` (now `IsHome`), the
+  index-based restore in a Home read's apply (`RestoreCardFocus(preserveScroll: previous == RememberedTarget())`), the
+  snapshot resolve of Home's focused row on a tree rebuild (`BrowseFocus.Resolve(shown, view.Focus)`), the return's row
+  re-pin in `RestoreTreeOffsets` (`_returnPinsRow`, now a local of `RebuildHomeRows`) and Home's branches of
+  `RestoreCardFocus`'s retry. Library and For You landings keep the snapshot restore (`BrowseTreeRestore`,
+  `RememberedTarget`, `_returnFocus`, `RestoreTreeOffsets`).
+- **Compile check of the shipping build**: CI's debug-server Xbox job ends with a plain `msbuild` Build of
+  `BaleDebugServer=false` (no MSIX, no AOT, nothing published). Locally, `scripts/check-cswinrt.sh --release` compiles
+  the shipping C# on Linux; besides XAML-pass noise, a name that is not an `x:Name` in its `CS0103`/`CS1061`/`CS0117`
+  errors is code that only exists under `DEBUG_SERVER` (that is how `Rail.ItemAtSource`/`FocusRoutedItem` were found).
 
 ### Stays in C#
 
