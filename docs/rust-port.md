@@ -643,7 +643,7 @@ same card, Home row-end return, layout-check). Every card row on every page that
   `FocusRail` and `ItemIndex` (Detail's season chips); `HasFocusWithin`, `FindChild` and `Epx` helpers. Users: Calendar's
   filter pills, week dates and state actions, Detail's season chips, Search, Requests and Request Detail
   (`MediaRail.Attach` and its ListView), Settings pickers, profiles, Home section editor, dialogs and toolbars.
-- **Future work:** a `layout-check` Calendar page and migrating grids, Settings and Search to the shared router.
+- **Future work:** a `layout-check` Calendar page and migrating Settings and Search to the shared router.
 
 #### Focus router (Calendar)
 
@@ -652,6 +652,17 @@ The filter and date bindings enter at their selected items. Named edges link the
 next-week buttons and Today when shown. Down from the strip and moves between shelves use the destination
 row's remembered card from Calendar's `FocusMemory`, with the first card as fallback. Calendar still handles
 Select on a day, updates selection as cards take focus, pins shelves vertically and restores the Detail opener.
+
+#### Focus router (grids)
+
+Catalog, Library Collections and Person build `FocusMap.Grid` from their visible header, card and state
+controls. `XamlFocusRouter` applies moves to the measured columns and retains each page's realization, scroll
+and Detail return logic. Library Collections supplies its group row boundaries so movement skips non-focusable
+headings. A Down move into a missing cell of the final row lands on that row's last card. Down at the bottom
+can reach a paging Retry when shown. Library Browse names both A–Z edges, entering at the selected letter
+or All and returning to the departure card. Card menus and the Library Browse sort and filter panel own
+directions while open. Pushed grids pop on Back. The shell retains its bar and Back handling on nested tabs.
+Search continues to use MediaGrid's legacy input handler.
 
 ### Stays in C#
 
