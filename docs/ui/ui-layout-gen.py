@@ -74,9 +74,33 @@ def infobox():
     ib['logo']=(top,y); return ib
 IB=infobox()
 S=1920/W
+FONTS=Path(__file__).resolve().parents[2]/'src'/'Bale.Xbox'/'Assets'/'Fonts'
+# Card badges, ui-spec §2.3 rule 5 (web preset Classic at the 185-unit reference poster, × card width ÷ 185).
+# Plus Jakarta Sans metrics (font units; Bale.Core CardOverlayMetrics, checked against the font by a test):
+JAKARTA_UPM, JAKARTA_ASC, JAKARTA_DESC, JAKARTA_CAP = 1000, 1038, 222, 745
+def badge_metrics(card_w):
+    k=card_w/185; f=10*k
+    return dict(f=f, pad_b=2*k, pad_i=8*k, border=0.5, gap=4*k, inset=8*k, h=f+2*(2*k+0.5),
+                # "caps centred": the normal line box (ascent + descent) is pulled into the font-size-tall text box
+                # so the capitals' middle sits on the box's middle (same margins as the app).
+                mt=f*(0.5-(JAKARTA_ASC-JAKARTA_CAP/2)/JAKARTA_UPM),
+                lh=f*(JAKARTA_ASC+JAKARTA_DESC)/JAKARTA_UPM)
+def badge(t, m):
+    mb=m['f']-m['lh']-m['mt']
+    return (f"<div style='height:{m['h']}px;padding:{m['pad_b']}px {m['pad_i']}px;border-radius:{m['h']/2}px;"
+            f"background:rgba(0,0,0,.6);border:{m['border']}px solid rgba(255,255,255,.15);box-sizing:border-box;"
+            f"font-family:\"Plus Jakarta Sans\";font-size:{m['f']}px;font-weight:600;letter-spacing:.025em;color:#fff;"
+            f"text-transform:uppercase'><div style='height:{m['f']}px;overflow:visible'><div style='line-height:{m['lh']}px;"
+            f"margin:{m['mt']}px 0 {mb}px;white-space:nowrap'>{t}</div></div></div>")
+def badges(o, x, y, w, h, top, bot):
+    m=badge_metrics(w)
+    o.append(f"<div class=a style='left:{x+m['inset']}px;top:{y+m['inset']}px;display:flex;flex-direction:column;gap:{m['gap']}px;align-items:flex-start'>{''.join(badge(t,m) for t in top)}</div>")
+    if bot: o.append(f"<div class=a style='left:{x+m['inset']}px;top:{y+h-m['inset']-m['h']}px'>{badge(bot,m)}</div>")
 def css():
     font = data.get("font")
-    font_face = f'@font-face{{font-family:Inter;src:url("{art_uri(font)}")}}' if font else ""
+    font_face = (f'@font-face{{font-family:Inter;src:url("{art_uri(font)}")}}' if font
+                 else f'@font-face{{font-family:Inter;src:url("{(FONTS / "InterVariable.ttf").as_uri()}")}}')
+    font_face += f'@font-face{{font-family:"Plus Jakarta Sans";src:url("{(FONTS / "PlusJakartaSans.ttf").as_uri()}")}}'
     return f"""{font_face}*{{margin:0;padding:0;box-sizing:border-box}}body{{width:1920px;height:1080px;overflow:hidden;background:#0c0d10;font-family:Inter,system-ui,sans-serif}}#c{{position:absolute;left:0;top:0;width:{W}px;height:{H}px;transform:scale({S});transform-origin:0 0;overflow:hidden;color:#fff}}.a{{position:absolute}}.row{{position:absolute;display:flex;gap:{G_S}px;align-items:center}}
 .btn{{height:{BTN_H}px;border-radius:{BTN_H/2}px;padding:0 {8*u}px;display:flex;align-items:center;gap:{G_S}px;font-size:{TXT['body'][0]}px;font-weight:600;background:rgba(255,255,255,.06);white-space:nowrap}}.btn.p{{background:#fff;color:#111}}.btn.ic{{width:{BTN_H}px;padding:0;justify-content:center}}
 .ring{{outline:{RING_W}px solid #fff;outline-offset:{RING_OFF}px}}.t{{font-size:{TXT['body'][0]}px;line-height:{TXT['body'][1]}px}}.cap{{font-size:{TXT['cap'][0]}px;line-height:{TXT['cap'][1]}px;color:#8a8e96}}.h{{font-size:{TXT['head'][0]}px;line-height:{TXT['head'][1]}px;font-weight:600}}"""
@@ -150,11 +174,8 @@ def cards(o,kind,heading,items,y,focus=None,prog=None,checks=(),numbered=False,r
         if kind=='poster' and BADGES!='none' and (BADGES=='all' or focus==j):
             top,bot=PB[i%len(PB)]; top=list(map(E, top)); bot=E(bot); ch=6*u; fs=BADGE_FS; ins=2*u
             if FLOOR: fs=TXT['cap'][0]; ch=7*u           # readability floor: badge text never below the caption token (5u)
-            if BSTYLE=='pill':                  # Silo "Pill": capsule, rgba(20,20,30,.7), 1px white/15 border, padding = font / 0.4 font, gap 0.4 font
-                f=PILLFS or fs; pi=f; pb=0.4*f; hh=f+2*pb
-                pc=lambda t: f"<div style='height:{hh}px;line-height:{f}px;padding:{pb}px {pi}px;border-radius:{hh/2}px;background:rgba(20,20,30,.7);border:0.5px solid rgba(255,255,255,.15);font-size:{f}px;font-weight:600;letter-spacing:.06em;color:#fff;box-sizing:border-box'>{t}</div>"
-                o.append(f"<div class=a style='left:{x+ins}px;top:{y+ins}px;display:flex;flex-direction:column;gap:{pb}px;align-items:flex-start'>{''.join(pc(t) for t in top)}</div>")
-                if bot: o.append(f"<div class=a style='left:{x+ins}px;top:{y+h-ins-hh}px'>{pc(bot)}</div>")
+            if BSTYLE=='pill':                  # the server's card-overlays look, drawn as ui-spec §2.3 rule 5 says
+                badges(o, x, y, w, h, top, bot)
                 continue_badges=True
             elif BSTYLE=='minimal' and not FLOOR:  # bare text with only a soft shadow
                 sh="text-shadow:0 1px 2px rgba(0,0,0,.6);font-size:%spx;font-weight:800;letter-spacing:.5px;color:#fff;line-height:%spx"%(fs,ch)

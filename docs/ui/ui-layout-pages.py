@@ -48,10 +48,8 @@ def grid(o,items,rows=None,badges=True,focus=0,fade=True):
             i=r*n+c; x=xs[c]; y=GRID_ROW1+r*pitch
             o.append(f"{C.artwork(items[i%len(items)].get("image"), f"left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:{C.POSTER_RAD}px;object-fit:cover", f"a{' ring' if i==focus else ''}")}")
             if badges:
-                top_b,bot=C.PB[i%len(C.PB)]; f=C.BADGE_FS; pb=0.4*f; hh=f+2*pb; ins=2*C.u
-                pc=lambda t: f"<div style='height:{hh}px;line-height:{f}px;padding:{pb}px {f}px;border-radius:{hh/2}px;background:rgba(20,22,30,.72);border:.5px solid rgba(255,255,255,.15);font-size:{f}px;font-weight:600;letter-spacing:.06em;box-sizing:border-box'>{C.E(t)}</div>"
-                o.append(f"<div class=a style='left:{x+ins}px;top:{y+ins}px;display:flex;flex-direction:column;gap:{pb}px;align-items:flex-start'>{''.join(pc(C.E(t)) for t in top_b)}</div>")
-                if bot: o.append(f"<div class=a style='left:{x+ins}px;top:{y+h-ins-hh}px'>{pc(C.E(bot))}</div>")
+                top_b,bot=C.PB[i%len(C.PB)]
+                C.badges(o, x, y, w, h, [C.E(t) for t in top_b], C.E(bot))
             o.append(f"<div class='a t' style='left:{x}px;top:{y+h+C.G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;{'' if i==focus else 'color:#c8ccd2'}'>{C.E(items[i%len(items)]["title"])}</div>")
     C.masked(g, o, C.grid_mask() if fade else "")
     return GRID_ROW1,n,w
