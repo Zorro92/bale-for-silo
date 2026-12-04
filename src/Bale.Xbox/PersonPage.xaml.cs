@@ -31,6 +31,7 @@ public sealed partial class PersonPage : Page, IRestoresFocus
     public PersonPage()
     {
         InitializeComponent();
+        if (LayoutV2.Enabled) EmptyWorks.MoveToViewport(WorksFooter, Root);
         // PersonDetailView.swift:425-437: TVCatalogGrid's six columns of grid posters.
         _works = MediaGrid.Attach(Works, _cards, MediaGridSpec.Posters, routed: true);
         _cardMenu = new CardMenuHost(this, Works, OpenWork, restoreGridCard: RestoreCardMenuFocus);

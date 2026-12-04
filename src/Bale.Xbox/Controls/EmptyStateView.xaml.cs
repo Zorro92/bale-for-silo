@@ -15,6 +15,24 @@ public sealed partial class EmptyStateView : UserControl
     public EmptyStateView()
     {
         InitializeComponent();
+        if (LayoutV2.Enabled)
+        {
+            LegacyMessage.Children.Clear();
+            Content = LayoutV2.ScreenCentredMessage(Title, Body, ClearFiltersButton, out var message);
+            MessageBlock = message;
+            MinHeight = 0;
+            Margin = new Thickness(0);
+        }
+    }
+
+    internal FrameworkElement? MessageBlock { get; }
+
+    internal void MoveToViewport(Panel previousHost, Grid viewport)
+    {
+        previousHost.Children.Remove(this);
+        Margin = new Thickness(0);
+        VerticalAlignment = VerticalAlignment.Stretch;
+        viewport.Children.Add(this);
     }
 
     /// <summary>Clear filters was pressed (TVLibraryGridView.swift:293-299).</summary>
@@ -37,9 +55,10 @@ public sealed partial class EmptyStateView : UserControl
             return;
         }
 
-        foreach (var (icon, path) in Icons())
+        if (!LayoutV2.Enabled)
         {
-            path.Visibility = icon == state.Icon ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var (icon, path) in Icons())
+                path.Visibility = icon == state.Icon ? Visibility.Visible : Visibility.Collapsed;
         }
 
         Title.Text = state.Title;

@@ -38,10 +38,9 @@ public sealed partial class CatalogGridPage
             _personalMediaRail.Pin = false;
         }
         if (_entry.Source is not LibraryCatalogSource) return;
-        VisualStateManager.GoToState(this, "PersonalWithControls", false);
+        if (!LayoutV2.Enabled) VisualStateManager.GoToState(this, "PersonalWithControls", false);
         // TvPersonalScreens.kt keeps controls mounted on loading/error/empty queries. Put states
         // INSIDE the scrolling grid, rather than covering the pills with a whole-surface state.
-        // (ConfigureSource already moved EmptyState under the controls.)
         foreach (var state in new FrameworkElement[] { LoadingRing, ErrorPanel })
         {
             ContentArea.Children.Remove(state);

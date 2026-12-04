@@ -10,6 +10,7 @@ public sealed partial class CatalogGridPage
 #if DEBUG_SERVER
     internal MediaGrid DebugGrid => _grid;
     internal FrameworkElement DebugGridTitle => PageTitle;
+    internal FrameworkElement? DebugEmptyMessage => EmptyState.MessageBlock;
 #endif
 
     private readonly TextBlock _alignedCount = new() { Visibility = Visibility.Collapsed };

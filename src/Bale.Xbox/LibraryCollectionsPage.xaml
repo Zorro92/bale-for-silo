@@ -23,7 +23,7 @@
        MediaGrid's six columns with 20 / 30 epx gaps, groups 22 epx apart from 130 epx down, no title or Browse toolbar. -->
   <Grid x:Name="Root" SizeChanged="OnRootSizeChanged">
     <ScrollViewer x:Name="Scroller" Style="{StaticResource SkylineCollectionsScrollerStyle}">
-      <Grid>
+      <Grid x:Name="ScrollContent">
         <ItemsControl x:Name="Rows" IsTabStop="False" ItemTemplateSelector="{StaticResource CollectionRowsTemplate}" />
         <ProgressRing x:Name="LoadingRing" Style="{StaticResource SkylineCollectionsLoadingStyle}" Visibility="Collapsed" IsActive="False" />
         <!-- TVLibraryCollectionsView.swift:139-151: tvOS EmptyStateView in a 400 pt frame. -->

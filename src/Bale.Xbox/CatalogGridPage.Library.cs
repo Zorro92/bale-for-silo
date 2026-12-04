@@ -26,7 +26,7 @@ public sealed partial class CatalogGridPage : IBackHandler
         _librarySource = source;
         // TVLibraryGridView.swift:209-218: an empty result sits under the controls (tvOS's 400 pt frame), not over them.
         // An entry from another profile shows "Row unavailable" over the whole page instead.
-        if (_entry.IsCurrent(Session.Client) && ContentArea.Children.Remove(EmptyState)) GridStates.Children.Insert(0, EmptyState);
+        if (!LayoutV2.Enabled && _entry.IsCurrent(Session.Client) && ContentArea.Children.Remove(EmptyState)) GridStates.Children.Insert(0, EmptyState);
         EmptyState.ClearFiltersRequested += () => _ = ClearLibraryFiltersFromEmptyAsync();
         _libraryInitialFocus = !_entry.Results.HasLoaded;
         if (source.IsCollection)
@@ -249,7 +249,13 @@ public sealed partial class CatalogGridPage : IBackHandler
             handled = true;
             return;
         }
-        if (_libraryReloadFocus is { } target)
+        if (LayoutV2.Enabled && EmptyState.OffersClearFilters)
+        {
+            _libraryReloadFocus = null;
+            RestoreWhenReady(EmptyState, EmptyState.FocusClearFilters);
+            handled = true;
+        }
+        else if (_libraryReloadFocus is { } target)
         {
             _libraryReloadFocus = null;
             RestoreWhenReady(this, () => FocusReloadTarget(target));
@@ -279,6 +285,8 @@ public sealed partial class CatalogGridPage : IBackHandler
             if (!_entry.Results.IsLoading) _libraryToolbar?.FocusSort();
         }
         else if (_entry.Results.Error is not null) RetryButton.Focus(FocusState.Programmatic);
+        else if (LayoutV2.Enabled && EmptyState.OffersClearFilters)
+            RestoreWhenReady(EmptyState, EmptyState.FocusClearFilters);
         else if (_cards.Count > 0) FocusAt(Math.Clamp(_lastFocusedIndex, 0, _cards.Count - 1));
         else FocusLibraryToolbar();
     }

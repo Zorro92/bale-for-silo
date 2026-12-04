@@ -11,7 +11,7 @@
     data, and only the state's icon is shown (AGENTS.md: icons are inline Paths in a Viewbox). Spacing comes from the
     children's margins, not StackPanel.Spacing, so a collapsed body or button leaves no gap behind.
   -->
-  <StackPanel Style="{StaticResource SkylineGridEmptyStyle}">
+  <StackPanel x:Name="LegacyMessage" Style="{StaticResource SkylineGridEmptyStyle}">
     <Viewbox Style="{StaticResource SkylineGridEmptyIconStyle}">
       <Grid Width="24" Height="24">
         <!-- film.stack: Material movie. -->

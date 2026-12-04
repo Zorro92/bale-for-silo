@@ -85,6 +85,42 @@ internal static class LayoutV2
         text.TextTrimming = TextTrimming.CharacterEllipsis;
     }
 
+    internal static Grid ScreenCentredMessage(TextBlock heading, TextBlock hint, ButtonBase action, out StackPanel message)
+    {
+        var tokens = Tokens;
+        message = new StackPanel { MaxWidth = tokens.ContentWidth, HorizontalAlignment = HorizontalAlignment.Center };
+        TextLine(heading, tokens.Heading);
+        heading.FontFamily = Inter;
+        heading.FontWeight = Windows.UI.Text.FontWeights.SemiBold;
+        heading.Foreground = White;
+        heading.TextAlignment = TextAlignment.Center;
+        heading.Margin = new Thickness(0);
+        TextLine(hint, tokens.Caption);
+        hint.FontFamily = Inter;
+        hint.Foreground = CaptionColor;
+        hint.TextAlignment = TextAlignment.Center;
+        hint.Margin = TopGap(tokens.GapSmall);
+        message.Children.Add(heading);
+        message.Children.Add(hint);
+
+        // Equal space above and below the text. Reserve the lower space for the action on its own,
+        // so a button appearing or disappearing never shifts the text away from the screen centre.
+        var layout = new Grid();
+        layout.RowDefinitions.Add(new RowDefinition());
+        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        layout.RowDefinitions.Add(new RowDefinition());
+        Grid.SetRow(message, 1);
+        layout.Children.Add(message);
+
+        SizePill(action);
+        action.HorizontalAlignment = HorizontalAlignment.Center;
+        action.VerticalAlignment = VerticalAlignment.Top;
+        action.Margin = TopGap(tokens.GapMedium);
+        Grid.SetRow(action, 2);
+        layout.Children.Add(action);
+        return layout;
+    }
+
     internal static Thickness TopGap(double gap) => new(0, gap, 0, 0);
 
     // Mixed-case labels sit on their optical centre (ui-spec §B.1): the normal line box, raised by the Inter metrics offset

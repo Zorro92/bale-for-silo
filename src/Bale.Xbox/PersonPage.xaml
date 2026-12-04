@@ -54,7 +54,7 @@
         </StackPanel>
       </GridView.Header>
       <GridView.Footer>
-        <StackPanel Spacing="{StaticResource SkylinePersonInfoGap}">
+        <StackPanel x:Name="WorksFooter" Spacing="{StaticResource SkylinePersonInfoGap}">
           <!-- PersonDetailView.swift:417-423: tvOS EmptyStateView in a 420 pt frame under the filters. -->
           <controls:EmptyStateView x:Name="EmptyWorks" Margin="{StaticResource SkylineGridEmptyFooterMargin}" />
           <TextBlock x:Name="WorksError" Style="{StaticResource SkylinePersonStatusStyle}" Visibility="Collapsed" />

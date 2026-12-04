@@ -37,7 +37,7 @@
     The field, chips, people and count scroll as one under the top bar, like TvSearchScreen.
     The grid spans the page so a focused poster's lift and ring are never clipped.
   -->
-  <Grid>
+  <Grid x:Name="SearchRoot">
     <!-- Search shares the Calendar frame: six 124 epx posters, with 20 epx columns and 30 epx rows.
          The right padding excludes the last container's 20 epx gap. -->
     <GridView x:Name="Results" Style="{StaticResource SkylineMediaGridStyle}" Padding="{StaticResource SkylineSearchResultsPadding}"
@@ -80,7 +80,7 @@
               <Path Style="{StaticResource SkylineSearchFeedbackIconPathStyle}"
                     Data="M15.5,14 L14.71,14 L14.43,13.73 C15.41,12.59 16,11.11 16,9.5 C16,5.91 13.09,3 9.5,3 C5.91,3 3,5.91 3,9.5 C3,13.09 5.91,16 9.5,16 C11.11,16 12.59,15.41 13.73,14.43 L14,14.71 L14,15.5 L19,20.49 L20.49,19 L15.5,14 Z M9.5,14 C7.01,14 5,11.99 5,9.5 C5,7.01 7.01,5 9.5,5 C11.99,5 14,7.01 14,9.5 C14,11.99 11.99,14 9.5,14 Z" />
             </Viewbox>
-            <StackPanel Grid.Column="1" Style="{StaticResource SkylineSearchFeedbackContentStyle}">
+            <StackPanel x:Name="SearchFeedbackContent" Grid.Column="1" Style="{StaticResource SkylineSearchFeedbackContentStyle}">
               <TextBlock x:Name="EmptyTitle" Text="Search your library" Style="{StaticResource SkylineSearchFeedbackTitleStyle}" />
               <TextBlock x:Name="EmptyBody" Text="Find movies and series in one place." Style="{StaticResource SkylineSearchFeedbackBodyStyle}" />
               <Button x:Name="RetryButton" Content="Try again" Style="{StaticResource SkylineSearchRetryStyle}" Visibility="Collapsed"

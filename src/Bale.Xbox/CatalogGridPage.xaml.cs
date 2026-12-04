@@ -210,7 +210,7 @@ public sealed partial class CatalogGridPage : Page, IRestoresFocus
         if (Skeleton.Visibility == Visibility.Visible && slot != _skeletonSlot)
         {
             _skeletonSlot = slot;
-            Skeleton.ItemsSource = MediaGridSkeletonView.Rows(slot, LayoutV2.Enabled);
+            Skeleton.ItemsSource = MediaGridSkeletonView.Rows(slot, LayoutV2.Enabled ? LayoutV2.Tokens : null);
         }
     }
 

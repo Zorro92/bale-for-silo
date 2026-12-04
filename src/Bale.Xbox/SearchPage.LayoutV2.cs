@@ -9,7 +9,10 @@ public sealed partial class SearchPage
 {
 #if DEBUG_SERVER
     internal MediaGrid DebugGrid => _results;
+    internal FrameworkElement? DebugEmptyMessage => _emptyMessage;
 #endif
+
+    private StackPanel? _emptyMessage;
 
     private void ConfigureAlignedSearch()
     {
@@ -45,6 +48,7 @@ public sealed partial class SearchPage
         ClearButton.Margin = new Thickness(tokens.GapSmall, 0, 0, 0);
 
         LayoutV2.TextLine(Status, tokens.Caption);
+        Status.MinHeight = 0;
         Status.FontFamily = LayoutV2.Inter;
         Status.Foreground = LayoutV2.CaptionColor;
         Status.Margin = new Thickness(0);
@@ -63,6 +67,15 @@ public sealed partial class SearchPage
 
         // The optional People rail is a scrollable lead-in. Its full height offsets every result row.
         PeopleSection.Margin = new Thickness(-LayoutV2.Poster.SideInset, 0, -LayoutV2.Poster.TrailingInset, tokens.GapMedium);
+
+        SearchFeedbackContent.Children.Clear();
+        EmptyState.Children.Clear();
+        SearchHeader.Children.Remove(EmptyState);
+        EmptyState.Margin = new Thickness(0);
+        EmptyState.VerticalAlignment = VerticalAlignment.Stretch;
+        EmptyState.Children.Add(LayoutV2.ScreenCentredMessage(EmptyTitle, EmptyBody, RetryButton, out var message));
+        _emptyMessage = message;
+        SearchRoot.Children.Add(EmptyState);
     }
 
     private void OnSearchFilterLoaded(object sender, RoutedEventArgs e)

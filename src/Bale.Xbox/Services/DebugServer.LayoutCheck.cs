@@ -71,9 +71,9 @@ internal sealed partial class DebugServer
         switch (page)
         {
             case CatalogGridPage catalog:
-                return GridLayoutCheck(requested, forced, catalog.DebugGrid, catalog.DebugGridTitle, null, tolerance);
+                return GridLayoutCheck(requested, forced, catalog.DebugGrid, catalog.DebugGridTitle, catalog.DebugEmptyMessage, tolerance);
             case SearchPage search:
-                return GridLayoutCheck(requested, forced, search.DebugGrid, null, null, tolerance);
+                return GridLayoutCheck(requested, forced, search.DebugGrid, null, search.DebugEmptyMessage, tolerance);
             case BrowsePage browse:
                 if (forced is LayoutCheckPage.DetailMovie or LayoutCheckPage.DetailSeries)
                     return ("409 Conflict", $"page={requested}, but the app shows a landing (BrowsePage)\n");
@@ -111,7 +111,8 @@ internal sealed partial class DebugServer
         if (grid.Count == 0 && empty is null)
             return ("409 Conflict", "the grid has no results or empty state yet; run wait loaded and try again\n");
 
-        var firstRow = Math.Max(0, (int)Math.Round((offset - grid.AlignedLeadHeight) / tokens.GridRowPitch));
+        var lastPair = Math.Max(0, (grid.Count - 1) / tokens.Poster.Count - 1);
+        var firstRow = Math.Clamp((int)Math.Round((offset - grid.AlignedLeadHeight) / tokens.GridRowPitch), 0, lastPair);
         var firstIndex = firstRow * tokens.Poster.Count;
         var art = new LayoutBox?[Math.Clamp(grid.Count - firstIndex, 0, 2 * tokens.Poster.Count)];
         foreach (var container in grid.Containers())

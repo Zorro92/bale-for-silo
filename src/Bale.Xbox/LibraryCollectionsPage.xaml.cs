@@ -29,7 +29,11 @@ public sealed partial class LibraryCollectionsPage : Page, IRestoresFocus
     {
         InitializeComponent();
         // Layout v2 (ui-spec §2.3 rule 4): the group grids scroll in this page scroller, so it carries the grid's edge fade.
-        if (LayoutV2.Enabled) EdgeFade.Attach(Scroller, vertical: true);
+        if (LayoutV2.Enabled)
+        {
+            EdgeFade.Attach(Scroller, vertical: true);
+            EmptyState.MoveToViewport(ScrollContent, Root);
+        }
         Rows.ItemsSource = _rows;
         Rows.GettingFocus += OnGridGettingFocus;
         // theme/Layout.kt rememberTvGridBringIntoViewSpec owns scrolling, not UWP's geometric reveal.
