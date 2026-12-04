@@ -40,7 +40,6 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
     public ShellPage()
     {
         InitializeComponent();
-#if DEBUG_SERVER
         GettingFocus += (_, args) =>
         {
             try
@@ -49,7 +48,6 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
             }
             catch (Exception ex) { Log.Error("Home focus memory guard", ex); }
         };
-#endif
 #if DEBUG_SERVER
         if (DebugLayoutPreview.UseSharedHero)
         {
@@ -202,10 +200,10 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-#if DEBUG_SERVER
-        _debugNavigationLoaded = false;
         if (e.NavigationMode != NavigationMode.Back)
             HomeFocusMemory = new();
+#if DEBUG_SERVER
+        _debugNavigationLoaded = false;
         XamlFocusRouter.TrackHome(HomeFocusMemory);
         if (DebugNoteNavigation(e.NavigationMode)) DebugUiMemory.State.Count(DebugUiCounter.ShellReturn);
 #endif
@@ -475,10 +473,8 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
             // TvTopMenuBar.kt samples openPanel on focus; retain the old preview until this delay ends.
             var delay = TopMenuPreviewTiming.Delay(
                 hasOpenPanel: _libraryMenu.IsOpen || _forYouMenu.IsOpen);
-#if DEBUG_SERVER
             if (XamlFocusRouter.Enabled && RoutesLandingFocus)
                 delay = Bale.Core.Browse.FocusRouter.TopBarMenuDwell;
-#endif
             _dwellTab = button;
             if (delay <= TimeSpan.Zero)
             {

@@ -1,4 +1,3 @@
-#if DEBUG_SERVER
 using Bale.Core.Browse;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
@@ -121,4 +120,3 @@ public sealed partial class ShellPage
         }
     }
 }
-#endif

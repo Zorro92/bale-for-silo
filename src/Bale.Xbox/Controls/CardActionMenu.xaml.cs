@@ -140,10 +140,8 @@ public sealed partial class CardActionMenu : UserControl
         }
     }
 
-#if DEBUG_SERVER
     internal XamlFocusRouter.Binding RouterZone() => _activeV2Menu is { IsOpen: true } menu ? menu.RouterZone("card-menu")
         : XamlFocusRouter.Controls("card-menu", IsOpen ? VisibleRows() : [], layout: FocusZoneLayout.Vertical);
-#endif
 
     private IEnumerable<Button> VisibleRows() => Options.Children.OfType<Button>().Where(row => row.Visibility == Visibility.Visible);
 

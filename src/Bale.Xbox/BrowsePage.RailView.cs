@@ -21,7 +21,6 @@ public sealed partial class BrowsePage
 
     private void AttachModelRail(MediaRail shelf, RailView view, RowView row)
     {
-#if DEBUG_SERVER
         if (IsHome)
         {
             view.SuppressEntryRedirect = () => UsesHomeFocusMemory;
@@ -30,6 +29,7 @@ public sealed partial class BrowsePage
                 if (UsesHomeFocusMemory) row.NoteMeasuredHeight(args.NewSize.Height);
             };
         }
+#if DEBUG_SERVER
         view.DebugName = "row" + (_rows.IndexOf(row) + 1);
 #endif
         view.Remembered = row.LastFocused;
@@ -43,14 +43,12 @@ public sealed partial class BrowsePage
         // Media cards' presses are the card menu's (CardMenuHost); the view raises the rest (Explore all).
         view.ItemInvoked += OpenCard;
         view.OffsetChanged += QueueHomeArtwork;
-#if DEBUG_SERVER
         // Home's focus memory: the row stands where the store says (§6.7 rule 4), unless a focus move is placing it now.
         if (UsesHomeFocusMemory)
         {
             if (!ReferenceEquals(row, _homeFocusMoveRow)) view.PlaceAt(StoredRowItem(row));
             return;
         }
-#endif
         RestoreModelOffset(row, view);
     }
 

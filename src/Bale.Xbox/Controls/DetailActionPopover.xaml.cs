@@ -1,6 +1,4 @@
-#if DEBUG_SERVER
 using Bale.Core.Browse;
-#endif
 using Bale.Core.Detail;
 using Bale.Xbox.Services;
 using Windows.Foundation;
@@ -114,10 +112,8 @@ public sealed partial class DetailActionPopover : UserControl
     private Button[] VisibleRows() =>
         [.. Options.Children.OfType<Button>().Where(row => row.Visibility == Visibility.Visible && row.IsEnabled)];
 
-#if DEBUG_SERVER
     internal XamlFocusRouter.Binding RouterZone() => V2Menu.IsOpen ? V2Menu.RouterZone("more")
         : XamlFocusRouter.Controls("more", VisibleRows(), layout: FocusZoneLayout.Vertical);
-#endif
 
     private Button? FirstVisibleRow() => VisibleRows().FirstOrDefault();
 

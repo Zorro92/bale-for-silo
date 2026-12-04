@@ -10,14 +10,8 @@ namespace Bale.Xbox;
 
 public sealed partial class BrowsePage
 {
-    private bool UsesHomeFocusMemory =>
-#if DEBUG_SERVER
-        IsHome && XamlFocusRouter.Enabled;
-#else
-        false;
-#endif
+    private bool UsesHomeFocusMemory => IsHome && XamlFocusRouter.Enabled;
 
-#if DEBUG_SERVER
     private FocusMemory _homeFocusMemory = new();
     private int _homeFocusMove;
     private RowView? _homeFocusMoveRow;
@@ -110,9 +104,11 @@ public sealed partial class BrowsePage
         }
 
         var card = row.Cards[position.Index];
+#if DEBUG_SERVER
         var rowId = DebugNavigationHistory.Identity(row.Row.Id);
         var itemId = card is CardView media ? DebugNavigationHistory.Identity(media.Card.ContentId) : "<explore-all>";
         var layouts = 0;
+#endif
         var reason = "row-not-laid-out";
         bool Current() => move == _homeFocusMove && UsesHomeFocusMemory && CanFocusHome
             && index < _rows.Count && _rows[index] == row && row.Cards.IndexOf(card) == position.Index;
@@ -127,7 +123,9 @@ public sealed partial class BrowsePage
             try
             {
                 if (TryFocus()) return true;
+#if DEBUG_SERVER
                 layouts++;
+#endif
                 return false;
             }
             catch (Exception ex)
@@ -160,7 +158,9 @@ public sealed partial class BrowsePage
             if (!FocusStoredModelCard(view, card, position, restoring) || view.ContainerFor(card) is not { } bound) return false;
             view.Remembered = card;
             Focused(view, bound);
+#if DEBUG_SERVER
             view.DebugNote("shown", $"card={position.Index}");
+#endif
             return true;
         }
 
@@ -174,9 +174,11 @@ public sealed partial class BrowsePage
             _homeFocusMoveRow = null;
             if (!restoring) PinRow(view);
             ShowStoredCard(view, card, container, restoring);
+#if DEBUG_SERVER
             if (DebugHomeReturnTiming.Shared.IsActive) DebugHomeReturnTiming.Shared.MarkFocused(DebugCardContainers());
             DebugNavigationHistory.Shared.Add("home", $"focus-memory {(restoring ? "restore" : "move")} page=Home row={rowId} item={itemId}"
                 + $" index={position.Index} slot={position.Slot} offset={Rail.Epx(position.Offset)} layouts={layouts}");
+#endif
         }
 
         void GiveUp()
@@ -185,7 +187,10 @@ public sealed partial class BrowsePage
             try
             {
                 if (!Current()) return;
+                Log.Info($"Home: focus memory gave up ({reason})");
+#if DEBUG_SERVER
                 DebugNavigationHistory.Shared.Add("home", $"focus-memory gave-up row={rowId} item={itemId} reason={reason}");
+#endif
                 // The model binds the card before focus moves: only a row not in the tree yet gets here. Enter where it stands.
                 if (TreeModelView(index) is not { } view) return;
                 _homeFocusAllowedTarget = view;
@@ -231,5 +236,4 @@ public sealed partial class BrowsePage
             _marqueeTimer.Start();
         }
     }
-#endif
 }

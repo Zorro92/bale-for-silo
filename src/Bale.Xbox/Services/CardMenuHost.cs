@@ -95,11 +95,9 @@ internal sealed class CardMenuHost
     /// <summary>System Back must dismiss a card popup before the page/shell handles its own Back chain.</summary>
     public static bool CloseActive() => _active?.Close() == true;
 
-#if DEBUG_SERVER
     internal XamlFocusRouter.Binding? RouterOverlay() => _reader?.RouterActions() ?? (IsOpen
         ? _menu.RouterZone()
         : null);
-#endif
 
     private void OnKeyDown(object sender, KeyRoutedEventArgs args)
     {

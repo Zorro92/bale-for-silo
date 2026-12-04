@@ -1,5 +1,6 @@
 #if DEBUG_SERVER
 using System.Text;
+#endif
 using Bale.Core.Browse;
 using Windows.Storage;
 using Windows.UI.Xaml;
@@ -15,10 +16,13 @@ internal static class XamlFocusRouter
     private const string SettingsKey = "DebugFocusRouter";
     private static bool? _enabled;
     private static int _inputGeneration;
+
+#if DEBUG_SERVER
     private static WeakReference<FocusMemory>? _homeMemory;
     private static WeakReference<Bale.Core.SiloClient>? _homeClient;
     private static string? _homeProfile;
 
+    /// <summary>The Home entry bale-debug.sh focus-memory reads.</summary>
     internal static void TrackHome(FocusMemory memory)
     {
         _homeMemory = new(memory);
@@ -42,6 +46,7 @@ internal static class XamlFocusRouter
         }
         return output.ToString();
     }
+#endif
 
     /// <summary>
     /// On unless switched off (bale-debug.sh focus-router off, saved): the router and Home focus memory are the tested path
@@ -241,4 +246,3 @@ internal static class XamlFocusRouter
         return null;
     }
 }
-#endif

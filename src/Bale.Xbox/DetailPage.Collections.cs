@@ -94,9 +94,7 @@ public sealed partial class DetailPage
         }
 
         var key = hadFocus ? FocusedCollectionsKey(focused) : null;
-#if DEBUG_SERVER
         var oldIndex = key is not null ? previous?.ReturnIndex(key) ?? -1 : -1;
-#endif
         _collectionTiles.Clear();
         foreach (var card in row.Cards)
             _collectionTiles.Add(DetailPoster(card, row.Title, hasCardMenu: !row.IsPreview));
@@ -108,10 +106,8 @@ public sealed partial class DetailPage
         if (hadFocus)
         {
             var index = key is null ? -1 : row.ReturnIndex(key);
-#if DEBUG_SERVER
             if (XamlFocusRouter.Enabled && index < 0 && oldIndex >= 0)
                 index = RouterReplacementIndex("collections", _collectionTiles.Count, oldIndex);
-#endif
             var target = CollectionsView(index);
             var generation = ++_focusGeneration;
             FocusRetry.Until(PageContent, () =>

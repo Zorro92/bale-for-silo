@@ -275,8 +275,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         }
 
         VisualStateManager.GoToState(this, _forYou ? "ForYou" : _libraryId is null ? "Home" : "Library", false);
-#if DEBUG_SERVER
         if (IsHome && ShellPage.Current is { } shell) _homeFocusMemory = shell.HomeFocusMemory;
+#if DEBUG_SERVER
         // Re-entry experiment "shell-cache" (docs/ui-memory.md): a fresh shell's Home starts from the dropped Home's rows.
         if (DebugSeedHome()) return;
 #endif
@@ -387,9 +387,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         var remembered = UsesHomeFocusMemory ? null : RememberedTarget();
         // While Home has rows waiting to be built, a new row waits too; what the viewport shows is built below.
         var deferNew = IsHome && !AllRowsBuilt();
-#if DEBUG_SERVER
         if (UsesHomeFocusMemory) CancelStoredHomeFocus();
-#endif
         _updatingRows = true;
         try
         {
@@ -465,9 +463,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
             _updatingRows = false;
         }
 
-#if DEBUG_SERVER
         if (UsesHomeFocusMemory) _homeFocusMemory.ObserveRows(VisibleFocusRows());
-#endif
         UpdateCompactLandingPadding();
         if (deferNew)
         {
@@ -943,11 +939,8 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
 
         ShowMarquee((_lastCard?.Card as CardView) ?? _shownMarquee ?? FirstCard(), refresh: true);
         if (!restore) return;
-#if DEBUG_SERVER
         if (UsesHomeFocusMemory) RestoreStoredHomeFocus();
-        else
-#endif
-            RestoreCardFocus();
+        else RestoreCardFocus();
     }
 
     /// <summary>TvHomeScreen.kt defers its resume refresh until the shell has restored return focus.</summary>
@@ -994,13 +987,14 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
         }
         else if (_rows.Count > 0)
         {
-#if DEBUG_SERVER
             if (UsesHomeFocusMemory)
             {
-                if (!_debugSkipCardFocus) RestoreStoredHomeFocus();
+#if DEBUG_SERVER
+                if (_debugSkipCardFocus) return;
+#endif
+                RestoreStoredHomeFocus();
                 return;
             }
-#endif
             if (_lastCard is null)
             {
                 RealizeRow(0, "focus");

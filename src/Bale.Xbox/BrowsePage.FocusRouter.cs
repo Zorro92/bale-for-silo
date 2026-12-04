@@ -1,4 +1,3 @@
-#if DEBUG_SERVER
 using Bale.Core.Browse;
 using Bale.Xbox.Services;
 using Windows.UI.Xaml;
@@ -72,4 +71,3 @@ public sealed partial class BrowsePage
 
     internal void RouterCancelPendingFocus() => _focusVersion++;
 }
-#endif

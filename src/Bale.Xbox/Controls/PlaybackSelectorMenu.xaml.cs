@@ -1,6 +1,4 @@
-#if DEBUG_SERVER
 using Bale.Core.Browse;
-#endif
 using Bale.Core.Detail;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
@@ -112,11 +110,9 @@ public sealed partial class PlaybackSelectorMenu : UserControl
 
     private bool FocusRow(int index, FocusState state) => Row(index)?.Focus(state) == true;
 
-#if DEBUG_SERVER
     internal XamlFocusRouter.Binding RouterZone() => V2Menu.IsOpen ? V2Menu.RouterZone("selector")
         : XamlFocusRouter.Controls("selector", _options.Where(view => view.Option.IsEnabled)
             .Select(view => Row(view.Index)).OfType<Control>(), layout: FocusZoneLayout.Vertical);
-#endif
 
     private void OnOptionFocus(object sender, RoutedEventArgs e)
     {

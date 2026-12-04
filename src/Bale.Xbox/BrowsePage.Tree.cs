@@ -177,9 +177,7 @@ public sealed partial class BrowsePage
         var shown = rows.Where(row => row.Cards.Count > 0).ToList();
         if (shown.Count == 0) return false;
         var focused = BrowseFocus.Resolve(shown, view.Focus)?.SectionIndex;
-#if DEBUG_SERVER
         if (UsesHomeFocusMemory) focused = _homeFocusMemory.ResolveZone(shown);
-#endif
         var heights = HomeRowVirtualization.ResolveInnerRowHeights(shown, view.RowHeights,
             LayoutV2.Enabled ? LayoutV2.Tokens : null);
         _returnPinsRow = true;

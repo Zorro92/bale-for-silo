@@ -1,8 +1,6 @@
 using Bale.Xbox.Services;
 using Bale.Core.Playback;
-#if DEBUG_SERVER
 using Bale.Core.Browse;
-#endif
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.Activation;
 using Windows.System;
@@ -182,9 +180,7 @@ public sealed partial class App : Application
     /// </summary>
     private static void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
-#if DEBUG_SERVER
         if (!PageFrame.IsTransitioning && sender is Frame { Content: ShellPage shell }) shell.NoteLandingFocusInput();
-#endif
         if (PageFrame.IsTransitioning)
             e.Handled = true;
         else if (sender is Frame { Content: PlayerPage transport } && transport.HandlePlayerKey(e.Key, keyDown: true, firstDown: !e.KeyStatus.WasKeyDown))
@@ -193,9 +189,9 @@ public sealed partial class App : Application
             or VirtualKey.GamepadLeftTrigger or VirtualKey.GamepadRightTrigger
             or VirtualKey.PageUp or VirtualKey.PageDown)
             e.Handled = true;
-#if DEBUG_SERVER
         else if (sender is Frame frame && XamlFocusRouter.TryDirection(frame, e))
             e.Handled = true;
+#if DEBUG_SERVER
         else if (sender is Frame { Content: PlayerPage player } && e.Key is VirtualKey.GamepadView or VirtualKey.I)
         {
             // Consume on the tunnelling pass so View/I cannot also activate a player control.
@@ -244,13 +240,11 @@ public sealed partial class App : Application
                 return;
             }
 
-#if DEBUG_SERVER
             if (args.KeyStatus.WasKeyDown && XamlFocusRouter.Applies(frame))
             {
                 args.Handled = true;
                 return;
             }
-#endif
             Log.Info($"back: key={args.Key} original={args.OriginalKey}");
             args.Handled = GoBack(frame);
             if (args.Key == VirtualKey.Escape && !args.Handled)
@@ -274,12 +268,10 @@ public sealed partial class App : Application
             return true;
         }
 
-#if DEBUG_SERVER
         var route = XamlFocusRouter.TryBack(frame);
         if (route == FocusRouteKind.Exit) return false;
         if (route is not (null or FocusRouteKind.Pop)) return true;
         if (route is null)
-#endif
         {
             if (CardMenuHost.CloseActive() || frame.Content is IBackHandler page && page.OnBack())
                 return true;

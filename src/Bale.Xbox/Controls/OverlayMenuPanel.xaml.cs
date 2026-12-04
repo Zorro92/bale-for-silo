@@ -289,11 +289,9 @@ public sealed partial class OverlayMenuPanel : UserControl
         return target.Focus(state);
     }
 
-#if DEBUG_SERVER
     internal XamlFocusRouter.Binding RouterZone(string id) =>
         XamlFocusRouter.Controls(id, _buttons, remembered: _focusTarget, layout: Bale.Core.Browse.FocusZoneLayout.Vertical,
             focus: target => FocusRow(target, FocusState.Keyboard));
-#endif
 
     internal void HandleNavigation(KeyRoutedEventArgs args)
     {
