@@ -301,7 +301,6 @@ internal sealed class Rail
         return true;
     }
 
-#if DEBUG_SERVER
     internal object? ItemAtSource(DependencyObject? source) =>
         ContainerOf(source) is { } container ? ItemOf(container) : null;
 
@@ -313,7 +312,6 @@ internal sealed class Rail
         try { return FocusItem(item, FocusState.Keyboard); }
         finally { EntryItem = previous; }
     }
-#endif
 
     private void OnGettingFocus(UIElement sender, GettingFocusEventArgs args)
     {
