@@ -358,8 +358,8 @@ Collected as we find them; a short note for the owner to send later.
 
 ## Focus router preview (owner 2026-12-02)
 
-A fresh debug install starts with the router off. Run `scripts/bale-debug.sh focus-router on` to
-switch live. The setting survives relaunch and `focus-router` with no arguments reports its state.
+A fresh debug install starts with the router on (since rail model phase 3, 2026-12-03; it was off before).
+Run `scripts/bale-debug.sh focus-router off` or `on` to switch live. The setting survives relaunch and `focus-router` with no arguments reports its state.
 Use `focus-router off` to run the same checks with the original handlers. Run the landing and Detail
 checks with compact layout on, then spot-check the same routes with default layout. Drive real keys
 with `press` and `key`. Use `focus` and screenshots to check the focused control, heading and offset.

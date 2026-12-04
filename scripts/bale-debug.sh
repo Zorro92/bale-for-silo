@@ -92,7 +92,7 @@
 #                                               the focused row or grid: no args describes it (offset, card pitch, offset in cards);
 #                                               offset=0.5 parks it half a card past its resting offset until the next key press or reset;
 #                                               slow=10 walks it one card over 10 s in 50 ms steps; reset returns to rest (docs/debug-tools.md)
-#   scripts/bale-debug.sh focus-router [on|off]       switch the landing and Detail focus router (including Home memory) live and save for next launch
+#   scripts/bale-debug.sh focus-router [on|off]       switch the landing and Detail focus router (including Home memory; debug builds, on by default) live and save for next launch
 #   scripts/bale-debug.sh image-cache [on|off]       inspect or switch the decoded Home card cache
 #   scripts/bale-debug.sh artwork-loads               image I/O and stream decode counts for recent page loads
 #   scripts/bale-debug.sh focus-memory                show Home's remembered row/item ids and hints

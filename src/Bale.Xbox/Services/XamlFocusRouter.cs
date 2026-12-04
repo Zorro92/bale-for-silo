@@ -43,8 +43,12 @@ internal static class XamlFocusRouter
         return output.ToString();
     }
 
+    /// <summary>
+    /// On unless switched off (bale-debug.sh focus-router off, saved): the router and Home focus memory are the tested path
+    /// for the rail model's rows (docs/rust-port.md "Rail model (phase 3)"); off keeps the original handlers for an A/B.
+    /// </summary>
     internal static bool Enabled => _enabled ??=
-        ApplicationData.Current.LocalSettings.Values.TryGetValue(SettingsKey, out var value) && value is true;
+        !(ApplicationData.Current.LocalSettings.Values.TryGetValue(SettingsKey, out var value) && value is false);
 
     internal static string Describe() => $"focus-router={(Enabled ? "on" : "off")} (live, saved for next launch)\n";
 
