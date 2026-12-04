@@ -117,7 +117,8 @@ Pages react to abstract inputs. Each platform maps its keys to them (§12).
 - **BK-2 One press, one step.** Back never acts twice on one press, and a Back that arrives during a transition
   is dropped (FR-9).
 - **BK-3** The profile picker opened by Switch profile returns to the previous profile on Back.
-- **BK-4** Search: Back from the results goes to the search field; the next Back leaves Search. (Roku l.1276)
+- **BK-4** Search: Back from anywhere below the field (filters, People, results, Retry) goes to the search field;
+  the next Back leaves Search. (Roku l.1276)
 - **BK-5** Settings: Back from content goes to the category rail; the next Back leaves Settings. (tvOS l.176)
 - **BK-6** Player: §10 (PL-6).
 
@@ -186,7 +187,7 @@ Zones top to bottom. Entry rule in brackets. Edges not listed are `stop` (Left/R
 
 ### Search
 - **PM-Search-1** field → filters → People rail → results grid. Empty results: focus stays in the field; a failed
-  search focuses Retry.
+  search focuses Retry, except while focus is in the field (typing never loses focus).
 
 ### Settings
 - **PM-Settings-1** category rail [selected] ↔ content rows: Right enters the content, Left returns to the rail
