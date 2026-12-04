@@ -1,4 +1,5 @@
 using Bale.Core.Detail;
+using Bale.Core.Playback;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
 using Windows.UI.Xaml;
@@ -71,26 +72,55 @@ public sealed partial class DetailPage
         };
     }
 
-    private async Task RefreshAfterPlaybackAsync(PlaybackReturnFocus playback, bool rebuilt)
+    // PM-Series-5. PageFrame awaits this on Back before restoring focus or revealing Detail.
+    internal async Task PreparePlaybackReturnAsync(CancellationToken cancellation)
+    {
+        if (_returnPlaybackFocus is not { } playback || _detail is not { } owner || Session.Client is not { } client) return;
+        var seriesId = owner.IsSeries ? owner.ContentId : owner.SeriesId;
+        if (!owner.PlaysEpisodes || seriesId is null || SeriesReturn.Take(seriesId) is not { } landing) return;
+        var generation = _focusGeneration;
+        try
+        {
+            if (landing is { UnresolvedFinishedEpisodeNumber: { } episode, SeasonNumber: { } completedSeason })
+            {
+                async Task<IReadOnlyList<EpisodeCard>> Episodes(long number)
+                {
+                    var index = SeasonIndex(number);
+                    if (_episodeSeasons.TryGetValue(index, out var views)) return views.Select(view => view.Episode).ToArray();
+                    return await client.Detail.EpisodesAsync(seriesId, number, cancellation);
+                }
+
+                var next = await PlaybackUpNext.NextForReturnAsync(completedSeason, episode,
+                    () => _tabs.Count > 0
+                        ? Task.FromResult<IReadOnlyList<SeasonChoice>>(_tabs.Select(tab => tab.Season).OfType<SeasonChoice>().ToArray())
+                        : client.Detail.SeasonsAsync(seriesId, cancellation),
+                    Episodes);
+                if (next is not null) landing = new(seriesId, next.ContentId, next.SeasonNumber);
+            }
+
+            if (!_active || cancellation.IsCancellationRequested || _focusGeneration != generation
+                || landing.EpisodeId == playback.ContentId) return;
+            var season = SeasonIndex(landing.SeasonNumber);
+            if (season < 0) return;
+            var alreadyLoaded = _episodeSeasons.TryGetValue(season, out var loaded);
+            _seriesOverview = false;
+            await SelectTabAsync(_tabs[season], preferredEpisodeId: landing.EpisodeId, playbackReturn: true,
+                reload: alreadyLoaded && loaded!.All(view => view.Episode.ContentId != landing.EpisodeId));
+            if (_active && _focusGeneration == generation && _playEpisode?.ContentId == landing.EpisodeId)
+                _returnPlaybackFocus = playback with { EpisodeId = landing.EpisodeId };
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception ex) { Log.Error("Detail playback return", ex); }
+    }
+
+    private async Task RefreshAfterPlaybackAsync(PlaybackReturnFocus playback)
     {
         if (_detail is not { } owner || Session.Client is not { } client) return;
         var profile = client.ProfileId;
         var season = _shownSeason;
-        var episodeVersion = _episodeLoadVersion;
         bool Current() => _active && _detail?.ContentId == owner.ContentId && ReferenceEquals(client, Session.Client)
             && client.ProfileId == profile;
-        // Android e727c9af5 / tvOS SeriesPlaybackReturn: land on the episode the player last showed, or the next one
-        // once that one reached its credits or end. Taken before the first await so return focus already uses it.
         var seriesId = owner.IsSeries ? owner.ContentId : owner.SeriesId;
-        var landing = SeriesReturn.Take(seriesId);
-        if (!owner.PlaysEpisodes || landing?.EpisodeId == _playEpisode?.ContentId) landing = null;
-        var landingEpisode = landing?.EpisodeId;
-        var landingSeason = landing?.SeasonNumber;
-        if (landingEpisode is not null && playback.EpisodeId is not null
-            && EpisodeViews.Any(view => view.Episode.ContentId == landingEpisode))
-        {
-            _returnPlaybackFocus = playback with { EpisodeId = landingEpisode };
-        }
         // silo-roku 3ae62aa: a player that saved a track it played as this series' or movie's preference is newer than the
         // page's own picks of that kind. They go back to Auto, and the reads below bring the choices the server now holds.
         var tracks = TrackChoiceReturn.Take(PlaybackTrackChoices.OwnerId(owner));
@@ -102,7 +132,7 @@ public sealed partial class DetailPage
         }
         try
         {
-            if (rebuilt && Frame is PageFrame frame) await frame.WhenTransitionSettledAsync();
+            if (Frame is PageFrame frame) await frame.WhenTransitionSettledAsync();
             if (!Current()) return;
             // tvOS settlePendingWrites: the player's writes land before the page reads its choices again.
             if (tracks is not null) await client.Detail.WhenTrackChoicesSavedAsync(DetailFeed.TrackChoiceSettleTimeout);
@@ -142,18 +172,15 @@ public sealed partial class DetailPage
 
             if (owner.PlaysEpisodes && seriesId is not null) await RefreshSeasonsAsync(client, seriesId, Current);
             if (!Current() || _busy) return;
-            if (landingEpisode is not null && _tabs.FirstOrDefault(tab => tab.Season?.Number == landingSeason) is { } landingTab
-                && _episodeLoadVersion == episodeVersion)
-            {
-                // Selects the episode in its season (loading that season when needed) and re-reads its progress.
-                await SelectTabAsync(landingTab, preferredEpisodeId: landingEpisode,
-                    focusEntry: playback.EpisodeId is not null, reload: true);
-                return;
-            }
-
             if (!owner.PlaysEpisodes || seriesId is null || season is null) return;
-            var episodes = await client.Detail.EpisodesAsync(seriesId, season.Value);
-            if (!Current() || _busy || _shownSeason != season || _episodeLoadVersion != episodeVersion) return;
+            var episodes = await client.Detail.EpisodesAsync(seriesId, season.Value, _pageCancellation);
+            if (!Current() || _busy) return;
+            if (_shownSeason is { } shown && shown != season)
+            {
+                var currentEpisodes = await client.Detail.EpisodesAsync(seriesId, shown, _pageCancellation);
+                if (!Current() || _busy) return;
+                episodes = episodes.Concat(currentEpisodes).ToArray();
+            }
             var byId = episodes.ToDictionary(episode => episode.ContentId);
             foreach (var view in EpisodeViews)
             {

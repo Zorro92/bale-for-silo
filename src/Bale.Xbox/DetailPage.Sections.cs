@@ -341,7 +341,7 @@ public sealed partial class DetailPage
             Log.Info("Detail: tree rebuilt (playback return)");
         }
         // PageFrame restores return focus after layout, before revealing this page.
-        if (saved.PlaybackFocus is { } playback) _ = RefreshAfterPlaybackAsync(playback, rebuilt);
+        if (saved.PlaybackFocus is { } playback) _ = RefreshAfterPlaybackAsync(playback);
 
         async Task ResumeSeasonsAsync()
         {

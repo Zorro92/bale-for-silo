@@ -1,3 +1,4 @@
+using Bale.Core.Browse;
 using Bale.Core.Detail;
 using Bale.Xbox.Controls;
 using Bale.Xbox.Services;
@@ -70,7 +71,7 @@ public sealed partial class DetailPage
     }
 
     private async Task SelectTabAsync(SeasonView tab, string? preferredEpisodeId = null, bool focusEntry = false,
-        bool reload = false, bool firstEpisode = false)
+        bool reload = false, bool firstEpisode = false, bool playbackReturn = false)
     {
         var index = _tabs.IndexOf(tab);
         if (index < 0 || tab.Season is not { } season || _detail is not { } detail) return;
@@ -107,6 +108,16 @@ public sealed partial class DetailPage
             _episodeSeasons[index] = views;
         }
 
+        if (playbackReturn && !_episodeSeasons[index].Any(view => view.Episode.ContentId == preferredEpisodeId))
+        {
+            if (SeasonIndex(_shownSeason) is var previousIndex && previousIndex >= 0)
+                _selectedTab = _tabs[previousIndex];
+            _episodeSeasons.Remove(index);
+            UpdateTabs();
+            SetEpisodesLoading(false);
+            QueueEpisodeNeighbours();
+            return;
+        }
         _failedNeighbours.Remove(index);
         var focused = _episodesRail.ItemAtSource(FocusManager.GetFocusedElement() as DependencyObject) as EpisodeView;
         var anchor = focused ?? _episodesRail.Remembered as EpisodeView;
@@ -131,8 +142,10 @@ public sealed partial class DetailPage
             SetEpisodesLoading(false);
             if (target is not null)
             {
-                var slot = firstEpisode ? 0 : (_episodesRail.Layout.VisibleSlots - 1) / 2;
-                var focus = (focused is not null || focusEntry && target.Episode.ContentId == preferredEpisodeId)
+                var slot = playbackReturn && anchor is not null && _episodesRail.IndexOf(anchor) is var anchorIndex && anchorIndex >= 0
+                    ? RailRealization.SlotOf(anchorIndex, _episodesRail.Offset, _episodesRail.Layout.Pitch)
+                    : firstEpisode ? 0 : (_episodesRail.Layout.VisibleSlots - 1) / 2;
+                var focus = !playbackReturn && (focused is not null || focusEntry && target.Episode.ContentId == preferredEpisodeId)
                     && focusGeneration == _focusGeneration;
                 PlaceEpisode(target, slot, focus);
             }
@@ -147,7 +160,7 @@ public sealed partial class DetailPage
         if (index < 0) return;
         var pitch = _episodesRail.Layout.Pitch;
         var offset = _episodesRail.Layout.SnapOffset(_episodesRail.Count, (index - slot) * pitch);
-        var position = new Bale.Core.Browse.FocusMemoryPosition(index, slot, offset);
+        var position = new FocusMemoryPosition(index, slot, offset);
         if (focus)
         {
             UpdateLayout();

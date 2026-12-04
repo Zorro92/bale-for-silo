@@ -209,13 +209,49 @@ public class PlaybackUpNextTests
     }
 
     [Fact]
-    public void TheSeriesPageLandsOnTheNextEpisodeOnlyAfterAFinish()
+    public void PM_Series_5_LandsOnNextEpisodeOnlyAfterAFinish()
     {
         var next = Episode(2, 1);
         Assert.Equal(new SeriesPlaybackReturn("show", next.ContentId, 2), SeriesPlaybackReturn.For("show", "e", 1, finished: true, next));
         Assert.Equal(new SeriesPlaybackReturn("show", "e", 1), SeriesPlaybackReturn.For("show", "e", 1, finished: false, next));
         Assert.Equal(new SeriesPlaybackReturn("show", "e", 1), SeriesPlaybackReturn.For("show", "e", 1, finished: true, null));
         Assert.Null(SeriesPlaybackReturn.For(null, "e", 1, finished: true, next));
+    }
+
+    [Fact]
+    public async Task PM_Series_5_FinishedBeforeUpNextRead_CrossesSeasonsAndNeverReturnsToSpecials()
+    {
+        var state = new PlaybackUpNextState();
+        state.NoteCredits(995, 990);
+        Assert.True(state.Finished);
+        Assert.False(state.Visible);
+        var special = Episode(0, 2);
+        var landing = SeriesPlaybackReturn.For("show", "e1-4", 1, state.Finished, special, episodeNumber: 4);
+        Assert.Equal(4, landing!.UnresolvedFinishedEpisodeNumber);
+        Assert.Equal("e1-4", landing.EpisodeId);
+
+        Task<IReadOnlyList<SeasonChoice>> Seasons() => Task.FromResult<IReadOnlyList<SeasonChoice>>([Season(0), Season(1), Season(2), Season(3)]);
+        Task<IReadOnlyList<EpisodeCard>> Episodes(long number) => Task.FromResult<IReadOnlyList<EpisodeCard>>(number switch
+        {
+            1 => [Episode(1, 4)],
+            2 => [],
+            3 => [Episode(3, 2), Episode(3, 1)],
+            _ => throw new InvalidOperationException("Specials must not be read as a successor."),
+        });
+        Assert.Equal(Episode(3, 1), await PlaybackUpNext.NextForReturnAsync(1, 4, Seasons, Episodes));
+        Assert.Equal(Episode(1, 4), await PlaybackUpNext.NextForReturnAsync(0, 1, Seasons, Episodes));
+        Assert.Null(await PlaybackUpNext.NextForReturnAsync(3, 2, Seasons, Episodes));
+    }
+
+    [Fact]
+    public void PM_Series_5_PartlyWatchedKeepsTheCurrentEpisodeWithoutLookup()
+    {
+        var state = new PlaybackUpNextState();
+        state.NoteCredits(400, 990);
+        var landing = SeriesPlaybackReturn.For("show", "e1-4", 1, state.Finished, Episode(2, 1), episodeNumber: 4);
+        Assert.Equal(new SeriesPlaybackReturn("show", "e1-4", 1), landing);
+        state.NoteEnded();
+        Assert.True(state.Finished);
     }
 
     private static EpisodeCard Episode(long season, long episode) =>

@@ -30,7 +30,7 @@ public sealed partial class PlayerPage
         {
             var detail = _attempt?.Request.Detail ?? _request?.Detail;
             SeriesReturn.Record(detail?.Type == "episode"
-                ? SeriesPlaybackReturn.For(detail.SeriesId, detail.ContentId, detail.SeasonNumber, _upNext.Finished, _nextEpisode)
+                ? SeriesPlaybackReturn.For(detail.SeriesId, detail.ContentId, detail.SeasonNumber, _upNext.Finished, _nextEpisode, detail.EpisodeNumber)
                 : null);
         }
         catch (Exception ex) { LogFailure("series return", ex); }
@@ -70,11 +70,16 @@ public sealed partial class PlayerPage
                 _ = LoadNextEpisodeAsync(attempt);
                 _ = RefreshAutoPlayAsync(attempt);
             }
-            if (_nextEpisode is null) return;
+            if (attempt.Request.Detail.Type != "episode") return;
             var position = SourcePosition(attempt);
             var fileId = attempt.Plan?.Source?.MediaFileId ?? attempt.Start?.FileId;
             // MarkerTimeline.kt finalCreditsStart: the closing credits, not a credits range before a mid-credits scene.
             var credits = PlayingMarkers(attempt, fileId).FinalCreditsStart();
+            if (_nextEpisode is null)
+            {
+                if (!_seeking && !_skipProcessing) _upNext.NoteCredits(position, credits);
+                return;
+            }
             // Read every sample, as TvPlayerViewModel.kt reads nextUpPromptSeconds.value: the refresh below may land
             // (or another device may change it) while this episode plays.
             var promptSeconds = attempt.Client.Settings.NextUpPromptSeconds.Value;
@@ -95,6 +100,7 @@ public sealed partial class PlayerPage
     /// <summary>MediaEnded with a next episode: advance, show the card, or leave as before.</summary>
     private bool HandleEndedWithUpNext()
     {
+        _upNext.NoteEnded();
         if (_nextEpisode is null || _advancing) return false;
         switch (_upNext.OnEnded(Environment.TickCount64))
         {

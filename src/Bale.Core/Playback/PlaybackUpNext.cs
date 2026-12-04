@@ -26,6 +26,21 @@ public static class PlaybackUpNext
         return null;
     }
 
+    /// <summary>PM-Series-5: resolve a numbered successor if playback finished before Up Next was ready.</summary>
+    public static async Task<EpisodeCard?> NextForReturnAsync(long season, long episode,
+        Func<Task<IReadOnlyList<SeasonChoice>>> seasons, Func<long, Task<IReadOnlyList<EpisodeCard>>> episodes)
+    {
+        if (season > 0 && NextInSeason(await episodes(season).ConfigureAwait(false), episode) is { } sameSeason)
+            return sameSeason;
+        var choices = await seasons().ConfigureAwait(false);
+        while (NextSeason(choices, season) is { } following)
+        {
+            if (First(await episodes(following).ConfigureAwait(false)) is { } first) return first;
+            season = following;
+        }
+        return null;
+    }
+
     /// <summary>The first episode of a season's list.</summary>
     public static EpisodeCard? First(IReadOnlyList<EpisodeCard> season) => season.OrderBy(episode => episode.EpisodeNumber).FirstOrDefault();
 }
@@ -149,7 +164,7 @@ public sealed class PlaybackUpNextState(bool autoPlay = true)
     /// </summary>
     public bool OnPosition(double previous, double current, double? duration, double? creditsStart, int promptSeconds, bool seeking)
     {
-        if (!seeking && creditsStart is { } credits && double.IsFinite(credits) && credits > 0 && current >= credits) Finished = true;
+        if (!seeking) NoteCredits(current, creditsStart);
         // A card opened by hand (or already raised or hidden) is left alone: the crossing never starts a countdown
         // on it. The end still does (OnEnded).
         if (_handled || seeking || !NextUpPrompt.CrossesPromptPoint(previous, current, duration, promptSeconds)) return false;
@@ -159,13 +174,20 @@ public sealed class PlaybackUpNextState(bool autoPlay = true)
         return true;
     }
 
+    public void NoteCredits(double position, double? creditsStart)
+    {
+        if (creditsStart is { } credits && double.IsFinite(credits) && credits > 0 && position >= credits) Finished = true;
+    }
+
+    public void NoteEnded() => Finished = true;
+
     /// <summary>
     /// The stream ended: a before-end card's countdown advances; a card the viewer hid leaves; otherwise the
     /// card shows with a 10 s countdown (none with auto-play off) and waits for the viewer.
     /// </summary>
     public UpNextEnd OnEnded(long nowMs)
     {
-        Finished = true;
+        NoteEnded();
         if (_dismissed) return UpNextEnd.Leave;
         if (Visible && !VideoEnded && Countdown is not null) return UpNextEnd.Advance;
         _handled = true;
@@ -204,11 +226,15 @@ public sealed class PlaybackUpNextState(bool autoPlay = true)
 /// </summary>
 public sealed record SeriesPlaybackReturn(string SeriesId, string EpisodeId, long? SeasonNumber)
 {
-    public static SeriesPlaybackReturn? For(string? seriesId, string? episodeId, long? seasonNumber, bool finished, EpisodeCard? next)
+    /// <summary>The finished episode's number if the player still lacked a numbered next episode on Back.</summary>
+    public long? UnresolvedFinishedEpisodeNumber { get; init; }
+
+    public static SeriesPlaybackReturn? For(string? seriesId, string? episodeId, long? seasonNumber, bool finished, EpisodeCard? next,
+        long? episodeNumber = null)
     {
         if (string.IsNullOrWhiteSpace(seriesId) || string.IsNullOrWhiteSpace(episodeId)) return null;
-        return finished && next is not null
+        return finished && next is { SeasonNumber: > 0 }
             ? new(seriesId, next.ContentId, next.SeasonNumber)
-            : new(seriesId, episodeId, seasonNumber);
+            : new(seriesId, episodeId, seasonNumber) { UnresolvedFinishedEpisodeNumber = finished ? episodeNumber : null };
     }
 }
