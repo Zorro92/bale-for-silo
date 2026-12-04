@@ -127,10 +127,11 @@ internal sealed partial class DebugServer
             }
         }
 
-        // At rest the rail is unscrolled: its containers, left to right, are slots 1, 2, ... and the faded next card.
-        var cards = parts.FirstRail?.CardContainers ?? [];
+        // A ListView row at rest is unscrolled: its containers, left to right, are slots 1, 2, ... and the faded next card.
+        // A rail-model row numbers its pooled views by model index from the first full slot at the offset it shows, so a
+        // scrolled row skips the faded card on its left and checks the same slots (LayoutCheckRailSlots).
         var number = 0;
-        foreach (var container in cards.OfType<FrameworkElement>().Where(IsShown).OrderBy(LeftOf))
+        foreach (var container in FirstRowCards(parts.FirstRail))
         {
             var card = (container as ContentControl)?.ContentTemplateRoot as FrameworkElement ?? container;
             var bounds = Bounds(card, null);
@@ -218,6 +219,15 @@ internal sealed partial class DebugServer
         var focused = FocusManager.GetFocusedElement() is DependencyObject focus
             && Ancestors(focus).Any(node => ReferenceEquals(node, section));
         return new(name, TopOf(shownHeading ?? section), visible, focused);
+    }
+
+    /// <summary>The first row's shown card containers in slot order (see the caller).</summary>
+    private static IEnumerable<FrameworkElement> FirstRowCards(MediaRail? rail)
+    {
+        var shown = (rail?.CardContainers ?? []).OfType<FrameworkElement>().Where(IsShown).ToList();
+        if (rail?.ModelView is not { } view) return shown.OrderBy(LeftOf);
+        var indices = shown.Select(container => container is RailItem item ? item.Index : -1).ToList();
+        return LayoutCheckRailSlots.Order(indices, view.DebugShownOffset, view.DebugPitch).Select(position => shown[position]);
     }
 
     /// <summary>The shown card art boxes of a rail, left to right.</summary>
