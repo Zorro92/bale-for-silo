@@ -302,6 +302,7 @@ Items from the upstream reviews in `docs/upstream-log.md` (Open items there has 
 - [ ] The Resolution filter lists highest first (4320p … 480p) in the server's order (`LibraryFacet.Resolution`); console check. Server `8fcf75f8`
 - [ ] A series in absolute episode order arrives as one season of several hundred episodes: check the Detail episode rail's load time, memory and focus restore once a server has one. Server `7ef5a25e5`
 - [ ] ASS scripts while the player controls are up: Android TV now scales the whole libass layer to end above the controls; Bale lifts it 190 px (`PlayerPage.Controls.cs` `UpdateSubtitleLift`), which can push a top-placed sign off screen. Console check with such a sign before copying the scale. Android `c6add66c0`
+- [ ] Arabic text subtitles (SRT, WebVTT) under each Font family: Android TV and the web now draw Arabic in a bundled Noto face per family (Naskh for Serif, Sans otherwise) since the system generics carry none; Bale names Arial / Times New Roman / Courier New to libass (`SubtitleTextStyle.FontNameOf`). Console check that Arabic cues render with the console's fonts and change face between Sans-serif and Serif before bundling fonts. Android `b15d2be29`, server `d6303632e` (review 2026-12-04)
 
 ### Held (2026-11-18 onward)
 

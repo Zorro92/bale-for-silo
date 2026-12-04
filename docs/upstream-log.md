@@ -16,9 +16,9 @@ part Bale hasn't built yet; check when building it), **deviation** (Bale differs
 
 | Repo | Commit | Reviewed |
 |---|---|---|
-| silo-android | `801955b20d55` | 2026-12-03 |
-| silo-apple | `7bb5181b16fb` | 2026-12-03 |
-| silo-server | `e3047ba465c5` | 2026-12-03 |
+| silo-android | `b15d2be29393` | 2026-12-04 |
+| silo-apple | `2f34274e0be2` | 2026-12-04 |
+| silo-server | `a55887d319d5` | 2026-12-04 |
 | silo-roku | `8e8628ed9c14` | 2026-12-03 |
 
 The first review (2026-11-10) started from the commit each local clone was made at.
@@ -289,6 +289,42 @@ Deferred for now: playback comes first (2026-11-10). Grouped by area, newest rev
   `DetailFeed.LoadAsync` never sends `library_id`. Needs the contract bump (`Section.library_id`).
 
 ## Reviews
+### 2026-12-04
+
+No act items. Android TV and the web player now draw Arabic letters in text subtitles (SRT, WebVTT) in a bundled
+face that follows Font family (Noto Naskh Arabic for Serif, Noto Sans Arabic for Sans-serif and Monospace), where
+the system generics have no Arabic. Bale's libass path names Arial, Times New Roman and Courier New, which carry
+Arabic on desktop Windows; whether the console's copies do, and differ per family, is a console check. Neither
+contract change touches a path Bale generates.
+
+#### silo-android (`801955b20d55..b15d2be29393`, 1 commit)
+
+- `b15d2be29` later: a text-cue group with Arabic letters draws in a bundled Noto Arabic face for the Font family
+  choice (Naskh for Serif, Sans otherwise; Arabic has no monospace style); other cues keep the system generic and
+  its line height; the settings previews follow (`ArabicSubtitleTypeface.kt`, `SubtitleManager.kt`; OFL notice
+  shipped). Reason given: Media3's generics carry no Arabic, so every choice drew the device's own fallback, the same
+  face for all three and a different one per device. Bale maps the families to Arial / Times New Roman / Courier
+  New for libass (`SubtitleTextStyle.FontNameOf`); the libass probe's Arabic case (`ass/probe.rs`) only tries
+  Arial. Check on the console that Arabic cues render and change face between Sans-serif and Serif before
+  bundling anything.
+
+#### silo-apple (`7bb5181b16fb..2f34274e0be2`, 3 commits, 3 none)
+
+None for Bale: 3 commits: CarPlay audiobooks (`470637fc`), a source/version picker in the series download sheet
+(`b81e02ff`) and account/profile scope checks on download lookups (`2f34274e`). Bale has no downloads or audiobooks.
+
+#### silo-server (`e3047ba465c5..a55887d319d5`, 6 commits, 5 none)
+
+- `d6303632e` later (with Android `b15d2be29`): the web player's port of the Arabic subtitle faces.
+
+None for Bale: 5 commits: an encoded transcode tells a parallel prefetch (Roku keeps up to five segment requests
+open, up to two out of order) from a seek instead of restarting FFmpeg (`fc871288e`; Bale's Rust HLS reader fetches
+one segment at a time, in order), the keyframe-group container split ahead of MPEG-TS copy groups (`79057b267`,
+fMP4 unchanged), batch download version tie-breaks (`83a3738ed`), access groups from sign-in provider groups
+(`a55887d31`; its contract change is admin paths and schemas only) and the Audiobookshelf 2.38 API (`f898069be`; its
+contract change is the node worker protocol only). capabilities_v3, HLS, audio, subtitles, auth, profiles and
+progress are otherwise unchanged.
+
 ### 2026-12-03
 
 One act item: titles should open in the library they were picked from. With the server's "Show versions from all
