@@ -307,7 +307,10 @@ included) is not focusable; only Detail's synopsis opens the reader.
    row's art top sits on the landing row's art top (first-row line + heading line + M; Xbox 350.5), so the focused
    row keeps its height between a landing and its grid. The row gap derives from those two lines (Xbox 25.5 =
    350.5 − 162.5 − (art + S + caption line)); rows scroll by whole pitches and rest on the same two lines; two full
-   rows fill the safe area and the next row starts in the bottom margin under the grid's edge fade. Replaces the
+   rows fill the safe area and the next row starts in the bottom margin under the grid's edge fade. Nothing scrolls
+   behind the header or the bar: the grid's one fixed mask (rule 4) takes its top stop from the header, clear at the
+   header line's bottom (Xbox 138.5) and opaque at row 1's art top (162.5), linear across that L gap (owner-approved
+   direction 12-04; Search's People lead-in fades out there too). Replaces the
    bottom-anchored grid (v12). **Empty states** (owner 12-04): the message (heading, and its one-line hint in caption
    colour) is centred on the screen (W/2, H/2), not in the area under the header; the header stays as on the full
    page. Calendar (owner 12-02, option A, render v14-calendar-A): agenda. Title line = "This Week" + day pills
