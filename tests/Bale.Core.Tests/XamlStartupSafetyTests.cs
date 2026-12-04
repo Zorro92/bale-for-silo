@@ -292,8 +292,9 @@ public sealed class XamlStartupSafetyTests
 
         // Mirror the item types at the C# ItemsSource assignments, including restored Detail entries.
         AssertTemplate(controls["EpisodesSectionRail"].Single(), "ItemTemplate", "EpisodeView");
-        AssertSource(@"\bvar views = [^;]+ => new EpisodeView\([^;]+;[\s\S]+?Episodes\.ItemsSource = views;");
-        AssertSource(@"\bvar episodes = [^;]+ => new EpisodeView\([^;]+;\s*Episodes\.ItemsSource = episodes;");
+        AssertSource(@"episodes\.Select\(episode => new EpisodeView\(");
+        AssertSource(@"cards\.AddRange\(views\);[\s\S]+?_episodesRail\.ReplaceWindow\(cards, anchor\);");
+        AssertSource(@"_episodeSeasons\[index\] = MakeEpisodeViews\(episodes\);");
         foreach (var (name, source, itemType) in new[]
         {
             ("CastSection", "Cast", "CastView"), ("TrailersSection", "Trailers", "TrailerView"),
@@ -576,7 +577,7 @@ public sealed class XamlStartupSafetyTests
         Assert.DoesNotContain(XDocument.Load(Path.Combine(XboxXamlRoot, "DetailPage.xaml")).Descendants(),
             element => (string?)element.Attribute(Xaml + "Name") == "EpisodeHeading");
         Assert.DoesNotContain("SeasonBand.Children.Add(NoEpisodes);", detail);
-        Assert.Contains("_episodesRail.SlotLayout = RailSlotLayout.HomeLandscape;", detail);
+        Assert.Contains("EpisodesSectionRail.UseModelView(LayoutV2.Wide)", detail);
         Assert.Contains("_trailersRail.SlotLayout = RailSlotLayout.HomeLandscape;", detail);
         var sections = Source("DetailPage.Sections.cs");
         Assert.Contains("var leaf = !UsesSeriesLayout(detail);", sections);

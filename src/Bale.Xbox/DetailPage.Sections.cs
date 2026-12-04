@@ -208,9 +208,9 @@ public sealed partial class DetailPage
                 stops.Add((Seasons, () => _seasonsRail.Focus(FocusState.Keyboard)));
             }
 
-            if (Episodes.Items.Count > 0)
+            if (_episodeCount > 0)
             {
-                stops.Add((Episodes, () => _episodesRail.Focus(FocusState.Keyboard)));
+                stops.Add((_episodesRail, () => _episodesRail.FocusItem(_episodesRail.Remembered ?? EpisodeViews.FirstOrDefault(), FocusState.Keyboard)));
             }
         }
 
@@ -246,7 +246,8 @@ public sealed partial class DetailPage
         bool SeriesOverview,
         long? SelectedSeason,
         long? ShownSeason,
-        IReadOnlyList<EpisodeCard> Episodes,
+        IReadOnlyDictionary<int, EpisodeCard[]> Episodes,
+        FocusMemoryItem? EpisodeFocus,
         bool EpisodesLoading,
         string? PlayEpisodeId,
         PlaybackSelectionState PlaybackSelections,
@@ -272,7 +273,8 @@ public sealed partial class DetailPage
 
         _playbackTreeReturn = new PlaybackTreeReturn();
         var saved = new DetailReturnEntry(detail, _tabs.Select(tab => tab.Season).OfType<SeasonChoice>().ToList(),
-            _seriesOverview, _selectedTab?.Season?.Number, _shownSeason, Episodes.Items.OfType<EpisodeView>().Select(view => view.Episode).ToList(),
+            _seriesOverview, _selectedTab?.Season?.Number, _shownSeason, _episodeSeasons.ToDictionary(entry => entry.Key, entry => entry.Value.Select(view => view.Episode).ToArray()),
+            CaptureEpisodeFocus(),
             _seasonsLoading || _episodesLoading, _playEpisode?.ContentId, _playbackSelections,
             _similarCards, _similarLoaded, _returnCastIndex, _returnSimilarId, _returnPlaybackFocus, _openedFromRelated,
             _heroAction, _collections, _returnCollectionsKey, _returnTrailerKey, _playbackTreeReturn,
@@ -313,17 +315,20 @@ public sealed partial class DetailPage
             _selectedTab = _tabs.FirstOrDefault(tab => tab.Season?.Number == saved.SelectedSeason) ?? PlaySeasonTab();
             _shownSeason = saved.ShownSeason;
             EpisodesSection.Visibility = Visibility.Visible;
-            var episodes = saved.Episodes.Select(episode => new EpisodeView(episode, episode.ContentId == saved.PlayEpisodeId, _artworkOwner,
-                EpisodesSectionRail.CardWidth, EpisodesSectionRail.CardHeight, UsesLayoutV2)).ToList();
-            Episodes.ItemsSource = episodes;
-            var current = episodes.FirstOrDefault(view => view.Episode.ContentId == saved.PlayEpisodeId);
-            _episodesRail.Remembered = current;
+            foreach (var (index, episodes) in saved.Episodes)
+                _episodeSeasons[index] = MakeEpisodeViews(episodes);
+            if (SeasonIndex(_shownSeason) is var shown && shown >= 0) PublishEpisodeWindow(shown, anchor: null);
+            var current = EpisodeViews.FirstOrDefault(view => view.Episode.ContentId == saved.PlayEpisodeId);
+            var remembered = EpisodeViews.FirstOrDefault(view => view.Episode.ContentId == saved.EpisodeFocus?.ItemId) ?? current;
+            _episodesRail.Remembered = remembered;
+            if (remembered is not null) PlaceEpisode(remembered, saved.EpisodeFocus?.SlotHint ?? 0, focus: false);
             SetPlayEpisode(current?.Episode);
             UpdateTabs();
             ShowEditorial(saved.Detail, ShowingSeriesOverview ? null : _playEpisode);
             SetEpisodesLoading(false);
             // Cast/related navigation is available while seasons load. Resume an unfinished rail, not an empty snapshot.
             if (saved.EpisodesLoading) _ = ResumeSeasonsAsync();
+            else QueueEpisodeNeighbours();
         }
 
         LoadingRing.Visibility = Visibility.Collapsed;
@@ -370,16 +375,18 @@ public sealed partial class DetailPage
             return;
         }
 
+        if (_returnPlaybackFocus?.EpisodeId is { } episodeId
+            && EpisodeViews.FirstOrDefault(view => view.Episode.ContentId == episodeId) is { } episode)
+        {
+            RestoreDetailTreeOffsets(null, null);
+            _episodesRail.FocusItem(episode, FocusState.Programmatic);
+            return;
+        }
+
         ListView? list = null;
         Rail? rail = null;
         object? target = null;
-        if (_returnPlaybackFocus?.EpisodeId is { } episodeId)
-        {
-            list = Episodes;
-            rail = _episodesRail;
-            target = Episodes.Items.OfType<EpisodeView>().FirstOrDefault(view => view.Episode.ContentId == episodeId);
-        }
-        else if (_returnCastIndex is { } index && Cast.Items.Count > 0)
+        if (_returnCastIndex is { } index && Cast.Items.Count > 0)
         {
             list = Cast;
             rail = _castRail;

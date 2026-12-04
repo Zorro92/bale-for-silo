@@ -1,4 +1,6 @@
+using Bale.Core.Browse;
 using Bale.Xbox.Services;
+using Bale.Xbox.Views;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 
@@ -20,8 +22,13 @@ public sealed partial class DetailPage
     }
 
     private IEnumerable<(string Key, ItemsControl List)> DetailLists() =>
-        [(nameof(Seasons), Seasons), (nameof(Episodes), Episodes), (nameof(Cast), Cast),
+        [(nameof(Seasons), Seasons), (nameof(Cast), Cast),
          (nameof(Trailers), Trailers), (nameof(Similar), Similar), (nameof(CollectionsSection), CollectionsSection.List)];
+
+    private FocusMemoryItem? CaptureEpisodeFocus() =>
+        _episodesRail.Remembered is EpisodeView episode && _episodesRail.IndexOf(episode) is var index && index >= 0
+            ? new(episode.Episode.ContentId, index, RailRealization.SlotOf(index, _episodesRail.Offset, _episodesRail.Layout.Pitch))
+            : null;
 
     private DetailTreeView CaptureDetailTreeView() => new(PageScroller.VerticalOffset,
         DetailLists().ToDictionary(entry => entry.Key, entry =>
@@ -162,8 +169,10 @@ public sealed partial class DetailPage
         // Browse's cached tree and all journal snapshots, focus returns and scroll memories stay intact.
         foreach (var (_, list) in DetailLists())
             list.ItemsSource = null;
-        foreach (var rail in new[] { _seasonsRail, _episodesRail, _castRail, _trailersRail, _similarRail, _collectionsRail })
+        foreach (var rail in new[] { _seasonsRail, _castRail, _trailersRail, _similarRail, _collectionsRail })
             rail.Remembered = null;
+        _episodesRail.Release();
+        _episodeSeasons.Clear();
         DetailFacts.ItemsSource = null;
         _tabs.Clear();
         _selectedTab = null;

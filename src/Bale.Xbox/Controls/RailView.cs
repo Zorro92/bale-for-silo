@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Specialized;
 using Bale.Core.Browse;
+using Bale.Core.Detail;
 using Bale.Xbox.Services;
 using Windows.Foundation;
 using Windows.System;
@@ -43,6 +44,8 @@ public sealed partial class RailView : UserControl
     private IList? _items;
     private INotifyCollectionChanged? _observed;
     private DataTemplateSelector? _selector;
+    private DataTemplate? _template;
+    private TranslateTransform? _animationRebase;
     private bool _hasFocus;
 
     // The model's numbers after its last change (RailModel reads them natively on every get).
@@ -118,6 +121,75 @@ public sealed partial class RailView : UserControl
         }
     }
 
+    internal DataTemplate? ItemTemplate
+    {
+        get => _template;
+        set
+        {
+            _template = value;
+            foreach (var view in _pool) view.ContentTemplate = value;
+        }
+    }
+
+    // Episode skeletons occupy slots in the strip while staying outside the focus zone.
+    internal DataTemplate? PlaceholderTemplate { get; set; }
+
+    internal static object Placeholder { get; } = new();
+
+    internal IEnumerable<object> Cards => _items?.Cast<object>() ?? [];
+
+    internal object? CardAt(int index) => index >= 0 && index < _count ? _items?[index] : null;
+
+    internal Action<object>? ReleaseUnboundCard { get; set; }
+
+    internal event Action? Entered;
+
+    /// <summary>
+    /// Change an episode window without moving its surviving anchor (PM-Series-6, FR-11). Rebase both ends
+    /// of a running scroll so a response arriving during a key step does not finish the animation early.
+    /// </summary>
+    internal void ReplaceWindow(IList items, object? anchor)
+    {
+        var oldIndex = IndexOf(anchor);
+        var newIndex = anchor is null ? -1 : items.IndexOf(anchor);
+        if (_model is null || oldIndex < 0 || newIndex < 0)
+        {
+            Items = items;
+            return;
+        }
+        var slot = RailRealization.SlotOf(oldIndex, _offset, _pitch);
+        _items = items; // Episode windows are immutable lists, published in one operation.
+        _model.SetCount(items.Count, exploreAll: false);
+        _model.FocusAt(newIndex, slot);
+        var delta = EpisodeSeasonWindow.OffsetDelta(oldIndex, newIndex, _pitch);
+        var canRebase = _storyboard is not null && Math.Abs(_model.Offset - (_offset + delta)) < 0.001;
+        RemapViews();
+        if (!canRebase)
+        {
+            PlaceModelOffset();
+            return;
+        }
+
+        if (delta != 0)
+        {
+            if (_animationRebase is null)
+            {
+                _animationRebase = new TranslateTransform();
+                var group = new TransformGroup();
+                group.Children.Add(_translate);
+                group.Children.Add(_animationRebase);
+                _strip.RenderTransform = group;
+            }
+            _animationRebase.X -= delta;
+            _animationFrom += delta;
+            _animationTo += delta;
+            _shown += delta;
+        }
+        Refresh();
+        Realize(VisualOffset(), _offset, _focus, FocusedIndex());
+        OffsetChanged?.Invoke();
+    }
+
     /// <summary>Per-card preparation after a view is bound and its template exists (layout v2's radii and rings).</summary>
     internal Action<FrameworkElement>? PrepareCard { get; set; }
 
@@ -169,7 +241,7 @@ public sealed partial class RailView : UserControl
     {
         if (_model is null || _count == 0) return false;
         var index = item is null ? Math.Clamp((int)Math.Round(_offset / _pitch), 0, _count - 1) : IndexOf(item);
-        if (index < 0) return false;
+        if (index < 0 || ReferenceEquals(CardAt(index), Placeholder)) return false;
         var keep = FocusedIndex();
         _model.FocusIndex(index);
         return Move(index, keep, state, animate);
@@ -190,7 +262,7 @@ public sealed partial class RailView : UserControl
     /// </summary>
     internal bool RouteTo(int index, int horizontal, bool repeat)
     {
-        if (_model is null || index < 0 || index >= _count) return false;
+        if (_model is null || index < 0 || index >= _count || ReferenceEquals(CardAt(index), Placeholder)) return false;
         if (horizontal != 0 && !PrepareStep(horizontal, repeat)) return true;
         var keep = FocusedIndex();
         if (keep >= 0) SyncFocus(keep);
@@ -266,13 +338,24 @@ public sealed partial class RailView : UserControl
         var count = _items?.Count ?? 0;
         var explore = count > 0 && _items![count - 1] is Views.ExploreAllView;
         _model.SetCount(explore ? count - 1 : count, explore);
+        RemapViews();
+        PlaceModelOffset();
+    }
+
+    private void RemapViews()
+    {
         foreach (var view in _pool)
         {
             if (view.Index < 0) continue;
+            // There can be several skeletons with the same sentinel. Rebind those by slot, not identity.
+            if (ReferenceEquals(view.Content, Placeholder))
+            {
+                Unbind(view);
+                continue;
+            }
             view.Index = _items is null || view.Content is null ? -1 : _items.IndexOf(view.Content);
             if (view.Index < 0) Unbind(view);
         }
-        PlaceModelOffset();
     }
 
     private void PlaceModelOffset()
@@ -321,7 +404,7 @@ public sealed partial class RailView : UserControl
         var pool = _model.PoolSize;
         while (_pool.Count < pool)
         {
-            var view = new RailItem(this) { ContentTemplateSelector = _selector };
+            var view = new RailItem(this) { ContentTemplateSelector = _selector, ContentTemplate = _template };
             _pool.Add(view);
             _strip.Children.Add(view);
         }
@@ -357,11 +440,25 @@ public sealed partial class RailView : UserControl
     private void Bind(RailItem view, int index, object? item)
     {
         view.Index = index;
-        if (!ReferenceEquals(view.Content, item)) view.Content = item;
+        var placeholder = ReferenceEquals(item, Placeholder);
+        if (!ReferenceEquals(view.Content, item))
+        {
+            if (view.Content is { } previous) ReleaseUnboundCard?.Invoke(previous);
+            if (PlaceholderTemplate is not null)
+            {
+                view.Content = null;
+                view.ContentTemplate = placeholder ? PlaceholderTemplate : _template;
+            }
+            view.Content = item;
+        }
         view.Visibility = Visibility.Visible;
-        view.IsTabStop = true;
+        view.IsTabStop = !placeholder;
+        view.IsHitTestVisible = !placeholder;
         // Builds the card's template now (focus may move to it before the next layout pass); the strip measures the same way.
-        view.NeedsPrepare = true;
+        view.HorizontalContentAlignment = placeholder ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
+        view.Width = placeholder ? _layout.CardWidth : double.NaN;
+        view.Height = placeholder ? _layout.CardHeight : double.NaN;
+        view.NeedsPrepare = !placeholder;
         view.Measure(RailStrip.Unbounded);
         Prepare(view);
     }
@@ -375,11 +472,16 @@ public sealed partial class RailView : UserControl
     }
 
     /// <summary>The view leaves the row. Its card stays set (no template churn when it is bound again) until the tree is released.</summary>
-    private static void Unbind(RailItem view)
+    private void Unbind(RailItem view)
     {
         view.Index = -1;
         if (view.Visibility == Visibility.Collapsed) return;
         CardCaptionScroll.Stop(view);
+        if (ReleaseUnboundCard is { } release && view.Content is { } item)
+        {
+            release(item);
+            view.Content = null;
+        }
         view.IsTabStop = false;
         view.Visibility = Visibility.Collapsed;
     }
@@ -467,10 +569,11 @@ public sealed partial class RailView : UserControl
     private void StopStoryboard()
     {
         if (_storyboard is not { } board) return;
+        var at = VisualOffset();
         _storyboard = null;
         _animation++;
+        if (_animationRebase is not null) _animationRebase.X = 0;
         // Hold the value the animation reached as the base value before stopping it, so nothing jumps.
-        var at = VisualOffset();
         _translate.X = -at;
         _shown = at;
         board.Stop();
@@ -493,6 +596,7 @@ public sealed partial class RailView : UserControl
             e.Handled = true;
             if (!PrepareStep(step, e.KeyStatus.WasKeyDown)) return;
             SyncFocus(view.Index);
+            if (ReferenceEquals(CardAt(view.Index + step), Placeholder)) return;
             var result = _model.Step(step);
             if (!result.Moved)
             {
@@ -546,6 +650,7 @@ public sealed partial class RailView : UserControl
                     OffsetChanged?.Invoke();
                 }
             }
+            if (entered) Entered?.Invoke();
             ItemFocused?.Invoke(view, item);
         }
         catch (Exception ex)

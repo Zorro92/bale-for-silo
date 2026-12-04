@@ -87,7 +87,7 @@ public sealed partial class DetailPage
         var landingEpisode = landing?.EpisodeId;
         var landingSeason = landing?.SeasonNumber;
         if (landingEpisode is not null && playback.EpisodeId is not null
-            && Episodes.Items.OfType<EpisodeView>().Any(view => view.Episode.ContentId == landingEpisode))
+            && EpisodeViews.Any(view => view.Episode.ContentId == landingEpisode))
         {
             _returnPlaybackFocus = playback with { EpisodeId = landingEpisode };
         }
@@ -155,11 +155,11 @@ public sealed partial class DetailPage
             var episodes = await client.Detail.EpisodesAsync(seriesId, season.Value);
             if (!Current() || _busy || _shownSeason != season || _episodeLoadVersion != episodeVersion) return;
             var byId = episodes.ToDictionary(episode => episode.ContentId);
-            foreach (var view in Episodes.Items.OfType<EpisodeView>())
+            foreach (var view in EpisodeViews)
             {
                 if (byId.TryGetValue(view.Episode.ContentId, out var episode)) view.Update(episode);
             }
-            if (Episodes.Items.OfType<EpisodeView>().FirstOrDefault(view => view.Episode.ContentId == _playEpisode?.ContentId) is { } active)
+            if (EpisodeViews.FirstOrDefault(view => view.Episode.ContentId == _playEpisode?.ContentId) is { } active)
                 SetPlayEpisode(active.Episode);
         }
         catch (Exception ex)

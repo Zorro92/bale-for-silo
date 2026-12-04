@@ -112,7 +112,6 @@ public sealed partial class DetailPage
         SimilarSection.UseLayoutV2(LayoutV2.Poster, setup: setup);
         CollectionsSection.UseLayoutV2(LayoutV2.Poster, setup: setup);
         SetSlots(_castRail, LayoutV2.Cast);
-        SetSlots(_episodesRail, LayoutV2.Wide);
         SetSlots(_trailersRail, LayoutV2.Wide);
         SetSlots(_similarRail, LayoutV2.Poster);
         SetSlots(_collectionsRail, LayoutV2.Poster);

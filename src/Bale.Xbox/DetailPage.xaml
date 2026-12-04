@@ -11,6 +11,9 @@
   <!-- TvItemDetailScreen.kt / TvDetailHero.kt: the primary series viewport stays still while
        focus moves between the hero, season tabs and episodes. Supporting sections anchor below it. -->
   <Page.Resources>
+    <DataTemplate x:Key="EpisodeSkeletonTemplate">
+      <Border Style="{StaticResource SkylineMediaGridSkeletonStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+    </DataTemplate>
     <DataTemplate x:Key="CastTemplate" x:DataType="views:CastView">
       <StackPanel Width="{x:Bind CardWidth}" Spacing="0">
         <Grid x:Name="Art" Width="{x:Bind CardWidth}" Height="{x:Bind CardWidth}">
@@ -208,7 +211,7 @@
           <Grid x:Name="EpisodeRailBand" Height="{StaticResource SkylineDetailEpisodeRailHeight}">
             <controls:MediaRail x:Name="EpisodesSectionRail" ItemTemplate="{StaticResource SkylineEpisodeCardTemplate}"
                                 ListStyle="{StaticResource SkylineDetailEpisodeRailStyle}"
-                                CardClick="OnEpisodeClick" CardFocused="OnCardFocus" CardBlurred="OnCardBlur" />
+                                ModelPlaceholderTemplate="{StaticResource EpisodeSkeletonTemplate}" CardFocused="OnCardFocus" CardBlurred="OnCardBlur" />
             <TextBlock x:Name="NoEpisodes" Text="No episodes available" Style="{StaticResource SkylineDetailNoEpisodesStyle}" Visibility="Collapsed" />
             <!-- TvDetailEpisodeRail.kt clips its five non-interactive skeleton cards to the rail,
                  not the page, so the last placeholder cannot spill into supporting sections. -->

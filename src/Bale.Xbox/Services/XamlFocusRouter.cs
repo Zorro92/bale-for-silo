@@ -2,6 +2,7 @@
 using System.Text;
 #endif
 using Bale.Core.Browse;
+using Bale.Xbox.Controls;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
@@ -140,6 +141,20 @@ internal static class XamlFocusRouter
         };
         return new Binding(zone, source => ItemIndex(rail, rail.ItemAtSource(source)),
             (index, sameZone, input) => FocusRail(rail, index, sameZone, input));
+    }
+
+    internal static Binding RailZone(string id, RailView rail, object? named = null, int first = 0, int? count = null)
+    {
+        var size = count ?? rail.Count;
+        int? Local(int? index) => index is { } item && item >= first && item - first < size ? item - first : null;
+        var zone = new FocusZone(id, size, FocusEntryRule.Remembered)
+        {
+            Remembered = Local(rail.IndexOf(rail.Remembered)),
+            NamedItem = Local(rail.IndexOf(named)),
+        };
+        return new Binding(zone, source => Local(rail.IndexAtSource(source)),
+            (index, sameZone, input) => rail.RouteTo(index + first,
+                sameZone && input.Horizontal ? input.Key == FocusInput.Left ? -1 : 1 : 0, input.Repeat));
     }
 
     internal static Binding GridZone(string id, GridView view, MediaGrid grid, int? remembered)

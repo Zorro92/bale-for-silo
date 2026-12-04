@@ -27,10 +27,13 @@ public sealed partial class EpisodeView : INotifyPropertyChanged
     public EpisodeView(EpisodeCard episode, bool isCurrent) : this(episode, isCurrent, null, 180, 101) { }
 
     private readonly bool _layoutV2;
+    private readonly UiResourceOwner? _owner;
+    private BitmapImage? _still;
 
     internal EpisodeView(EpisodeCard episode, bool isCurrent, UiResourceOwner? owner, double width, double height, bool layoutV2 = false)
     {
         _layoutV2 = layoutV2;
+        _owner = owner;
 #if DEBUG_SERVER
         if (owner is not null) Services.DebugUiMemory.State.Track(this, Services.DebugUiObjectKind.DetailModel);
 #endif
@@ -38,10 +41,6 @@ public sealed partial class EpisodeView : INotifyPropertyChanged
         CardHeight = height;
         Episode = episode;
         CurrentVisibility = isCurrent && !_layoutV2 ? Visibility.Visible : Visibility.Collapsed;
-        if (episode.StillUrl is not null)
-        {
-            Still = Services.Artwork.Load(episode.StillUrl, width: (int)CardWidth, owner: owner, kind: "wide");
-        }
     }
 
     public double CardWidth { get; }
@@ -75,7 +74,15 @@ public sealed partial class EpisodeView : INotifyPropertyChanged
         }
     }
 
-    public BitmapImage? Still { get; }
+    public BitmapImage? Still => Episode.StillUrl is { } url
+        ? _still ??= Services.Artwork.Load(url, width: (int)CardWidth, owner: _owner, kind: "wide")
+        : null;
+
+    internal void ReleaseStill()
+    {
+        if (_still is { } image) Services.Artwork.Track(image)?.Release();
+        _still = null;
+    }
 
     public Visibility ProgressVisibility => (!_layoutV2 || !Episode.Played) && Episode.Progress is > 0 ? Visibility.Visible : Visibility.Collapsed;
 

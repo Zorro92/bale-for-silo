@@ -31,7 +31,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     private StackPanel TextTitle => Editorial.HeadingGroup;
     private TextBlock CreditLine => Editorial.Credit;
 
-    private ListView Episodes => EpisodesSectionRail.List;
     private ListView Cast => CastSection.List;
     private ListView Trailers => TrailersSection.List;
     private ListView Similar => SimilarSection.List;
@@ -57,7 +56,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     private const double TintStrength = 0.42;
 
     private readonly Rail _seasonsRail;
-    private readonly Rail _episodesRail;
+    private readonly RailView _episodesRail;
     private readonly Rail _castRail;
     private readonly CardMenuHost _cardMenu;
     private string _contentId = string.Empty;
@@ -82,9 +81,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     private bool _seasonsLoading;
     private bool _episodesLoading;
     private bool _busy;
-
-    /// <summary>Set while the rail swaps seasons: focus briefly falls elsewhere and must not move the page.</summary>
-    private bool _swapping;
 
     public DetailPage()
     {
@@ -114,19 +110,8 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         _seasonsRail.EntryItem = () => _selectedTab;
         _seasonsRail.Entered += () => ScrollTo(0);
 
-        _episodesRail = EpisodesSectionRail.Attach();
-        _episodesRail.Entered += () => ScrollTo(0);
-        _episodesRail.ItemFocused += (_, item) => OnEpisodeFocused(item as EpisodeView);
-        _episodesRail.EdgeReached += step => _ = StepSeasonAsync(step);
-
         _castRail = CastSection.Attach();
-        _castRail.Entered += () =>
-        {
-            if (!_swapping)
-            {
-                AnchorSection(CastSection);
-            }
-        };
+        _castRail.Entered += () => AnchorSection(CastSection);
 
         _trailersRail = TrailersSection.Attach();
         _trailersRail.Entered += () => AnchorSection(TrailersSection);
@@ -147,7 +132,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         if (!UsesLayoutV2 && CompactDetail is { } compact)
         {
             _castRail.SlotLayout = RailSlotLayout.HomePoster;
-            _episodesRail.SlotLayout = RailSlotLayout.HomeLandscape;
             _trailersRail.SlotLayout = RailSlotLayout.HomeLandscape;
             _similarRail.SlotLayout = RailSlotLayout.HomePoster;
             _collectionsRail.SlotLayout = RailSlotLayout.HomePoster;
@@ -181,6 +165,18 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
             _detailFactsInset = DetailsSection.Margin;
             SupportingSections.Spacing = 0;
         }
+
+        _episodesRail = EpisodesSectionRail.UseModelView(LayoutV2.Wide)!;
+        EpisodesSectionRail.AttachModel();
+        _episodesRail.SuppressEntryRedirect = () => true;
+        _episodesRail.Entered += () => ScrollTo(0);
+        _episodesRail.ItemFocused += (_, item) => OnEpisodeFocused(item as EpisodeView);
+        _episodesRail.ItemInvoked += item => { if (item is EpisodeView episode) _ = PlayEpisodeAsync(episode); };
+        _episodesRail.ReleaseUnboundCard = item => (item as EpisodeView)?.ReleaseStill();
+#if DEBUG_SERVER
+        _episodesRail.DebugName = "episodes";
+        _episodesRail.OffsetChanged += () => _episodesRail.DebugNote("shown", "");
+#endif
 
         if (!CompactLayout)
         {
@@ -662,7 +658,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         }
         else
         {
-            Episodes.ItemsSource = new List<EpisodeView>();
             SetEpisodesLoading(false);
         }
     }
@@ -671,8 +666,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     /// The initial next-up season; Show subsequently keeps the current season (TvItemDetailScreen.kt).
     /// Specials are listed first but don't open a series on their own (CatalogModels.kt).
     /// </summary>
-    private SeasonChoice? PlaySeason() => PlaySeasonTab()?.Season;
-
     private SeasonView? PlaySeasonTab() =>
         _tabs.FirstOrDefault(tab => tab.Season?.Number == _detail?.PlaySeasonNumber)
         ?? _tabs.FirstOrDefault(tab => tab.Season is { IsSpecials: false })
@@ -681,127 +674,14 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     /// <summary>A series page whose hero shows the series itself, not an episode.</summary>
     private bool ShowingSeriesOverview => _seriesOverview && _detail?.IsSeries == true;
 
-    /// <summary>Show / Season modes follow focus, not a press (TvSeasonPicker.kt).</summary>
-    private async Task SelectTabAsync(SeasonView tab, bool focusEdge = false, int edge = 0,
-        string? preferredEpisodeId = null, bool focusEntry = false, bool reload = false)
-    {
-        if (_detail is not { } detail || Session.Client is not { } client)
-        {
-            return;
-        }
-
-        _selectedTab = tab;
-        UpdateTabs();
-        var season = tab.Season ?? _tabs.Select(view => view.Season).FirstOrDefault(choice => choice?.Number == _shownSeason) ?? PlaySeason();
-        // TvItemDetailViewModel.kt uses request generations even when selection returns to the
-        // already-loaded season: A -> B -> A must invalidate B without reloading or clearing A.
-        var version = ++_episodeLoadVersion;
-        if (season is null)
-        {
-            _swapping = false;
-            _shownSeason = null;
-            Episodes.ItemsSource = new List<EpisodeView>();
-            _episodesRail.Remembered = null;
-            SetPlayEpisode(null);
-            ShowEditorial(detail, null);
-            SetEpisodesLoading(false);
-            return;
-        }
-
-        if (!reload && season.Number == _shownSeason && Episodes.Items.Count > 0)
-        {
-            _swapping = false;
-            SetEpisodesLoading(false);
-            if (ShowingSeriesOverview && Episodes.ItemsSource is List<EpisodeView> existing)
-            {
-                var shown = existing.Select(view => view.Episode).ToList();
-                SetPlayEpisode(shown.FirstOrDefault(episode => episode.ContentId == preferredEpisodeId) ?? DetailEpisodes.NextUp(shown));
-            }
-
-            ShowEditorial(detail, ShowingSeriesOverview ? null : _playEpisode);
-            return;
-        }
-
-        // TvItemDetailScreen.kt keeps a loaded series rail mounted while the next season loads.
-        // Leave its remembered card, Play target and editorial intact until a successful response.
-        _swapping = focusEdge;
-        var requestFocusGeneration = _focusGeneration;
-        SetEpisodesLoading(true);
-        IReadOnlyList<EpisodeCard>? episodes = null;
-        try
-        {
-            var seriesId = detail.IsSeries ? detail.ContentId : detail.SeriesId;
-            episodes = seriesId is null ? [] : await client.Detail.EpisodesAsync(seriesId, season.Number, _pageCancellation);
-        }
-        catch (OperationCanceledException) when (_pageCancellation.IsCancellationRequested) { return; }
-        catch (Exception ex)
-        {
-            Log.Error("Detail episodes", ex);
-        }
-
-        // A -> B -> A can complete out of order. Season number alone isn't a request identity.
-        if (version != _episodeLoadVersion)
-        {
-            return;
-        }
-
-        if (episodes is null)
-        {
-            // TvItemDetailViewModel.kt's quiet-failure contract: _shownSeason still identifies
-            // the loaded rail. Revert only the season selection, never keyboard focus.
-            if (_selectedTab?.Season is not null && _shownSeason is { } loadedSeason
-                && _tabs.FirstOrDefault(view => view.Season?.Number == loadedSeason) is { } loadedTab)
-            {
-                _selectedTab = loadedTab;
-                UpdateTabs();
-            }
-
-            _swapping = false;
-            SetEpisodesLoading(false);
-            return;
-        }
-
-        var suggested = episodes.FirstOrDefault(episode => episode.ContentId == preferredEpisodeId) ?? DetailEpisodes.NextUp(episodes);
-        var views = episodes.Select(episode => new EpisodeView(episode, episode.ContentId == suggested?.ContentId, _artworkOwner,
-            EpisodesSectionRail.CardWidth, EpisodesSectionRail.CardHeight, UsesLayoutV2)).ToList();
-        var target = focusEdge && views.Count > 0
-            ? edge > 0 ? views[0] : views[^1]
-            : views.FirstOrDefault(view => view.Episode.ContentId == suggested?.ContentId);
-        // TvDetailEpisodeRail.kt hands focus to the replacement target. Keeping the old rail
-        // mounted lets the viewer enter it while loading, not only through an edge transition.
-        var focusRail = focusEdge || IsWithin(FocusManager.GetFocusedElement() as DependencyObject, Episodes);
-        focusEntry &= requestFocusGeneration == _focusGeneration;
-        if (focusRail && !focusEdge)
-            target = RoutedEpisodeReplacement(views) ?? target;
-        _swapping = focusRail;
-        _shownSeason = season.Number;
-        Episodes.ItemsSource = views;
-        if (CompactLayout) _episodesRail.ResetSlotPosition();
-        _episodesRail.Remembered = target;
-        SetPlayEpisode(target?.Episode);
-        _routedEpisode = null;
-        ShowEditorial(_detail ?? detail, ShowingSeriesOverview ? null : _playEpisode);
-        SetEpisodesLoading(false);
-        _swapping = false;
-        if (target is not null)
-        {
-            // TvDetailEpisodeRail.kt centers the route/suggested episode once per season, not
-            // after every Left/Right. Rail retains its normal pin-on-focus behavior afterwards.
-            RevealEpisode(target, focusRail || (focusEntry && target.Episode.ContentId == preferredEpisodeId), center: !focusEdge);
-        }
-        else if (focusRail)
-        {
-            FocusRetry.Until(Seasons, () => _seasonsRail.Focus());
-        }
-    }
-
     private void SetEpisodesLoading(bool loading)
     {
         _episodesLoading = loading;
         // TvItemDetailScreen.kt waits for both requests. Focusing Show while seasons are still
         // loading must not replace the empty rail's skeleton with the final empty message.
         var pending = loading || _seasonsLoading;
-        var empty = Episodes.Items.Count == 0;
+        var empty = _episodeCount == 0;
+        EpisodesSectionRail.CardsVisibility = empty ? Visibility.Collapsed : Visibility.Visible;
         EpisodesLoading.Visibility = pending && empty ? Visibility.Visible : Visibility.Collapsed;
         NoEpisodes.Visibility = !pending && empty ? Visibility.Visible : Visibility.Collapsed;
         ShowPlaybackSummary();
@@ -820,88 +700,10 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     private void SetPlayEpisode(EpisodeCard? episode)
     {
         _playEpisode = episode;
-        if (Episodes.ItemsSource is List<EpisodeView> views)
-        {
-            foreach (var view in views)
-            {
-                view.SetCurrent(view.Episode.ContentId == episode?.ContentId);
-            }
-        }
+        foreach (var view in EpisodeViews)
+            view.SetCurrent(view.Episode.ContentId == episode?.ContentId);
 
         ShowPlayback();
-    }
-
-    private void RevealEpisode(EpisodeView target, bool focus, bool center)
-    {
-        var version = _episodeLoadVersion;
-        var focusGeneration = _focusGeneration;
-        bool FocusStillWanted() => focusGeneration == _focusGeneration;
-        if (_episodesRail.SlotLayout is { } slots)
-        {
-            // Keep the preferred episode near the middle when there is room, on the same
-            // whole-slot grid used by subsequent D-pad moves and the ends of the season.
-            var index = Episodes.Items.IndexOf(target);
-            var first = center ? index - (slots.VisibleSlots - 1) / 2 : index - slots.VisibleSlots + 1;
-            var offset = slots.SnapOffset(Episodes.Items.Count, first * slots.Pitch);
-            FocusRetry.Until(Episodes, () =>
-            {
-                if (version != _episodeLoadVersion || !_active) return true;
-                if (focus && !FocusStillWanted())
-                {
-                    _episodesRail.ReleaseSlotHold();
-                    return true;
-                }
-                if (FindChild<ScrollViewer>(Episodes) is not { } scroller
-                    || !_episodesRail.TryRestoreSlotOffset(scroller, offset, target, force: false)
-                    || !_episodesRail.SlotSettled(target)) return false;
-                if (focus && !_episodesRail.FocusItem(target, FocusState.Keyboard, preserveHorizontalOffset: true)) return false;
-                _episodesRail.ReleaseSlotHold();
-                return true;
-            });
-            return;
-        }
-
-        Episodes.ScrollIntoView(target);
-        FocusRetry.Until(Episodes, () =>
-        {
-            if (version != _episodeLoadVersion)
-            {
-                return true;
-            }
-
-            if (focus && !FocusStillWanted()) return true;
-            var container = Episodes.ItemsPanelRoot?.Children.OfType<ContentControl>().FirstOrDefault(item => ReferenceEquals(item.Content, target));
-            var scroller = FindChild<ScrollViewer>(Episodes);
-            if (container is null || container.ActualWidth == 0 || scroller is null || scroller.ViewportWidth == 0)
-            {
-                return false;
-            }
-
-            if (focus)
-            {
-                _episodesRail.Pin = !center;
-                try
-                {
-                    if (!_episodesRail.FocusItem(target, FocusState.Keyboard))
-                    {
-                        return false;
-                    }
-                }
-                finally
-                {
-                    _episodesRail.Pin = true;
-                }
-            }
-
-            if (center)
-            {
-                var x = container.TransformToVisual(scroller).TransformPoint(new Windows.Foundation.Point(0, 0)).X;
-                scroller.ChangeView(scroller.HorizontalOffset + x + container.ActualWidth / 2 - scroller.ViewportWidth / 2, null, null, true);
-            }
-
-            _swapping = false;
-            return true;
-        });
     }
 
     private void UpdateTabs()
@@ -941,50 +743,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         tab.IsChecked = ReferenceEquals(view, _selectedTab);
     }
 
-    /// <summary>Right past the last episode continues into the next season, Left past the first into the previous one.</summary>
-    private async Task StepSeasonAsync(int step)
-    {
-        // TvItemDetailViewModel.kt deduplicates pending carousel edge loads. The mounted old
-        // rail can still receive Right/Left repeats, but they must not restart that request.
-        if (_seasonsLoading || _episodesLoading) return;
-        try
-        {
-            var seasons = _tabs.Where(tab => tab.Season is not null).ToList();
-            var index = seasons.FindIndex(tab => tab.Season!.Number == _shownSeason);
-            if (index < 0 || index + step < 0 || index + step >= seasons.Count)
-            {
-                return;
-            }
-
-            await SelectTabAsync(seasons[index + step], focusEdge: true, edge: step);
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Season step", ex);
-        }
-    }
-
-    private void OnEpisodeFocused(EpisodeView? view)
-    {
-        if (view is null || _detail is not { } detail)
-        {
-            return;
-        }
-
-        // Focusing an episode selects its season's tab and puts the episode in the hero.
-        _seriesOverview = false;
-        if (_tabs.FirstOrDefault(tab => tab.Season?.Number == view.Episode.SeasonNumber) is { } tab && !ReferenceEquals(tab, _selectedTab))
-        {
-            _selectedTab = tab;
-            UpdateTabs();
-        }
-
-        // TvItemDetailScreen.kt activates the focused episode for Play/Resume AND Start Over,
-        // not just for the facts and synopsis. Show-level mutations still target the series.
-        SetPlayEpisode(view.Episode);
-        ShowEditorial(detail, view.Episode);
-    }
-
     private void ShowCast(ItemDetail detail)
     {
         CastSection.Visibility = detail.ShowsSupportingSections && detail.Cast.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -1016,7 +774,7 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         // A press re-checks the selected toggle; it can also retry an empty/failed season.
         UpdateTabs();
         if (sender is FrameworkElement { DataContext: SeasonView view }
-            && (!ReferenceEquals(view, _selectedTab) || Episodes.Items.Count == 0))
+            && (!ReferenceEquals(view, _selectedTab) || _episodeCount == 0))
         {
             try
             {
@@ -1114,11 +872,6 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
     private async void OnStartOverClick(object sender, RoutedEventArgs e)
     {
         if (PlayTargetId is { } target) await OpenPlayerAsync(target, 0.0, fromEpisode: false);
-    }
-
-    private async void OnEpisodeClick(object sender, ItemClickEventArgs e)
-    {
-        if (e.ClickedItem is EpisodeView view) await PlayEpisodeAsync(view);
     }
 
     /// <summary>

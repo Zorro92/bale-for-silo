@@ -17,24 +17,6 @@ public class FocusRouterTests
         Assert.Equal(new FocusRoute(FocusRouteKind.Move, new FocusAddress(zone, item)), route);
 
     [Fact]
-    public void EpisodeRailEdgesStepTheSeasonOnlyWhereTheRouterStops()
-    {
-        var episodes = new FocusZone(FocusMap.Episodes, 10, FocusEntryRule.Remembered);
-        var map = FocusMap.Detail(new(FocusMap.Actions, 3), [], new(FocusMap.Seasons, 3), episodes);
-        int Step(int item, FocusInput input) =>
-            FocusRouter.EdgeStep(Key(map, FocusMap.Episodes, item, input), new(FocusMap.Episodes, item), episodes.Count, input);
-
-        Assert.Equal(-1, Step(0, FocusInput.Left));
-        Assert.Equal(1, Step(9, FocusInput.Right));
-        Assert.Equal(0, Step(0, FocusInput.Right));
-        Assert.Equal(0, Step(9, FocusInput.Left));
-        Assert.Equal(0, Step(4, FocusInput.Left));
-        Assert.Equal(0, Step(0, FocusInput.Up));
-        Assert.Equal(0, FocusRouter.EdgeStep(default, null, 10, FocusInput.Left));
-        Assert.Equal(0, FocusRouter.EdgeStep(default, new(FocusMap.Episodes, 0), 0, FocusInput.Left));
-    }
-
-    [Fact]
     public void LandingMovesBetweenRowsByEntryRuleAndStopsHorizontallyAtBothEnds()
     {
         var map = Home(Rail("first"), Rail("empty", 0), Rail("last", remembered: 3));

@@ -29,7 +29,7 @@ public sealed class PlaybackEntryWiringTests
         var detail = Read("DetailPage.cs.txt");
         // Keyboard and gamepad A reach the episode through CardMenuHost; a pointer click still raises ItemClick.
         Assert.Contains("if (item is EpisodeView episode) _ = PlayEpisodeAsync(episode);", detail);
-        Assert.Contains("if (e.ClickedItem is EpisodeView view) await PlayEpisodeAsync(view);", detail);
+        Assert.Contains("_episodesRail.ItemInvoked += item => { if (item is EpisodeView episode) _ = PlayEpisodeAsync(episode); };", detail);
         Assert.Contains("private Task PlayEpisodeAsync(EpisodeView view) => OpenPlayerAsync(view.Episode.ContentId, null, fromEpisode: true);", detail);
     }
 

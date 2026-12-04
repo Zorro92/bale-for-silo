@@ -20,6 +20,7 @@ public sealed partial class MediaRail : UserControl
 
     private RailSlotLayout? _v2Slots;
     private Style? _v2ItemStyle;
+    private IDisposable? _v2Fade;
 
     private RailView? _view;
     private bool _viewDecided;
@@ -48,6 +49,8 @@ public sealed partial class MediaRail : UserControl
         var view = new RailView(slots, () => Cards.Padding)
         {
             ItemTemplateSelector = Cards.ItemTemplateSelector,
+            ItemTemplate = Cards.ItemTemplate,
+            PlaceholderTemplate = ModelPlaceholderTemplate,
             Margin = Cards.Margin,
         };
         view.GotFocus += (sender, e) => _cardFocused?.Invoke(sender, e);
@@ -59,6 +62,12 @@ public sealed partial class MediaRail : UserControl
         Cards.ItemsSource = null;
         Cards.Visibility = Visibility.Collapsed;
         ModelHost.Child = view;
+        if (_v2Slots is { } configured)
+        {
+            _v2Fade?.Dispose();
+            _v2Fade = EdgeFade.Attach(view, vertical: false);
+            view.PrepareCard = root => LayoutV2.PrepareCard(root, configured);
+        }
         ModelHost.Visibility = _cardsVisibility;
         view.Items = _itemsSource as IList;
         return view;
@@ -117,11 +126,12 @@ public sealed partial class MediaRail : UserControl
         {
             _v2ItemStyle.Setters.Add(new Setter(MarginProperty, new Thickness(0, 0, slots.Gap, 0)));
             // ui-spec §2.3 rule 4: one fixed mask over the row, opaque between the safe lines and linear to 0 at both screen edges.
-            var fade = EdgeFade.Attach(_view is null ? Cards : _view, vertical: false);
+            _v2Fade = EdgeFade.Attach(_view is null ? Cards : _view, vertical: false);
             setup?.OnRollback(() =>
             {
                 Cards.ContainerContentChanging -= PrepareV2Container;
-                fade.Dispose();
+                _v2Fade?.Dispose();
+                _v2Fade = null;
                 _v2ItemStyle = null;
             });
             Cards.ContainerContentChanging += PrepareV2Container;
@@ -204,6 +214,7 @@ public sealed partial class MediaRail : UserControl
     public UIElement? EmptyContent { get => Empty.Child; set => Empty.Child = value; }
     public Style ListStyle { get => Cards.Style; set => Cards.Style = value; }
     public Style? SlotListStyle { get; set; }
+    public DataTemplate? ModelPlaceholderTemplate { get; set; }
     public DataTemplate ItemTemplate { get => Cards.ItemTemplate; set => Cards.ItemTemplate = value; }
 
     public DataTemplateSelector ItemTemplateSelector

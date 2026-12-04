@@ -9,17 +9,6 @@ namespace Bale.Xbox;
 
 public sealed partial class DetailPage
 {
-    private EpisodeView? RoutedEpisodeReplacement(IReadOnlyList<EpisodeView> views)
-    {
-        if (_episodesRail.ItemAtSource(FocusManager.GetFocusedElement() as DependencyObject) is not EpisodeView previous)
-            return null;
-        var same = views.FirstOrDefault(view => view.Episode.ContentId == previous.Episode.ContentId);
-        if (same is not null) return same;
-
-        var index = RouterReplacementIndex(FocusMap.Episodes, views.Count, Episodes.Items.IndexOf(previous));
-        return index >= 0 ? views[index] : null;
-    }
-
     private static int RouterReplacementIndex(string zoneId, int count, int previousIndex)
     {
         var zone = new FocusZone(zoneId, count);
@@ -42,8 +31,8 @@ public sealed partial class DetailPage
         if (EpisodesSection.Visibility == Visibility.Visible)
         {
             seasons = XamlFocusRouter.RailZone(FocusMap.Seasons, _seasonsRail, selected: _selectedTab);
-            var nextUp = Episodes.Items.OfType<EpisodeView>().FirstOrDefault(view => view.Episode.ContentId == _playEpisode?.ContentId);
-            episodes = XamlFocusRouter.RailZone(FocusMap.Episodes, _episodesRail, named: nextUp);
+            var nextUp = EpisodeViews.FirstOrDefault(view => view.Episode.ContentId == _playEpisode?.ContentId);
+            episodes = XamlFocusRouter.RailZone(FocusMap.Episodes, _episodesRail, named: nextUp, first: _episodeStart, count: _episodeCount);
         }
 
         // Collections can change position when it loads. Read the same ordering the XAML panel presents.
@@ -81,11 +70,8 @@ public sealed partial class DetailPage
             closeOverlay: () => { if (!CardMenuHost.CloseActive()) OnBack(); },
             onDirection: () => _focusGeneration++,
             closeForRestore: SynopsisReader.Hide);
-        // The frame routes Left/Right before the episode list sees the key, so Rail.EdgeReached never fires here:
-        // Left on the first episode or Right on the last continues into the neighbouring season.
-        if (route is { } stopped && episodes is not null
-            && FocusRouter.EdgeStep(stopped, fromEpisode, episodes.Zone.Count, input.Key) is var step and not 0)
-            _ = StepSeasonAsync(step);
+        if (route is { Kind: FocusRouteKind.Stop } && fromEpisode is not null && input.Horizontal)
+            RetryEpisodeNeighbour(input.Key == FocusInput.Left ? -1 : 1);
         return route;
     }
 }
