@@ -52,23 +52,23 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
         if (DebugLayoutPreview.UseSharedHero)
         {
             Background = null;
-            var barMargin = TopBar.Margin;
-            var barHeight = TopBar.Height;
             ContentFrame.Navigated += (_, _) =>
             {
-                if (_compactLanding is { } old && !HasLandingPage(old))
+                if (_sharedHeroLanding is { } old && !HasLandingPage(old))
                     (Frame as PageFrame)?.ClearLandingHero(old);
-                _compactLanding = ContentFrame.Content as BrowsePage;
-                if (LayoutV2.Enabled)
-                {
-                    var tokens = LayoutV2.Tokens;
-                    TopBar.Margin = _compactLanding is null ? barMargin : new Thickness(tokens.ContentLeft, tokens.SafeTop,
-                        tokens.Platform.Width - tokens.ContentRight, 0);
-                    TopBar.Height = _compactLanding is null ? barHeight : tokens.TopBarHeight;
-                }
+                _sharedHeroLanding = ContentFrame.Content as BrowsePage;
             };
         }
 #endif
+        // Every shell page uses the same v2 bar, independent of the content frame (ui-spec §B.2).
+        if (LayoutV2.Enabled)
+        {
+            var tokens = LayoutV2.Tokens;
+            TopBar.Margin = new Thickness(tokens.ContentLeft, tokens.SafeTop,
+                tokens.Platform.Width - tokens.ContentRight, 0);
+            TopBar.Height = tokens.TopBarHeight;
+        }
+
         _libraryMenu = new TopMenuPanelMotion(LibraryMenu, LibraryPanel, LibrarySectionPanel);
         _forYouMenu = new TopMenuPanelMotion(ForYouPanel, ForYouPanel);
         _dwell.Tick += (_, _) =>
@@ -378,7 +378,7 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
         HasLandingPage(browse) ? LandingSynopsisReader : null;
 
 #if DEBUG_SERVER
-    private BrowsePage? _compactLanding;
+    private BrowsePage? _sharedHeroLanding;
     internal Page? DebugContentPage => ContentFrame.Content as Page;
     internal string DebugTab => _searchSelected ? "Search" : _selected?.Title ?? "none";
 #endif
