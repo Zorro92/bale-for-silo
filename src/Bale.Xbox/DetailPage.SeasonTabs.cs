@@ -35,7 +35,7 @@ public sealed partial class DetailPage
         _seasonDwell.Cancel();
     }
 
-    private async void OnSeasonDwell(object sender, object e)
+    private async void OnSeasonDwell(object? sender, object e)
     {
         _seasonDwellTimer.Stop();
         if (!_active || FocusManager.GetFocusedElement() is not FrameworkElement { DataContext: SeasonView view })
