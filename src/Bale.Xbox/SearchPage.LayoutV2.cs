@@ -72,6 +72,8 @@ public sealed partial class SearchPage
         SearchFeedbackContent.Children.Clear();
         EmptyState.Children.Clear();
         SearchHeader.Children.Remove(EmptyState);
+        // The v1 icon + text columns would hold the message in the narrow first column at the left edge.
+        EmptyState.ColumnDefinitions.Clear();
         EmptyState.Margin = new Thickness(0);
         EmptyState.VerticalAlignment = VerticalAlignment.Stretch;
         EmptyState.Children.Add(LayoutV2.ScreenCentredMessage(EmptyTitle, EmptyBody, RetryButton, out var message));
