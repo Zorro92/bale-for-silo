@@ -551,6 +551,36 @@ focus router and Home's focus-memory return are part of every build, not only `D
   the shipping C# on Linux; besides XAML-pass noise, a name that is not an `x:Name` in its `CS0103`/`CS1061`/`CS0117`
   errors is code that only exists under `DEBUG_SERVER` (that is how `Rail.ItemAtSource`/`FocusRoutedItem` were found).
 
+#### Rail model (phase 5: Detail) (2026-12-03)
+
+Detail draws Episodes, Cast, Trailers, Collections and Similar in `RailView` in all builds. Each uses its
+existing card template and focus treatment. Layout v2 uses the `LayoutTokens` Wide, Cast and Poster presets.
+Compact uses the existing HomeLandscape and HomePoster grid, with square cast art. V1 derives a slot count
+from its configured card size, gap, insets and the Xbox canvas width. Its final offset now lies on a whole slot
+(FR-8). The existing header and padding configuration lives in the shared `MediaRail` host. The season chips
+still use the centering `Rail` attached to their ItemsControl.
+
+- **Episode window (PM-Series-1/3/4/6, TM-11, FR-11):** Rust's `rail/seasons.rs` computes the five-season
+  window, contiguous loaded run, season-to-index ranges and index-to-season lookup, and slot compensation for
+  insertions and evictions. C# requests the neighbouring seasons through `DetailFeed`, presents the existing
+  grid skeleton at an unloaded edge and gives the focus router only real episode indexes. A late fill preserves
+  the current episode's view and slot, including during a step animation. The next direction input can reach
+  the new cards. No single-season edge step is needed.
+- **Artwork:** five seasons hold episode data. Realized slots acquire stills through the normal artwork path
+  and release them when their view is recycled. Skeletons use no bitmaps. This keeps rail texture residency
+  bounded by the pool within Xbox's 3328 MiB shared app memory and 2857 MiB GPU budget.
+- **Season selection and player return (PM-Series-2/4/5, TM-10):** the 70 ms dwell selects the season and places
+  its first episode. Playback Back resolves the successor before the fade, including a numbered-season crossing
+  if the player finished before its Up Next read. A partly watched episode retains its return target.
+- **Return (RT-3/7):** Detail uses the same Rust focus-memory store with keys from its already ordered card
+  rails. Each rail restores the item by id or index hint and the remembered slot through `RailView.PlaceAt`.
+  PageFrame applies focus in the prepared tree. The Details page keeps the exact vertical and season-chip
+  offsets for its own ScrollViewers. `layout-check page=detail-series` reads the owned episode shelf.
+  `focus-memory` includes Detail's card positions when Detail is active, and `navlog` reports its model rails.
+- **Remaining work:** Calendar still sets `RailSlotLayout.Calendar` on a stock rail. Search, Requests,
+  Request Detail and non-slot For You still use ListView-backed paths. `Rail.cs` and its slot machinery stay
+  until the remaining callers migrate. The Home rail API and existing ABI exports stay compatible.
+
 ### Stays in C#
 
 - The XAML app (`src/Bale.Xbox`) and anything that drives XAML objects.
