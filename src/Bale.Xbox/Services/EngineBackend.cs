@@ -576,7 +576,7 @@ internal sealed partial class EngineBackend : PlaybackBackend
         public override uint NaturalVideoHeight => owner._last.Height;
 
         public override IReadOnlyList<(double Start, double End)> SeekableRanges() =>
-            CanSeek ? [(0, owner._last.Duration)] : [];
+            CanSeek ? ((double Start, double End)[])[(0, owner._last.Duration)] : [];
 
         public void Update(EngineSessionState state, EngineSessionState previous)
         {

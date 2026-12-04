@@ -110,16 +110,21 @@ internal static class DebugAudioProbe
         }
     }
 
-    private static (string Name, string Subtype)[] SpatialFormats() =>
-    [
-        ("WindowsSonic", SpatialAudioFormatSubtype.WindowsSonic),
-        ("DolbyAtmosForHeadphones", SpatialAudioFormatSubtype.DolbyAtmosForHeadphones),
-        ("DolbyAtmosForHomeTheater", SpatialAudioFormatSubtype.DolbyAtmosForHomeTheater),
-        ("DolbyAtmosForSpeakers", SpatialAudioFormatSubtype.DolbyAtmosForSpeakers),
-        ("DTSHeadphoneX", SpatialAudioFormatSubtype.DTSHeadphoneX),
-        ("DTSXUltra", SpatialAudioFormatSubtype.DTSXUltra),
-        ("DTSXForHomeTheater", SpatialAudioFormatSubtype.DTSXForHomeTheater),
-    ];
+    private static (string Name, string Subtype)[] SpatialFormats()
+    {
+        (string Name, string Subtype)[] formats =
+        [
+            ("WindowsSonic", SpatialAudioFormatSubtype.WindowsSonic),
+            ("DolbyAtmosForHeadphones", SpatialAudioFormatSubtype.DolbyAtmosForHeadphones),
+            ("DolbyAtmosForHomeTheater", SpatialAudioFormatSubtype.DolbyAtmosForHomeTheater),
+            ("DolbyAtmosForSpeakers", SpatialAudioFormatSubtype.DolbyAtmosForSpeakers),
+            ("DTSHeadphoneX", SpatialAudioFormatSubtype.DTSHeadphoneX),
+            ("DTSXUltra", SpatialAudioFormatSubtype.DTSXUltra),
+        ];
+        // DTS:X for home theater needs Windows 10.0.20348, newer than the app's minimum version.
+        return OperatingSystem.IsWindowsVersionAtLeast(10, 0, 20348)
+            ? [.. formats, ("DTSXForHomeTheater", SpatialAudioFormatSubtype.DTSXForHomeTheater)] : formats;
+    }
 
     /// <summary>The subtype's name, "none" when empty, else the subtype string itself.</summary>
     private static string SpatialName(string? subtype, (string Name, string Subtype)[] formats)

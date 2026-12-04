@@ -121,9 +121,23 @@ internal static class XamlFocusRouter
 
     internal static Binding Controls(string id, IEnumerable<Control> candidates, Control? remembered = null,
         Control? selected = null, Control? named = null, FocusZoneLayout layout = FocusZoneLayout.Horizontal,
+        Action<Control>? focus = null) =>
+        Focusable(id, candidates.Where(IsFocusable).ToArray(), remembered, selected, named, layout, focus);
+
+    // Collection expressions bind here: CsWinRT rejects them for read-only interface types (CsWinRT1032).
+    internal static Binding Controls(string id, ReadOnlySpan<Control> candidates, Control? remembered = null,
+        Control? selected = null, Control? named = null, FocusZoneLayout layout = FocusZoneLayout.Horizontal,
         Action<Control>? focus = null)
     {
-        var controls = candidates.Where(IsFocusable).ToArray();
+        List<Control> controls = [];
+        foreach (var control in candidates)
+            if (IsFocusable(control)) controls.Add(control);
+        return Focusable(id, [.. controls], remembered, selected, named, layout, focus);
+    }
+
+    private static Binding Focusable(string id, Control[] controls, Control? remembered, Control? selected,
+        Control? named, FocusZoneLayout layout, Action<Control>? focus)
+    {
         var zone = new FocusZone(id, controls.Length, Layout: layout)
         {
             Remembered = Index(Array.IndexOf(controls, remembered)),

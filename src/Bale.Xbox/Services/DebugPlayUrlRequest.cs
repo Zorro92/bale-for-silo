@@ -51,7 +51,7 @@ internal sealed record DebugPlayUrlRequest(Uri Url, double? StartSeconds)
     internal ItemDetail Detail(DebugFileProbe? probe = null) => new(FileId, "movie", "Debug file", null, null, null,
         null, null, [], null, [], [], null, [], null, FileId, null, null, new(false, false, false), [])
     {
-        Versions = probe is null ? [] : [new()
+        Versions = probe is null ? [] : (FileVersion[])[new()
         {
             FileId = FileId, Container = probe.Container, CodecVideo = probe.Video.Codec, CodecAudio = probe.AudioCodec,
             VideoTracks = [probe.Video],

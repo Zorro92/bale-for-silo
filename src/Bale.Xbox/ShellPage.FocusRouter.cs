@@ -61,7 +61,7 @@ public sealed partial class ShellPage
         if (browse is not null)
         {
             var rows = browse.RouterRows(source).ToArray();
-            bindings = [topBar, .. rows];
+            bindings = (XamlFocusRouter.Binding[])[topBar, .. rows];
             map = FocusMap.Landing(topBar.Zone, rows.Select(binding => binding.Zone), browse.RouterIsHome) with
             {
                 RememberedContent = browse.RouterRememberedContent,

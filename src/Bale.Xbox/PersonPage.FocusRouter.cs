@@ -23,7 +23,7 @@ public sealed partial class PersonPage
             ? XamlFocusRouter.Controls("works-retry", [WorksRetryButton]) : null;
         if (retry is not null && cards.Zone.Count > 0)
             retry = retry with { Zone = retry.Zone with { Up = FocusEdge.Named(cards.Zone.Id, cards.Zone.Count - 1) } };
-        var map = FocusMap.Grid([filters.Zone with { EntryRule = FocusEntryRule.Selected }], cards.Zone,
+        var map = FocusMap.Grid((FocusZone[])[filters.Zone with { EntryRule = FocusEntryRule.Selected }], cards.Zone,
             stateActions: profileError?.Zone, retryFooter: retry?.Zone);
 
         List<XamlFocusRouter.Binding> bindings = [filters, cards];

@@ -28,7 +28,7 @@ public sealed partial class PlayerPage
     ];
 
     private PlaybackOptionsTab _optionsTab = PlaybackOptionsTab.Info;
-    private IReadOnlyList<PlaybackOptionsTab> _optionsTabs = [PlaybackOptionsTab.Info, PlaybackOptionsTab.Video];
+    private IReadOnlyList<PlaybackOptionsTab> _optionsTabs = (PlaybackOptionsTab[])[PlaybackOptionsTab.Info, PlaybackOptionsTab.Video];
     private IReadOnlyList<PlaybackTrackRow> _audioRows = [];
     private IReadOnlyList<PlaybackTrackRow> _subtitleRows = [];
     private IReadOnlyList<PlaybackStatsSection> _optionsStats = [];

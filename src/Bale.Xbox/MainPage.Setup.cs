@@ -341,10 +341,10 @@ public sealed partial class MainPage
         var index = ReferenceEquals(sender, NearbySecond) ? 1 : 0;
         if (_nearby.ElementAtOrDefault(index) is not { } row) return;
         ServerBox.Text = ServerAddress.ToBaseUrl(row.Server);
-        await ProbeServerAsync([row.Server], index == 1 ? NearbySecond : NearbyFirst); // Still run the contract/setup and HTTP gates before saving anything.
+        await ProbeServerAsync((Uri[])[row.Server], index == 1 ? NearbySecond : NearbyFirst); // Still run the contract/setup and HTTP gates before saving anything.
     }
 
-    private void ShowNearbyPreview() => UpdateNearby([
+    private void ShowNearbyPreview() => UpdateNearby((DiscoveredServer[])[
         new DiscoveredServer("preview-first", "Living room", new Uri("http://192.0.2.10:8090")),
         new DiscoveredServer("preview-second", "Media room", new Uri("http://192.0.2.11:8090")),
     ]);

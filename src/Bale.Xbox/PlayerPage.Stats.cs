@@ -160,7 +160,7 @@ public sealed partial class PlayerPage
 
     private void SetStats(PlaybackStats stats, string? processCpu = null, PlaybackFrameDeliverySnapshot? frames = null)
     {
-        var rows = stats.HudRows();
+        (string Label, string Value)[] rows = [.. stats.HudRows()];
         var media = _attempt?.Media;
         var smoothness = stats.Smoothness;
         string? stageLog = null;

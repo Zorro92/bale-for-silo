@@ -23,7 +23,7 @@ internal sealed class PersonPageEntry(string personId)
     public string PersonId { get; } = personId;
     public PersonProfile? Profile { get; set; }
     public PersonWorks Works { get; } = new();
-    public IReadOnlyList<PersonMediaFilter> Filters { get; set; } = [PersonMediaFilter.All, PersonMediaFilter.Movies, PersonMediaFilter.Series];
+    public IReadOnlyList<PersonMediaFilter> Filters { get; set; } = (PersonMediaFilter[])[PersonMediaFilter.All, PersonMediaFilter.Movies, PersonMediaFilter.Series];
     public bool FiltersLoaded { get; set; }
     public bool ShowAudiobooks { get; set; } = true;
     public string? ReturnItemId { get; set; }

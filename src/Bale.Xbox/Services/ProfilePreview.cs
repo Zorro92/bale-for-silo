@@ -35,7 +35,7 @@ internal sealed class ProfilePreview : IProfileRepository
     public Task<IReadOnlyList<UserLibrary>> ListLibrariesAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult<IReadOnlyList<UserLibrary>>([
+        return Task.FromResult<IReadOnlyList<UserLibrary>>((UserLibrary[])[
             new() { Id = "fixture-movies", Name = "Movies", Type = "movies", SortOrder = 0 },
             new() { Id = "fixture-shows", Name = "TV Shows", Type = "shows", SortOrder = 1 },
             new() { Id = "fixture-books", Name = "Books", Type = "books", SortOrder = 2 },

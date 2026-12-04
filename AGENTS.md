@@ -135,7 +135,7 @@ unchanged. Gap analysis and phases: docs/apple-playback-parity.md.
 | `src/Bale.Core` | Silo API client (Kiota, generated), sign-in, sessions, browse/search models | Linux, macOS, Windows |
 | `tests/Bale.Core.Tests` | xUnit tests for Core | anywhere |
 | `tools/Bale.Cli` | `bale-cli`: runs Core against a real server (keeps a dev session) | anywhere |
-| `src/Bale.Xbox` | The Xbox app: UWP on .NET 10, Native AOT, XAML | Windows only (CI) |
+| `src/Bale.Xbox` | The Xbox app: UWP on .NET 11, Native AOT, XAML | Windows only (CI) |
 | `native/bale-gpu` | Rust GPU/media layer (`bale_gpu.dll`, C ABI, `windows` crate, static CRT); CI builds it before the MSIX | Windows (CI); `cargo check --target x86_64-pc-windows-msvc` anywhere |
 | `native/bale-core` | Rust port of Bale.Core logic (`bale_core.dll` / `libbale_core.so`, JSON over a C ABI, docs/rust-port.md); build it (`cargo build --release --locked --features debug-probes`: the tests run debug-server code; bale-cli works with either) before `dotnet test` or bale-cli | Linux and Windows |
 | `src/Bale.Xbox/Themes/Skyline.xaml` | **Every** color, size and control style | — |
@@ -148,7 +148,7 @@ The API contract is pinned to a silo-server commit in that script.
 ## Developing (Linux only; nobody here has Windows)
 
 ```sh
-export PATH=$HOME/.dotnet:$PATH          # .NET 10 SDK
+export PATH=$HOME/.dotnet:$PATH          # .NET 11 SDK
 dotnet test tests/Bale.Core.Tests         # Core, ~1 s
 dotnet run --project tools/Bale.Cli -- home   # real home rows (after `bale-cli login <server>`)
 ```

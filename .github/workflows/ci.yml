@@ -317,7 +317,11 @@ jobs:
             .libass/SOURCES.txt
           key: ${{ steps.rust.outputs.dll-key }}
 
-      # The runner image already ships a .NET 10 SDK; global.json picks it, so no setup-dotnet download.
+      # global.json pins the .NET 11 SDK, which the runner image may not ship yet; the VS MSBuild
+      # (18.7 or newer, which SDK 11 requires) resolves the SDK installed here.
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
       - uses: microsoft/setup-msbuild@v3
 
       - uses: actions/cache@v6

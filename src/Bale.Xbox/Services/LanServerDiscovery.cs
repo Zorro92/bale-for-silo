@@ -60,7 +60,7 @@ internal sealed partial class LanServerDiscovery : IDisposable
         _failed = false;
         try
         {
-            var watcher = DeviceInformation.CreateWatcher(Selector, [Addresses, Port, Attributes], DeviceInformationKind.AssociationEndpointService);
+            var watcher = DeviceInformation.CreateWatcher(Selector, (string[])[Addresses, Port, Attributes], DeviceInformationKind.AssociationEndpointService);
             _watcher = watcher;
             watcher.Added += (_, info) => Post(generation, () => { _devices[info.Id] = info; Resolve(info); });
             watcher.Updated += (_, update) => Post(generation, () =>

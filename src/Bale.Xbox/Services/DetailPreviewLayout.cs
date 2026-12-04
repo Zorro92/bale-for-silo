@@ -66,7 +66,7 @@ internal sealed class DetailPreviewLayout
         var landingKinds = (from kind in landingArt
                             from subtitle in new[] { true, false }
                             select LandingRow(kind.Item1, kind.Item2, subtitle)).ToArray();
-        FirstRowKinds = [Cast, Trailers, Episodes];
+        FirstRowKinds = (DetailFirstRow[])[Cast, Trailers, Episodes];
         Screen = Screen with
         {
             LandingHeadingTop = Screen.HeadingLine(landingKinds, LandingHeaderGap, LandingRailInset),

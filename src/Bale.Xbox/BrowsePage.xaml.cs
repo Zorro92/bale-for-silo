@@ -1096,7 +1096,7 @@ public sealed partial class BrowsePage : Page, IRestoresFocus, IPlaybackMenuTree
             LandingHero()?.ShowLanding(card);
         else
             Editorial.SetMetadata(card.ContentRating, card.MarqueeFacts,
-                card.Rating is { } score ? [score] : [], card.Genre is { } genre ? [genre] : []);
+                card.Rating is { } score ? (DisplayRating[])[score] : [], card.Genre is { } genre ? (string[])[genre] : []);
     }
 
     /// <summary>The credit arrives with the title's detail, which the card's neighbours already preloaded.</summary>

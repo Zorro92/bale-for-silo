@@ -8,7 +8,7 @@ internal sealed class DebugCodecNames
 {
     private readonly Dictionary<string, string> _names = new(StringComparer.OrdinalIgnoreCase);
 
-    internal DebugCodecNames(IEnumerable<(string Subtype, string Name)> names)
+    internal DebugCodecNames((string Subtype, string Name)[] names)
     {
         foreach (var (subtype, name) in names) _names[Key(subtype)] = name;
     }

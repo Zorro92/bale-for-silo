@@ -30,7 +30,7 @@ public sealed partial class SearchPage : Page, IRestoresFocus
     private readonly CardMenuHost _cardMenu;
     private readonly Rail _filterRail;
     private readonly Rail _peopleRail;
-    private IReadOnlyList<SearchMediaFilter> _filters = [SearchMediaFilter.All, SearchMediaFilter.Movies, SearchMediaFilter.Series];
+    private IReadOnlyList<SearchMediaFilter> _filters = (SearchMediaFilter[])[SearchMediaFilter.All, SearchMediaFilter.Movies, SearchMediaFilter.Series];
     private List<SearchFilterView> _filterViews = [];
     private List<SearchPersonView> _peopleViews = [];
     private SearchMediaFilter _filter = SearchMediaFilter.All;

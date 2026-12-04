@@ -49,7 +49,7 @@ public sealed partial class EmptyStateView : UserControl
         Visibility = Visibility.Visible;
     }
 
-    private IEnumerable<(MediaGridEmptyIcon Icon, Path Path)> Icons() =>
+    private (MediaGridEmptyIcon Icon, Path Path)[] Icons() =>
     [
         (MediaGridEmptyIcon.Movies, MoviesIcon),
         (MediaGridEmptyIcon.Series, SeriesIcon),

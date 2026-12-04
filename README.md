@@ -22,14 +22,14 @@ project. *Silo* and the Silo logo are trademarks of Silo Media L.L.C.
 | `tests/Bale.Core.Tests` | Unit tests for Core | Linux, macOS, Windows |
 | `tools/Bale.Cli` | Developer tool that runs Core against a real server | Linux, macOS, Windows |
 | `native/bale-core` | Rust port of Core's logic, loaded as a library by the tests, `bale-cli` and the Xbox app ([docs/rust-port.md](docs/rust-port.md)) | Linux, Windows |
-| `src/Bale.Xbox` | The Xbox app: UWP on .NET 10 with Native AOT | Windows (CI does this for you) |
+| `src/Bale.Xbox` | The Xbox app: UWP on .NET 11 with Native AOT | Windows (CI does this for you) |
 | `native/bale-gpu` | Rust GPU and media layer that the Xbox app loads: tone mapping, film grain, the subtitle and caption overlay, the player's engine session | Windows (CI does this for you) |
 
 Keep logic in `Bale.Core` wherever possible so it can be developed and tested without Windows.
 
 ## Developing on Linux
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), [Rust](https://rustup.rs), `gh`, `curl` and `jq`.
+You need the [.NET 11 SDK](https://dotnet.microsoft.com/download), [Rust](https://rustup.rs), `gh`, `curl` and `jq`.
 The tests and `bale-cli` load the library that cargo builds in `native/bale-core`, so build it first.
 
 ```sh

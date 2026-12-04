@@ -186,7 +186,7 @@ internal static class Session
         lock (StateGate)
         {
             var entry = AppSettings.Servers.Snapshot.Entries.First(s => s.Id == account.ServerId);
-            revoke = Revocations(entry, [account]);
+            revoke = Revocations(entry, (SavedAccount[])[account]);
             var removed = AppSettings.Servers.RemoveAccount(account.Id, removeServer);
             EndOpenClientIfRemoved(removed);
             foreach (var gone in removed) AppSettings.ForgetTokens(gone);

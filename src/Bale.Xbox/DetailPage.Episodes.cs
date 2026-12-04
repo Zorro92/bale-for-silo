@@ -104,7 +104,7 @@ public sealed partial class DetailPage
                     view.Update(episode);
                     views.Add(view);
                 }
-                else views.AddRange(MakeEpisodeViews([episode]));
+                else views.AddRange(MakeEpisodeViews((EpisodeCard[])[episode]));
             }
             _episodeSeasons[index] = views;
         }

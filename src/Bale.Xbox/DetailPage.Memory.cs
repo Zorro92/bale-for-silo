@@ -52,7 +52,7 @@ public sealed partial class DetailPage
         return rail;
     }
 
-    private IEnumerable<(string Zone, RailView Rail)> DetailRails() =>
+    private (string Zone, RailView Rail)[] DetailRails() =>
         [(FocusMap.Episodes, _episodesRail), (CastZone, _castRail), (TrailersZone, _trailersRail),
          (CollectionsZone, _collectionsRail), (SimilarZone, _similarRail)];
 
