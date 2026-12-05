@@ -1,0 +1,333 @@
+using System.Globalization;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using Bale.Core.Browse;
+using Bale.Core.Layout;
+
+namespace Bale.Core.Tests;
+
+public sealed class UiTokensSpecTests
+{
+    // Implementation-only members with no independent value in the spec.
+    private static readonly Dictionary<string, string> NotInSpec = new()
+    {
+        [nameof(LayoutTokens.Xbox)] = "Convenience instance. The Xbox fixture covers its platform and values.",
+        [nameof(LayoutTokens.Snap)] = "General operation, exercised by the snapped sizes and positions.",
+        [nameof(LayoutTokens.RowHeaderToViewport)] = "The viewport starts before the artwork so the app can draw the focus ring.",
+        [nameof(LayoutTokens.HeadingRailTop)] = "The app's viewport coordinate, while the spec places the artwork.",
+        [nameof(LayoutTokens.SeasonRailGap)] = "The app's viewport gap includes blank space for the focus ring.",
+        [nameof(LayoutTokens.EpisodeRailHeight)] = "The app's viewport size includes the focus ring; the episode band is mapped.",
+        [nameof(LayoutTokens.LandingViewportHeight)] = "The app's pinned first-row viewport extends to the screen edge.",
+        [nameof(LayoutTokens.PinnedRowMinimumHeight)] = "The XAML row uses this minimum to implement first-screen pinning.",
+        [nameof(LayoutTokens.LandingRowInnerHeight)] = "The XAML row uses this function for short or deferred rails.",
+    };
+
+    // Server branding accent derivation is a draft in the spec. LayoutColors exposes the default only.
+    [Theory]
+    [InlineData("xbox")]
+    [InlineData("tvos")]
+    [InlineData("roku")]
+    public void CoreMatchesResolvedSpec(string platform)
+    {
+        using var document = ReadSpec(platform);
+        var spec = document.RootElement;
+        var t = new LayoutTokens(platform switch
+        {
+            "xbox" => LayoutPlatform.Xbox,
+            "tvos" => LayoutPlatform.TvOs,
+            "roku" => LayoutPlatform.Roku,
+            _ => throw new ArgumentOutOfRangeException(nameof(platform)),
+        });
+
+        var tokens = new HashSet<string>();
+        var colors = new HashSet<string>();
+
+        void Token(string member, string path, object actual)
+        {
+            tokens.Add(member);
+            Match(spec, path, actual);
+        }
+        void Color(string member, string path, object actual)
+        {
+            colors.Add(member);
+            Match(spec, path, actual);
+        }
+        void Text(string member, string path, LayoutText text)
+        {
+            Token(member, path + ".size", text.Size);
+            Token(member, path + ".line", text.LineHeight);
+        }
+        void Band(string member, string path, LayoutBand band)
+        {
+            Token(member, path + ".top", band.Top);
+            Token(member, path + ".bottom", band.Bottom);
+        }
+        void Slots(string member, string kind, CardSlots slots)
+        {
+            string path = "derived.slots." + kind;
+            string height = "derived.art." + kind + "_height";
+            Token(member, path + ".minimum_width", slots.MinimumWidth);
+            Token(member, path + ".width", slots.Width);
+            Token(member, height, slots.Height);
+            Token(member, path + ".pitch", slots.Pitch);
+            Token(member, path + ".count", slots.Count);
+            Token(member, path + ".left_positions", slots.LeftPositions);
+            Token(member, kind == "cast" ? height : path + ".width", slots.ArtworkWidth);
+            if (kind == "cast")
+                Token(member, "derived.art.cast_left_offset", slots.ArtworkLeftOffset);
+            else
+                Assert.Equal(0, slots.ArtworkLeftOffset);
+        }
+
+        Token(nameof(t.Platform), "platform.canvas", new[] { t.Platform.Width, t.Platform.Height });
+        Token(nameof(t.Platform), "platform.safe", new[] { t.Platform.SafeSide, t.Platform.SafeTop });
+        Token(nameof(t.Platform), "platform.step", t.Platform.Step);
+        Token(nameof(t.Unit), "unit", t.Unit);
+        Token(nameof(LayoutTokens.DialogScrimOpacity), "colors.scrim.dialog.alpha", LayoutTokens.DialogScrimOpacity);
+        Token(nameof(LayoutTokens.MenuScrimOpacity), "colors.scrim.menu.alpha", LayoutTokens.MenuScrimOpacity);
+        Token(nameof(LayoutTokens.SynopsisLines), "tokens.count.synopsis_lines", LayoutTokens.SynopsisLines);
+        Token(nameof(LayoutTokens.CardCaptionLines), "tokens.count.card_caption_lines", LayoutTokens.CardCaptionLines);
+        Token(nameof(LayoutTokens.PosterAspect), "tokens.aspect.poster", LayoutTokens.PosterAspect);
+        Token(nameof(LayoutTokens.WideAspect), "tokens.aspect.wide", LayoutTokens.WideAspect);
+        Token(nameof(LayoutTokens.CastAspect), "tokens.aspect.cast", LayoutTokens.CastAspect);
+        Token(nameof(LayoutTokens.InterUnitsPerEm), "tokens.inter.units_per_em", LayoutTokens.InterUnitsPerEm);
+        Token(nameof(LayoutTokens.InterCapHeightUnits), "tokens.inter.cap_height", LayoutTokens.InterCapHeightUnits);
+        Token(nameof(LayoutTokens.InterXHeightUnits), "tokens.inter.x_height", LayoutTokens.InterXHeightUnits);
+        Token(nameof(LayoutTokens.InterAscentUnits), "tokens.inter.ascent", LayoutTokens.InterAscentUnits);
+        Token(nameof(LayoutTokens.InterDescentUnits), "tokens.inter.descent", LayoutTokens.InterDescentUnits);
+        Token(nameof(t.LogoMaxWidth), "pages.info.logo_max_width", t.LogoMaxWidth);
+        Token(nameof(t.BackdropLeft), "pages.backdrop.left", t.BackdropLeft);
+        Token(nameof(t.BackdropWidth), "pages.backdrop.width", t.BackdropWidth);
+        Token(nameof(t.ProgressHeight), "tokens.card_progress_height", t.ProgressHeight);
+        Token(nameof(t.ProgressInset), "pages.card_progress.inset", t.ProgressInset);
+        Token(nameof(t.LabelOpticalCentreAboveBaseline), "derived.label.optical_centre_above_baseline", t.LabelOpticalCentreAboveBaseline);
+        Token(nameof(t.LabelBoxLift), "derived.label.box_lift", t.LabelBoxLift);
+        Token(nameof(t.ButtonLabelMarginBottom), "derived.label.margin_bottom", t.ButtonLabelMarginBottom);
+        Token(nameof(t.ButtonIconSize), "tokens.button_icon_size", t.ButtonIconSize);
+        Token(nameof(t.WatchBadgeSize), "tokens.watch_badge_size", t.WatchBadgeSize);
+        Token(nameof(t.WatchCheckSize), "pages.card_progress.check_size", t.WatchCheckSize);
+        Token(nameof(t.GapSmall), "tokens.gap.S", t.GapSmall);
+        Token(nameof(t.GapMedium), "tokens.gap.M", t.GapMedium);
+        Token(nameof(t.GapLarge), "tokens.gap.L", t.GapLarge);
+        Token(nameof(t.ButtonHeight), "tokens.button_height", t.ButtonHeight);
+        Token(nameof(t.MenuRowHeight), "tokens.menu_row_height", t.MenuRowHeight);
+        Token(nameof(t.MenuDetailRowHeight), "tokens.menu_detail_row_height", t.MenuDetailRowHeight);
+        Token(nameof(t.TabHeight), "tokens.tab_height", t.TabHeight);
+        Token(nameof(t.PillHeight), "tokens.pill_height", t.PillHeight);
+        Token(nameof(t.TopBarHeight), "tokens.top_bar_height", t.TopBarHeight);
+        Token(nameof(t.TopBarBottom), "derived.top_bar_bottom", t.TopBarBottom);
+        Token(nameof(t.LogoSlotMaxHeight), "tokens.logo_slot_max_height", t.LogoSlotMaxHeight);
+        Token(nameof(t.FocusLine), "tokens.focus.line", t.FocusLine);
+        Token(nameof(t.FocusOffset), "tokens.focus.offset", t.FocusOffset);
+        Token(nameof(t.FocusReach), "derived.focus_reach", t.FocusReach);
+        Token(nameof(t.CardRadius), "tokens.radius.card", t.CardRadius);
+        Token(nameof(t.PosterRadius), "tokens.radius.poster", t.PosterRadius);
+        Token(nameof(t.DialogWidth), "pages.dialog.width", t.DialogWidth);
+        Token(nameof(t.DialogPadding), "pages.dialog.padding", t.DialogPadding);
+        Token(nameof(t.DialogRadius), "tokens.radius.dialog", t.DialogRadius);
+        Token(nameof(t.PanelRadius), "tokens.radius.panel", t.PanelRadius);
+        Token(nameof(t.FloatingSurfaceShadowOffsetY), "tokens.shadow.offset_y", t.FloatingSurfaceShadowOffsetY);
+        Token(nameof(t.FloatingSurfaceShadowBlur), "tokens.shadow.blur", t.FloatingSurfaceShadowBlur);
+        Token(nameof(t.PillRadius), "derived.pill_radius", t.PillRadius);
+        Token(nameof(t.TabRadius), "derived.tab_radius", t.TabRadius);
+        Token(nameof(t.ButtonRadius), "derived.button_radius", t.ButtonRadius);
+        Token(nameof(t.RingRadius), "derived.ring_radius", t.RingRadius);
+        Token(nameof(t.PosterRingRadius), "derived.poster_ring_radius", t.PosterRingRadius);
+        Token(nameof(t.MenuPanelWidth), "pages.menu.width", t.MenuPanelWidth);
+        Token(nameof(t.MenuPanelPadding), "pages.menu.padding", t.MenuPanelPadding);
+        Token(nameof(t.MenuHeaderHeight), "pages.menu.header_height", t.MenuHeaderHeight);
+        Token(nameof(t.MenuPanelLeft), "pages.menu.left", t.MenuPanelLeft);
+        Token(nameof(t.MenuPanelBottom), "pages.menu.bottom", t.MenuPanelBottom);
+        Token(nameof(t.SafeLeft), "derived.safe_left", t.SafeLeft);
+        Token(nameof(t.SafeRight), "derived.safe_right", t.SafeRight);
+        Token(nameof(t.SafeTop), "derived.safe_top", t.SafeTop);
+        Token(nameof(t.SafeBottom), "derived.safe_bottom", t.SafeBottom);
+        Token(nameof(t.ContentLeft), "derived.content_left", t.ContentLeft);
+        Token(nameof(t.ContentRight), "derived.content_right", t.ContentRight);
+        Token(nameof(t.ContentWidth), "derived.content_width", t.ContentWidth);
+        Token(nameof(t.CalendarRowHeight), "derived.rows.calendar", t.CalendarRowHeight);
+        Token(nameof(t.FirstRowLine), "derived.first_row_line", t.FirstRowLine);
+        Token(nameof(t.GridFirstArtTop), "pages.grid.first_art_top", t.GridFirstArtTop);
+        Token(nameof(t.GridSecondArtTop), "pages.grid.second_art_top", t.GridSecondArtTop);
+        Token(nameof(t.GridRowPitch), "pages.grid.pitch", t.GridRowPitch);
+        Token(nameof(t.GridRowGap), "pages.grid.row_gap", t.GridRowGap);
+        Token(nameof(t.EmptyMessageHeight), "pages.empty.height", t.EmptyMessageHeight);
+        Token(nameof(t.EmptyCentreX), "pages.empty.centre_x", t.EmptyCentreX);
+        Token(nameof(t.EmptyCentreY), "pages.empty.centre_y", t.EmptyCentreY);
+        Token(nameof(t.SearchHeaderTop), "pages.search.header_top", t.SearchHeaderTop);
+        Token(nameof(t.SearchFieldWidth), "pages.search.field_width", t.SearchFieldWidth);
+        Token(nameof(t.AzColumnWidth), "tokens.az_width", t.AzColumnWidth);
+        Token(nameof(t.AzColumnLeft), "pages.az_column.left", t.AzColumnLeft);
+        Token(nameof(t.AzScrimStart), "pages.az_column.scrim_start", t.AzScrimStart);
+        Token(nameof(t.AzChipRadius), "tokens.az_chip_radius", t.AzChipRadius);
+        Token(nameof(LayoutTokens.AzFadeDuration), "pages.az_column.fade_ms", LayoutTokens.AzFadeDuration.TotalMilliseconds);
+        Token(nameof(LayoutTokens.AzMagnificationDuration), "pages.az_column.magnification_ms", LayoutTokens.AzMagnificationDuration.TotalMilliseconds);
+        Token(nameof(t.ButtonGap), "tokens.gap.S", t.ButtonGap);
+        Token(nameof(t.DetailLeadGap), "tokens.gap.L", t.DetailLeadGap);
+
+        Text(nameof(t.Caption), "tokens.text.caption", t.Caption);
+        Text(nameof(t.Body), "tokens.text.body", t.Body);
+        Text(nameof(t.Heading), "tokens.text.heading", t.Heading);
+        Text(nameof(t.PageTitle), "tokens.text.page_title", t.PageTitle);
+        Text(nameof(t.DialogTitle), "tokens.text.dialog_title", t.DialogTitle);
+        Text(nameof(t.AzHighlightText), "tokens.az_highlight_text", t.AzHighlightText);
+        Text(nameof(t.AzAdjacentText), "tokens.az_adjacent_text", t.AzAdjacentText);
+        Text(nameof(t.AzNearText), "tokens.az_near_text", t.AzNearText);
+        Text(nameof(t.AzRestText), "tokens.az_rest_text", t.AzRestText);
+
+        Slots(nameof(t.Poster), "poster", t.Poster);
+        Slots(nameof(t.Wide), "wide", t.Wide);
+        Slots(nameof(t.Cast), "cast", t.Cast);
+        Slots(nameof(t.CalendarWide), "calendar_wide", t.CalendarWide);
+        Token(nameof(t.Rows), "derived.rows.poster", t.Rows.Poster);
+        Token(nameof(t.Rows), "derived.rows.wide", t.Rows.Wide);
+        Token(nameof(t.Rows), "derived.rows.episodes", t.Rows.Episodes);
+        Token(nameof(t.Rows), "derived.rows.cast", t.Rows.Cast);
+        Token(nameof(t.Rows), "derived.rows.tallest", t.Rows.Tallest);
+        Band(nameof(t.InfoBox), "pages.info.logo", t.InfoBox.Logo);
+        Band(nameof(t.InfoBox), "pages.info.metadata", t.InfoBox.Metadata);
+        Band(nameof(t.InfoBox), "pages.info.synopsis", t.InfoBox.Synopsis);
+        Band(nameof(t.InfoBox), "pages.info.details", t.InfoBox.Details);
+        Band(nameof(t.InfoBox), "pages.info.buttons", t.InfoBox.Buttons);
+        Token(nameof(t.InfoBox), "pages.info.synopsis_width", t.InfoBox.SynopsisWidth);
+        Token(nameof(t.Backdrop), "pages.backdrop.left", t.Backdrop.OpaqueThroughX);
+        Token(nameof(t.Backdrop), "pages.backdrop.height", t.Backdrop.Height);
+        Token(nameof(t.Backdrop), "pages.backdrop.middle_scrim_x", t.Backdrop.MiddleScrimX);
+        Token(nameof(t.Backdrop), "pages.backdrop.clear_from_x", t.Backdrop.ClearFromX);
+        Token(nameof(t.Backdrop), "pages.backdrop.clear_through_y", t.Backdrop.ClearThroughY);
+        Token(nameof(t.Backdrop), "pages.backdrop.row_scrim_y", t.Backdrop.RowScrimY);
+        Band(nameof(t.GridTitleLine), "pages.grid.title", t.GridTitleLine);
+        Band(nameof(t.GridTopFade), "pages.grid.top_fade", t.GridTopFade);
+        Band(nameof(t.AzColumnBand), "pages.az_column.band", t.AzColumnBand);
+
+        Token(nameof(t.MenuRowHeightFor), "tokens.menu_row_height", t.MenuRowHeightFor(false));
+        Token(nameof(t.MenuRowHeightFor), "tokens.menu_detail_row_height", t.MenuRowHeightFor(true));
+        Token(nameof(t.MenuRowRadius), "pages.menu.one_line_radius", t.MenuRowRadius(t.MenuRowHeight));
+        Token(nameof(t.MenuRowRadius), "pages.menu.two_line_radius", t.MenuRowRadius(t.MenuDetailRowHeight));
+        Token(nameof(t.MenuHint), "pages.menu.one_line_hint", t.MenuHint(t.MenuRowHeight));
+        Token(nameof(t.MenuHint), "pages.menu.two_line_hint", t.MenuHint(t.MenuDetailRowHeight));
+        Token(nameof(t.DialogButtonWidth), "pages.dialog.one_button_width", t.DialogButtonWidth(1));
+        Token(nameof(t.DialogButtonWidth), "pages.dialog.two_button_width", t.DialogButtonWidth(2));
+
+        Color(nameof(LayoutColors.PageBackground), "colors.page_background", LayoutColors.PageBackground);
+        Color(nameof(LayoutColors.TextPrimary), "colors.text.primary", LayoutColors.TextPrimary);
+        Color(nameof(LayoutColors.TextSecondary), "colors.text.secondary", LayoutColors.TextSecondary);
+        Color(nameof(LayoutColors.TextTertiary), "colors.text.tertiary", LayoutColors.TextTertiary);
+        Color(nameof(LayoutColors.TextQuaternary), "colors.text.quaternary", LayoutColors.TextQuaternary);
+        Color(nameof(LayoutColors.Accent), "accent.default", LayoutColors.Accent);
+        Color(nameof(LayoutColors.AccentText), "accent.default", LayoutColors.AccentText);
+        Color(nameof(LayoutColors.AccentTintOpacity), "accent.tint_alpha", LayoutColors.AccentTintOpacity);
+        Color(nameof(LayoutColors.AzScrimOpacity), "colors.scrim.az.alpha", LayoutColors.AzScrimOpacity);
+        Color(nameof(LayoutColors.DestructiveOnLight), "colors.destructive.light", LayoutColors.DestructiveOnLight);
+        Color(nameof(LayoutColors.DestructiveOnDark), "colors.destructive.dark", LayoutColors.DestructiveOnDark);
+        Color(nameof(LayoutColors.DialogSurface), "colors.surface.dialog", LayoutColors.DialogSurface);
+        Color(nameof(LayoutColors.PanelSurface), "colors.surface.panel", LayoutColors.PanelSurface);
+        Color(nameof(LayoutColors.FloatingSurfaceShadow), "colors.shadow.color", LayoutColors.FloatingSurfaceShadow);
+        Color(nameof(LayoutColors.FillOnDark), "colors.fill.rest.color", LayoutColors.FillOnDark);
+        Color(nameof(LayoutColors.FocusedFill), "colors.fill.focused", LayoutColors.FocusedFill);
+        Color(nameof(LayoutColors.FocusedText), "colors.fill.focused_text", LayoutColors.FocusedText);
+        Color(nameof(LayoutColors.FocusRing), "colors.focus_ring", LayoutColors.FocusRing);
+        Color(nameof(LayoutColors.ProgressTint), "colors.progress_tint", LayoutColors.ProgressTint);
+        Color(nameof(LayoutColors.Scrim), "colors.scrim.dialog.color", LayoutColors.Scrim);
+        Color(nameof(LayoutColors.RestFillOpacity), "colors.fill.rest.alpha", LayoutColors.RestFillOpacity);
+        Color(nameof(LayoutColors.PillFillOpacity), "colors.fill.pill.alpha", LayoutColors.PillFillOpacity);
+        Color(nameof(LayoutColors.SelectedTabFillOpacity), "colors.fill.selected_tab.alpha", LayoutColors.SelectedTabFillOpacity);
+        Color(nameof(LayoutColors.DialogScrimOpacity), "colors.scrim.dialog.alpha", LayoutColors.DialogScrimOpacity);
+        Color(nameof(LayoutColors.MenuScrimOpacity), "colors.scrim.menu.alpha", LayoutColors.MenuScrimOpacity);
+        Color(nameof(LayoutColors.FloatingSurfaceShadowOpacity), "colors.shadow.alpha", LayoutColors.FloatingSurfaceShadowOpacity);
+        Color(nameof(LayoutColors.EdgeFadeOpaqueOpacity), "colors.edge_fade.opaque_alpha", LayoutColors.EdgeFadeOpaqueOpacity);
+        Color(nameof(LayoutColors.EdgeFadeClearOpacity), "colors.edge_fade.clear_alpha", LayoutColors.EdgeFadeClearOpacity);
+        Color(nameof(LayoutColors.BackdropMiddleScrimOpacity), "colors.backdrop.middle_alpha", LayoutColors.BackdropMiddleScrimOpacity);
+        Color(nameof(LayoutColors.BackdropFirstRowScrimOpacity), "colors.backdrop.row_alpha", LayoutColors.BackdropFirstRowScrimOpacity);
+        Color(nameof(LayoutColors.CardCaption), "colors.text.primary", LayoutColors.CardCaption(true));
+        Color(nameof(LayoutColors.CardCaption), "colors.text.tertiary", LayoutColors.CardCaption(false));
+
+        AssertMembers(typeof(LayoutTokens), tokens.Concat(NotInSpec.Keys));
+        AssertMembers(typeof(LayoutColors), colors);
+        Assert.Empty(tokens.Intersect(NotInSpec.Keys));
+
+        Match(spec, "tokens.badge_reference_width", CardOverlayMetrics.ReferenceWidth);
+        Match(spec, "pages.az_column.entry_count", AzColumnLayout.EntryCount);
+        Match(spec, "pages.az_column.tops",
+            Enumerable.Range(0, AzColumnLayout.EntryCount).Select(i => AzColumnLayout.Rows(t, i)[0].Top));
+
+        var row = EdgeFadeMask.ForRow(t, 0, t.Platform.Width);
+        var grid = EdgeFadeMask.ForGrid(t, 0, t.Platform.Height);
+        var aligned = EdgeFadeMask.ForGrid(t, 0, t.Platform.Height, alignedGrid: true);
+        MatchRamp(spec, "derived.fade.row.start", row.Start);
+        MatchRamp(spec, "derived.fade.row.end", row.End);
+        MatchRamp(spec, "derived.fade.grid.start", grid.Start);
+        MatchRamp(spec, "derived.fade.grid.end", grid.End);
+        Match(spec, "pages.grid.top_fade.top", aligned.Start!.Value.Clear);
+        Match(spec, "pages.grid.top_fade.bottom", aligned.Start!.Value.Opaque);
+        MatchRamp(spec, "derived.fade.grid.end", aligned.End);
+
+        foreach (var fixture in Read(spec, "pages.menu.card_examples").EnumerateObject())
+        {
+            double[] anchor = Numbers(fixture.Value.GetProperty("anchor"));
+            var layout = OverlayMenuLayout.ForCard(t, anchor[0], anchor[1], anchor[2],
+                Numbers(fixture.Value.GetProperty("heights")));
+            string path = $"pages.menu.card_examples.{fixture.Name}.layout";
+            Match(spec, path + ".left", layout.Left);
+            Match(spec, path + ".top", layout.Top);
+            Match(spec, path + ".bottom", layout.Bottom);
+            Match(spec, path + ".width", layout.Width);
+            Match(spec, path + ".height", layout.Height);
+            Match(spec, path + ".rows_height", layout.RowsHeight);
+            Match(spec, path + ".whole_rows", layout.WholeRows);
+            Match(spec, path + ".is_capped", layout.IsCapped);
+        }
+    }
+
+    private static JsonDocument ReadSpec(string platform, [CallerFilePath] string source = "")
+    {
+        // An external dotnet artifacts directory may be outside the worktree.
+        foreach (var start in new[] { AppContext.BaseDirectory, Path.GetDirectoryName(source) ?? AppContext.BaseDirectory })
+        {
+            for (var directory = new DirectoryInfo(start); directory != null; directory = directory.Parent)
+            {
+                var path = Path.Combine(directory.FullName, "docs", "ui", "tokens", $"ui-tokens.{platform}.json");
+                if (File.Exists(path))
+                    return JsonDocument.Parse(File.ReadAllBytes(path));
+            }
+        }
+
+        throw new FileNotFoundException($"Could not locate the repository's ui-tokens.{platform}.json");
+    }
+
+    private static void AssertMembers(Type type, IEnumerable<string> accountedFor)
+    {
+        var declared = type.GetMembers(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(member => member is FieldInfo or PropertyInfo or MethodInfo { IsSpecialName: false })
+            .Select(member => member.Name)
+            .Distinct()
+            .OrderBy(name => name, StringComparer.Ordinal);
+        Assert.Equal(declared, accountedFor.OrderBy(name => name, StringComparer.Ordinal));
+    }
+
+    private static void MatchRamp(JsonElement spec, string path, EdgeRamp? ramp)
+    {
+        Assert.True(ramp.HasValue, path);
+        Match(spec, path, new[] { ramp.Value.Opaque, ramp.Value.Clear });
+    }
+
+    private static double[] Numbers(JsonElement value) =>
+        value.EnumerateArray().Select(item => item.GetDouble()).ToArray();
+
+    private static JsonElement Read(JsonElement spec, string path) =>
+        path.Split('.').Aggregate(spec, (node, key) => node.GetProperty(key));
+
+    private static void Match(JsonElement spec, string path, object actual)
+    {
+        var expected = Read(spec, path);
+        bool matches = actual switch
+        {
+            uint argb => argb == (0xFF000000u | uint.Parse(expected.GetString()!.AsSpan(1), NumberStyles.HexNumber)),
+            IEnumerable<double> numbers => Numbers(expected).SequenceEqual(numbers),
+            bool flag => expected.GetBoolean() == flag,
+            _ => Math.Abs(expected.GetDouble() - Convert.ToDouble(actual, CultureInfo.InvariantCulture)) < 1e-10,
+        };
+        Assert.True(matches, $"{path}: expected {expected}, got {actual}");
+    }
+}

@@ -167,8 +167,7 @@ public sealed class LayoutTokens
     public double LogoSlotMaxHeight => Scale(40);
     public double FocusLine => Scale(1);
     public double FocusOffset => Scale(2);
-    // Budget the full 3u before rounding, even when line and offset round down separately.
-    public double FocusReach => Scale(3);
+    public double FocusReach => FocusLine + FocusOffset;
     public double CardRadius => Scale(6);
     public double PosterRadius => Scale(3);
     public double DialogWidth => Snap(ContentWidth / 2);

@@ -20,10 +20,10 @@ public sealed class AzColumnLayoutTests
     }
 
     [Theory]
-    [InlineData(0, 180.75, 314)]
-    [InlineData(1, 175.75, 324)]
-    [InlineData(14, 172.75, 330)]
-    [InlineData(27, 180.75, 314)]
+    [InlineData(0, 180.5, 314)]
+    [InlineData(1, 175.5, 324)]
+    [InlineData(14, 172.5, 330)]
+    [InlineData(27, 180.5, 314)]
     public void RowsStackAndCentreAtEveryMagnificationBoundary(int highlight, double top, double height)
     {
         var tokens = LayoutTokens.Xbox;

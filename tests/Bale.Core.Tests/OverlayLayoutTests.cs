@@ -13,7 +13,7 @@ public class OverlayLayoutTests
         Assert.Equal(16, tokens.DialogRadius);
         Assert.Equal(new LayoutText(20, 24), tokens.DialogTitle);
         Assert.Equal(0.62, LayoutTokens.DialogScrimOpacity);
-        Assert.Equal(852, new LayoutTokens(LayoutPlatform.Roku).DialogWidth);
+        Assert.Equal(855, new LayoutTokens(LayoutPlatform.Roku).DialogWidth);
     }
 
     [Theory]

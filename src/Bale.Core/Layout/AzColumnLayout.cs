@@ -27,8 +27,8 @@ public static class AzColumnLayout
         }
 
         var band = tokens.AzColumnBand;
-        // Preserve the exact centre as in the reference render, even at the ends where fewer rows magnify.
-        double top = band.Top + (band.Height - height) / 2;
+        // Snap the centred stack to the platform grid (ui-spec §2.3 rule 6).
+        double top = tokens.Snap(band.Top + (band.Height - height) / 2);
         for (int index = 0; index < rows.Length; index++)
             rows[index] = rows[index] with { Top = rows[index].Top + top };
         return rows;

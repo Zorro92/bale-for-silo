@@ -93,12 +93,12 @@ public sealed class LayoutTokensTests
     {
         var layout = new LayoutTokens(LayoutPlatform.Roku);
 
-        AssertFrame(layout, 4, 108, 1812, 633, new(393, 339, 354, 327),
-            new(new(141, 297), new(327, 357), new(372, 432), new(447, 477), new(507, 585), 852));
+        AssertFrame(layout, 4, 105, 1815, 633, new(393, 339, 354, 327),
+            new(new(141, 297), new(327, 357), new(372, 432), new(447, 477), new(507, 585), 855));
         AssertSlots(layout.Poster, 186, 279, [111, 327, 543, 759, 975, 1191, 1407, 1623]);
-        AssertSlots(layout.Wide, 402, 225, [111, 543, 975, 1407]);
+        AssertSlots(layout.Wide, 405, 225, [105, 540, 975, 1410]);
         AssertSlots(layout.Cast, 186, 183, [111, 327, 543, 759, 975, 1191, 1407, 1623]);
-        AssertSlots(layout.CalendarWide, 315, 177, [111, 456, 801, 1146, 1491]);
+        AssertSlots(layout.CalendarWide, 318, 177, [105, 453, 801, 1149, 1497]);
     }
 
     // G1 and the empty message from docs/ui/ui-layout-pages.py.
@@ -130,7 +130,7 @@ public sealed class LayoutTokensTests
     [Theory]
     [InlineData("xbox", 267, 693, 378.5)]
     [InlineData("tvos", 526, 1394, 745)]
-    [InlineData("roku", 534, 1386, 753)]
+    [InlineData("roku", 531, 1389, 753)]
     public void BackdropStartsAtTheFirstScrimStopAndReachesTheScreenEdge(
         string platform, double left, double width, double height)
     {
