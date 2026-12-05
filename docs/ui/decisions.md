@@ -136,7 +136,7 @@ rule into the spec).
   top-edge shadow" (f8003f2ed). Over bright art their unfocused tabs fade into the image; Bale's pills are the
   answer to that QA finding without a band.
 - Accent override (ui-spec B.2 item 8): list plus Custom decided (owner 12-05); palette (proposal: default blue +
-  Okabe-Ito) and the Custom input (hex entry vs hue/brightness picker) still to confirm.
+  Okabe-Ito) still to confirm; Custom = a colour picker (owner 12-05, not hex entry), layout to render.
 - Calendar: how focus reaches the month button and the filter from the sliding strip (behavior-spec §14); a
   two-line header (button line above the strip, 12.5 epx gaps) rendered 12-05. LB/RB week jump confirmed 12-05,
   gamepad only (owner: TV remotes have no bumpers). Only release days and today are selectable (owner 12-05); the

@@ -422,8 +422,9 @@ Generator: `docs/ui/ui-layout-pages.py` (imports the tokens).
    Appearance → **Accent colour** (owner 12-05, §2.2 Override): a picker (B.3 item 3) with "Server" (default)
    first, then a fixed palette shown as swatch + name, then "Custom" (owner 12-05: list plus custom); per profile,
    stored locally. Palette: the default blue #2BB3E8 plus the Okabe-Ito colour-blind-safe set (proposal; names
-   need translations, §1 principle 8). Custom: a `#rrggbb` entry with the on-screen keyboard (proposal; a hue and
-   brightness picker is the alternative), its swatch previewed live; the contrast derivation applies to it like
+   need translations, §1 principle 8). Custom: a colour picker (owner 12-05), not a hex entry: a hue
+   control and a brightness control moved with the directions, the swatch previewed live (layout needs a render
+   before it is built); the contrast derivation applies to it like
    any accent.
 
 ## B.3 Overlays
