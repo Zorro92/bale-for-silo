@@ -47,6 +47,30 @@ generator outputs (not in Git). Newest decisions are added under their area.
   position); the console had marked only a chosen letter.
 - **Calendar** (owner 12-02, option A, render v14-calendar-A): agenda. Rejected: day tiles (v12), stretched tiles
   with thumbnails (v13), one poster row (v14-B). Owner 12-04 kept it over the hero/aligned options C1/C2.
+- **Calendar header and day strip** (owner 12-05, renders in the 12-05 session: t-closed, e-open, the worst-case
+  sheets p-bg / p-cs / p-ar / x-sheet, picker levels r-sheet2). Path:
+  - Day pills: weekday over number (two lines, 52 × 36) after measuring all 39 languages. Rejected: "Wed 30" on one
+    line (CLDR Vietnamese "Thứ 4, ngày 30" made the strip 858.5 epx, wider than the content), numbers only (the
+    weekday is the useful part), narrow pills sized for English. Indicator options A/B/C compared; the release dot
+    gave way to accent numbers (below).
+  - Week arrows (bold chevrons, 12-05 morning) and the "This Week" title replaced by a sliding strip (owner idea):
+    the selected day stays in the middle, outer pills fade. It removed the chevrons, which is what let the Bulgarian
+    filter keep its label + ▾ (side space 168 → 204 epx). Weeks no longer page Monday–Sunday: a deviation.
+  - Caption under the strip ("Calendar · This Week · December 2026", then relative words) dropped: the tab, the
+    first row's heading and the month button say it all. The header block is centred between the bar and the rows.
+  - Today pill beside the month button rejected: it doesn't fit in other languages; Today lives in the picker only.
+  - Month button: month only, the shorter of CLDR LLL/MMM, the year only outside the current year; numbers ("12/26")
+    not chosen (the owner preferred the name). Worst case in the shortest form: Arabic "أغسطس" 42.5 epx; Vietnamese gets "thg 10".
+  - Picker: only the weeks the month needs (owner: it's a popup, resizing is fine) instead of a fixed 6 rows; title
+    as a pill with a white label (reads pressable); Today with a white label; months and years levels with unlimited
+    paging (bound 1900–2100). Marks: first drafts showed today, the selected day and the current year at once (the
+    owner asked why two years were highlighted) → one mark per meaning: today on the days level, a faint "came
+    from" band on the months and years levels.
+  - Release days: the dot became accent-coloured numbers (owner 12-05), a named exception to "no accent labels on
+    pills", because the rows carry the same information without colour.
+  - Data: one request per calendar month (server window ≤ 31 days); about three months in memory.
+  - Filter: one menu pill with upstream strings (Following, Trending, All); icon fallback not needed.
+  - RTL checked for size only (mirroring changes no sizes); the app-wide RTL pass is later.
 - **Person** (owner 12-02, option 2, render v15-person-options): plain background, no title backdrop.
 - **Search** (12-04): single header line; the People rail is a lead-in that scrolls away; result rows then rest on
   the grid pages' lines.
@@ -60,6 +84,17 @@ generator outputs (not in Git). Newest decisions are added under their area.
 
 - Loading state, caption scroll (as tvOS) and decoded artwork in menus: owner 12-03. Top-bar menu settled and
   console-checked 0.2.878 (tvOS dropdowns).
+- **Icon top bar** (owner 12-05): text pills gave way to Lucide icons in circles, the focused tab expanding into a
+  labelled pill, Search first, the group centred. Text tabs at equal widths failed in 7 languages; natural widths
+  fitted (Russian 51.5 spare) but crowded the bar once Search moved in. Current-page marks compared: accent bar,
+  accent icon, accent dot; the bar chosen, under the icon and moving under the label on focus. This replaces the
+  12-04 "no accent in the bar" rule. Icon set: Lucide (ISC), compared at stroke 1.5 / 2 / 2.5 → 2.
+- **Accent override** (owner 12-05): after the Calendar numbers and the accent bar, a study of server accents that
+  read badly (grey, white, navy, purple, pastels, muted; sheets acc-sheet2, acc3/new-s). Explored and not chosen:
+  a chroma fallback to the default blue (per colour mixed two accents on one screen; whole-accent broke "match the
+  server"), OKLCH lightening instead of mixing toward white (navy and purple still washed out), a saturation floor.
+  Chosen: keep the server accent as is and add a per-profile override in Settings (owner: "the easiest way
+  forward"). Xbox colour filters cover colour blindness; a games-style colour-blind preset was not needed.
 
 ## Open items and ideas
 
@@ -74,7 +109,8 @@ rule into the spec).
   timeline and selected row; tvOS and Android TV only the sign-in/profile backdrop tint; Roku none. Still to decide,
   ideas that no first-party app has: (1) selected-but-unfocused pills and tabs in accent tint + accent text (decided
   12-04: no, B.4 Pills), (2) Settings toggles and picker on-states, (3) loading indicators,
-  (4) the current top-bar tab while focus is in the page (decided 12-04: no accent). Render: accent sheet (four
+  (4) the current top-bar tab while focus is in the page (decided 12-04: no accent; superseded 12-05 by the
+  accent bar, Components below). Render: accent sheet (four
   accents).
   Owner 12-04: no non-neutral colour behind text (a server may pick an accent that breaks readability), so accent
   fills under labels (tint, accent primary button) are out; accent may be text, a line, a dot, an outline or a glow
@@ -99,6 +135,9 @@ rule into the spec).
   found the tabs unreadable over posters (21c7a6925) and removed it on 07-13 to match tvOS "without a heavy
   top-edge shadow" (f8003f2ed). Over bright art their unfocused tabs fade into the image; Bale's pills are the
   answer to that QA finding without a band.
+- Accent override palette (ui-spec B.2 item 8): proposal = default blue + the Okabe-Ito set; names and order.
+- Calendar: how focus reaches the month button and the filter from the sliding strip; LB/RB as a week jump
+  (behavior-spec §14). What an empty selected day shows (heading + a one-line note?) needs a render.
 - Concerns 2, 3, 5, 6, 14 (table below).
 
 **Known gaps** (spec decided, not done or not checked)
@@ -107,6 +146,9 @@ rule into the spec).
 - Not yet checked on the console on v2: History (concern 13), Collection, Home empty state, the series episode gap
   (concern 11).
 - Calendar, Settings and overlays not on layout v2 (ui-spec B.6); then the build check for literal XAML sizes.
+- Generators not updated for 12-05: icon top bar, sliding Calendar strip, picker, rows always at `first_row_top`
+  (`dayrows` still bottom-anchors a short week).
+- RTL (ar, iw) app-wide pass (ui-spec B.7).
 - Information architecture map (B.7) to fill in.
 - §2.5: Microsoft's GDK safe area (50 / 20 epx) vs the UWP 48 / 27 epx Bale uses; confirm which applies.
 
@@ -124,10 +166,9 @@ rule into the spec).
 - **Neat geometry** (owner 12-05, §1 principle 1): strict geometry gave way to "neat" geometry after the Calendar
   menu triangle: centred on its box it read high, on its flat side low; centred on its centroid (moved down 1/6 of
   its height) it read centred. Optical corrections are named rules, never per-screen numbers.
-- **Calendar controls** (owner 12-05, in progress): week arrows = bold-line chevron icons (style 4 of 6 compared:
-  Inter ‹ › regular/bold, thin/bold/larger chevrons, solid triangles); filter as one menu pill "Following ▾" with
-  a larger triangle, optically centred. Six-day strip to fit three filter pills rejected (a week must show seven
-  days). Open: month and year placement (two header lines vs one line with the year in the day headings).
+- **Calendar controls** (owner 12-05): filter as one menu pill "Following ▾" with a larger triangle, optically
+  centred. Six-day strip to fit three filter pills rejected (a week must show seven days). Week arrows (bold-line
+  chevrons, style 4 of 6 compared) were chosen, then dropped with the sliding strip (Pages above).
 
 ## Owner's design concerns (from v1; review)
 

@@ -24,10 +24,12 @@ approved. Pending = waiting on an owner decision. Open questions, known gaps and
 | B.1 Hero and rows | Approved, built |
 | B.2 items 1, 2, 4, 5 (header, grid pages, empty states, Search) | Approved (12-04), built |
 | B.2 item 3 A–Z column | Approved (12-04), built; All as grid glyph built, console-checked 12-05 |
-| B.2 items 6, 7 Calendar, Person | Concept approved (12-02); Calendar not on v2, Person partly |
+| B.2 item 6 Calendar (sliding strip, month picker) | Approved (12-05, renders); not built, generators not updated yet |
+| B.2 item 7 Person | Concept approved (12-02); partly on v2 |
 | B.2 item 8 Settings | Draft |
 | B.3 Overlays | Approved (12-02/12-03); not on v2 yet |
-| B.4 Components, B.5 State and memory | Approved (12-03); B.4 Top bar and Pills built, console-checked 12-05 (fade timing not checked) |
+| B.4 Components, B.5 State and memory | Approved (12-03); B.4 Pills built, console-checked 12-05 (fade timing not checked) |
+| B.4 Top bar (icon bar), B.4 Icons | Approved (12-05, renders); replaces the 12-04 text bar, which is what is built |
 | B.7 Information architecture | Draft |
 
 ## 0. How to change the UI (owner rule 2026-12-02)
@@ -137,7 +139,7 @@ wordmark is artwork, not UI text. Mixed-case labels next to icons use the optica
 | Floating-surface shadow (dialog card, menu panel; as in the approved renders) | black 50 %, offset 6u down, 20u blur (Xbox 12 / 40 epx) |
 | Fills on dark: rest / pill / selected tab | white 6 % / 10 % / 14 %; focused = white with #111 text (buttons; pills and tabs follow B.4 Pills) |
 | Pills (B.4) | white 10 %, selected or active 20 %; labels white 60 %, selected, active or focused white; focus = white outline (focus line) inside the pill; no fill, bold or accent |
-| Top bar (B.4) | #2A2C31 pills 35 % / 70 % (focus in the page / in the bar), the current page's 45 % / 90 %; labels white, other tabs' 35 % at rest; focus = white outline 1u inside the pill; no fill, bold or accent |
+| Top bar (B.4) | #2A2C31 pills 35 % / 70 % (focus in the page / in the bar), the current page's 45 % / 90 %; icons white, other tabs' 35 % at rest; focus = white outline 1u inside the pill; the current page's accent bar (accent mark) is the bar's only colour |
 | Progress tint (watched share inside the white primary button) | #C9CCD2 |
 | Scrims: dialog / menu | black 62 % / 40 % |
 | Badge ground | the style's own fill; bare-text styles get the edge scrim (black 85 % → 60 % → 0 over 3 badge heights) |
@@ -150,13 +152,20 @@ destructive red and card badges never take the accent.
 - Source: the server's `branding.accent_color` from `/api/v2/theme/branding` (admin setting; profiles have no accent
   since Silo settings revision 12) when it is `#rgb` or `#rrggbb`, else #2BB3E8. Read with the branding Bale already
   fetches, cached per server so nothing changes colour after launch (tvOS does the same).
+- **Override** (owner 12-05): Settings → Accent colour (B.2 item 8) lets the viewer replace the server's accent with
+  one from a fixed palette. Per profile, stored locally by Bale (Silo profiles carry no accent); "Server" is the
+  default and follows the server. The chosen colour is the stored accent for everything below, so the derived
+  colours and their checks apply unchanged. This is the remedy for an accent that reads badly (grey, navy, pale);
+  Bale does not correct the server's colour on its own (rejected 12-05: decisions.md). Xbox's system colour filters
+  already cover colour blindness.
 - Derived colours, each mixed from the stored accent toward white in steps of 1/20 until it passes its check against
-  every surface it can sit on (page #0C0D10, panel #1C1E23, dialog #1B1D22, and the accent tint over each); the web
+  every surface it can sit on (page #0C0D10, panel #1C1E23, dialog #1B1D22, the accent tint over each, and for
+  accent text also the pill fills it sits in: white 10 % and 20 % over the page and the panel); the web
   client derives its accent text the same way (silo-server `web/src/lib/accentColor.ts`):
 
 | Name | Used for | Check |
 |---|---|---|
-| accent text | text drawn in the accent (selected pill label, chosen A–Z letter) | 4.5:1 (WCAG AA text) |
+| accent text | text drawn in the accent (chosen A–Z letter, Calendar release-day numbers) | 4.5:1 (WCAG AA text) |
 | accent mark | dots, checks, progress fills, toggle tracks, the player's played timeline | 3:1 (WCAG non-text) |
 | accent tint | fill behind a selected, unfocused pill or tab | the stored accent at 20 % |
 | accent ink | a label or knob on a solid accent mark (toggle knob) | white or #141417, whichever contrasts more; black when neither reaches 4.5:1 |
@@ -165,10 +174,13 @@ destructive red and card badges never take the accent.
 - Over video or artwork the accent sits on a panel or scrim, or gets a dark halo (as the web player's timeline).
 - Never colour alone: every accent state also has a shape cue (check, fill, dot, weight).
 - Xbox high contrast on: system colours replace the accent.
-- Uses: selection check, Calendar release dot, card and episode progress, the player's played timeline and selected
-  panel row, the sign-in/profile backdrop. Never in the top bar (B.4, owner 12-04), never as a fill behind text,
-  never as a label colour on tabs and pills, never to mark a selected pill (B.4 Pills, owner 12-04). Proposed, not
-  decided (decisions.md open items): Settings toggles, loading indicators.
+- Uses: selection check, card and episode progress, the player's played timeline and selected panel row, the
+  sign-in/profile backdrop, the top bar's current-page bar (accent mark; B.4 Top bar, owner 12-05, replaces the 12-04
+  "no accent in the bar"), the Calendar's release-day numbers in the day strip and the picker (accent text; B.2
+  item 6). Never as a fill behind text, never as a label colour on tabs and pills, never to mark a selected pill
+  (B.4 Pills, owner 12-04). Named exception (owner 12-05): the Calendar's release-day numbers are accent text inside
+  day pills, because the agenda rows below carry the same information without colour. Proposed, not decided
+  (decisions.md open items): Settings toggles, loading indicators.
 
 ### 2.3 Formulas
 
@@ -352,16 +364,61 @@ Generator: `docs/ui/ui-layout-pages.py` (imports the tokens).
    when it fits), results grid with the grid pages' rows. The People rail, when there is one, sits between the
    header and the results and scrolls away with them (it fades out at the header stop like any grid content), after
    which result rows rest on the grid pages' two lines.
-6. **Calendar** (agenda). Title line = "This Week" + day pills (Mon 1 … Sun 7, dot = releases in the accent mark, selected = B.4 Pills)
-   + a type filter pill, right-aligned. Below, days with releases as rows of 5 wide cards (min width 72u →
-   157.5×88.5 on Xbox; title + "S3 E5 · 9:00 PM" caption), bottom-anchored: two full days on screen, the next day
-   fades in the bottom margin.
+6. **Calendar** (agenda, owner 12-05; renders: today, a later day sliding into January, the picker open, and the
+   worst cases Bulgarian, Czech, Arabic, Latvian, Japanese). Focus and data: behavior-spec PM-Cal.
+   - **Header line**, one line, no page title or caption (the bar's Calendar tab names the page, the first row's
+     heading names the day, the month button the month): the month button on the content's left edge, the day strip
+     centred on the screen, the filter menu on the content's right edge. The line's block (the strip's height) is
+     centred between the top bar's bottom and the first row's top (Xbox: strip top 85.5, 30.5 epx above and below).
+   - **Day strip:** 7 day pills with an S gap, the selected day always in the middle slot; the strip slides one day
+     per move, with no arrows. Each pill is two lines: the weekday
+     (CLDR stand-alone short, `cccccc`: "Mo", "خميس"; caption size, 75 % of the label's opacity) over the day number (CLDR day number, weight 600). Pill height = tab height + S (Xbox
+     36), width = the widest weekday or number across the 39 languages + 2 × 6u (Xbox 52: Arabic "خميس" 28, CJK
+     "27日" 27.5). The selected day has the selected pill and the focus ring when focus is on the strip; the two
+     outer pills on each side fade (outermost 35 %, next 70 %) to show the strip goes on. A day with releases (under
+     the current filter) has its number in accent text, in every pill state (named exception, §2.2); no dot.
+     Strip width on Xbox 7 × 52 + 6 × 8 = 412, leaving 204 epx on each side for the button and the menu
+     (an M gap from the strip).
+   - **Month button:** a pill (B.4 Pills) with the Lucide `calendar-days` icon and the selected day's month: the
+     shorter of CLDR `LLL` and `MMM` ("Dec", Vietnamese "thg 10"), or CLDR `yMMM` when the selected day is not in the
+     current year ("Jan 2027"). Worst cases: Arabic "أغسطس" 42.5 epx (button ≈ 96), with the year Czech
+     "červenec 2027" 81.5 (≈ 135). Select opens the picker (below).
+   - **Filter:** one menu pill, label + ▾ (the triangle optically centred, §1 principle 1), opening a menu
+     (B.3 item 3) with Following, Trending, All (upstream strings `calendar_filter_*`). Worst case Bulgarian Trending
+     "Набиращи популярност" 133.5 epx (pill ≈ 185, fits the 204 epx side).
+   - **Rows:** a continuous agenda: the selected day, then each following day with releases, as rows of 5 wide cards
+     (min width 72u → 157.5×88.5 on Xbox; title + "S3 E5 · 9:00 PM" caption). Day heading = CLDR `MMMMEEEEd` (or
+     `MMMMEd` with the weekday widened to `EEEE`), plus " · " and the upstream Today string on today. Rows always
+     start at the Calendar's `first_row_top` (Xbox 152), whatever the number of days left; two full days on screen,
+     the next fades in the bottom margin.
+   - **Picker** (opens from the month button): a menu panel (panel surface, corner 8u, 40 % menu scrim, the
+     floating-surface shadow), its left edge on the content's left edge, its top one S under the header line's
+     block. Width = 7 cells + 6 gaps + 2 S of padding (Xbox 292); height follows its content (it's a popup, owner
+     12-05).
+     - Title: a pill with the pill fill at rest and a white label (it is pressable), centred: CLDR `yMMMM` on the
+       days level ("December 2026"; worst case Latvian "2026. gada septembris" 127 epx), the year on the months level,
+       the decade range ("2020 – 2029") on the years level.
+     - Days level: a weekday row (CLDR stand-alone short `cccccc`, caption size, secondary text), Monday first (ISO, as
+       the official apps' weeks), then only the weeks the month needs (4–6 rows). Cells 36 × 28 epx (Xbox; 18u ×
+       tab height), 2u gaps, plain numbers (no 日/일 suffix). Days outside the month dimmed to 35 %; release days of
+       the shown month only in accent text. Today has the selected pill; focus is the ring. No mark for the
+       selected day (one mark per meaning, owner 12-05).
+     - Months level: 3 × 4 grid, CLDR `LLL` (worst case Vietnamese "Tháng 10" 51 epx). Years level: 3 × 4 grid, the
+       decade with its two neighbouring years dimmed. On these two levels the month or year you came from has a faint
+       band (white 7 %); no current-month or current-year mark.
+     - Today: a full-width pill under the grid, pill fill with a white label (upstream `calendar_today`), one S
+       under the last row.
+   - **RTL** (ar, iw): the header line, strip and picker mirror (the slide direction follows reading order); no size
+     changes. Part of the app-wide RTL pass (§B.7 open), not a Calendar-only change.
 7. **Person.** Plain background (no title backdrop, the page is about the person); the info box with the round
    photo in the logo slot and the name beside it, birth details, 2-line bio (opens in full), details line ("Actor ·
    N titles in your library"); first row "In Your Library" with type filter pills on the heading line (All N first,
    then Movies / Series / Music / Audiobooks only when nonzero, as Bale already loads them). Silo returns library
    titles only, so no not-in-library cards.
 8. **Settings.** Categories in the first quarter, rows (label, value, ›) in the rest, a help line under the rows.
+   Appearance → **Accent colour** (owner 12-05, §2.2 Override): value "Server" (default) or a palette colour, shown
+   as a swatch + name in a picker (B.3 item 3); per profile, stored locally. Palette: Pending (proposal: the default
+   blue #2BB3E8 plus the Okabe-Ito colour-blind-safe set, each name from the upstream strings where one exists).
 
 ## B.3 Overlays
 
@@ -400,32 +457,64 @@ SettingsPickerSheet, SettingsValueRow, DetailActionPopover, EmptyStateView; play
   never moves.
 - **Pills** (approved 12-04, to be checked on the console; render: Favorites, Calendar day pills, grid header with
   and without the A–Z column). Every pill outside the top bar: filter and type pills, Calendar day pills, sort/filter
-  and Jump-to-letter pills, season tabs, Person filters. Pill = tab height, half-height corners, regular-weight label.
+  and Jump-to-letter pills, season tabs, Person filters, the Calendar's month button and filter. Pill = tab height
+  (Calendar day pills: two lines, tab height + S, B.2 item 6), half-height corners, regular-weight label.
   - At rest: white 10 % pill, label white 60 %.
   - Selected (the chosen filter, day or season) or active (Jump to letter while the A–Z column is open): white 20 %
     pill, white label.
   - Focused: the cursor, a white outline the focus line wide drawn inside the pill, and a white label; a selected
     or active pill with focus keeps its 20 % pill.
   - No fill, no bold, no accent: selection is the firmer pill and the brighter label, focus the outline (the same
-    language as the top bar and the card focus ring). Marks inside a pill keep their own colour in every state
-    (the Calendar release dot stays the accent mark).
-- **Top bar** (approved 12-04; render: Home over its backdrop and over bright art, and the Movies grid, each at rest /
-  focus on another tab / focus on the current tab). Tabs are pills (tab height, 6u side padding, S gap) of #2A2C31,
-  labels regular weight. Two looks, one per bar state (when each applies and the fade between them:
-  behavior-spec TB-7, TM-13); nothing changes size or position:
-  - At rest: pills 35 %, the current page's pill 45 %; the current page's label white,
-    the other labels white 35 %.
-  - Focused: pills 70 %, the current page's pill 90 %; all labels white. The focused tab has the cursor:
-    a white outline 1u drawn inside its pill (the card focus ring's colour). The current page with focus is its
-    own pill plus the cursor.
+    language as the top bar and the card focus ring). Marks inside a pill keep their own colour in every state.
+    One named exception (owner 12-05): a Calendar release day's number is accent text in every state (§2.2).
+- **Top bar** (icon bar, approved 12-05; renders: the Calendar at rest, focus on another tab, on the current tab and
+  on Search, Home over bright art, Russian with all eight tabs; replaces the 12-04 text-pill bar). The wordmark on
+  the content's left edge, the profile button on its right edge, and between them one group of tabs centred on the
+  screen, so its outer edges stay symmetric. Order: Search, Home, the library-type tabs, For You, Calendar (B.7).
+  - Each tab is a circle of tab height (Xbox 28) of #2A2C31 holding its Lucide icon (B.4 Icons) at 8u (16 epx),
+    centred; S gap between tabs. Only the focused tab expands into a labelled pill: icon 3u from its left edge (the
+    circle's own inset), 3u gap, the label (upstream `topBar_*` strings, regular weight), 6u right padding. The group
+    re-centres as it grows; nothing else changes size or position. Labels never show at rest, so no language can
+    overflow the bar (the widest expanded tab, Russian, was measured in the 12-05 render).
+  - Two looks, one per bar state (when each applies and the fade between them: behavior-spec TB-7, TM-13). At rest:
+    pills 35 %, the current page's 45 %; the current page's icon white, the others white 35 %. Focused: pills 70 %,
+    the current page's 90 %; all icons and the label white. The focused tab has the cursor: a white outline 1u drawn
+    inside its pill.
+  - Current page: its firmer pill plus an **accent bar** (accent mark, §2.2; owner 12-05), 0.75u (1.5 epx) thick with
+    round ends. Not focused: under the icon, as wide as the icon's ink (the glyph's 4–20 span of its 24 grid; Xbox
+    10.7 epx), centred between the ink's bottom (22/24 of the glyph, Lucide) and the pill's bottom. Focused: it moves
+    under the label, as wide as the label, centred between the label's baseline and the pill's bottom. Shown in
+    both bar states; the bar is the only colour in the top bar.
   - The wordmark is white with a soft shadow (black 35 %, 1.5u blur); owner 12-04 chose it over #EDEDED, a
     strong shadow and a pill behind it.
-  - No fill, no bold and no accent anywhere in the bar: the current page is marked by a firmer pill and a brighter
-    label, focus by the outline, so white or bright artwork and any server colour cannot clash with either.
-  - Readability: with focus in the bar every label sits on a 70 % pill and stays readable over white artwork. At
-    rest the other tabs are deliberately quiet (35 % labels, about 3:1 on dark) and may nearly vanish over bright
-    art; only the current page needs to read then. Known soft spot: over dark art with focus in the bar, the
-    current page's 90 % pill barely differs from the others.
+  - Accessible name of each tab = its label, also when collapsed.
+  - Readability: with focus in the bar every icon sits on a 70 % pill and stays readable over white artwork. At
+    rest the other tabs are deliberately quiet and may nearly vanish over bright art; the current page reads by its
+    white icon and its accent bar.
+- **Icons** (owner 12-05): Lucide (`lucide-static`, ISC licence; note it in THIRD_PARTY_NOTICES when built),
+  replacing Segoe MDL2 glyphs app-wide as pages move. Drawn from their SVG paths (XAML `Path`, 24-unit grid scaled),
+  stroke 2 at the 24 grid by default, round caps and joins; large icons (empty states) may use 1.5. Fill only for a
+  simple "on" state (filled play, filled heart). Icons come in at 8u in the top bar and the label's size elsewhere.
+  Mapping of today's glyphs (check each in a render when its page moves):
+
+| Today (MDL2) | Where | Lucide |
+|---|---|---|
+| E721 Search | Search field, Skyline | `search` |
+| E8B2 Movies | library tabs, Detail | `film` |
+| E7F4 TV | Series library, trailer popover | `tv` |
+| EC4F Music note | Music library | `music` |
+| E736 Reading mode | Audiobooks library | `book-headphones` |
+| E8C8 (mixed library) | mixed library | `layers` |
+| E787 Calendar | Calendar | `calendar` (tab), `calendar-days` (month button) |
+| E76B / E76C chevrons | Calendar week arrows (dropped with the sliding strip) | `chevron-left` / `chevron-right` where still needed |
+| F5B0 Play solid | Detail play | `play`, filled |
+| E892 | Detail restart | `rotate-ccw` |
+| E714 Video | trailer | `square-play` |
+| E710 Add / E73E Check | Watchlist add / added, card watched badge, player option | `plus` / `check` |
+| E712 More | Detail "…" | `ellipsis` |
+| E946 Info | action popover | `info` |
+| E77B Contact | Search and Detail person placeholder | `user` |
+
 - **Top-bar menu** (tvOS dropdowns): no scrim, 120 ms fade and scale both ways,
   mono spaced uppercase header, leading icons; library menus show the library column and the section flyout at once
   (flyout follows after 150 ms rest, Right enters it); For You order Watchlist, Favorites, Recommendations; Up at
@@ -479,8 +568,10 @@ Once every page reads `LayoutTokens`, a build check fails on literal layout size
 
 ## B.7 Information architecture (draft)
 
-- **Top bar** (ShellPage): Home, library-type tabs, Calendar, Search, For You, profile menu. Order and dropdown
-  behaviour follow tvOS `TVTopMenuBar.swift`.
+- **Top bar** (ShellPage): wordmark; the tab group Search, Home, library-type tabs, For You, Calendar (owner 12-05:
+  Search first in the group); profile menu. Dropdown behaviour follows tvOS `TVTopMenuBar.swift`.
+- **RTL** (ar, iw; §1 principle 8): open. Mirroring needs no size changes (checked 12-05 on the Calendar); an
+  app-wide pass later.
 - **Root pages**: Home, each library tab (Browse, Collections, …), Calendar, Search, Watchlist and Favorites.
 - **Pushed pages**: Detail (movie, series), Person, History, Section catalog, Collection detail, Request Detail,
   Settings.

@@ -108,6 +108,10 @@ Pages react to abstract inputs. Each platform maps its keys to them (§12).
   a menu of the bar is open (preview or entered), and *at rest* otherwise. Every switch between the two fades over
   TM-13; the look of each state is `ui-spec.md` B.4 Top bar. The current page is the bar's selected tab in both
   states. (tvOS dims the bar the same way: `isMenuFocused || openPanel != nil`.)
+- **TB-8 Icon bar** (owner 12-05): Left/Right move through the tab group in order (Search, Home, library tabs, For
+  You, Calendar), then the profile button; only the focused tab shows its label (`ui-spec.md` B.4 Top bar). The
+  expand and collapse use the focus change's TM-1, together with the group's re-centring. Search is a tab like the
+  others: Select opens the Search page.
 
 ## 5. Back
 
@@ -172,12 +176,36 @@ Zones top to bottom. Entry rule in brackets. Edges not listed are `stop` (Left/R
   season when it was the season's last; Specials never come next. A partly watched episode keeps focus.
   (owner 12-03; Roku l.1797)
 
-### Calendar (Deviation: focus follows selection, owner 12-02)
-- **PM-Cal-1** top bar → filter pills [selected] → week strip [selected day] → day rows [remembered per row].
-- **PM-Cal-2** Week strip edges: Left on the first day → `zone previous-week button`; Right on the last →
-  `zone next-week button`.
-- **PM-Cal-3** Select on a day focuses its first card (or the next day with events). The selected day follows the
-  focused card.
+### Calendar (Deviation: focus follows selection, owner 12-02; sliding strip and picker, owner 12-05)
+Layout: `ui-spec.md` B.2 item 6.
+- **PM-Cal-1** top bar → header line [day strip, on the selected day] → day rows [remembered per row]. The header
+  line holds the month button, the strip and the filter menu.
+- **PM-Cal-2** On the strip, Left/Right move the selection one day (the strip slides; the selected day stays in the
+  middle slot). Proposed (owner to confirm, §14): LB/RB move it a week. How focus reaches the month button and the
+  filter from the strip: open (§14).
+- **PM-Cal-3** Down from the strip, or Select on it, focuses the first card of the selected day's row (or of the next
+  day with releases). Moving between rows makes the focused row's day the selected day: the strip slides with it.
+- **PM-Cal-4** Today is selected when the page opens (TB-6) and after the picker's Today; it is not kept across
+  visits (the official apps open on the current week too).
+- **PM-Cal-5 Data** (Deviation, owner 12-05: no Monday–Sunday week pages). One `/api/v2/calendar` request per
+  calendar month (`start` = the 1st, `end` = the last day, `timezone` and `filter` as the official apps send them; the server caps a window at 31 days, silo-server `cdf344f9d`
+  `internal/apiv2/home.go`), for the current filter. Load the selected day's month; when any of the strip's seven
+  days falls in the previous or next month, load that month too. Keep about three months (the selected day's and
+  its neighbours) and drop the farthest. The agenda continues into the next month as the viewer scrolls down,
+  loading it the same way. Selectable range 1900-01-01 to 2100-12-31: past either end the move does nothing. A
+  failed month shows the error state for the rows (ST-2) and keeps the strip usable.
+- **PM-Cal-6 Picker** (opens on Select on the month button; ST/overlay rules of §8 apply).
+  - Opens on the days level of the selected day's month, focus on the selected day.
+  - Directions move between cells; Up from the first row reaches the title, Down from the last row the Today
+    button. Moving past a grid's left or right end, or LB/RB, pages: a month on the days level, a year on the
+    months level, a decade on the years level (bounded by 1900–2100). Focus keeps its column when it pages.
+  - Select on the title zooms out (days → months → years); Select on a month or year zooms back in to it.
+  - Select on a day selects it and closes the picker; focus returns to the strip.
+  - Today selects today and closes, from any level.
+  - B steps back one level (years → months → days); on the days level it closes the picker without a change and
+    focus returns to the month button.
+- **PM-Cal-7 Filter** menu (B.3 item 3): Select on a choice reloads the loaded months for it and keeps the
+  selected day.
 
 ### Grids (Library Browse, History, Watchlist, Favorites, Collections, Section, Person)
 - **PM-Grid-1** header controls [first, Sort on Browse] → grid [remembered].
@@ -291,6 +319,9 @@ from Roku/tvOS where Left/Right skip with hidden controls)
 | Rule | Ours | Theirs | Owner |
 |---|---|---|---|
 | PM-Cal-* | focus follows the selected pill/day; per-row memory | tvOS: geometric | 12-02 |
+| PM-Cal-2, PM-Cal-5 | sliding day strip, selected day in the middle; month requests | Monday–Sunday week pages with previous/next week | 12-05 |
+| PM-Cal-6 | month/year picker from the month button, with Today | none (week arrows only) | 12-05 |
+| ui-spec §2.2 | per-profile accent override in Settings | server accent only | 12-05 |
 | PM-Movie-2 | synopsis reader on Up (any text) | tvOS dropped its reader | 12-02 |
 | PL-1, PL-2 | directions reveal controls; triggers skip | Left/Right skip with hidden controls | owner player map |
 | RT-5 | Home re-reads its rows during playback | re-read after return | 11-29 |
@@ -298,7 +329,12 @@ from Roku/tvOS where Left/Right skip with hidden controls)
 
 ## 14. Open questions for the owner
 
-None open.
+- **PM-Cal-2** How does focus reach the month button and the filter, when Left/Right on the strip slide the days?
+  Options: (a) shortcuts, View = picker and Menu = filter, with an on-screen hint, Left/Right always slide; (b)
+  Left/Right move between the three stops, and Select on the strip takes hold of it so Left/Right slide until B or
+  Down; (c) LB/RB move focus to the month button and the filter, and the week jump is dropped (the picker covers long
+  jumps). Not decided; needs renders.
+- **PM-Cal-2** LB/RB move the selection a week (proposed 12-05, not confirmed).
 
 ## 15. Not covered yet
 
