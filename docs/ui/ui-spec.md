@@ -97,7 +97,7 @@ Roku's step of 3 makes every position whole at 720p; the generator checks it. De
 | Button icon box (= body text, so the glyph sits near the cap height) | 6u | 12 |
 | Tab, pill, top bar | 14u | 28 |
 | Logo slot (max) | 40u | 80 |
-| Focus ring | 1u line at 2u offset, reach 3u | 2 / 4 / 6 |
+| Focus ring | 1u line at 2u offset; reach = line + offset (each snapped), so the ring ends exactly on the safe line | 2 / 4 / 6 |
 | Corners: card / poster / dialog and panel | 6u / 3u / 8u; pills = half their height; ring = card corner + offset | 12 / 6 / 16 |
 | Card minimum widths: poster / wide / cast / calendar wide | 44u / 96u / 44u / 72u | 88 / 192 / 88 / 144 |
 | Card badges | from the server's card-overlays document × card width ÷ 185 (§2.3 rule 5); no Bale tokens | — |
@@ -190,7 +190,7 @@ destructive red and card badges never take the accent.
      that is 5 epx text, 1 × 4 epx padding, 8 epx tall (the hairline does not scale), 2 epx gap, 4 epx inset, a 1 px hairline at 1080p.
      Font: card badges use the web's badge font, Plus Jakarta Sans (OFL, bundled), not Inter; only
      badge text on artwork, so menus and every other text style keep Inter and no layout token changes.
-6. Rounding: every derived value is snapped down to the step. On rows, centre the leftover space on the platform
+6. Rounding: every derived value is snapped down to the step, positions included (centring included: a centred block's top is snapped, so nothing lands between whole pixels). On rows, centre the leftover space on the platform
    grid. If one step remains after the split, it goes on the trailing side (Roku positions stay multiples of 3).
 7. **Rows and grids own their geometry (any platform).** A card's position is computed (index × pitch on the slot
    grid, rule 2), never measured from or estimated by a list control. A row keeps a fixed pool of card views (the
@@ -221,7 +221,7 @@ The spec is written in canvas units so a port reproduces it from its own numbers
 | Xbox (Bale) | 960 × 540 epx | ×2 at 1080p, ×4 at 4K | 0.5 epx | 48 / 27 epx, 5 % (Microsoft TV-safe area) |
 | tvOS | 1920 × 1080 pt | ×1, ×2 on Apple TV 4K | 1 pt | 80 / 60 pt (Apple HIG Layout) |
 | Android TV | 960 × 540 dp | about ×2 | 0.5 dp | 48 / 27 dp, 5 % overscan (Android TV design: Layouts) |
-| Roku | 1920 × 1080 px (`ui_resolutions=fhd`) | ×1 at FHD; ×2/3 on HD devices (SceneGraph autoscaling) | 3 px (Roku: "positioning items on 3-pixel boundaries, and specifying width, height, and spacing values that are divisible by three") | action-safe 96 / 53 px (90 %), title-safe 192 / 106 px (80 %) |
+| Roku | 1920 × 1080 px (`ui_resolutions=fhd`) | ×1 at FHD; ×2/3 on HD devices (SceneGraph autoscaling) | 3 px (Roku: "positioning items on 3-pixel boundaries, and specifying width, height, and spacing values that are divisible by three") | action-safe 96 / 54 px (90 %, 1728 × 972), title-safe 192 / 108 px (80 %, 1536 × 864) |
 
 Notes:
 - Rows and grids (§2.3 rule 7): Xbox replaces the stock ListView/GridView in rows with Bale's own slot panel
@@ -255,10 +255,10 @@ Notes:
    its text is empty or short (no synopsis: the details line stays on its own line, nothing moves up).
 2. One line of text under every card (cast: name + role). Labels on buttons; overflow (audio, subtitles,
    quality, mark watched) in "…", opened as a panel on the right content edge, bottom level with the buttons.
-3. Backdrop (tied to the grid): with C = content width, it spans from x = L + C/4 (where the horizontal scrim stops
+3. Backdrop (tied to the grid): with C = content width and CL = content left (§2.3 rule 1; not the L gap), it spans from x = CL + snap(C/4) (where the horizontal scrim stops
    being opaque, so no hidden pixels are decoded) to the right screen edge, and from the top edge to the first-row
-   line + 4M (Xbox: x 267–960, 693 epx wide). Scrims: horizontal scrim opaque to L + C/4, 60 % at L + C/2,
-   clear at L + 3C/4; vertical scrim clear to the details line, 85 % at the first-row line, opaque 4M below it.
+   line + 4M (Xbox: x 267–960, 693 epx wide). Scrims: horizontal scrim opaque to CL + C/4, 60 % at CL + C/2,
+   clear at CL + 3C/4 (each snapped); vertical scrim clear to the details line, 85 % at the first-row line, opaque 4M below it.
    Person pages use no backdrop.
 
 Xbox numbers: first-row line 314.5; logo 72.5–138.5, metadata 154.5, synopsis 178.5–210.5, details 218.5,
