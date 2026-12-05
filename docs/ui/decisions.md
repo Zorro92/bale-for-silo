@@ -143,7 +143,6 @@ rule into the spec).
   answer to that QA finding without a band.
 - Accent override (ui-spec B.2 item 8): list plus Custom decided (owner 12-05); palette (proposal: default blue +
   Okabe-Ito) still to confirm; Custom = a colour picker (owner 12-05, not hex entry), layout to render.
-
 - Concerns 2, 3, 5, 6, 14 (table below).
 
 **Known gaps** (spec decided, not done or not checked)
