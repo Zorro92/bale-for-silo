@@ -214,8 +214,14 @@ internal static class AppSettings
             if (Servers.Active?.Url == server) Servers.UpdateActive(s => s with { FetchedName = name });
         }
         Local.Values[$"ServerMark.{server}"] = branding.MarkUrl?.AbsoluteUri;
-        Local.Values[$"ServerAccent.{server}"] = branding.AccentColor;
+        CacheServerAccent(server, branding.AccentColor);
     }
+
+    // An empty value records a successful fetch from a server that has no accent configured.
+    public static bool HasCachedServerAccent(string server) => Local.Values[$"ServerAccent.{server}"] is string;
+
+    public static void CacheServerAccent(string server, string? accent) =>
+        Local.Values[$"ServerAccent.{server}"] = accent ?? string.Empty;
 
     // Each account has its own vault slot (its CredentialKey); a migrated account keeps the old per-server one.
     public static bool HasRefreshToken(SavedAccount account) => HasCredential(VaultResource, account.CredentialKey);
