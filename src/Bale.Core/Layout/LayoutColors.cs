@@ -29,7 +29,22 @@ public static class LayoutColors
 
     public const double RestFillOpacity = 0.06;
     public const double PillFillOpacity = 0.10;
+    public const double PillSelectedOpacity = 0.20;
+    public const double PillLabelOpacity = 0.60;
     public const double SelectedTabFillOpacity = 0.14;
+
+    public const uint TopBarPill = 0xFF2A2C31;
+    public const double TopBarPillRestOpacity = 0.35;
+    public const double TopBarPillFocusedOpacity = 0.70;
+    public const double TopBarCurrentPillRestOpacity = 0.45;
+    public const double TopBarCurrentPillFocusedOpacity = 0.90;
+    public const uint TopBarLabel = TextPrimary;
+    public const double TopBarOtherLabelRestOpacity = 0.35;
+    public const double TopBarOtherLabelFocusedOpacity = 1;
+    public const uint TopBarCursor = FocusRing;
+    public const uint TopBarWordmarkShadow = 0xFF000000;
+    public const double TopBarWordmarkShadowOpacity = 0.35;
+
     public const double DialogScrimOpacity = 0.62;
     public const double MenuScrimOpacity = 0.40;
     public const double FloatingSurfaceShadowOpacity = 0.50;
