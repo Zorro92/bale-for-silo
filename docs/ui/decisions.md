@@ -67,14 +67,18 @@ rule into the spec).
   just be based on whatever the server/user has set"). Focus and the primary button stay white for now. Where the
   first-party apps use the server accent: web primary buttons, focus ring, sidebar, progress bars, the player's
   timeline and selected row; tvOS and Android TV only the sign-in/profile backdrop tint; Roku none. Still to decide,
-  ideas that no first-party app has: (1) selected-but-unfocused pills and tabs in accent tint + accent text (also
-  fixes the Favorites pill gap below), (2) Settings toggles and picker on-states, (3) loading indicators,
-  (4) the current top-bar tab while focus is in the page. Render: accent sheet (four accents).
+  ideas that no first-party app has: (1) selected-but-unfocused pills and tabs in accent tint + accent text (decided
+  12-04: no, B.4 Pills), (2) Settings toggles and picker on-states, (3) loading indicators,
+  (4) the current top-bar tab while focus is in the page (decided 12-04: no accent). Render: accent sheet (four
+  accents).
   Owner 12-04: no non-neutral colour behind text (a server may pick an accent that breaks readability), so accent
   fills under labels (tint, accent primary button) are out; accent may be text, a line, a dot, an outline or a glow
   on neutral fills. Owner 12-04 (later): no accent-coloured labels on tabs and pills either; accent text stays
   where it marks a single item, such as the chosen A–Z letter. Bar under the label dropped (owner 12-04). Remaining
-  choice for filter pills, all with white labels: grey (today), dot, outline (glow dropped 12-04).
+  Filter pills decided 12-04 (ui-spec B.4 Pills): the top bar's language on the page: white 10 % pills with 60 %
+  labels, selected or active = 20 % pill + white label, focus = white outline cursor; no fill, bold or accent.
+  Renders: Favorites, Calendar day pills (the release dot keeps its accent in every state, where the white fill
+  forced it dark), grid header with A–Z open. Owner: "for consistency"; to be reviewed again on the console.
   Top bar decided 12-04 (ui-spec B.4 Top bar), after renders over the Moana backdrop, a pale sky, busy bright
   posters, flat mid-grey and the Movies grid: see-through pills, current page = firmer pill (45 % / 90 % vs
   35 % / 70 %) and white label (others 35 % at rest), focus = white outline cursor; no fill, no bold, no accent.
@@ -95,7 +99,6 @@ rule into the spec).
 **Known gaps** (spec decided, not done or not checked)
 
 - Grid load-error panel still uses the v1 style (B.2 item 4).
-- Favorites: the selected "Movies" pill looks like it has focus (§2.2 fills).
 - Not yet checked on the console on v2: History (concern 13), Collection, Home empty state, the series episode gap
   (concern 11).
 - Calendar, Settings and overlays not on layout v2 (ui-spec B.6); then the build check for literal XAML sizes.

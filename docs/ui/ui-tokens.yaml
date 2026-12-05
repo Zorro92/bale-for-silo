@@ -75,6 +75,9 @@ colors:
     focused: "#FFFFFF"
     focused_text: "#111111"
   focus_ring: "#FFFFFF"
+  pill: # B.4 Pills (owner 12-04): fill.pill at rest; cursor = focus_ring, focus.line wide, inside the pill.
+    selected_alpha: 0.20
+    label_alpha: 0.60
   progress_tint: "#C9CCD2"
   top_bar: # B.4 Top bar (owner 12-04). Rest = focus in the page; focused = focus in the bar.
     pill: {color: "#2A2C31", alpha_rest: 0.35, alpha_focused: 0.70}

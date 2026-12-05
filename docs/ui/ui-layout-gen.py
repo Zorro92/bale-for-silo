@@ -106,6 +106,13 @@ FOCUSED_FILL = color("fill.focused")
 REST_FILL, PILL_FILL, TAB_FILL = (fill(f"fill.{kind}") for kind in ("rest", "pill", "selected_tab"))
 FOCUS_STYLE = f"background:{FOCUSED_FILL};color:{INK};font-weight:600"
 PILL_STYLE = f"background:{PILL_FILL};color:{SECONDARY}"
+PILL_SELECTED_FILL = rgba(WHITE, COLORS["pill"]["selected_alpha"])
+def pill_style(selected=False, focused=False):
+    # B.4 Pills: selected/active = firmer pill + white label; focus = white outline inside the pill. No fill, bold or accent.
+    bg = PILL_SELECTED_FILL if selected else PILL_FILL
+    label = WHITE if selected or focused else rgba(WHITE, COLORS["pill"]["label_alpha"])
+    cursor = f"box-shadow:inset 0 0 0 {RING_W}px {color('focus_ring')};" if focused else ""
+    return f"background:{bg};color:{label};font-weight:400;{cursor}"
 FADE_CLEAR = rgba("#000000", COLORS["edge_fade"]["clear_alpha"])
 FADE_OPAQUE = "#000" if COLORS["edge_fade"]["opaque_alpha"] == 1 else rgba("#000000", COLORS["edge_fade"]["opaque_alpha"])
 
@@ -418,7 +425,7 @@ def movie(g):
     return o
 def series(g):
     o=[]; backdrop(o,SERIES); info(o,SERIES,[('p','Continue S3 · E2','play',None,.35),('','Trailer','trailer',None,0),('','Watchlist','plus',None,0),('','','more',None,0)])
-    tabs="".join(f"<div class=t style='height:{TAB_H}px;line-height:{TAB_H}px;padding:0 {G_M}px;border-radius:{TAB_H/2}px;{FOCUS_STYLE if i==2 else PILL_STYLE}'>Season {i+1}</div>" for i in range(3))
+    tabs="".join(f"<div class=t style='height:{TAB_H}px;line-height:{TAB_H}px;padding:0 {G_M}px;border-radius:{TAB_H/2}px;{pill_style(i==2)}'>Season {i+1}</div>" for i in range(3))
     o.append(f"<div class=row style='left:{L}px;top:{LINE}px'>{tabs}<div class=cap style='margin-left:{G_S}px;font-size:{TXT['body'][0]}px'>8 episodes</div></div>")
     cards(o,'land',None,EPISODES,LINE+TAB_H+G_M,focus=1,prog=[0,.35,0,0],checks=(0,),numbered=True)
     if g: guides(o)

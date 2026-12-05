@@ -29,9 +29,9 @@ def page(body,name):
 def title(o,t,sub=None,y=HDR_TOP):
     o.append(f"<div class=a style='left:{C.L}px;top:{y}px;height:{TITLE[1]}px;line-height:{TITLE[1]}px;font-size:{TITLE[0]}px;font-weight:700'>{C.E(t)}{f'<span class=t style=margin-left:{C.G_M}px;color:{C.QUATERNARY};font-weight:500>{C.E(sub)}</span>' if sub else ''}</div>")
 def pills(o,items,sel,y,x=None,right=False,chosen=-1):
-    # sel = focused (white); chosen = selected without focus (accent tint and accent text, ui-spec §2.2 Accent)
+    # sel = focused and selected; chosen = selected or active without focus (B.4 Pills)
     y=y+(TITLE[1]-C.TAB_H)/2 if y==HDR_TOP else y
-    look=lambda i: C.FOCUS_STYLE if i==sel else f"background:{C.ACC['tint']};color:{C.ACC['text']};font-weight:600" if i==chosen else C.PILL_STYLE
+    look=lambda i: C.pill_style(i in (sel, chosen), i==sel)
     p="".join(f"<div class=t style='height:{C.TAB_H}px;line-height:{C.TAB_H}px;padding:0 {C.G_M}px;border-radius:{C.TAB_H/2}px;{look(i)}'>{C.E(t)}</div>" for i,t in enumerate(items))
     pos=f"right:{C.W-C.R}px" if right else f"left:{x if x is not None else C.L}px"
     o.append(f"<div class=row style='{pos};top:{y}px'>{p}</div>")
@@ -126,7 +126,7 @@ def search():
     o.append(f"<div class=a style='left:{C.L}px;top:{C.T}px;height:{C.BAR_H}px;line-height:{C.BAR_H}px;font-size:{C.TXT['body'][0]}px;font-weight:700;letter-spacing:{2*C.u}px'>BALE</div>")
     fw=C.P["search"]["field_width"]
     o.append(f"<div class='a ring' style='left:{C.L}px;top:{y}px;width:{fw}px;height:{C.BTN_H}px;border-radius:{C.BTN_H/2}px;background:{C.PILL_FILL};display:flex;align-items:center;gap:{C.G_S}px;padding:0 {8*C.u}px;font-size:{C.TXT['body'][0]}px'><svg width='{8*C.u}' height='{8*C.u}' viewBox='0 0 24 24'><circle cx='11' cy='11' r='6.5' fill='none' stroke='#fff' stroke-width='2.2'/><path d='M16 16l4.5 4.5' stroke='#fff' stroke-width='2.2' stroke-linecap='round'/></svg>{C.E(C.sample("search_query", "Title"))}<span style='width:{C.u}px;height:{8*C.u}px;background:#fff;opacity:.8'></span></div>")
-    pills(o,['All','Movies','Series','People'],0,y+(C.BTN_H-C.TAB_H)/2,right=True)
+    pills(o,['All','Movies','Series','People'],-1,y+(C.BTN_H-C.TAB_H)/2,right=True,chosen=0)
     grid(o,GRID,focus=-1)
     page("".join(o),'x-search')
 # ---------- Person ----------
@@ -147,7 +147,7 @@ def person():
 # ---------- Calendar ----------
 def calendar():
     o=[]; C.topbar(o,'Calendar'); title(o,'This Week','Dec 1 – 7')
-    pills(o,['All','Movies','Series'],0,HDR_TOP,right=True)
+    pills(o,['All','Movies','Series'],-1,HDR_TOP,right=True,chosen=0)
     days=[('Mon','1'),('Tue','2'),('Wed','3'),('Thu','4'),('Fri','5'),('Sat','6'),('Sun','7')]
     dw=(C.R-C.L-6*C.G_S)/7; y=HDR_TOP+TITLE[1]+C.G_M
     for i,(d,n_) in enumerate(days):
@@ -181,7 +181,7 @@ def settings():
 # ---------- Polish: Calendar v2 (week overview tiles fill the space above a bottom-anchored day row; next day fades below) ----------
 def calendar2():
     o=[]; C.topbar(o,'Calendar'); title(o,'This Week','Dec 1 – 7')
-    pills(o,['All','Movies','Series'],0,HDR_TOP,right=True)
+    pills(o,['All','Movies','Series'],-1,HDR_TOP,right=True,chosen=0)
     n,w,xs=C.fit('land'); h=C.height("land"); rowh=C.TXT['head'][1]+C.G_M+h+C.G_S+C.TXT['body'][1]+C.TXT['cap'][1]
     ry=C.B-C.G_M-rowh                         # day row ends one M gap above the safe bottom; the next day starts on it
     ty=HDR_TOP+TITLE[1]+C.G_M; th=ry-C.G_L-ty  # week tiles take exactly the space between header and day row
@@ -233,9 +233,9 @@ def daypills(o,sel):
     p=""
     for d,n_ in days:
         s_=d==sel
-        dot=f"<span style='display:inline-block;width:{2*C.u}px;height:{2*C.u}px;border-radius:50%;margin-left:{C.G_S}px;vertical-align:middle;background:{'#111' if s_ else C.ACC['mark']};opacity:{1 if d in has else 0}'></span>"
-        p+=f"<div class=t style='height:{C.TAB_H}px;line-height:{C.TAB_H}px;padding:0 {C.G_M}px;border-radius:{C.TAB_H/2}px;{'background:#fff;color:#111;font-weight:600' if s_ else C.PILL_STYLE}'>{d} {n_}{dot}</div>"
-    p+=f"<div class=t style='height:{C.TAB_H}px;line-height:{C.TAB_H}px;padding:0 {C.G_M}px;border-radius:{C.TAB_H/2}px;margin-left:{C.G_M}px;{C.PILL_STYLE}'>All types ▾</div>"
+        dot=f"<span style='display:inline-block;width:{2*C.u}px;height:{2*C.u}px;border-radius:50%;margin-left:{C.G_S}px;vertical-align:middle;background:{C.ACC['mark']};opacity:{1 if d in has else 0}'></span>"
+        p+=f"<div class=t style='height:{C.TAB_H}px;line-height:{C.TAB_H}px;padding:0 {C.G_M}px;border-radius:{C.TAB_H/2}px;{C.pill_style(s_)}'>{d} {n_}{dot}</div>"
+    p+=f"<div class=t style='height:{C.TAB_H}px;line-height:{C.TAB_H}px;padding:0 {C.G_M}px;border-radius:{C.TAB_H/2}px;margin-left:{C.G_M}px;{C.pill_style()}'>All types ▾</div>"
     o.append(f"<div class=row style='right:{C.W-C.R}px;top:{HDR_TOP+(TITLE[1]-C.TAB_H)/2}px'>{p}</div>")
 def dayrows(o,kind,days):
     # rows bottom-anchored like grids: last full row ends one M gap above the safe bottom, the next day fades below it
@@ -275,7 +275,7 @@ def person_head(o,backdrop_on=True):
     o.append(f"<div class='a t' style='left:{C.L}px;top:{ib['meta'][0]}px;color:{C.SECONDARY}'>{C.E(PERSON['birth'])}</div>")
     o.append(f"<div class='a t' style='left:{C.L}px;top:{ib['syn'][0]}px;width:{C.P["info"]["synopsis_width"]}px;display:-webkit-box;-webkit-line-clamp:{C.SYN};-webkit-box-orient:vertical;overflow:hidden;color:{C.WHITE}'>{C.E(PERSON['bio'])}</div>")
 def works_row(o,items,filters):
-    p="".join(f"<div class=t style='height:{C.TAB_H}px;line-height:{C.TAB_H}px;padding:0 {C.G_M}px;border-radius:{C.TAB_H/2}px;{'background:#fff;color:#111;font-weight:600' if i==0 else C.PILL_STYLE}'>{C.E(f)}</div>" for i,f in enumerate(filters))
+    p="".join(f"<div class=t style='height:{C.TAB_H}px;line-height:{C.TAB_H}px;padding:0 {C.G_M}px;border-radius:{C.TAB_H/2}px;{C.pill_style(i==0)}'>{C.E(f)}</div>" for i,f in enumerate(filters))
     o.append(f"<div class=row style='left:{C.L}px;top:{C.LINE-(C.TAB_H-C.TXT['head'][1])/2}px'><div class=h style='margin-right:{C.G_M}px'>In Your Library</div>{p}</div>")
     n,w,xs=C.fit('poster'); h=C.height("poster"); y=C.LINE+C.D["heading_to_art"]
     row=[]

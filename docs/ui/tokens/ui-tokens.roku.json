@@ -77,6 +77,10 @@
     },
     "focus_ring": "#FFFFFF",
     "page_background": "#0C0D10",
+    "pill": {
+      "label_alpha": 0.6,
+      "selected_alpha": 0.2
+    },
     "progress_tint": "#C9CCD2",
     "scrim": {
       "az": {

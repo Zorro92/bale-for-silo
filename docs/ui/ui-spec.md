@@ -125,7 +125,8 @@ wordmark is artwork, not UI text. Mixed-case labels next to icons use the optica
 | Destructive | #D22F3F on light, #FF6B78 on dark |
 | Surfaces: dialog / panel | #1B1D22 / #1C1E23 |
 | Floating-surface shadow (dialog card, menu panel; as in the approved renders) | black 50 %, offset 6u down, 20u blur (Xbox 12 / 40 epx) |
-| Fills on dark: rest / pill / selected tab | white 6 % / 10 % / 14 %; focused = white with #111 text |
+| Fills on dark: rest / pill / selected tab | white 6 % / 10 % / 14 %; focused = white with #111 text (buttons; pills and tabs follow B.4 Pills) |
+| Pills (B.4) | white 10 %, selected or active 20 %; labels white 60 %, selected, active or focused white; focus = white outline (focus line) inside the pill; no fill, bold or accent |
 | Top bar (B.4) | #2A2C31 pills 35 % / 70 % (focus in the page / in the bar), the current page's 45 % / 90 %; labels white, other tabs' 35 % at rest; focus = white outline 1u inside the pill; no fill, bold or accent |
 | Progress tint (watched share inside the white primary button) | #C9CCD2 |
 | Scrims: dialog / menu | black 62 % / 40 % |
@@ -156,8 +157,8 @@ destructive red and card badges never take the accent.
 - Xbox high contrast on: system colours replace the accent.
 - Uses: selection check, Calendar release dot, card and episode progress, the player's played timeline and selected
   panel row, the sign-in/profile backdrop. Never in the top bar (B.4, owner 12-04), never as a fill behind text,
-  never as a label colour on tabs and pills (owner 12-04). Proposed, not decided (decisions.md open items):
-  selected-but-unfocused filter pills, Settings toggles, loading indicators.
+  never as a label colour on tabs and pills, never to mark a selected pill (B.4 Pills, owner 12-04). Proposed, not
+  decided (decisions.md open items): Settings toggles, loading indicators.
 
 ### 2.3 Formulas
 
@@ -337,7 +338,7 @@ Generator: `docs/ui/ui-layout-pages.py` (imports the tokens).
    when it fits), results grid with the grid pages' rows. The People rail, when there is one, sits between the
    header and the results and scrolls away with them (it fades out at the header stop like any grid content), after
    which result rows rest on the grid pages' two lines.
-6. **Calendar** (agenda). Title line = "This Week" + day pills (Mon 1 … Sun 7, dot = releases, selected = filled)
+6. **Calendar** (agenda). Title line = "This Week" + day pills (Mon 1 … Sun 7, dot = releases in the accent mark, selected = B.4 Pills)
    + a type filter pill, right-aligned. Below, days with releases as rows of 5 wide cards (min width 72u →
    157.5×88.5 on Xbox; title + "S3 E5 · 9:00 PM" caption), bottom-anchored: two full days on screen, the next day
    fades in the bottom margin.
@@ -383,6 +384,17 @@ SettingsPickerSheet, SettingsValueRow, DetailActionPopover, EmptyStateView; play
   end, then starts again from the beginning after a 16 epx gap (one copy follows the other), and returns to "…" the
   moment focus leaves. The caption box keeps its size; both ends fade over 4 epx while it scrolls. A title that fits
   never moves.
+- **Pills** (approved 12-04, to be checked on the console; render: Favorites, Calendar day pills, grid header with
+  and without the A–Z column). Every pill outside the top bar: filter and type pills, Calendar day pills, sort/filter
+  and Jump-to-letter pills, season tabs, Person filters. Pill = tab height, half-height corners, regular-weight label.
+  - At rest: white 10 % pill, label white 60 %.
+  - Selected (the chosen filter, day or season) or active (Jump to letter while the A–Z column is open): white 20 %
+    pill, white label.
+  - Focused: the cursor, a white outline the focus line wide drawn inside the pill, and a white label; a selected
+    or active pill with focus keeps its 20 % pill.
+  - No fill, no bold, no accent: selection is the firmer pill and the brighter label, focus the outline (the same
+    language as the top bar and the card focus ring). Marks inside a pill keep their own colour in every state
+    (the Calendar release dot stays the accent mark).
 - **Top bar** (approved 12-04; render: Home over its backdrop and over bright art, and the Movies grid, each at rest /
   focus on another tab / focus on the current tab). Tabs are pills (tab height, 6u side padding, S gap) of #2A2C31,
   labels regular weight. Two states, faded into each other in 150 ms; nothing changes size or position:
