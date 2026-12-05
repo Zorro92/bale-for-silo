@@ -64,7 +64,8 @@ public sealed partial class LibraryBrowseOverlay
 
         EnsureAzEntries();
         // Roku AlphabetRail.bs enters on the chosen letter, otherwise All.
-        var prefix = source.Query.Filter.NamePrefix == "0-9" ? "#" : source.Query.Filter.NamePrefix;
+        // No prefix means All, the default: it is the chosen entry then (ui-spec B.2.3).
+        var prefix = source.Query.Filter.NamePrefix switch { null => "All", "0-9" => "#", var chosen => chosen };
         _azChosen = _letters.FindIndex(letter => letter.Letter == prefix);
         SetAzHighlight(Math.Max(0, _azChosen), animate: false);
         AzFocus.Visibility = Visibility.Visible;

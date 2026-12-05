@@ -43,6 +43,8 @@ generator outputs (not in Git). Newest decisions are added under their area.
   All as the grid glyph (owner 12-04, after the console check): the word in the one-letter chip "doesn't line up,
   it's not clean". Compared: All at 8u in the same chip, the glyph, All as a fixed pill above #–Z. Glyph picked; a
   6u size floor for the glyph (and for #) rejected: with the highlight away from the top, today's sizes read cleanest.
+  All takes the accent when no letter is set (owner 12-05: All is the default, and the accent marks the current
+  position); the console had marked only a chosen letter.
 - **Calendar** (owner 12-02, option A, render v14-calendar-A): agenda. Rejected: day tiles (v12), stretched tiles
   with thumbnails (v13), one poster row (v14-B). Owner 12-04 kept it over the hero/aligned options C1/C2.
 - **Person** (owner 12-02, option 2, render v15-person-options): plain background, no title backdrop.

@@ -325,7 +325,8 @@ Generator: `docs/ui/ui-layout-pages.py` (imports the tokens).
    | ±2 | 6u | 8u | text secondary |
    | others | 5u | 5u | text quaternary |
 
-   The chosen letter (the grid's current filter), when not highlighted, is accent text (§2.2 Accent), weight 700.
+   The chosen entry (the grid's current filter; All when no letter is set, since All is the default), when not
+   highlighted, is accent text (§2.2 Accent), weight 700.
    All is drawn as the grid glyph, not the word (owner 12-04: a three-letter word in a one-letter chip never lines
    up): the four-square mark of the library menu's Browse row (24-unit box, squares 3–11 and 13–21 on each axis),
    in a square box of 0.72 × the entry's text size, centred in the entry's line and the column; same size steps and
