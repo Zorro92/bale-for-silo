@@ -60,6 +60,10 @@ tokens:
   # Part B's established app geometry. These sizes are used by the Core layout and renders.
   card_progress_height: 1.5
   watch_badge_size: 10
+  top_bar_icon_size: 8
+  top_bar_label_gap: 3
+  top_bar_label_end_padding: 6
+  top_bar_mark_height: 0.75
   top_bar_cursor: 1 # B.4 Top bar: focus outline, drawn inside the pill.
   top_bar_wordmark_shadow_blur: 1.5
   top_bar_fade_ms: "150" # behavior-spec TM-13 owns this value; keep them equal.
@@ -80,7 +84,7 @@ colors:
     selected_alpha: 0.20
     label_alpha: 0.60
   progress_tint: "#C9CCD2"
-  top_bar: # B.4 Top bar (owner 12-04). Rest = focus in the page; focused = focus in the bar.
+  top_bar: # B.4 Top bar (owner 12-05). Rest = focus in the page; focused = focus in the bar.
     pill: {color: "#2A2C31", alpha_rest: 0.35, alpha_focused: 0.70}
     current_pill: {alpha_rest: 0.45, alpha_focused: 0.90}
     label: {color: "#FFFFFF", other_alpha_rest: 0.35, other_alpha_focused: 1}

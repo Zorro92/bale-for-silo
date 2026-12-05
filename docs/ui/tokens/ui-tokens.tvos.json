@@ -601,6 +601,10 @@
     "top_bar_cursor": 4,
     "top_bar_fade_ms": 150,
     "top_bar_height": 56,
+    "top_bar_icon_size": 32,
+    "top_bar_label_end_padding": 24,
+    "top_bar_label_gap": 12,
+    "top_bar_mark_height": 3,
     "top_bar_wordmark_shadow_blur": 6,
     "watch_badge_size": 40
   },

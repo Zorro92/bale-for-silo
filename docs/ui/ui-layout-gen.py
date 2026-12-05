@@ -1,8 +1,10 @@
 # Render pages from the committed per-platform snapshot of ui-tokens.yaml.
+from functools import cache
 import html
 import json
 import math
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -262,22 +264,76 @@ def backdrop(o, item):
     o.append(artwork(item.get("backdrop"), f"right:0;top:0;width:{BACKDROP_WIDTH}px;height:{BACKDROP_BOTTOM}px;object-fit:cover;object-position:right top", "a"))
     o.append(f"<div class=a style='inset:0;background:linear-gradient(90deg,{PAGE_BG} {BACKDROP_LEFT}px,{rgba(PAGE_BG, COLORS["backdrop"]["middle_alpha"])} {middle}px,{rgba(PAGE_BG, 0)} {clear}px)'></div>")
     o.append(f"<div class=a style='inset:0;background:linear-gradient(180deg,{rgba(PAGE_BG, 0)} {IB['details'][0]}px,{rgba(PAGE_BG, COLORS["backdrop"]["row_alpha"])} {LINE}px,{PAGE_BG} {BACKDROP_BOTTOM}px)'></div>")
-TOPBAR_FOCUS = os.environ.get("TOPBAR_FOCUS", "")  # render a tab focused (focus in the bar); unset = focus in the page
-def topbar(o,sel):
-    # B.4 Top bar: see-through pills, the current page marked by a firmer pill and a white label,
-    # focus by a white outline (the cursor). No fill, no bold, no accent.
-    tb = COLORS["top_bar"]; state = "focused" if TOPBAR_FOCUS else "rest"
+@cache
+def lucide_paths(name):
+    svg = Path(__file__).with_name("icons") / "lucide" / f"{name}.svg"
+    source = re.sub(r"<!--.*?-->", "", svg.read_text(encoding="utf-8"), flags=re.S)
+    return source.split(">", 1)[1].rsplit("</svg>", 1)[0].strip()
+
+
+def lucide(name, size, stroke=2, color="currentColor"):
+    return (f"<svg aria-hidden='true' width='{size}' height='{size}' viewBox='0 0 24 24' "
+            f"fill='none' stroke='{color}' stroke-width='{stroke}' stroke-linecap='round' "
+            f"stroke-linejoin='round' style='display:block;flex:none'>{lucide_paths(name)}</svg>")
+
+
+TOPBAR_FOCUS = os.environ.get("TOPBAR_FOCUS", "")
+LIBRARY_ICONS = {
+    "Movies": "film", "Series": "tv", "Music": "music",
+    "Audiobooks": "book-headphones", "Mixed": "layers",
+}
+
+
+def topbar(o, sel, focus=TOPBAR_FOCUS, library_tabs=("Movies", "Series")):
+    tb = COLORS["top_bar"]
+    state = "focused" if focus else "rest"
     ws = tb["wordmark_shadow"]
-    o.append(f"<div class='a' style='left:{L}px;top:{T}px;height:{BAR_H}px;line-height:{BAR_H}px;font-size:{TXT['body'][0]}px;font-weight:700;letter-spacing:{2*u}px;color:{tb['wordmark']};text-shadow:0 0 {TOK['top_bar_wordmark_shadow_blur']}px {rgba(ws['color'], ws['alpha'])}'>BALE</div>")
-    def tab(t):
-        current = t == sel
+    font_size = TXT["body"][0]
+    icon_size = TOK["top_bar_icon_size"]
+    inset = (BAR_H - icon_size) / 2
+    mark_height = TOK["top_bar_mark_height"]
+    inter = TOK["inter"]
+    ascent = font_size * inter["ascent"] / inter["units_per_em"]
+    descent = font_size * inter["descent"] / inter["units_per_em"]
+    baseline = (BAR_H + ascent - descent) / 2
+
+    def mark(left, top):
+        return (f"<span aria-hidden='true' class=a style='left:{left}px;right:{left}px;top:{top}px;"
+                f"height:{mark_height}px;border-radius:{mark_height/2}px;background:{ACC['mark']}'></span>")
+
+    def tab(label, glyph):
+        current, focused = label == sel, label == focus
         pill = rgba(tb["pill"]["color"], tb["current_pill" if current else "pill"][f"alpha_{state}"])
-        label = tb["label"]["color"] if current else rgba(tb["label"]["color"], tb["label"][f"other_alpha_{state}"])
-        cursor = f"box-shadow:inset 0 0 0 {TOK['top_bar_cursor']}px {tb['cursor']};" if t == TOPBAR_FOCUS else ""
-        return f"<div class=t style='height:{BAR_H}px;line-height:{BAR_H}px;padding:0 {6*u}px;border-radius:{BAR_H/2}px;background:{pill};color:{label};font-weight:400;{cursor}'>{t}</div>"
-    tabs="".join(tab(t) for t in ['Home','Movies','Series','For You','Calendar'])
-    o.append(f"<div class=row style='left:{W/2}px;top:{T}px;transform:translateX(-50%);gap:{G_S}px'>{tabs}</div>")
-    o.append(f"<div class=a style='left:{R-BAR_H}px;top:{T}px;width:{BAR_H}px;height:{BAR_H}px;border-radius:50%;background:#c77d3a;font-size:{TXT['body'][0]}px;font-weight:700;text-align:center;line-height:{BAR_H}px'>B</div>")
+        ink = tb["label"]["color"] if current else rgba(tb["label"]["color"], tb["label"][f"other_alpha_{state}"])
+        icon = lucide(glyph, icon_size, color=ink)
+        if focused:
+            label_gap = TOK["top_bar_label_gap"]
+            end_padding = TOK["top_bar_label_end_padding"]
+            layout = (f"gap:{label_gap}px;padding:0 {end_padding}px 0 {inset}px;"
+                      f"box-shadow:inset 0 0 0 {TOK['top_bar_cursor']}px {tb['cursor']};")
+            underline = mark(0, (BAR_H - baseline - mark_height) / 2 + ascent) if current else ""
+            content = f"{icon}<span style='position:relative;white-space:nowrap'>{E(label)}{underline}</span>"
+        else:
+            layout = f"width:{BAR_H}px;justify-content:center;"
+            # Reserve the 4–20 span on the 24-unit grid and centre the mark below the Lucide ink.
+            ink_bottom = inset + icon_size * 22 / 24
+            underline = mark(inset + icon_size * 4 / 24, (ink_bottom + BAR_H - mark_height) / 2)
+            content = icon + (underline if current else "")
+        return (f"<div role='button' aria-label='{E(label)}' style='position:relative;display:flex;align-items:center;"
+                f"height:{BAR_H}px;border-radius:{BAR_H/2}px;background:{pill};font-size:{font_size}px;"
+                f"color:{ink};{layout}'>{content}</div>")
+
+    o.append(f"<div class=a style='left:{L}px;top:{T}px;height:{BAR_H}px;line-height:{BAR_H}px;font-size:{font_size}px;"
+             f"font-weight:700;letter-spacing:{2*u}px;color:{tb['wordmark']};text-shadow:0 0 "
+             f"{TOK['top_bar_wordmark_shadow_blur']}px {rgba(ws['color'], ws['alpha'])}'>BALE</div>")
+    tabs = [("Search", "search"), ("Home", "house"), *((label, LIBRARY_ICONS[label]) for label in library_tabs),
+            ("For You", "sparkles"), ("Calendar", "calendar")]
+    o.append(f"<div class=row style='left:{W/2}px;top:{T}px;transform:translateX(-50%)'>"
+             f"{''.join(tab(label, glyph) for label, glyph in tabs)}</div>")
+    o.append(f"<div class=a style='left:{R-BAR_H}px;top:{T}px;width:{BAR_H}px;height:{BAR_H}px;border-radius:50%;"
+             f"background:#c77d3a;font-size:{font_size}px;font-weight:700;text-align:center;line-height:{BAR_H}px'>B</div>")
+
+
 def info(o, item, buttons=None, focus=None):
     top, bottom = IB["logo"]
     max_width = float(P["info"]["logo_max_width"])
