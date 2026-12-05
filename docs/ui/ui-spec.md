@@ -397,10 +397,11 @@ SettingsPickerSheet, SettingsValueRow, DetailActionPopover, EmptyStateView; play
     (the Calendar release dot stays the accent mark).
 - **Top bar** (approved 12-04; render: Home over its backdrop and over bright art, and the Movies grid, each at rest /
   focus on another tab / focus on the current tab). Tabs are pills (tab height, 6u side padding, S gap) of #2A2C31,
-  labels regular weight. Two states, faded into each other in 150 ms; nothing changes size or position:
-  - Focus in the page (the bar rests): pills 35 %, the current page's pill 45 %; the current page's label white,
+  labels regular weight. Two looks, one per bar state (when each applies and the fade between them:
+  behavior-spec TB-7, TM-13); nothing changes size or position:
+  - At rest: pills 35 %, the current page's pill 45 %; the current page's label white,
     the other labels white 35 %.
-  - Focus in the bar: pills 70 %, the current page's pill 90 %; all labels white. The focused tab has the cursor:
+  - Focused: pills 70 %, the current page's pill 90 %; all labels white. The focused tab has the cursor:
     a white outline 1u drawn inside its pill (the card focus ring's colour). The current page with focus is its
     own pill plus the cursor.
   - The wordmark has a soft shadow (black 35 %, 1.5u blur) so it holds over bright art.

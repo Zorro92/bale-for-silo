@@ -61,7 +61,7 @@ tokens:
   watch_badge_size: 10
   top_bar_cursor: 1 # B.4 Top bar: focus outline, drawn inside the pill.
   top_bar_wordmark_shadow_blur: 1.5
-  top_bar_fade_ms: "150"
+  top_bar_fade_ms: "150" # behavior-spec TM-13 owns this value; keep them equal.
 colors:
   page_background: "#0C0D10"
   text: {primary: "#FFFFFF", secondary: "#D6D6D6", tertiary: "#C8CCD2", quaternary: "#8A8E96"}

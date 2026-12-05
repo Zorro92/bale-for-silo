@@ -104,6 +104,10 @@ Pages react to abstract inputs. Each platform maps its keys to them (§12).
   the page content; Select closes it and focuses the destination; Back returns focus to the tab, then closes.
   Focus moves before the menu closes, so nothing is ever left focused on a closed menu. (tvOS l.238–256)
 - **TB-6 Choosing a page** from the bar or a menu enters it at its entry place (PM-*-1), scrolled to the top.
+- **TB-7 Bar state** (owner 12-04): the bar is *focused* while focus is on a bar element (tab, Search, profile) or
+  a menu of the bar is open (preview or entered), and *at rest* otherwise. Every switch between the two fades over
+  TM-13; the look of each state is `ui-spec.md` B.4 Top bar. The current page is the bar's selected tab in both
+  states. (tvOS dims the bar the same way: `isMenuFocused || openPanel != nil`.)
 
 ## 5. Back
 
@@ -266,6 +270,7 @@ from Roku/tvOS where Left/Right skip with hidden controls)
 | TM-10 | [scaled] Season tab dwell before switching | per platform: Xbox 70 ms | Xbox has the headroom for tvOS's 70 ms (owner 12-03); Roku uses 300 ms, likely for its weaker hardware; a low-end platform picks a longer dwell |
 | TM-11 | [scaled] Seasons kept loaded on the episode rail (PM-Series-6) | per platform: Xbox 5, neighbours read in the background | tvOS keeps 5 (owner 12-03: match tvOS on Xbox); Roku keeps 3 and reads a neighbour 2 cards before the end, sized for 512 MB devices (Roku spec §5.9) |
 | TM-12 | Menu open fade | ~120 ms | from the v1 ui-spec (draft); check against tvOS |
+| TM-13 | Top-bar rest ↔ focused fade (TB-7) | 150 ms | owner 12-04; tvOS uses its 200 ms normal duration, ease-in-out |
 
 ## 12. Platform input maps
 
