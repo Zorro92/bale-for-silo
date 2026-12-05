@@ -180,13 +180,22 @@ Zones top to bottom. Entry rule in brackets. Edges not listed are `stop` (Left/R
 Layout: `ui-spec.md` B.2 item 6.
 - **PM-Cal-1** top bar → header line [day strip, on the selected day] → day rows [remembered per row]. The header
   line holds the month button, the strip and the filter menu.
-- **PM-Cal-2** On the strip, Left/Right move the selection one day (the strip slides; the selected day stays in the
-  middle slot). Proposed (owner to confirm, §14): LB/RB move it a week. How focus reaches the month button and the
-  filter from the strip: open (§14).
+- **PM-Cal-2** Only days with releases (under the current filter) can be selected, plus today, which can always be
+  selected even when empty (owner 12-05). On the strip, Left/Right move the selection to the previous or next
+  selectable day; the strip slides by as many days as it skips, and the selected day stays in the middle slot.
+  Empty days stay visible in the strip but are passed over. The search for the next selectable day loads months
+  as it goes (PM-Cal-5) and stops 12 months from the selected day: with nothing found, the move does nothing.
+  [variant] Week jump where the platform has shoulder buttons (Xbox LB/RB): the selection moves to the first
+  selectable day 7 days or more ahead (or the last one 7 days or more back). TV remotes without them have no week
+  jump; the picker covers long jumps (owner 12-05). How focus reaches the month button and the filter from the
+  strip: open (§14).
 - **PM-Cal-3** Down from the strip, or Select on it, focuses the first card of the selected day's row (or of the next
   day with releases). Moving between rows makes the focused row's day the selected day: the strip slides with it.
-- **PM-Cal-4** Today is selected when the page opens (TB-6) and after the picker's Today; it is not kept across
-  visits (the official apps open on the current week too).
+- **PM-Cal-4** Today is selected when the page opens (TB-6) and after the picker's Today, with or without releases;
+  it is not kept across visits (the official apps open on the current week too). An empty today shows its heading
+  and a one-line note in its row (layout: `ui-spec.md` B.2 item 6); Down from the strip then focuses the next day
+  with releases. A filter change that leaves the selected day empty (and not today) selects the next selectable
+  day.
 - **PM-Cal-5 Data** (Deviation, owner 12-05: no Monday–Sunday week pages). One `/api/v2/calendar` request per
   calendar month (`start` = the 1st, `end` = the last day, `timezone` and `filter` as the official apps send them; the server caps a window at 31 days, silo-server `cdf344f9d`
   `internal/apiv2/home.go`), for the current filter. Load the selected day's month; when any of the strip's seven
@@ -197,15 +206,17 @@ Layout: `ui-spec.md` B.2 item 6.
 - **PM-Cal-6 Picker** (opens on Select on the month button; ST/overlay rules of §8 apply).
   - Opens on the days level of the selected day's month, focus on the selected day.
   - Directions move between cells; Up from the first row reaches the title, Down from the last row the Today
-    button. Moving past a grid's left or right end, or LB/RB, pages: a month on the days level, a year on the
+    button. Moving past a grid's left or right end, or the shoulder buttons where the platform has them, pages: a
+    month on the days level, a year on the
     months level, a decade on the years level (bounded by 1900–2100). Focus keeps its column when it pages.
   - Select on the title zooms out (days → months → years); Select on a month or year zooms back in to it.
-  - Select on a day selects it and closes the picker; focus returns to the strip.
+  - Every day can take focus (a grid that skips cells reads as broken). Select on a day selects it, or, when it
+    is empty and not today, the next selectable day after it; the picker closes and focus returns to the strip.
   - Today selects today and closes, from any level.
   - B steps back one level (years → months → days); on the days level it closes the picker without a change and
     focus returns to the month button.
 - **PM-Cal-7 Filter** menu (B.3 item 3): Select on a choice reloads the loaded months for it and keeps the
-  selected day.
+  selected day when it is still selectable (else PM-Cal-4).
 
 ### Grids (Library Browse, History, Watchlist, Favorites, Collections, Section, Person)
 - **PM-Grid-1** header controls [first, Sort on Browse] → grid [remembered].
@@ -309,7 +320,7 @@ from Roku/tvOS where Left/Right skip with hidden controls)
 | Select | A | Enter, Space | |
 | Back | B (system Back) | Escape, Backspace | Backspace edits text while a text field has focus |
 | Menu/Options | Menu | | |
-| shoulders / triggers | LB/RB, LT/RT | Page Up/Down | player only (IN-4) |
+| shoulders / triggers | LB/RB, LT/RT | Page Up/Down | player (IN-4); Calendar week jump and picker paging (PM-Cal-2, PM-Cal-6). TV remotes have none: rules that use them must work without them |
 | player stats | View | I | debug readout |
 
 (Other platforms add their column when they need one: tvOS Siri Remote, Roku remote.)
@@ -332,9 +343,7 @@ from Roku/tvOS where Left/Right skip with hidden controls)
 - **PM-Cal-2** How does focus reach the month button and the filter, when Left/Right on the strip slide the days?
   Options: (a) shortcuts, View = picker and Menu = filter, with an on-screen hint, Left/Right always slide; (b)
   Left/Right move between the three stops, and Select on the strip takes hold of it so Left/Right slide until B or
-  Down; (c) LB/RB move focus to the month button and the filter, and the week jump is dropped (the picker covers long
-  jumps). Not decided; needs renders.
-- **PM-Cal-2** LB/RB move the selection a week (proposed 12-05, not confirmed).
+  Down; (c) LB/RB move focus to the month button and the filter, and the week jump moves elsewhere. Not decided; needs renders.
 
 ## 15. Not covered yet
 

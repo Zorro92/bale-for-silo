@@ -386,11 +386,14 @@ Generator: `docs/ui/ui-layout-pages.py` (imports the tokens).
    - **Filter:** one menu pill, label + ▾ (the triangle optically centred, §1 principle 1), opening a menu
      (B.3 item 3) with Following, Trending, All (upstream strings `calendar_filter_*`). Worst case Bulgarian Trending
      "Набиращи популярност" 133.5 epx (pill ≈ 185, fits the 204 epx side).
-   - **Rows:** a continuous agenda: the selected day, then each following day with releases, as rows of 5 wide cards
+   - **Rows:** a continuous agenda: the selected day (only release days and today can be selected, behavior-spec
+     PM-Cal-2), then each following day with releases, as rows of 5 wide cards
      (min width 72u → 157.5×88.5 on Xbox; title + "S3 E5 · 9:00 PM" caption). Day heading = CLDR `MMMMEEEEd` (or
      `MMMMEd` with the weekday widened to `EEEE`), plus " · " and the upstream Today string on today. Rows always
      start at the Calendar's `first_row_top` (Xbox 152), whatever the number of days left; two full days on screen,
-     the next fades in the bottom margin.
+     the next fades in the bottom margin. An empty today keeps its heading; its row holds one caption-size line,
+     secondary text, where the cards would start (wording: a Bale string, since upstream's empty strings say "this
+     week"; needs a render), and the next day with releases follows one row pitch lower.
    - **Picker** (opens from the month button): a menu panel (panel surface, corner 8u, 40 % menu scrim, the
      floating-surface shadow), its left edge on the content's left edge, its top one S under the header line's
      block. Width = 7 cells + 6 gaps + 2 S of padding (Xbox 292); height follows its content (it's a popup, owner
@@ -416,9 +419,12 @@ Generator: `docs/ui/ui-layout-pages.py` (imports the tokens).
    then Movies / Series / Music / Audiobooks only when nonzero, as Bale already loads them). Silo returns library
    titles only, so no not-in-library cards.
 8. **Settings.** Categories in the first quarter, rows (label, value, ›) in the rest, a help line under the rows.
-   Appearance → **Accent colour** (owner 12-05, §2.2 Override): value "Server" (default) or a palette colour, shown
-   as a swatch + name in a picker (B.3 item 3); per profile, stored locally. Palette: Pending (proposal: the default
-   blue #2BB3E8 plus the Okabe-Ito colour-blind-safe set, each name from the upstream strings where one exists).
+   Appearance → **Accent colour** (owner 12-05, §2.2 Override): a picker (B.3 item 3) with "Server" (default)
+   first, then a fixed palette shown as swatch + name, then "Custom" (owner 12-05: list plus custom); per profile,
+   stored locally. Palette: the default blue #2BB3E8 plus the Okabe-Ito colour-blind-safe set (proposal; names
+   need translations, §1 principle 8). Custom: a `#rrggbb` entry with the on-screen keyboard (proposal; a hue and
+   brightness picker is the alternative), its swatch previewed live; the contrast derivation applies to it like
+   any accent.
 
 ## B.3 Overlays
 

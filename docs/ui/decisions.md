@@ -135,9 +135,12 @@ rule into the spec).
   found the tabs unreadable over posters (21c7a6925) and removed it on 07-13 to match tvOS "without a heavy
   top-edge shadow" (f8003f2ed). Over bright art their unfocused tabs fade into the image; Bale's pills are the
   answer to that QA finding without a band.
-- Accent override palette (ui-spec B.2 item 8): proposal = default blue + the Okabe-Ito set; names and order.
-- Calendar: how focus reaches the month button and the filter from the sliding strip; LB/RB as a week jump
-  (behavior-spec §14). What an empty selected day shows (heading + a one-line note?) needs a render.
+- Accent override (ui-spec B.2 item 8): list plus Custom decided (owner 12-05); palette (proposal: default blue +
+  Okabe-Ito) and the Custom input (hex entry vs hue/brightness picker) still to confirm.
+- Calendar: how focus reaches the month button and the filter from the sliding strip (behavior-spec §14); a
+  two-line header (button line above the strip, 12.5 epx gaps) rendered 12-05. LB/RB week jump confirmed 12-05,
+  gamepad only (owner: TV remotes have no bumpers). Only release days and today are selectable (owner 12-05); the
+  empty-today row needs a render.
 - Concerns 2, 3, 5, 6, 14 (table below).
 
 **Known gaps** (spec decided, not done or not checked)
