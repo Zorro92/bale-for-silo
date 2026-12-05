@@ -16,7 +16,7 @@ namespace Bale.Xbox;
 
 /// <summary>
 /// Skyline's root shell: the persistent top bar over whichever root screen is selected.
-/// Tabs are Home plus one per library type (guide §3.1); search and profile sit on the right.
+/// Search, Home, library types and the trailing destinations share a centered icon group (B.7).
 /// Tabs are ToggleButtons whose Checked state is the current destination.
 /// </summary>
 public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
@@ -24,6 +24,10 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
     // TvTopMenuBar.kt: the first preview waits 120ms; an open library/For You panel switches at once (OnTabFocus).
     private readonly DispatcherTimer _dwell = new() { Interval = TopMenuPreviewTiming.Delay(hasOpenPanel: false) };
     private readonly List<TabView> _tabs = new();
+    private readonly TabView _searchTab = new("Search", null, "search");
+    private TabView HomeTab => _rootTabs[0];
+    private TabView? CurrentTab => _searchSelected ? _searchTab : _selected;
+    private ToggleButton? CurrentTabButton => ButtonFor(CurrentTab);
     // Home, every library type tab the profile can see, For You and Calendar. The bar shows them less an opt-in tab that is
     // off (ShowRootTabs); the instances stay across a re-filter, so the selection survives it.
     private readonly List<TabView> _rootTabs = new();
@@ -60,16 +64,7 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
             };
         }
 #endif
-        // Every shell page uses the same v2 bar, independent of the content frame (ui-spec §B.2).
-        if (LayoutV2.Enabled)
-        {
-            var tokens = LayoutV2.Tokens;
-            TopBar.Margin = new Thickness(tokens.ContentLeft, tokens.SafeTop,
-                tokens.Platform.Width - tokens.ContentRight, 0);
-            TopBar.Height = tokens.TopBarHeight;
-            ConfigureTopBarWordmark();
-            Root.LostFocus += (_, _) => UpdateTopBarFocus();
-        }
+        ConfigureTopBar();
 
         _libraryMenu = new TopMenuPanelMotion(LibraryMenu, LibraryPanel, LibrarySectionPanel);
         _forYouMenu = new TopMenuPanelMotion(ForYouPanel, ForYouPanel);
@@ -106,7 +101,7 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
             }
             if (!_restoringProfileFocus && !ReferenceEquals(args.NewFocusedElement, _cascadeDismissTarget)
                 && !IsInTopBar(args.OldFocusedElement) && IsInTopBar(args.NewFocusedElement)
-                && (ContentFrame.Content is RequestsPage ? AvatarButton : _searchSelected ? (Control?)SearchButton : ButtonFor(_selected)) is { } target
+                && (ContentFrame.Content is RequestsPage ? (Control)AvatarButton : CurrentTabButton) is { } target
                 && !ReferenceEquals(target, args.NewFocusedElement))
             {
                 args.TrySetNewFocusedElement(target);
@@ -118,7 +113,7 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
         }
     }
 
-    /// <summary>Left off Search and Right off the avatar stay in the bar instead of dropping into content.</summary>
+    /// <summary>Move through the ordered group and profile, stopping at either end (TB-8).</summary>
     private void OnTopBarPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
         var left = e.Key is Windows.System.VirtualKey.Left or Windows.System.VirtualKey.GamepadDPadLeft or Windows.System.VirtualKey.GamepadLeftThumbstickLeft;
@@ -134,10 +129,20 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
             return;
         }
 
-        if (up || (left && ReferenceEquals(e.OriginalSource, SearchButton)) || (right && ReferenceEquals(e.OriginalSource, AvatarButton)))
+        if (left || right)
         {
-            e.Handled = true;
+            // Pages without a landing focus map still traverse the same ordered group.
+            var controls = _tabs.Select(ButtonFor).OfType<Control>().Append(AvatarButton).ToList();
+            int index = controls.FindIndex(control => ReferenceEquals(control, e.OriginalSource));
+            if (index >= 0)
+            {
+                int next = index + (left ? -1 : 1);
+                if (next >= 0 && next < controls.Count) controls[next].Focus(FocusState.Keyboard);
+                e.Handled = true;
+                return;
+            }
         }
+        if (up) e.Handled = true;
     }
 
     private bool OpenTopBarMenu(Control? anchor)
@@ -241,7 +246,7 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
                 _personalReturnToProfile = false;
                 // TvMainShell.kt re-reads Show Audiobooks on every shell route change, so a switch made in Settings shows here.
                 ShowRootTabs(TopMenuSettings.ShowAudiobooks(Session.Client));
-                if (_searchSelected || _selected != _tabs[0]) Select(_tabs[0]);
+                if (_searchSelected || _selected != HomeTab) Select(HomeTab);
             }
             if (_librariesWithCollections is null) _ = ProbeLibraryCollectionsAsync();
             // PageFrame restores the selected content while the incoming shell is still transparent.
@@ -271,7 +276,7 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
         _rootTabs.Add(new TabView("Calendar", null, "calendar"));
         _audiobooksShown = null;
         ShowRootTabs(TopMenuSettings.ShowAudiobooks(Session.Client));
-        Select(_tabs[0]);
+        Select(HomeTab);
 #if DEBUG_SERVER
         _debugNavigationLoaded = true;
 #endif
@@ -288,8 +293,10 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
         if (_audiobooksShown == showAudiobooks) return;
         _audiobooksShown = showAudiobooks;
         var visible = LibraryTabs.Visible(_rootTabs.Select(tab => tab.LibraryTab).OfType<LibraryTab>().ToList(), showAudiobooks);
+        if (_tabs.Count == 0) CacheTopBarAccent();
         _tabs.Clear();
-        _tabs.AddRange(_rootTabs.Where(tab => tab.LibraryTab is null || visible.Contains(tab.LibraryTab)));
+        _tabs.AddRange(_rootTabs.Where(tab => tab.LibraryTab is null || visible.Contains(tab.LibraryTab))
+            .Append(_searchTab).OrderBy(tab => tab.Destination));
         Tabs.ItemsSource = _tabs.ToList();
         Tabs.UpdateLayout();
         // A cached shell coming back from Settings may lay the new bar out only after this; RestoreFocus checks it again.
@@ -437,21 +444,21 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
         {
             // TvMainShell.kt delegates secondary-route Back to navigation, even from content.
             if (ContentFrame.CanGoBack) ContentFrame.GoBack();
-            else if (_tabs.Count > 0) Select(_tabs[0]);
+            else if (_rootTabs.Count > 0) Select(HomeTab);
             return true;
         }
         if (!IsInTopBar(FocusManager.GetFocusedElement() as DependencyObject))
         {
             // TvMainShell.kt / TvShellFocusState.kt: Back climbs to the selected root tab with
             // dwell suppressed, rather than immediately reopening that tab's preview dropdown.
-            FocusAfterCascadeDismiss(_searchSelected ? SearchButton : ButtonFor(_selected));
+            FocusAfterCascadeDismiss(CurrentTabButton);
             return true;
         }
 
-        if (_searchSelected || _selected != _tabs[0])
+        if (_searchSelected || _selected != HomeTab)
         {
-            Select(_tabs[0]);
-            ButtonFor(_tabs[0])?.Focus(FocusState.Programmatic);
+            Select(HomeTab);
+            ButtonFor(HomeTab)?.Focus(FocusState.Programmatic);
             return true;
         }
 
@@ -502,8 +509,14 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
     private void Select(TabView tab)
     {
         ClosePanels();
+        _searchSelected = ReferenceEquals(tab, _searchTab);
+        if (_searchSelected)
+        {
+            UpdateChecked();
+            ShowContent(typeof(SearchPage), string.Empty);
+            return;
+        }
         _selected = tab;
-        _searchSelected = false;
         UpdateChecked();
         if (tab.Page == "foryou")
         {
@@ -524,17 +537,7 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
         }
     }
 
-    private void UpdateChecked()
-    {
-        foreach (var tab in _tabs)
-        {
-            if (ButtonFor(tab) is { } button)
-            {
-                button.IsChecked = !_searchSelected && tab == _selected;
-                if (LayoutV2.Enabled) UpdateTopBarTab(button, animate: false);
-            }
-        }
-    }
+    private void UpdateChecked() => UpdateTopBarFocus();
 
     private ToggleButton? ButtonFor(TabView? tab) =>
         tab is not null && Tabs.ContainerFromItem(tab) is DependencyObject container ? FindChild<ToggleButton>(container) : null;
@@ -547,7 +550,7 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
 
     /// <summary>TvTopMenuBar.kt: Up from the first row enters the selected tab, never a sideways neighbour.</summary>
     internal bool FocusSelectedTab() =>
-        (_searchSelected ? (Control?)SearchButton : ButtonFor(_selected))?.Focus(FocusState.Programmatic) == true;
+        CurrentTabButton?.Focus(FocusState.Programmatic) == true;
 
     /// <summary>The library a tab shows: the persisted choice, else the first by server sort order (guide §3.1).</summary>
     private static UserLibrary ScopeFor(LibraryTab tab)
@@ -597,8 +600,7 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
     private void OnAnyFocus(object sender, RoutedEventArgs e)
     {
         var inBar = IsInTopBar(e.OriginalSource as DependencyObject);
-        if (!LayoutV2.Enabled) TopBar.Opacity = inBar ? 1 : 0.7;
-        if (!inBar || ReferenceEquals(e.OriginalSource, SearchButton))
+        if (!inBar || e.OriginalSource is FrameworkElement { DataContext: TabView { Page: "search" } })
         {
             ClosePanels();
         }
@@ -616,14 +618,6 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
         }
 
         return false;
-    }
-
-    private void OnSearchClick(object sender, RoutedEventArgs e)
-    {
-        ClosePanels();
-        _searchSelected = true;
-        UpdateChecked();
-        ShowContent(typeof(SearchPage), string.Empty);
     }
 
     private void OnSwitchProfileClick(object sender, RoutedEventArgs e)

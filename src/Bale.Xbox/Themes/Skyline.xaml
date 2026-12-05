@@ -418,6 +418,19 @@
     </Setter>
   </Style>
 
+  <!-- The icon tab's content owns its geometry and focus animation (B.4, TM-1). -->
+  <Style x:Key="SkylineIconTabStyle" TargetType="ToggleButton">
+    <Setter Property="UseSystemFocusVisuals" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ToggleButton">
+          <ContentPresenter Content="{TemplateBinding Content}" Background="Transparent"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <!-- B.4 v2 pill chrome. Inside cursor is independent of the background and does not take layout space. -->
   <ControlTemplate x:Key="SkylineLayoutV2PillTemplate" TargetType="ButtonBase">
     <Grid>

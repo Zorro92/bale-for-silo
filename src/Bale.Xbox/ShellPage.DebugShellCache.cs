@@ -119,7 +119,7 @@ public sealed partial class ShellPage
         var home = false;
         if (handoff.OpensSearch)
         {
-            // As OnSearchClick: Search replaces the content and the selected tab stays underneath. Its query is not kept.
+            // As when selecting Search: Search replaces the content and the selected tab stays underneath. Its query is not kept.
             _selected = root;
             _searchSelected = true;
             UpdateChecked();

@@ -161,6 +161,25 @@ public sealed partial class ShellPage
         return (left, Math.Clamp(tabCenter - left, 0, LibraryPanel.Width));
     }
 
+    private void RepositionTopBarMenu()
+    {
+        if (_panelTab is not { } tab) return;
+        if (_libraryMenu.IsOpen)
+        {
+            var (left, centerX) = CascadePlacement(tab, LibraryPanel.Width + 9 + LibrarySectionPanel.Width);
+            var margin = LibraryMenu.Margin;
+            if (margin.Left != left) LibraryMenu.Margin = new Thickness(left, margin.Top, margin.Right, margin.Bottom);
+            _libraryMenu.Open(centerX);
+        }
+        else if (_forYouMenu.IsOpen)
+        {
+            var (left, centerX) = CascadePlacement(tab, ForYouPanel.Width);
+            var margin = ForYouPanel.Margin;
+            if (margin.Left != left) ForYouPanel.Margin = new Thickness(left, margin.Top, margin.Right, margin.Bottom);
+            _forYouMenu.Open(centerX);
+        }
+    }
+
     private Control? LibraryCascadeEntryTarget() => SingleLibrarySections.Visibility == Visibility.Visible
         ? CascadeButtons(SingleLibrarySections).FirstOrDefault()
         : CascadeButtons(LibraryRows).FirstOrDefault(button => button.DataContext is LibraryChoiceView { IsCurrent: true });

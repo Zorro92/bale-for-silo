@@ -134,7 +134,7 @@ public class ShowAudiobooksTests
         // TvMainShell.kt re-reads the setting on each route change: Back from Settings applies a switch made there.
         var back = Section(navigated, "if (_settingsReturnHome)", "return;");
         Assert.True(back.IndexOf("ShowRootTabs(TopMenuSettings.ShowAudiobooks(Session.Client));", StringComparison.Ordinal)
-            < back.IndexOf("Select(_tabs[0]);", StringComparison.Ordinal));
+            < back.IndexOf("Select(HomeTab);", StringComparison.Ordinal));
         Assert.Contains("ShowRootTabs(TopMenuSettings.ShowAudiobooks(Session.Client));", navigated[navigated.IndexOf("_rootTabs.Clear();", StringComparison.Ordinal)..]);
         // The rebuilt bar's checked tab is set again once laid out.
         Assert.Contains("UpdateChecked();", Section(code, "public void RestoreFocus()", "if (_personalReturnToProfile)"));

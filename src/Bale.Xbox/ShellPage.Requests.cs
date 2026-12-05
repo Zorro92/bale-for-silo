@@ -44,9 +44,9 @@ public sealed partial class ShellPage
             RequestsRow.Visibility = capability.Enabled ? Visibility.Visible : Visibility.Collapsed;
             if (!capability.Enabled && hadFocus) HistoryRow.Focus(FocusState.Programmatic);
             // Never eject on an unresolved probe; transient errors preserve the previous answer in Core.
-            if (capability.Resolved && !capability.Enabled && ContentFrame.Content is RequestsPage && _tabs.Count > 0)
+            if (capability.Resolved && !capability.Enabled && ContentFrame.Content is RequestsPage && _rootTabs.Count > 0)
             {
-                Select(_tabs[0]);
+                Select(HomeTab);
                 FocusSelectedTab();
             }
         }

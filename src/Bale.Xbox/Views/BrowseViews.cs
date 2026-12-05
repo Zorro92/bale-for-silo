@@ -443,7 +443,9 @@ public sealed partial class TabView
 
     public LibraryTab? LibraryTab { get; }
 
-    /// <summary>A fixed root that isn't a library: "foryou" or "calendar" (TvRootDestination).</summary>
+    internal TopBarTab Destination => TopBarLayout.Destination(Page, LibraryTab?.Type);
+
+    /// <summary>A fixed destination that isn't a library (TvRootDestination).</summary>
     public string? Page { get; }
 }
 

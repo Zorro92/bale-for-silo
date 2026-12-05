@@ -46,8 +46,8 @@ public sealed partial class ShellPage
         // The reader owns directional input so its synopsis scrolls while Close holds focus.
         if (LandingSynopsisReader.IsOpen && input.Key != FocusInput.Back) return null;
         var tabs = _tabs.Select(ButtonFor).OfType<Control>();
-        var topBar = XamlFocusRouter.Controls(FocusMap.TopBar, [SearchButton, .. tabs, AvatarButton],
-            selected: _searchSelected ? SearchButton : ButtonFor(_selected));
+        var topBar = XamlFocusRouter.Controls(FocusMap.TopBar, [.. tabs, AvatarButton],
+            selected: CurrentTabButton);
         var menuAnchor = FocusManager.GetFocusedElement() as Control;
         var canEnterMenu = ReferenceEquals(menuAnchor, AvatarButton) ||
             menuAnchor?.DataContext is TabView { LibraryTab.Libraries.Count: > 0 } or TabView { Page: "foryou" };
@@ -95,10 +95,10 @@ public sealed partial class ShellPage
             onDirection: cancelPendingFocus,
             namedEdge: RouteCascadeEdge,
             allowMove: calendar is null ? null : target => calendar.RouterAllowsMove(source, target, input));
-        if (result?.Kind == FocusRouteKind.Home && _tabs.Count > 0)
+        if (result?.Kind == FocusRouteKind.Home && _rootTabs.Count > 0)
         {
-            Select(_tabs[0]);
-            ButtonFor(_tabs[0])?.Focus(FocusState.Programmatic);
+            Select(HomeTab);
+            ButtonFor(HomeTab)?.Focus(FocusState.Programmatic);
         }
         // Calendar and Search also consume directions while focus is on a non-item inside their content.
         return result ?? ((calendar is not null && IsWithin(source, calendar)) || (search is not null && IsWithin(source, search))
