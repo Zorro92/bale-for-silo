@@ -174,7 +174,8 @@ public sealed class LayoutTokens
     public double CalendarHeaderTop => TopBarBottom + GapMedium;
     public double CalendarStripTop => CalendarHeaderTop + TabHeight + GapSmall;
     public double CalendarGridTop => CalendarStripTop + CalendarDayHeight + GapLarge;
-    public double CalendarDayWidth => Scale(26);
+    public double CalendarGridPitch => Wide.Height + GapSmall + Body.LineHeight + Caption.LineHeight + GapMedium;
+    public double CalendarDayWidth => Scale(14) + 2 * Scale(6);
     public double CalendarDayHeight => TabHeight + GapSmall;
     public double CalendarTodayWidth => Scale(6);
     public double CalendarTodayHeight => Scale(0.75);

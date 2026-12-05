@@ -9,12 +9,6 @@
     <controls:RequestPoster CardWidth="{x:Bind Width}" CardHeight="{x:Bind Height}" />
   </DataTemplate>
 
-  <DataTemplate x:Key="SkylineCalendarBadgeTemplate" x:DataType="views:CalendarBadgeView">
-    <Border Style="{StaticResource SkylineCalendarBadgeStyle}">
-      <TextBlock Text="{x:Bind Text}" Style="{StaticResource SkylineCalendarBadgeTextStyle}" />
-    </Border>
-  </DataTemplate>
-
   <!--
     Shared MediaCard template (Stage 3; TVMediaCard.swift, MediaCard.swift, EpisodeThumbCard.swift,
     TVCollectionPosterCard.swift). Used by Home/library rails, Library Browse, Collections,
@@ -162,40 +156,4 @@
     </StackPanel>
   </DataTemplate>
 
-  <!-- CalendarEventCard.swift:286-315: portrait poster with premiere/finale pills, air time and shared caption focus. -->
-  <DataTemplate x:Key="SkylineCalendarCardTemplate" x:DataType="views:CalendarCardView">
-    <StackPanel Width="{StaticResource SkylineCalendarPosterWidth}" Spacing="{StaticResource SkylineCalendarCaptionGap}"
-                Opacity="{x:Bind WatchedOpacity, Mode=OneWay}">
-      <Grid x:Name="Art" Style="{StaticResource SkylineCalendarPosterStyle}">
-        <Grid Style="{StaticResource SkylineCalendarPosterSurfaceStyle}">
-          <TextBlock Text="{x:Bind Title, Mode=OneWay}" Visibility="{x:Bind FallbackVisibility, Mode=OneWay}" Style="{StaticResource SkylineCalendarFallbackStyle}" />
-          <Image Source="{x:Bind Image, Mode=OneWay}" Stretch="UniformToFill" SizeChanged="OnCalendarPosterSizeChanged" />
-          <ItemsControl ItemsSource="{x:Bind Badges, Mode=OneWay}" ItemTemplate="{StaticResource SkylineCalendarBadgeTemplate}"
-                        Margin="{StaticResource SkylineCalendarOverlayInset}" HorizontalAlignment="Left" VerticalAlignment="Top"
-                        IsTabStop="False" IsHitTestVisible="False">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate><StackPanel Spacing="{StaticResource SkylineCalendarBadgeGap}" /></ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-          </ItemsControl>
-          <Border Style="{StaticResource SkylineCalendarWatchedStyle}" Visibility="{x:Bind WatchedVisibility, Mode=OneWay}">
-            <FontIcon Glyph="&#xE73E;" Style="{StaticResource SkylineCalendarWatchedIconStyle}" AutomationProperties.Name="Watched" />
-          </Border>
-          <Border Style="{StaticResource SkylineCalendarTimeStyle}" Visibility="{x:Bind AirTimeVisibility, Mode=OneWay}">
-            <TextBlock Text="{x:Bind AirTime, Mode=OneWay}" Style="{StaticResource SkylineCalendarTimeTextStyle}" />
-          </Border>
-        </Grid>
-        <Border x:Name="FocusRing" Style="{StaticResource SkylineCalendarFocusRingStyle}" />
-      </Grid>
-      <StackPanel x:Name="CaptionBlock" Spacing="{StaticResource SkylineCalendarCaptionLineGap}">
-        <Grid>
-          <Grid x:Name="CaptionTitleGlow" IsHitTestVisible="False" />
-          <TextBlock x:Name="CaptionTitle" Text="{x:Bind Title, Mode=OneWay}" Style="{StaticResource SkylineCalendarCardTitleStyle}" />
-        </Grid>
-        <Grid Visibility="{x:Bind SubtitleVisibility, Mode=OneWay}">
-          <Grid x:Name="CaptionSubtitleGlow" IsHitTestVisible="False" />
-          <TextBlock x:Name="CaptionSubtitle" Text="{x:Bind Subtitle, Mode=OneWay}" Style="{StaticResource SkylineCalendarCardSubtitleStyle}" />
-        </Grid>
-      </StackPanel>
-    </StackPanel>
-  </DataTemplate>
 </ResourceDictionary>

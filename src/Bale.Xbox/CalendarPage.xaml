@@ -1,149 +1,49 @@
-<Page
-    x:Class="Bale.Xbox.CalendarPage"
-    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:Bale.Xbox.Controls"
-    xmlns:views="using:Bale.Xbox.Views"
-    Background="{StaticResource SkylineBackground}">
-
-  <Page.Resources>
-    <DataTemplate x:Key="FilterTemplate" x:DataType="views:CalendarFilterView">
-      <ToggleButton Content="{x:Bind Label}" IsChecked="{x:Bind Selected, Mode=OneWay}"
-                    Style="{StaticResource SkylineCalendarSegmentStyle}" Click="OnFilterClick" Loaded="OnCalendarPillLoaded" />
-    </DataTemplate>
-    <DataTemplate x:Key="DayTemplate" x:DataType="views:CalendarDayView">
-      <Grid Width="{StaticResource SkylineCalendarDayWidth}" Height="{StaticResource SkylineCalendarDayHeight}">
-        <ToggleButton Content="{x:Bind Weekday, Mode=OneWay}" Tag="{x:Bind Number, Mode=OneWay}"
-                      IsChecked="{x:Bind Selected, Mode=OneWay}" AutomationProperties.Name="{x:Bind AccessibleDate, Mode=OneWay}"
-                      Style="{StaticResource SkylineCalendarDayStyle}" Click="OnDayClick" GotFocus="OnDayFocus" LostFocus="OnDayBlur" />
-        <Border Style="{StaticResource SkylineCalendarTodayOutlineStyle}" Visibility="{x:Bind TodayOutlineVisibility, Mode=OneWay}" />
-        <Ellipse Style="{StaticResource SkylineCalendarEventDotStyle}" Visibility="{x:Bind RestingDotVisibility, Mode=OneWay}" />
-        <Ellipse Style="{StaticResource SkylineCalendarSelectedDotStyle}" Visibility="{x:Bind InvertedDotVisibility, Mode=OneWay}" />
-      </Grid>
-    </DataTemplate>
-    <DataTemplate x:Key="V2DayTemplate" x:DataType="views:CalendarDayView">
-      <ToggleButton IsChecked="{x:Bind Selected, Mode=OneWay}" AutomationProperties.Name="{x:Bind AccessibleDate, Mode=OneWay}"
-                    Click="OnDayClick" GotFocus="OnDayFocus" LostFocus="OnDayBlur" Loaded="OnCalendarPillLoaded">
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <TextBlock Text="{x:Bind PillLabel, Mode=OneWay}" />
-          <Ellipse Opacity="{x:Bind ReleaseDotOpacity, Mode=OneWay}" VerticalAlignment="Center" IsHitTestVisible="False" />
-        </StackPanel>
-      </ToggleButton>
-    </DataTemplate>
-    <DataTemplate x:Key="ShelfTemplate" x:DataType="views:CalendarDayView">
-      <controls:MediaRail Title="{x:Bind Header, Mode=OneWay}" HeaderOpacity="{x:Bind HeaderOpacity, Mode=OneWay}"
-                          HeaderGap="{StaticResource SkylineRowHeaderGap}" ItemsSource="{x:Bind Cards}"
-                          ItemTemplate="{StaticResource SkylineCalendarCardTemplate}" ListStyle="{StaticResource SkylineCalendarCardRailStyle}"
-                          CardsVisibility="{x:Bind EventVisibility, Mode=OneWay}"
-                          CardFocused="OnCardFocus" CardBlurred="OnCardBlur" Loading="OnRailLoading" Loaded="OnRailLoaded">
-        <controls:MediaRail.EmptyContent>
-          <StackPanel Orientation="Horizontal" Margin="{StaticResource SkylineCalendarSafeInset}" Spacing="{StaticResource SkylineCalendarControlGap}"
-                      Visibility="{x:Bind EmptyVisibility, Mode=OneWay}">
-            <FontIcon Glyph="&#xE787;" Style="{StaticResource SkylineCalendarNothingIconStyle}" />
-            <TextBlock Text="Nothing scheduled" Style="{StaticResource SkylineCalendarNothingStyle}" />
-          </StackPanel>
-        </controls:MediaRail.EmptyContent>
-      </controls:MediaRail>
-    </DataTemplate>
-    <DataTemplate x:Key="ActionTemplate" x:DataType="views:CalendarActionView">
-      <Button Content="{x:Bind Label}" Style="{StaticResource SkylineCalendarMessageActionStyle}" Click="OnActionClick" />
-    </DataTemplate>
-  </Page.Resources>
-
+<Page x:Class="Bale.Xbox.CalendarPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:controls="using:Bale.Xbox.Controls"
+      Background="{StaticResource SkylineBackground}">
   <Grid>
-    <VisualStateManager.VisualStateGroups>
-      <VisualStateGroup x:Name="LoadState">
-        <VisualState x:Name="ContentState" />
-        <VisualState x:Name="LoadingState">
-          <VisualState.Setters>
-            <Setter Target="DayShelves.Visibility" Value="Collapsed" />
-            <Setter Target="StatePanel.Visibility" Value="Visible" />
-            <Setter Target="LoadingRing.Visibility" Value="Visible" />
-            <Setter Target="LoadingRing.IsActive" Value="True" />
-          </VisualState.Setters>
-        </VisualState>
-        <VisualState x:Name="Empty">
-          <VisualState.Setters>
-            <Setter Target="DayShelves.Visibility" Value="Collapsed" />
-            <Setter Target="StatePanel.Visibility" Value="Visible" />
-            <Setter Target="MessagePanel.Visibility" Value="Visible" />
-          </VisualState.Setters>
-        </VisualState>
-        <VisualState x:Name="Error">
-          <VisualState.Setters>
-            <Setter Target="DayShelves.Visibility" Value="Collapsed" />
-            <Setter Target="StatePanel.Visibility" Value="Visible" />
-            <Setter Target="MessagePanel.Visibility" Value="Visible" />
-            <Setter Target="MessagePanel.VerticalAlignment" Value="Center" />
-            <Setter Target="MessagePanel.Margin" Value="{StaticResource SkylineCalendarSafeInset}" />
-          </VisualState.Setters>
-        </VisualState>
-      </VisualStateGroup>
-    </VisualStateManager.VisualStateGroups>
-
-    <Button x:Name="V2PillTemplateSource" Template="{StaticResource SkylineLayoutV2PillTemplate}" Visibility="Collapsed" />
-    <ContentControl x:Name="V2DayTemplateSource" ContentTemplate="{StaticResource V2DayTemplate}" Visibility="Collapsed" />
-    <Rectangle x:Name="Wash" Fill="{StaticResource SkylineCalendarBackdrop}" IsHitTestVisible="False" />
-    <!-- TvCalendarScreen uses ONE vertical surface. Controls scroll away when a shelf snaps to
-         the top; the page owns vertical scrolling and Rail suppresses card bring-into-view. -->
-    <ScrollViewer x:Name="CalendarScroller" Margin="{StaticResource SkylineCalendarTopInset}" Padding="{StaticResource SkylineCalendarContentPadding}"
-                  HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden" IsTabStop="False">
-      <StackPanel x:Name="CalendarContent" Spacing="{StaticResource SkylineCalendarShelfGap}">
-        <StackPanel x:Name="Controls" Margin="{StaticResource SkylineCalendarSafeInset}" MinHeight="{StaticResource SkylineCalendarControlsHeight}"
-                    Spacing="{StaticResource SkylineCalendarControlGap}" GotFocus="OnControlsFocus">
-          <Border x:Name="FilterCapsule" Background="{StaticResource SkylineCalendarCapsuleFill}" Padding="{StaticResource SkylineCalendarFilterPadding}"
-                  CornerRadius="{StaticResource SkylineCalendarFilterRadius}" HorizontalAlignment="Left">
-            <!-- rail-layout: non-card — Calendar filter pills. -->
-            <ItemsControl x:Name="Filters" ItemTemplate="{StaticResource FilterTemplate}" XYFocusKeyboardNavigation="Enabled" IsTabStop="False">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="{StaticResource SkylineCalendarFilterGap}" /></ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-            </ItemsControl>
-          </Border>
-          <Grid x:Name="WeekStrip">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-            <StackPanel Orientation="Horizontal" Spacing="{StaticResource SkylineCalendarControlGap}">
-              <Button x:Name="PreviousWeekButton" Style="{StaticResource SkylineCalendarChevronStyle}" Click="OnPreviousWeekClick" AutomationProperties.Name="Previous week">
-                <FontIcon Glyph="&#xE76B;" Style="{StaticResource SkylineCalendarChevronIconStyle}" />
-              </Button>
-              <!-- rail-layout: non-card — Weekday selector buttons. -->
-              <ItemsControl x:Name="WeekDates" ItemTemplate="{StaticResource DayTemplate}" XYFocusKeyboardNavigation="Enabled" IsTabStop="False">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="{StaticResource SkylineCalendarDayGap}" /></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-              </ItemsControl>
-              <Button x:Name="NextWeekButton" Style="{StaticResource SkylineCalendarChevronStyle}" Click="OnNextWeekClick" AutomationProperties.Name="Next week">
-                <FontIcon Glyph="&#xE76C;" Style="{StaticResource SkylineCalendarChevronIconStyle}" />
-              </Button>
-              <Button x:Name="TodayButton" Content="Today" Style="{StaticResource SkylineCalendarTodayStyle}" Click="OnTodayClick" Visibility="Collapsed" />
-            </StackPanel>
-            <TextBlock x:Name="MonthYear" Grid.Column="1" HorizontalAlignment="Right" Style="{StaticResource SkylineCalendarMonthStyle}" />
-          </Grid>
+    <Grid x:Name="DayContent">
+      <GridView x:Name="Releases" Style="{StaticResource SkylineMediaGridStyle}" ItemClick="OnReleaseClick" />
+      <Grid x:Name="StateArea" Visibility="Collapsed">
+        <ProgressRing x:Name="LoadingRing" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <StackPanel x:Name="EmptyDay" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+          <Border x:Name="EmptyIcon" HorizontalAlignment="Center" />
+          <TextBlock x:Name="EmptyLabel" TextAlignment="Center" />
         </StackPanel>
-
-        <ItemsControl x:Name="DayShelves" ItemTemplate="{StaticResource ShelfTemplate}" IsTabStop="False">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><StackPanel Spacing="{StaticResource SkylineCalendarDayShelfGap}" /></ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-        </ItemsControl>
-        <Grid x:Name="StatePanel" Height="{Binding ActualHeight, ElementName=CalendarScroller}" Visibility="Collapsed">
-          <ProgressRing x:Name="LoadingRing" Style="{StaticResource SkylineCalendarLoadingStyle}" IsActive="False" Visibility="Collapsed" />
-          <StackPanel x:Name="MessagePanel" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="{StaticResource SkylineCalendarEmptyMessageInset}"
-                      Spacing="{StaticResource SkylineCalendarMessageGap}" Visibility="Collapsed">
-            <FontIcon Glyph="&#xE787;" Style="{StaticResource SkylineCalendarMessageIconStyle}" />
-            <TextBlock x:Name="MessageTitle" Style="{StaticResource SkylineCalendarMessageTitleStyle}" />
-            <TextBlock x:Name="MessageCopy" Style="{StaticResource SkylineCalendarMessageCopyStyle}" />
-            <!-- rail-layout: non-card — Empty/error state actions. -->
-            <ItemsControl x:Name="StateActions" ItemTemplate="{StaticResource ActionTemplate}" HorizontalAlignment="Center" IsTabStop="False" XYFocusKeyboardNavigation="Enabled">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="{StaticResource SkylineCalendarActionGap}" /></ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-            </ItemsControl>
-          </StackPanel>
+        <StackPanel x:Name="LoadError" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <TextBlock x:Name="ErrorLabel" TextAlignment="Center" />
+          <Button x:Name="RetryButton" HorizontalAlignment="Center" Click="OnRetry" />
+        </StackPanel>
+      </Grid>
+      <Grid x:Name="StripViewport" HorizontalAlignment="Center" VerticalAlignment="Top">
+        <StackPanel x:Name="DayStrip" Orientation="Horizontal" />
+      </Grid>
+      <Grid x:Name="HeaderLine" VerticalAlignment="Top">
+        <Button x:Name="MonthButton" HorizontalAlignment="Left" Click="OnMonthClick" />
+        <Button x:Name="FilterButton" HorizontalAlignment="Right" Click="OnFilterClick" />
+      </Grid>
+    </Grid>
+    <Button x:Name="PillTemplateSource" Template="{StaticResource SkylineLayoutV2PillTemplate}" Visibility="Collapsed" />
+    <Grid x:Name="CalendarOverlays">
+      <Grid x:Name="PickerOverlay" Visibility="Collapsed">
+        <Border x:Name="PickerScrim" Tapped="OnPickerScrimTapped" />
+        <Grid x:Name="PickerPanel" HorizontalAlignment="Left" VerticalAlignment="Top">
+          <Grid x:Name="PickerShadow" IsHitTestVisible="False">
+            <Rectangle x:Name="PickerShadowMask" Fill="White" />
+          </Grid>
+          <Border x:Name="PickerSurface">
+            <StackPanel x:Name="PickerContents">
+              <Button x:Name="PickerTitle" HorizontalAlignment="Center" Click="OnPickerTitleClick" />
+              <StackPanel x:Name="PickerWeekdays" Orientation="Horizontal" />
+              <Grid x:Name="PickerGrid" />
+              <Button x:Name="PickerToday" HorizontalAlignment="Stretch" Click="OnPickerTodayClick" />
+            </StackPanel>
+          </Border>
         </Grid>
-        <!-- Enough trailing room to pin even Sunday's shelf; it follows the viewport, not a fixed TV size. -->
-        <Border Height="{Binding ActualHeight, ElementName=CalendarScroller}" IsHitTestVisible="False" />
-      </StackPanel>
-    </ScrollViewer>
+      </Grid>
+      <controls:OverlayMenuPanel x:Name="FilterMenu" />
+    </Grid>
   </Grid>
 </Page>

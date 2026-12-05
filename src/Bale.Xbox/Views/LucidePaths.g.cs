@@ -12,4 +12,6 @@ internal static class LucidePaths
     internal const string Layers = "M 12.83 2.18 a 2 2 0 0 0 -1.66 0 L 2.6 6.08 a 1 1 0 0 0 0 1.83 l 8.58 3.91 a 2 2 0 0 0 1.66 0 l 8.58 -3.9 a 1 1 0 0 0 0 -1.83 Z M 22 17.65 l -9.17 4.16 a 2 2 0 0 1 -1.66 0 L 2 17.65 M 22 12.65 l -9.17 4.16 a 2 2 0 0 1 -1.66 0 L 2 12.65";
     internal const string Sparkles = "M 9.937 15.5 A 2 2 0 0 0 8.5 14.063 l -6.135 -1.582 a .5 .5 0 0 1 0 -.962 L 8.5 9.936 A 2 2 0 0 0 9.937 8.5 l 1.582 -6.135 a .5 .5 0 0 1 .963 0 L 14.063 8.5 A 2 2 0 0 0 15.5 9.937 l 6.135 1.581 a .5 .5 0 0 1 0 .964 L 15.5 14.063 a 2 2 0 0 0 -1.437 1.437 l -1.582 6.135 a .5 .5 0 0 1 -.963 0 z M 20 3 v 4 M 22 5 h -4 M 4 17 v 2 M 5 18 H 3";
     internal const string Calendar = "M 8 2 v 4 M 16 2 v 4 M 5 4 H 19 A 2 2 0 0 1 21 6 V 20 A 2 2 0 0 1 19 22 H 5 A 2 2 0 0 1 3 20 V 6 A 2 2 0 0 1 5 4 Z M 3 10 h 18";
+    internal const string CalendarDays = "M 8 2 v 4 M 16 2 v 4 M 5 4 H 19 A 2 2 0 0 1 21 6 V 20 A 2 2 0 0 1 19 22 H 5 A 2 2 0 0 1 3 20 V 6 A 2 2 0 0 1 5 4 Z M 3 10 h 18 M 8 14 h .01 M 12 14 h .01 M 16 14 h .01 M 8 18 h .01 M 12 18 h .01 M 16 18 h .01";
+    internal const string CalendarX = "M 8 2 v 4 M 16 2 v 4 M 5 4 H 19 A 2 2 0 0 1 21 6 V 20 A 2 2 0 0 1 19 22 H 5 A 2 2 0 0 1 3 20 V 6 A 2 2 0 0 1 5 4 Z M 3 10 h 18 M 14 14 l -4 4 M 10 14 l 4 4";
 }

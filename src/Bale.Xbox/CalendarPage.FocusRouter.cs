@@ -11,59 +11,41 @@ public sealed partial class CalendarPage
     internal (FocusMap Map, IReadOnlyList<XamlFocusRouter.Binding> Bindings) RouterMap(
         XamlFocusRouter.Binding topBar, DependencyObject? source)
     {
-        var filters = XamlFocusRouter.RailZone(FocusMap.CalendarFilterPills, _filterRail,
-            selected: _filters.First(view => view.Filter == _filter));
-        var dates = XamlFocusRouter.RailZone(FocusMap.CalendarDates, _dateRail,
-            selected: _days.FirstOrDefault(day => day.Date == _selectedDay));
-        var previous = XamlFocusRouter.Controls(FocusMap.CalendarPreviousWeek, [PreviousWeekButton]);
-        var next = XamlFocusRouter.Controls(FocusMap.CalendarNextWeek, [NextWeekButton]);
-        var today = XamlFocusRouter.Controls(FocusMap.CalendarToday, [TodayButton]);
-        var rows = RouterDayRows(source).ToArray();
-        var actions = !_loading && StatePanel.Visibility == Visibility.Visible && MessagePanel.Visibility == Visibility.Visible
-            ? XamlFocusRouter.RailZone(FocusMap.CalendarStateActions, _actionRail)
-            : null;
-        var map = FocusMap.Calendar(topBar.Zone, filters.Zone, dates.Zone, previous.Zone, next.Zone, today.Zone,
-            rows.Select(row => row.Zone), actions?.Zone);
-        List<XamlFocusRouter.Binding> bindings = [topBar, filters, previous, dates, next, today, .. rows];
-        if (actions is not null) bindings.Add(actions);
-        return (map, bindings);
-    }
-
-    private IEnumerable<XamlFocusRouter.Binding> RouterDayRows(DependencyObject? source)
-    {
-        if (DayShelves.Visibility != Visibility.Visible) yield break;
-        var bottomAlign = IsWithin(source, DayShelves);
-        foreach (var day in _days.Where(day => day.Cards.Count > 0))
-        {
-            var id = CalendarFocus.DayZone(day.Date);
-            var rail = bottomAlign ? ShelfView(day) : null;
-            var ids = day.Cards.Select(card => card.Item.ContentId).ToArray();
-            var zone = new FocusZone(id, ids.Length, FocusEntryRule.Remembered)
+        var header = XamlFocusRouter.Controls("calendar-header", [MonthButton, FilterButton]);
+        var strip = new XamlFocusRouter.Binding(new(FocusMap.CalendarDates, CalendarDayViewState.StripCount)
             {
-                Remembered = _memory.ResolveRail(id, ids, RailSlotLayout.Calendar)?.Index,
-            };
-
-            yield return new XamlFocusRouter.Binding(zone, railSource => rail?.IndexAtSource(railSource),
-                (index, sameZone, input) =>
-                {
-                    if (sameZone && rail is not null && input.Horizontal)
-                        rail.RouteTo(index, input.Key == FocusInput.Left ? -1 : 1, input.Repeat);
-                    else
-                        FocusDay(day, index, bottomAlign);
-                });
-        }
+                EntryRule = FocusEntryRule.Selected,
+                Selected = CalendarDayViewState.StripCenter,
+            },
+            element => XamlFocusRouter.Within(element, DayStrip) ? CalendarDayViewState.StripCenter : null,
+            (index, sameZone, _) =>
+            {
+                if (sameZone)
+                    SelectDay(CalendarDayViewState.Move(_selectedDay, index - CalendarDayViewState.StripCenter), focus: true);
+                else
+                    FocusContent();
+            });
+        var grid = XamlFocusRouter.GridZone(CalendarFocus.DayZone(_selectedDay), _grid, remembered: null);
+        var retry = XamlFocusRouter.Controls(FocusMap.CalendarStateActions,
+            LoadError.Visibility == Visibility.Visible && StateArea.Visibility == Visibility.Visible ? [RetryButton] : []);
+        var map = FocusMap.Calendar(topBar.Zone, header.Zone, strip.Zone, grid.Zone, retry.Zone);
+        if (grid.Locate(source) is not null)
+            map = map with { BackZone = FocusMap.CalendarDates };
+        return (map, new[] { topBar, header, strip, grid, retry });
     }
 
-    // A held Up can move between day rows. Leaving the shelves or the week controls takes a fresh press.
-    internal bool RouterAllowsMove(DependencyObject? source, FocusAddress target, XamlFocusRouter.Input input) =>
-        input.Key != FocusInput.Up || !input.Repeat
-        || !(IsWithin(source, Controls) || target.ZoneId == FocusMap.CalendarDates && IsWithin(source, DayShelves));
+    internal void RouterCancelPendingFocus() => _grid.CancelFocus();
 
-    internal void RouterCancelPendingFocus()
+    internal bool RouteShoulder(int direction)
     {
-        _entryPending = false;
-        _returning = false;
-        _returnTarget = null;
-        _focusVersion++;
+        if (PickerOverlay.Visibility == Visibility.Visible)
+        {
+            PagePicker(direction);
+            return true;
+        }
+        if (FilterMenu.IsOpen || _cardMenu.IsOpen || !XamlFocusRouter.Within(
+            FocusManager.GetFocusedElement() as DependencyObject, DayStrip)) return false;
+        SelectDay(CalendarDayViewState.Move(_selectedDay, direction, week: true), focus: true);
+        return true;
     }
 }

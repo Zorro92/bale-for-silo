@@ -386,27 +386,8 @@ public sealed class RailSlotLayoutTests
     }
 
     [Fact]
-    public void CalendarSkylineTokensAndOnLaunchedOverlayMatchComputedLayout()
+    public void OnLaunchedPublishesComputedRailTokensBeforeNavigation()
     {
-        var calendar = RailSlotLayout.Calendar;
-        var skyline = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "xbox-xaml", "Themes", "Skyline.xaml"));
-        string Token(string key) => skyline.Root!.Elements().Single(e => (string?)e.Attribute(Xaml + "Key") == key).Value;
-
-        Assert.Equal(calendar.CardWidth.ToString(CultureInfo.InvariantCulture), Token("SkylineCalendarPosterWidth"));
-        Assert.Equal(calendar.CardHeight.ToString(CultureInfo.InvariantCulture), Token("SkylineCalendarPosterHeight"));
-        Assert.Equal(
-            $"{calendar.SideInset.ToString(CultureInfo.InvariantCulture)},12,{calendar.TrailingInset.ToString(CultureInfo.InvariantCulture)},12",
-            Token("SkylineCalendarRailInset"));
-
-        // CardRailMetrics.Layout preserves the computed insets with zero margin compensation.
-        var (padding, margin) = CardRailMetrics.Layout(
-            calendar.CardWidth,
-            calendar.CardHeight,
-            new RailInsets(calendar.SideInset, 12, calendar.TrailingInset, 12),
-            RailFocusVisual.Calendar);
-        Assert.Equal(new RailInsets(58, 12, 38, 12), padding);
-        Assert.Equal(new RailInsets(0, 0, 0, 0), margin);
-
         // OnLaunched publishes RailSlotTokens without touching App() or mutating Source-loaded dictionaries.
         var appSource = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", "App.xaml.cs"));
         var onLaunched = appSource[appSource.IndexOf("protected override void OnLaunched(", StringComparison.Ordinal)..];
@@ -418,11 +399,5 @@ public sealed class RailSlotLayoutTests
         Assert.Contains("new ResourceDictionary", tokensSource);
         Assert.DoesNotMatch(@"\bSource\s*=|MergedDictionaries\s*\[|resources\[[^\]]+\]\s*=", tokensSource);
         Assert.Contains("resources.MergedDictionaries.Add(overlay);", tokensSource);
-
-        // CalendarPage draws its shelves on the rail model's whole-slot layout; CalendarViews requests the card's logical width (2x at 1080p).
-        var calendarPage = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", "CalendarPage.xaml.cs"));
-        Assert.Contains("shelf.UseModelView(RailSlotLayout.Calendar);", calendarPage);
-        var calendarViews = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "xbox-src", "Views", "CalendarViews.cs"));
-        Assert.Contains("RailSlotLayout.Calendar.CardWidth", calendarViews);
     }
 }

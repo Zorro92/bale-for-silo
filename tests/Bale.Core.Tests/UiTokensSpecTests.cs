@@ -12,6 +12,9 @@ public sealed class UiTokensSpecTests
     // Implementation-only members with no independent value in the spec.
     private static readonly Dictionary<string, string> NotInSpec = new()
     {
+        [nameof(LayoutTokens.CalendarTriangleWidth)] = "The mock derives the Calendar disclosure triangle width from its optical shape.",
+        [nameof(LayoutTokens.CalendarTriangleHeight)] = "The mock derives the Calendar disclosure triangle height from its optical shape.",
+        [nameof(LayoutTokens.CalendarTriangleOffset)] = "The mock shifts the triangle by one sixth of its height.",
         [nameof(LayoutTokens.Xbox)] = "Convenience instance. The Xbox fixture covers its platform and values.",
         [nameof(LayoutTokens.Snap)] = "General operation, exercised by the snapped sizes and positions.",
         [nameof(LayoutTokens.RowHeaderToViewport)] = "The viewport starts before the artwork so the app can draw the focus ring.",
@@ -186,6 +189,22 @@ public sealed class UiTokensSpecTests
         Slots(nameof(t.Poster), "poster", t.Poster);
         Slots(nameof(t.Wide), "wide", t.Wide);
         Slots(nameof(t.Cast), "cast", t.Cast);
+        Token(nameof(t.CalendarDayWidth), "tokens.calendar_day_width", t.CalendarDayWidth);
+        Token(nameof(t.CalendarDayHeight), "tokens.calendar_day_height", t.CalendarDayHeight);
+        Token(nameof(t.CalendarTodayWidth), "tokens.calendar_today_width", t.CalendarTodayWidth);
+        Token(nameof(t.CalendarTodayHeight), "tokens.calendar_today_height", t.CalendarTodayHeight);
+        Token(nameof(t.CalendarTodayBottom), "tokens.calendar_today_bottom", t.CalendarTodayBottom);
+        Token(nameof(t.CalendarEmptyIconSize), "tokens.calendar_empty_icon_size", t.CalendarEmptyIconSize);
+        Token(nameof(t.CalendarPickerCellWidth), "tokens.calendar_picker_cell_width", t.CalendarPickerCellWidth);
+        Token(nameof(t.CalendarPickerCellGap), "tokens.calendar_picker_cell_gap", t.CalendarPickerCellGap);
+        Token(nameof(t.CalendarWeekdayOpacity), "colors.calendar.weekday_alpha", LayoutTokens.CalendarWeekdayOpacity);
+        Token(nameof(t.CalendarEmptyIconOpacity), "colors.calendar.empty_icon_alpha", LayoutTokens.CalendarEmptyIconOpacity);
+        Token(nameof(t.CalendarPickerOriginOpacity), "colors.calendar.picker_origin_alpha", LayoutTokens.CalendarPickerOriginOpacity);
+        Token(nameof(t.CalendarHeaderTop), "pages.calendar.header_top", t.CalendarHeaderTop);
+        Token(nameof(t.CalendarStripTop), "pages.calendar.strip_top", t.CalendarStripTop);
+        Token(nameof(t.CalendarGridTop), "pages.calendar.grid_top", t.CalendarGridTop);
+        Token(nameof(t.CalendarGridPitch), "pages.calendar.grid_pitch", t.CalendarGridPitch);
+        Token(nameof(t.CalendarPickerWidth), "pages.calendar.picker_width", t.CalendarPickerWidth);
         Slots(nameof(t.CalendarWide), "calendar_wide", t.CalendarWide);
         Token(nameof(t.Rows), "derived.rows.poster", t.Rows.Poster);
         Token(nameof(t.Rows), "derived.rows.wide", t.Rows.Wide);

@@ -11,16 +11,11 @@ namespace Bale.Xbox.Services;
 /// </summary>
 internal static class RailSlotTokens
 {
-    // CalendarDayShelf.swift:144 (24 pt = 12 epx) vertical breathing room for the 1.05 focus lift.
-    private const double CalendarVerticalInset = 12;
-
     internal static void Apply(Func<ResourceDictionary> getResources)
     {
         try
         {
             var resources = getResources();
-            var calendar = RailSlotLayout.Calendar;
-            var inset = new Thickness(calendar.SideInset, CalendarVerticalInset, calendar.TrailingInset, CalendarVerticalInset);
             // Browse binds each row's dimensions from its preset, with per-cover heights for square art.
             var poster = RailSlotLayout.HomePoster;
             var landscape = RailSlotLayout.HomeLandscape;
@@ -32,9 +27,6 @@ internal static class RailSlotTokens
             var collectionsInset = GridPadding(125, 40);
             var overlay = new ResourceDictionary
             {
-                ["SkylineCalendarPosterWidth"] = calendar.CardWidth,
-                ["SkylineCalendarPosterHeight"] = calendar.CardHeight,
-                ["SkylineCalendarRailInset"] = inset,
                 ["SkylineHomePosterWidth"] = poster.CardWidth,
                 ["SkylineHomePosterHeight"] = poster.CardHeight,
                 ["SkylineHomeLandscapeWidth"] = landscape.CardWidth,
@@ -50,14 +42,6 @@ internal static class RailSlotTokens
                 ["SkylineSearchPeopleSectionMargin"] = new Thickness(-grid.SideInset, 12, -grid.TrailingInset, 0),
                 ["SkylineLibraryAlphabetCollapsedWidth"] = MediaGridLayout.AlphabetCollapsedWidth,
             };
-
-            ShadowStyle(resources, overlay, "SkylineCalendarCardRailStyle", typeof(ListView),
-                (RailLayout.CardWidthProperty, calendar.CardWidth),
-                (RailLayout.CardHeightProperty, calendar.CardHeight),
-                (RailLayout.ContentInsetProperty, inset));
-            ShadowStyle(resources, overlay, "SkylineCalendarPosterStyle", typeof(Grid),
-                (FrameworkElement.WidthProperty, calendar.CardWidth),
-                (FrameworkElement.HeightProperty, calendar.CardHeight));
 
             ShadowStyle(resources, overlay, "SkylineBrowseSlotRailStyle", typeof(ListView),
                 (RailLayout.ContentInsetProperty, browseInset));

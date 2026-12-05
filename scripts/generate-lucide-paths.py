@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "docs/ui/icons/lucide"
 OUTPUT = ROOT / "src/Bale.Xbox/Views/LucidePaths.g.cs"
-ICONS = ("search", "house", "film", "tv", "music", "book-headphones", "layers", "sparkles", "calendar")
+ICONS = ("search", "house", "film", "tv", "music", "book-headphones", "layers", "sparkles", "calendar", "calendar-days", "calendar-x")
 NUMBER = r"[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?"
 
 

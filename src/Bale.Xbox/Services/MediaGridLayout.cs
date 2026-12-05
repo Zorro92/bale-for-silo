@@ -1,4 +1,5 @@
 using Bale.Core.Browse;
+using Bale.Core.Layout;
 using Bale.Xbox.Views;
 
 namespace Bale.Xbox.Services;
@@ -14,6 +15,8 @@ internal sealed record MediaGridSpec(MediaCardKind Kind, RailSlotLayout Frame)
 
     // WatchlistView.swift:38-43,201,249-252; FavoritesView.swift:331-336: dense Home posters.
     public static MediaGridSpec SavedList { get; } = new(MediaCardKind.GridHomePoster, MediaGridLayout.Frame(8));
+
+    internal static MediaGridSpec Calendar { get; } = new(MediaCardKind.CalendarWide, RailSlotLayout.FromTokens(LayoutTokens.Xbox, LayoutTokens.Xbox.Wide));
 
     // SearchView.swift:281-291: centred-caption posters. Bale aligns six to the Calendar frame.
     public static MediaGridSpec Search { get; } = new(MediaCardKind.GridPoster, MediaGridLayout.Frame(6));

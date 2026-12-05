@@ -117,12 +117,8 @@ internal static class DebugLayoutPreview
                     typeof(Border), FrameworkElement.MarginProperty, "SkylineRequestToastStyle");
                 OverrideInset("SkylineSettingsLayoutInset", new Thickness(chrome, 40, chrome, 40),
                     typeof(Grid), Grid.PaddingProperty, "SkylineSettingsLayoutStyle");
-                Override("SkylineCalendarSafeInset", new Thickness(content, 0, content, 0));
                 OverrideInset("SkylineMediaRailHeaderInset", new Thickness(content, 0, content, 0),
                     typeof(StackPanel), FrameworkElement.MarginProperty, "SkylineMediaRailHeaderLayoutStyle");
-                OverrideInset("SkylineCalendarRailInset", new Thickness(content, 12, content, 12),
-                    typeof(ListView), RailLayout.ContentInsetProperty, "SkylineCalendarCardRailStyle");
-                Override("SkylineCalendarEmptyMessageInset", new Thickness(content, 32, content, 0));
                 // A grid container already contributes the final 20 epx horizontal gap.
                 Override("SkylineLibraryBrowseGridPadding", new Thickness(content, 108, 20, 40));
                 OverrideInset("SkylineLibraryCollectionsInset", new Thickness(content, 125, content - 20, 40),
@@ -190,10 +186,6 @@ internal static class DebugLayoutPreview
                 const double episodeMetaLine = 15d;
                 const double trailerTitle = 15d;
                 const double trailerSecondary = 12d;
-                const double calendarTitle = 15.05d;
-                const double calendarTitleLine = 17.63d;
-                const double calendarSubtitle = 12.04d;
-                const double calendarSubtitleLine = 15.48d;
                 const double settingsHeader = 12.04d;
                 const double pickerSubtitle = 12.04d;
                 const double pickerSubtitleLine = 15.48d;
@@ -237,14 +229,6 @@ internal static class DebugLayoutPreview
                     "SkylineDetailTrailerTitleStyle");
                 OverrideDouble("SkylineDetailTrailerSecondarySize", trailerSecondary, typeof(TextBlock), TextBlock.FontSizeProperty,
                     "SkylineDetailTrailerSecondaryStyle");
-                OverrideDouble("SkylineCalendarTitleSize", calendarTitle, typeof(TextBlock), TextBlock.FontSizeProperty,
-                    "SkylineCalendarCardTitleStyle");
-                OverrideDouble("SkylineCalendarTitleLineHeight", calendarTitleLine, typeof(TextBlock), TextBlock.LineHeightProperty,
-                    "SkylineCalendarCardTitleStyle");
-                OverrideDouble("SkylineCalendarSubtitleSize", calendarSubtitle, typeof(TextBlock), TextBlock.FontSizeProperty,
-                    "SkylineCalendarCardSubtitleStyle", "SkylineCalendarFallbackStyle");
-                OverrideDouble("SkylineCalendarSubtitleLineHeight", calendarSubtitleLine, typeof(TextBlock), TextBlock.LineHeightProperty,
-                    "SkylineCalendarCardSubtitleStyle", "SkylineCalendarFallbackStyle");
                 OverrideDouble("SkylineSettingsGroupHeaderSize", settingsHeader, typeof(TextBlock), TextBlock.FontSizeProperty,
                     "SkylineSettingsGroupHeaderStyle");
                 OverrideDouble("SkylineSettingsPickerSubtitleSize", pickerSubtitle, typeof(TextBlock), TextBlock.FontSizeProperty,

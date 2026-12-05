@@ -185,6 +185,10 @@ public sealed partial class App : Application
             e.Handled = true;
         else if (sender is Frame { Content: PlayerPage transport } && transport.HandlePlayerKey(e.Key, keyDown: true, firstDown: !e.KeyStatus.WasKeyDown))
             e.Handled = true;
+        else if (sender is Frame { Content: ShellPage calendarShell }
+            && e.Key is VirtualKey.GamepadLeftShoulder or VirtualKey.GamepadRightShoulder
+            && calendarShell.RouteCalendarShoulder(e.Key == VirtualKey.GamepadLeftShoulder ? -1 : 1))
+            e.Handled = true;
         else if (e.Key is VirtualKey.GamepadLeftShoulder or VirtualKey.GamepadRightShoulder
             or VirtualKey.GamepadLeftTrigger or VirtualKey.GamepadRightTrigger
             or VirtualKey.PageUp or VirtualKey.PageDown)

@@ -200,7 +200,6 @@ internal sealed class CardMenuHost
             CardView { Card.IsCollection: true } or CardView { HasCardMenu: false } => string.Empty,
             CardView card => card.Card.ContentId,
             EpisodeView episode => episode.Episode.ContentId,
-            CalendarCardView calendar => calendar.Item.ContentId,
             _ => string.Empty,
         };
         if (id.Length == 0 || _pending.Contains(id)) return;
@@ -266,12 +265,16 @@ internal sealed class CardMenuHost
             {
                 var before = view.Card;
                 var row = _homeRow?.Invoke(view);
-                var entries = CardMenu.ForCard(before, row is not null, row?.SectionType ?? string.Empty,
-                    landing: _landingReader?.Invoke() is not null);
-                return new(before.ContentId, item, before.Flags, entries,
-                    (flags, action) =>
+                var flags = view.Kind == MediaCardKind.CalendarWide
+                    ? (await client.Detail.GetAsync(before.ContentId).WaitAsync(cancellationToken)).Flags with { Played = before.Flags.Played }
+                    : before.Flags;
+                var entries = view.Kind == MediaCardKind.CalendarWide ? CardMenu.ForFlags(flags)
+                    : CardMenu.ForCard(before, row is not null, row?.SectionType ?? string.Empty,
+                        landing: _landingReader?.Invoke() is not null);
+                return new(before.ContentId, item, flags, entries,
+                    (updated, action) =>
                     {
-                        view.UpdateCard((action == CardAction.Watched ? before.WithPlayed(flags.Played) : before) with { Flags = flags });
+                        view.UpdateCard((action == CardAction.Watched ? before.WithPlayed(updated.Played) : before) with { Flags = updated });
                         Changed?.Invoke(view);
                     },
                     () => { view.UpdateCard(before); Changed?.Invoke(view); }, row is not null ? before : null);
@@ -286,16 +289,6 @@ internal sealed class CardMenuHost
                         if (action == CardAction.Watched) view.Update(before.WithPlayed(flags.Played));
                         Changed?.Invoke(view);
                     },
-                    () => { view.Update(before); Changed?.Invoke(view); });
-            }
-            case CalendarCardView view:
-            {
-                var before = view.Item;
-                // Calendar events carry watched only; the catalog supplies current memberships for the standard card menu.
-                var detail = await client.Detail.GetAsync(before.ContentId).WaitAsync(cancellationToken);
-                var flags = detail.Flags with { Played = before.Watched };
-                return new(before.ContentId, item, flags, CardMenu.ForFlags(flags),
-                    (after, _) => { view.Update(before with { Watched = after.Played }); Changed?.Invoke(view); },
                     () => { view.Update(before); Changed?.Invoke(view); });
             }
             default:
@@ -459,7 +452,7 @@ internal sealed class CardMenuHost
     {
         for (var node = element; node is not null && !ReferenceEquals(node, _page); node = VisualTreeHelper.GetParent(node))
         {
-            if (node is ContentControl { Content: CardView or EpisodeView or CalendarCardView } card) return card;
+            if (node is ContentControl { Content: CardView or EpisodeView } card) return card;
         }
 
         return null;

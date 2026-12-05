@@ -43,11 +43,7 @@ public sealed record FocusOverlay(FocusZone Zone, bool CapturesDirections = true
 public sealed record FocusMap(IReadOnlyList<FocusZone> Zones, FocusBackDestination Back)
 {
     public const string TopBar = "top-bar";
-    public const string CalendarFilterPills = "calendar-filters";
     public const string CalendarDates = "calendar-dates";
-    public const string CalendarPreviousWeek = "calendar-previous-week";
-    public const string CalendarNextWeek = "calendar-next-week";
-    public const string CalendarToday = "calendar-today";
     public const string CalendarStateActions = "calendar-state-actions";
     public const string GridAlphabet = "alphabet";
     public const string Synopsis = "synopsis";
@@ -77,40 +73,16 @@ public sealed record FocusMap(IReadOnlyList<FocusZone> Zones, FocusBackDestinati
             .. rows.Where(zone => zone.Id != Synopsis).Select(zone => zone.WithVerticalNeighbors())],
             home ? FocusBackDestination.Exit : FocusBackDestination.Home);
 
-    public static FocusMap Calendar(FocusZone topBar, FocusZone filters, FocusZone dates,
-        FocusZone previousWeek, FocusZone nextWeek, FocusZone today, IEnumerable<FocusZone> dayRows, FocusZone? stateActions)
+    public static FocusMap Calendar(FocusZone topBar, FocusZone header, FocusZone dates, FocusZone grid, FocusZone retry)
     {
-        var rows = dayRows.Where(row => row.Count > 0)
-            .Select(row => (row with { EntryRule = FocusEntryRule.Remembered }).WithVerticalNeighbors()).ToArray();
-        var belowStrip = default(FocusEdge);
-        if (rows.Length > 0)
-        {
-            belowStrip = FocusEdge.Named(rows[0].Id);
-            rows[0] = rows[0] with { Up = FocusEdge.Named(CalendarDates) };
-            rows[^1] = rows[^1] with { Down = default };
-        }
-        else if (stateActions is { Count: > 0 })
-        {
-            belowStrip = FocusEdge.Named(CalendarStateActions);
-            rows = [stateActions with { Id = CalendarStateActions, EntryRule = FocusEntryRule.First,
-                Up = FocusEdge.Named(CalendarDates), Down = default }];
-        }
-
-        // Every stop on the strip has the same vertical neighbours. The arrows enter at their
-        // edge day horizontally, while vertical entry into the dates uses the selected day.
-        FocusZone Strip(FocusZone zone) => zone with { Up = FocusEdge.Named(CalendarFilterPills), Down = belowStrip };
+        var below = grid.Count > 0 ? FocusEdge.Named(grid.Id, item: 0) : FocusEdge.Named(retry.Id);
         return new([
-            topBar with { Id = TopBar, EntryRule = FocusEntryRule.Selected, Down = FocusEdge.NextZone },
-            filters with { Id = CalendarFilterPills, EntryRule = FocusEntryRule.Selected,
-                Up = FocusEdge.NextZone, Down = FocusEdge.Named(CalendarDates) },
-            Strip(previousWeek) with { Id = CalendarPreviousWeek, Right = FocusEdge.Named(CalendarDates, item: 0) },
-            Strip(dates) with { Id = CalendarDates, EntryRule = FocusEntryRule.Selected,
-                Left = FocusEdge.Named(CalendarPreviousWeek), Right = FocusEdge.Named(CalendarNextWeek) },
-            Strip(nextWeek) with { Id = CalendarNextWeek, Left = FocusEdge.Named(CalendarDates, item: dates.Count - 1),
-                Right = FocusEdge.Named(CalendarToday) },
-            Strip(today) with { Id = CalendarToday, Left = FocusEdge.Named(CalendarNextWeek) },
-            .. rows,
-        ], FocusBackDestination.Home) { DefaultContentZone = CalendarFilterPills };
+            topBar with { Id = TopBar, EntryRule = FocusEntryRule.Selected },
+            header with { Up = FocusEdge.Named(TopBar), Down = FocusEdge.Named(dates.Id) },
+            dates with { Up = FocusEdge.Named(header.Id, item: 0), Down = below },
+            grid with { Up = FocusEdge.Named(dates.Id), UseGridPageEdges = true },
+            retry with { Up = FocusEdge.Named(dates.Id) },
+        ], FocusBackDestination.Home) { DefaultContentZone = dates.Id };
     }
 
     public static FocusMap Grid(IEnumerable<FocusZone> headers, FocusZone cards, FocusZone? stateActions = null,

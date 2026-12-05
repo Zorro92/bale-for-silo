@@ -190,6 +190,7 @@
       </StackPanel>
     </controls:SkylinePanel>
 
+    <Grid x:Name="CalendarOverlayHost" />
     <controls:OverlayMenuPanel x:Name="ContentCardMenu" />
     <!-- TvMainShell.kt closes the dropdown before opening the shared TvSignOutDialog.kt modal. -->
     <controls:SignOutDialog x:Name="SignOutPrompt" />

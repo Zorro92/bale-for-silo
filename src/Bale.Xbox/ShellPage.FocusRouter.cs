@@ -38,11 +38,17 @@ public sealed partial class ShellPage
         };
     }
 
+    internal Grid CalendarOverlayLayer => CalendarOverlayHost;
+
+    internal bool RouteCalendarShoulder(int direction) =>
+        ContentFrame.Content is CalendarPage calendar && calendar.RouteShoulder(direction);
+
     internal FocusRoute? RouteLandingFocus(DependencyObject? source, XamlFocusRouter.Input input)
     {
         var browse = ContentFrame.Content as BrowsePage;
         var calendar = ContentFrame.Content as CalendarPage;
         var search = ContentFrame.Content as SearchPage;
+        if (calendar?.RouteCalendarOverlay(source, input) is { } calendarOverlay) return calendarOverlay;
         // The reader owns directional input so its synopsis scrolls while Close holds focus.
         if (LandingSynopsisReader.IsOpen && input.Key != FocusInput.Back) return null;
         var tabs = _tabs.Select(ButtonFor).OfType<Control>();
@@ -93,8 +99,7 @@ public sealed partial class ShellPage
             closeOverlay: () => { if (!CardMenuHost.CloseActive()) OnBack(); },
             enterMenu: () => OpenTopBarMenu(menuAnchor),
             onDirection: cancelPendingFocus,
-            namedEdge: RouteCascadeEdge,
-            allowMove: calendar is null ? null : target => calendar.RouterAllowsMove(source, target, input));
+            namedEdge: RouteCascadeEdge);
         if (result?.Kind == FocusRouteKind.Home && _rootTabs.Count > 0)
         {
             Select(HomeTab);

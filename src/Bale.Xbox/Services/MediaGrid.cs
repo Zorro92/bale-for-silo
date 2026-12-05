@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Bale.Core.Layout;
 using Bale.Core.Browse;
 using Bale.Xbox.Views;
 using Windows.Foundation;
@@ -36,6 +37,9 @@ internal sealed class MediaGrid
     private UIElement? _bringIntoViewSource;
     private bool _movingFocus;
 
+    private double _alignedPitch;
+    private bool _calendarRows;
+
     private bool UsesAlignedRows => _leadHeight is not null;
     internal double AlignedLeadHeight => _leadHeight?.Invoke() ?? 0;
     internal static double AlignedSlotsInset => LayoutV2.Tokens.GridTopFade.Height - LayoutV2.Tokens.FocusReach;
@@ -43,11 +47,26 @@ internal sealed class MediaGrid
     /// <summary>Use the landing's poster frame and two resting art lines for a B.2 grid.</summary>
     internal void UseAlignedRows(Func<double>? leadHeight = null)
     {
+        AttachAlignedRows(LayoutV2.Poster, LayoutV2.Tokens.GridRowPitch, LayoutV2.Tokens.GridTopFade,
+            leadHeight);
+    }
+
+    internal void UseCalendarRows()
+    {
+        _calendarRows = true;
+        var tokens = LayoutV2.Tokens;
+        AttachAlignedRows(LayoutV2.Wide, tokens.CalendarGridPitch,
+            new LayoutBand(tokens.CalendarGridTop - tokens.FocusReach, tokens.CalendarGridTop), null);
+    }
+
+    private void AttachAlignedRows(RailSlotLayout slots, double pitch, LayoutBand fade, Func<double>? leadHeight)
+    {
         _leadHeight = leadHeight ?? (() => 0);
-        Slot = LayoutV2.Poster;
+        _alignedPitch = pitch;
+        Slot = slots;
         _view.UseLayoutRounding = false;
-        _view.Margin = LayoutV2.TopGap(LayoutV2.Tokens.GridTopFade.Top);
-        EdgeFade.Attach(_view, vertical: true, alignedGrid: true);
+        _view.Margin = LayoutV2.TopGap(fade.Top);
+        EdgeFade.Attach(_view, vertical: true, alignedGrid: !_calendarRows);
         var style = new Style(typeof(GridViewItem)) { BasedOn = _view.ItemContainerStyle };
         style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(0, 0, Slot.Gap, 0)));
         _view.ItemContainerStyle = style;
@@ -60,16 +79,21 @@ internal sealed class MediaGrid
     {
         var rows = _items.Count > Slot.VisibleSlots ? 2 : 1;
         var tokens = LayoutV2.Tokens;
-        var bottom = tokens.Platform.Height - tokens.GridTopFade.Top - AlignedSlotsInset - rows * tokens.GridRowPitch;
+        var inset = _calendarRows ? 0 : AlignedSlotsInset;
+        var bottom = tokens.Platform.Height - _view.Margin.Top - inset - rows * _alignedPitch;
         var padding = new Thickness(Slot.SideInset, 0, Slot.TrailingInset, Math.Max(0, bottom));
         if (_view.Padding != padding) _view.Padding = padding;
     }
 
-    private static void PrepareAlignedCard(ListViewBase sender, ContainerContentChangingEventArgs args)
+    private void PrepareAlignedCard(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
         if (args.InRecycleQueue) return;
         if (args.ItemContainer.ContentTemplateRoot is FrameworkElement root)
-            LayoutV2.PrepareCard(root, LayoutV2.Poster);
+        {
+            LayoutV2.PrepareCard(root, Slot);
+            if (_calendarRows && root.FindName("CaptionSubtitle") is TextBlock caption)
+                LayoutV2.TextLine(caption, LayoutV2.Tokens.Caption);
+        }
         else if (args.Phase == 0)
             args.RegisterUpdateCallback(PrepareAlignedCard);
     }
@@ -101,6 +125,7 @@ internal sealed class MediaGrid
     private RailSlotLayout Slot { get; set; }
 
     public int Columns => Slot.VisibleSlots;
+    internal RailSlotLayout Slots => Slot;
 
     /// <summary>Up from the first row (the page's header, chips or tab bar); true when the page took the move.</summary>
     public Func<int, bool>? UpFromTop { get; set; }
@@ -229,7 +254,7 @@ internal sealed class MediaGrid
     private void AlignRow(int index, bool animate, double? originalOffset = null)
     {
         if (Scroller is not { } scroller) return;
-        var offset = CatalogGridLayout.RestingOffset(index, _items.Count, Columns, LayoutV2.Tokens.GridRowPitch,
+        var offset = CatalogGridLayout.RestingOffset(index, _items.Count, Columns, _alignedPitch,
             AlignedLeadHeight, originalOffset ?? scroller.VerticalOffset);
         if (Math.Abs(scroller.VerticalOffset - offset) > LayoutV2.Tokens.Platform.Step / 2)
             scroller.ChangeView(null, offset, null, disableAnimation: !animate);
@@ -257,8 +282,8 @@ internal sealed class MediaGrid
         {
             if (panel.MaximumRowsOrColumns != Slot.VisibleSlots) panel.MaximumRowsOrColumns = Slot.VisibleSlots;
             if (panel.ItemWidth != Slot.Pitch) panel.ItemWidth = Slot.Pitch;
-            if (UsesAlignedRows && panel.ItemHeight != LayoutV2.Tokens.GridRowPitch)
-                panel.ItemHeight = LayoutV2.Tokens.GridRowPitch;
+            if (UsesAlignedRows && panel.ItemHeight != _alignedPitch)
+                panel.ItemHeight = _alignedPitch;
         }
         else if (root is not null && !_loggedPanelFallback)
         {

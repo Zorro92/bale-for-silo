@@ -17,7 +17,6 @@ public sealed class MediaRailWiringTests
     [InlineData("DetailPage", "SkylineDetailRelatedRailStyle", "ItemTemplateSelector", "SkylineBrowseTileTemplates")]
     [InlineData("DetailPage", "SkylineDetailRelatedRailStyle", "ItemTemplate", "SkylineMediaCardTemplate")]
     [InlineData("SearchPage", "SkylineSearchPeopleRailStyle", "ItemTemplate", "PersonTemplate")]
-    [InlineData("CalendarPage", "SkylineCalendarCardRailStyle", "ItemTemplate", "SkylineCalendarCardTemplate")]
     [InlineData("RequestsPage", "SkylineRequestRailStyle", "ItemTemplate", "SkylineRequestCardTemplate")]
     [InlineData("RequestDetailPage", "SkylineRequestDetailRailStyle", "ItemTemplate", "SkylineRequestCardTemplate")]
     public void CardsUseTheSharedRailWithTheCorrectTemplate(string page, string style, string property, string template)
@@ -94,19 +93,6 @@ public sealed class MediaRailWiringTests
         var movieCollections = code.IndexOf("if (_collectionsShown && !series)", StringComparison.Ordinal);
         var similar = code.IndexOf("stops.Add((_similarRail,", StringComparison.Ordinal);
         Assert.True(trailers >= 0 && trailers < movieCollections && movieCollections < similar);
-    }
-
-    [Fact]
-    public void CalendarUsesTheBottomAnchorOnlyBetweenShelves()
-    {
-        var code = Source("CalendarPage.xaml.cs");
-        var binding = Source("CalendarPage.FocusRouter.cs");
-        Assert.Contains("var bottomAlign = IsWithin(source, DayShelves);", binding);
-        Assert.Contains("FocusDay(day, index, bottomAlign);", binding);
-        Assert.Contains("bottomAlign ? top + shelf.ActualHeight - CalendarScroller.ViewportHeight : top", code);
-        Assert.Contains("FocusDay(_days[dayIndex], cardIndex: 0);", code);
-        // Returning vertically keeps the row where it stands: FocusItem scrolls only when the card is off its slots.
-        Assert.Contains("ShelfView(day)?.FocusItem(card, FocusState.Keyboard)", code);
     }
 
     private static string Resource(string name) => $"{{StaticResource {name}}}";
