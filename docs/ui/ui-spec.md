@@ -23,7 +23,7 @@ approved. Pending = waiting on an owner decision. Open questions, known gaps and
 | §2.4 What each surface decides, §2.5 Porting notes | Reference notes; §2.5 has one open check |
 | B.1 Hero and rows | Approved, built |
 | B.2 items 1, 2, 4, 5 (header, grid pages, empty states, Search) | Approved (12-04), built |
-| B.2 item 3 A–Z column | Approved (12-04), built |
+| B.2 item 3 A–Z column | Approved (12-04), built; All as grid glyph approved 12-04, not built |
 | B.2 items 6, 7 Calendar, Person | Concept approved (12-02); Calendar not on v2, Person partly |
 | B.2 item 8 Settings | Draft |
 | B.3 Overlays | Approved (12-02/12-03); not on v2 yet |
@@ -326,9 +326,13 @@ Generator: `docs/ui/ui-layout-pages.py` (imports the tokens).
    | others | 5u | 5u | text quaternary |
 
    The chosen letter (the grid's current filter), when not highlighted, is accent text (§2.2 Accent), weight 700.
+   All is drawn as the grid glyph, not the word (owner 12-04: a three-letter word in a one-letter chip never lines
+   up): the four-square mark of the library menu's Browse row (24-unit box, squares 3–11 and 13–21 on each axis),
+   in a square box of 0.72 × the entry's text size, centred in the entry's line and the column; same size steps and
+   colours as the letters (ink in the chip, accent when it is the chosen entry). Its accessible name stays "All".
    Behind the column a black scrim, 0 % at the second-last grid column's left edge to 85 % at the A–Z column's left
    edge, 85 % to the screen's right edge, full height. The top bar and the page header are drawn above the scrim;
-   while the column is open, "Jump to letter" shows selected (accent tint and accent text). Motion: the column and
+   while the column is open, "Jump to letter" shows active (B.4 Pills). Motion: the column and
    scrim fade in and out over 150 ms; sizes ease over 100 ms as the highlight moves; nothing slides. No large preview
    letter beside the column.
 4. **Empty states.** The message (heading, and its one-line hint in caption colour) is centred on the screen

@@ -79,6 +79,7 @@ AZ_ROWS = [
 ]
 
 
+AZ_GLYPH = 'M3,3 H11 V11 H3 Z M13,3 H21 V11 H13 Z M3,13 H11 V21 H3 Z M13,13 H21 V21 H13 Z'  # the Browse row's mark
 def az_column(o,highlight,chosen):
     entries=['All','#']+[chr(c) for c in range(65,91)]
     left = float(AZ["left"])
@@ -97,7 +98,12 @@ def az_column(o,highlight,chosen):
         if i==k:
             o.append(f"<div class=a style='left:{left}px;top:{y}px;width:{AZ_W}px;height:{lh}px;border-radius:{C.TOK["az_chip_radius"]}px;background:{C.FOCUSED_FILL}'></div>")
         elif e==chosen: col=C.ACC['text']; wt=AZ["chosen_weight"]      # accent text (§2.2 Accent) plus weight: never colour alone
-        o.append(f"<div class=a style='left:{left}px;top:{y}px;width:{AZ_W}px;height:{lh}px;line-height:{lh}px;font-size:{fs}px;font-weight:{wt};color:{col};text-align:center'>{C.E(e)}</div>")
+        if e=='All':                                   # the grid glyph (B.2.3), not the word
+            box=round(fs*C.TOK["az_glyph_box"],2)
+            o.append(f"<div class=a style='left:{left}px;top:{y}px;width:{AZ_W}px;height:{lh}px;display:flex;align-items:center;justify-content:center'>"
+                     f"<svg viewBox='0 0 24 24' width='{box}' height='{box}' style='display:block'><path fill='{col}' d='{AZ_GLYPH}'/></svg></div>")
+        else:
+            o.append(f"<div class=a style='left:{left}px;top:{y}px;width:{AZ_W}px;height:{lh}px;line-height:{lh}px;font-size:{fs}px;font-weight:{wt};color:{col};text-align:center'>{C.E(e)}</div>")
         y+=lh
 def library_az(g=False):
     o=[]

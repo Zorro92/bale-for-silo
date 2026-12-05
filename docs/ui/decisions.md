@@ -40,6 +40,9 @@ generator outputs (not in Git). Newest decisions are added under their area.
   (chosen letter in derived accent text, bold). Rejected: a large preview letter beside the column (busier), top
   letter row (B), side sheet (C), wheel (D: 7 letters visible, no overview), the last grid slot (E). Header above
   the scrim with "Jump to letter" selected: proposed with the re-render, taken with the OK.
+  All as the grid glyph (owner 12-04, after the console check): the word in the one-letter chip "doesn't line up,
+  it's not clean". Compared: All at 8u in the same chip, the glyph, All as a fixed pill above #–Z. Glyph picked; a
+  6u size floor for the glyph (and for #) rejected: with the highlight away from the top, today's sizes read cleanest.
 - **Calendar** (owner 12-02, option A, render v14-calendar-A): agenda. Rejected: day tiles (v12), stretched tiles
   with thumbnails (v13), one poster row (v14-B). Owner 12-04 kept it over the hero/aligned options C1/C2.
 - **Person** (owner 12-02, option 2, render v15-person-options): plain background, no title backdrop.
