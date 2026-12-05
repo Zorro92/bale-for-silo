@@ -60,8 +60,11 @@ take rules from there.
 
 ## 1. Principles
 
-1. **Geometry first.** Every number derives from the platform inputs plus named tokens (Part A); nothing is placed
-   by eye. Bale follows its own design; the official apps remain the reference for behaviour and features.
+1. **Neat geometry, not strict geometry** (owner 12-05). Every number derives from the platform inputs plus named
+   tokens (Part A). Where exact geometry looks wrong to the eye, an optical correction applies, but always as a named
+   rule that says what it corrects (e.g. a triangle in a pill is centred on its centroid, not its box), never a
+   hand-tuned number for one screen. Bale follows its own design; the official apps remain the reference for
+   behaviour and features.
 2. **The safe area is a boundary** for everything that matters: text, controls and the cards a row is built around,
    including their focus ring. Only art, fades and hints live in the margin.
 3. **Nothing moves that doesn't have to.** The hero sits in the same place on Home, library pages and Detail; rows

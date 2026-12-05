@@ -121,6 +121,14 @@ rule into the spec).
   Rust UI (FerroUI proof of concept). Until then a glow, if chosen, is limited to pills and tabs (it must fade
   within the S gap; rows clip at the focus reach).
 
+- **Neat geometry** (owner 12-05, §1 principle 1): strict geometry gave way to "neat" geometry after the Calendar
+  menu triangle: centred on its box it read high, on its flat side low; centred on its centroid (moved down 1/6 of
+  its height) it read centred. Optical corrections are named rules, never per-screen numbers.
+- **Calendar controls** (owner 12-05, in progress): week arrows = bold-line chevron icons (style 4 of 6 compared:
+  Inter ‹ › regular/bold, thin/bold/larger chevrons, solid triangles); filter as one menu pill "Following ▾" with
+  a larger triangle, optically centred. Six-day strip to fit three filter pills rejected (a week must show seven
+  days). Open: month and year placement (two header lines vs one line with the year in the day headings).
+
 ## Owner's design concerns (from v1; review)
 
 Add each concern as the owner raises it. Once decided, put the rule in the spec and mark it here.
