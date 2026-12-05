@@ -126,6 +126,7 @@
         "alpha_rest": 0.35,
         "color": "#2A2C31"
       },
+      "wordmark": "#FFFFFF",
       "wordmark_shadow": {
         "alpha": 0.35,
         "color": "#000000"

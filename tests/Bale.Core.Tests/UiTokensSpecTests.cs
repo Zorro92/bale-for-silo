@@ -246,6 +246,7 @@ public sealed class UiTokensSpecTests
         Color(nameof(LayoutColors.TopBarOtherLabelRestOpacity), "colors.top_bar.label.other_alpha_rest", LayoutColors.TopBarOtherLabelRestOpacity);
         Color(nameof(LayoutColors.TopBarOtherLabelFocusedOpacity), "colors.top_bar.label.other_alpha_focused", LayoutColors.TopBarOtherLabelFocusedOpacity);
         Color(nameof(LayoutColors.TopBarCursor), "colors.top_bar.cursor", LayoutColors.TopBarCursor);
+        Color(nameof(LayoutColors.TopBarWordmark), "colors.top_bar.wordmark", LayoutColors.TopBarWordmark);
         Color(nameof(LayoutColors.TopBarWordmarkShadow), "colors.top_bar.wordmark_shadow.color", LayoutColors.TopBarWordmarkShadow);
         Color(nameof(LayoutColors.TopBarWordmarkShadowOpacity), "colors.top_bar.wordmark_shadow.alpha", LayoutColors.TopBarWordmarkShadowOpacity);
         Color(nameof(LayoutColors.SelectedTabFillOpacity), "colors.fill.selected_tab.alpha", LayoutColors.SelectedTabFillOpacity);

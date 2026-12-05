@@ -84,6 +84,7 @@ colors:
     current_pill: {alpha_rest: 0.45, alpha_focused: 0.90}
     label: {color: "#FFFFFF", other_alpha_rest: 0.35, other_alpha_focused: 1}
     cursor: "#FFFFFF"
+    wordmark: "#FFFFFF"
     wordmark_shadow: {color: "#000000", alpha: 0.35}
   scrim:
     dialog: {color: "#000000", alpha: 0.62}

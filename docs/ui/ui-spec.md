@@ -404,7 +404,8 @@ SettingsPickerSheet, SettingsValueRow, DetailActionPopover, EmptyStateView; play
   - Focused: pills 70 %, the current page's pill 90 %; all labels white. The focused tab has the cursor:
     a white outline 1u drawn inside its pill (the card focus ring's colour). The current page with focus is its
     own pill plus the cursor.
-  - The wordmark has a soft shadow (black 35 %, 1.5u blur) so it holds over bright art.
+  - The wordmark is white with a soft shadow (black 35 %, 1.5u blur); owner 12-04 chose it over #EDEDED, a
+    strong shadow and a pill behind it.
   - No fill, no bold and no accent anywhere in the bar: the current page is marked by a firmer pill and a brighter
     label, focus by the outline, so white or bright artwork and any server colour cannot clash with either.
   - Readability: with focus in the bar every label sits on a 70 % pill and stays readable over white artwork. At

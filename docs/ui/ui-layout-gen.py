@@ -268,7 +268,7 @@ def topbar(o,sel):
     # focus by a white outline (the cursor). No fill, no bold, no accent.
     tb = COLORS["top_bar"]; state = "focused" if TOPBAR_FOCUS else "rest"
     ws = tb["wordmark_shadow"]
-    o.append(f"<div class='a' style='left:{L}px;top:{T}px;height:{BAR_H}px;line-height:{BAR_H}px;font-size:{TXT['body'][0]}px;font-weight:700;letter-spacing:{2*u}px;text-shadow:0 0 {TOK['top_bar_wordmark_shadow_blur']}px {rgba(ws['color'], ws['alpha'])}'>BALE</div>")
+    o.append(f"<div class='a' style='left:{L}px;top:{T}px;height:{BAR_H}px;line-height:{BAR_H}px;font-size:{TXT['body'][0]}px;font-weight:700;letter-spacing:{2*u}px;color:{tb['wordmark']};text-shadow:0 0 {TOK['top_bar_wordmark_shadow_blur']}px {rgba(ws['color'], ws['alpha'])}'>BALE</div>")
     def tab(t):
         current = t == sel
         pill = rgba(tb["pill"]["color"], tb["current_pill" if current else "pill"][f"alpha_{state}"])

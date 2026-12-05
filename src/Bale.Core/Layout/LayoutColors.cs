@@ -42,6 +42,7 @@ public static class LayoutColors
     public const double TopBarOtherLabelRestOpacity = 0.35;
     public const double TopBarOtherLabelFocusedOpacity = 1;
     public const uint TopBarCursor = FocusRing;
+    public const uint TopBarWordmark = TextPrimary;
     public const uint TopBarWordmarkShadow = 0xFF000000;
     public const double TopBarWordmarkShadowOpacity = 0.35;
 

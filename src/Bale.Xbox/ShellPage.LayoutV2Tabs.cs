@@ -23,6 +23,7 @@ public sealed partial class ShellPage
         Wordmark.FontFamily = LayoutV2.Inter;
         Wordmark.FontSize = tokens.Body.Size;
         Wordmark.FontWeight = FontWeights.Bold;
+        Wordmark.Foreground = new SolidColorBrush(LayoutV2.FromArgb(LayoutColors.TopBarWordmark));
         // The render uses 2u of tracking. XAML measures this as thousandths of an em.
         Wordmark.CharacterSpacing = (int)Math.Round(1000 * (tokens.GapSmall / 2) / Wordmark.FontSize);
         UiShadow.Attach(WordmarkShadow, Wordmark, new UiShadow.Settings(
