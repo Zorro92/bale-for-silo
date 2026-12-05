@@ -70,6 +70,11 @@ rule into the spec).
   ideas that no first-party app has: (1) selected-but-unfocused pills and tabs in accent tint + accent text (also
   fixes the Favorites pill gap below), (2) Settings toggles and picker on-states, (3) loading indicators,
   (4) the current top-bar tab while focus is in the page. Render: accent sheet (four accents).
+  Owner 12-04: no non-neutral colour behind text (a server may pick an accent that breaks readability), so accent
+  fills under labels (tint, accent primary button) are out; accent may be text, a line, a dot, an outline or a glow
+  on neutral fills. Remaining choice for tabs and filter pills: grey, grey + accent text, bar, dot, outline, glow.
+  Accent text on the 14 % grey pill fill needs that fill added to the derivation's surfaces (red and violet
+  accents fall under 4.5:1 today).
 - Concerns 2, 3, 5, 6, 14 (table below).
 
 **Known gaps** (spec decided, not done or not checked)
