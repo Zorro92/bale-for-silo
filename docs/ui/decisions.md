@@ -74,9 +74,22 @@ rule into the spec).
   fills under labels (tint, accent primary button) are out; accent may be text, a line, a dot, an outline or a glow
   on neutral fills. Owner 12-04 (later): no accent-coloured labels on tabs and pills either; accent text stays
   where it marks a single item, such as the chosen A–Z letter. Bar under the label dropped (owner 12-04). Remaining
-  choice for tabs and filter pills, all with white labels: grey (today), dot, outline (glow dropped 12-04). Dot and
-  outline still mark the current tab when focus is on it and sit on the dark page in every state. Render: tab
-  states (focus in page / on another tab / on the current tab).
+  choice for filter pills, all with white labels: grey (today), dot, outline (glow dropped 12-04).
+  Top bar decided 12-04 (ui-spec B.4 Top bar), after renders over the Moana backdrop, a pale sky, busy bright
+  posters, flat mid-grey and the Movies grid: see-through pills, current page = firmer pill (45 % / 90 % vs
+  35 % / 70 %) and white label (others 35 % at rest), focus = white outline cursor; no fill, no bold, no accent.
+  Path and why: white focus fill clashed with white artwork (owner); grey focus fills (#B4B8C0 with dark text,
+  #8A8F98 / #7C818A with white text) were either hard to read or close to the resting pills, and "something about
+  the fill" still didn't work (owner) → outline cursor; bold current label rejected (owner: "bold doesn't work for
+  me"); current label at 45 % vs others 35 % was too small a step → the step moved to the pill. Rejected earlier:
+  accent tint, bar, glow, accent outline, dot (vanishes when dimmed), dim text without pills, collapsing the bar to
+  the current page, current-page outline (white, then grey).
+  First-party comparison (silo-apple TVTopMenuBar.swift, silo-android TvTopMenuBar.kt, silo-roku TopBar, all at
+  12-04 heads): clear tabs with 62 % labels, current = white 14 % pill + 10 % hairline, focused = white fill,
+  whole bar dimmed to 70 % at rest, no band behind it. Android TV added a shell-owned top scrim on 07-08 after QA
+  found the tabs unreadable over posters (21c7a6925) and removed it on 07-13 to match tvOS "without a heavy
+  top-edge shadow" (f8003f2ed). Over bright art their unfocused tabs fade into the image; Bale's pills are the
+  answer to that QA finding without a band.
 - Concerns 2, 3, 5, 6, 14 (table below).
 
 **Known gaps** (spec decided, not done or not checked)

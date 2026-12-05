@@ -105,6 +105,27 @@
       "quaternary": "#8A8E96",
       "secondary": "#D6D6D6",
       "tertiary": "#C8CCD2"
+    },
+    "top_bar": {
+      "current_pill": {
+        "alpha_focused": 0.9,
+        "alpha_rest": 0.45
+      },
+      "cursor": "#FFFFFF",
+      "label": {
+        "color": "#FFFFFF",
+        "other_alpha_focused": 1,
+        "other_alpha_rest": 0.35
+      },
+      "pill": {
+        "alpha_focused": 0.7,
+        "alpha_rest": 0.35,
+        "color": "#2A2C31"
+      },
+      "wordmark_shadow": {
+        "alpha": 0.35,
+        "color": "#000000"
+      }
     }
   },
   "derived": {
@@ -571,7 +592,10 @@
         "size": 48
       }
     },
+    "top_bar_cursor": 4,
+    "top_bar_fade_ms": 150,
     "top_bar_height": 56,
+    "top_bar_wordmark_shadow_blur": 6,
     "watch_badge_size": 40
   },
   "unit": 4.0,

@@ -27,7 +27,7 @@ approved. Pending = waiting on an owner decision. Open questions, known gaps and
 | B.2 items 6, 7 Calendar, Person | Concept approved (12-02); Calendar not on v2, Person partly |
 | B.2 item 8 Settings | Draft |
 | B.3 Overlays | Approved (12-02/12-03); not on v2 yet |
-| B.4 Components, B.5 State and memory | Approved (12-03) |
+| B.4 Components, B.5 State and memory | Approved (12-03); B.4 Top bar approved 12-04, not built |
 | B.7 Information architecture | Draft |
 
 ## 0. How to change the UI (owner rule 2026-12-02)
@@ -126,6 +126,7 @@ wordmark is artwork, not UI text. Mixed-case labels next to icons use the optica
 | Surfaces: dialog / panel | #1B1D22 / #1C1E23 |
 | Floating-surface shadow (dialog card, menu panel; as in the approved renders) | black 50 %, offset 6u down, 20u blur (Xbox 12 / 40 epx) |
 | Fills on dark: rest / pill / selected tab | white 6 % / 10 % / 14 %; focused = white with #111 text |
+| Top bar (B.4) | #2A2C31 pills 35 % / 70 % (focus in the page / in the bar), the current page's 45 % / 90 %; labels white, other tabs' 35 % at rest; focus = white outline 1u inside the pill; no fill, bold or accent |
 | Progress tint (watched share inside the white primary button) | #C9CCD2 |
 | Scrims: dialog / menu | black 62 % / 40 % |
 | Badge ground | the style's own fill; bare-text styles get the edge scrim (black 85 % → 60 % → 0 over 3 badge heights) |
@@ -154,8 +155,9 @@ destructive red and card badges never take the accent.
 - Never colour alone: every accent state also has a shape cue (check, fill, dot, weight).
 - Xbox high contrast on: system colours replace the accent.
 - Uses: selection check, Calendar release dot, card and episode progress, the player's played timeline and selected
-  panel row, the sign-in/profile backdrop. Proposed, not decided (decisions.md open items): selected-but-unfocused
-  pills and tabs, Settings toggles, loading indicators, the current top-bar tab while focus is in the page.
+  panel row, the sign-in/profile backdrop. Never in the top bar (B.4, owner 12-04), never as a fill behind text,
+  never as a label colour on tabs and pills (owner 12-04). Proposed, not decided (decisions.md open items):
+  selected-but-unfocused filter pills, Settings toggles, loading indicators.
 
 ### 2.3 Formulas
 
@@ -381,6 +383,21 @@ SettingsPickerSheet, SettingsValueRow, DetailActionPopover, EmptyStateView; play
   end, then starts again from the beginning after a 16 epx gap (one copy follows the other), and returns to "…" the
   moment focus leaves. The caption box keeps its size; both ends fade over 4 epx while it scrolls. A title that fits
   never moves.
+- **Top bar** (approved 12-04; render: Home over its backdrop and over bright art, and the Movies grid, each at rest /
+  focus on another tab / focus on the current tab). Tabs are pills (tab height, 6u side padding, S gap) of #2A2C31,
+  labels regular weight. Two states, faded into each other in 150 ms; nothing changes size or position:
+  - Focus in the page (the bar rests): pills 35 %, the current page's pill 45 %; the current page's label white,
+    the other labels white 35 %.
+  - Focus in the bar: pills 70 %, the current page's pill 90 %; all labels white. The focused tab has the cursor:
+    a white outline 1u drawn inside its pill (the card focus ring's colour). The current page with focus is its
+    own pill plus the cursor.
+  - The wordmark has a soft shadow (black 35 %, 1.5u blur) so it holds over bright art.
+  - No fill, no bold and no accent anywhere in the bar: the current page is marked by a firmer pill and a brighter
+    label, focus by the outline, so white or bright artwork and any server colour cannot clash with either.
+  - Readability: with focus in the bar every label sits on a 70 % pill and stays readable over white artwork. At
+    rest the other tabs are deliberately quiet (35 % labels, about 3:1 on dark) and may nearly vanish over bright
+    art; only the current page needs to read then. Known soft spot: over dark art with focus in the bar, the
+    current page's 90 % pill barely differs from the others.
 - **Top-bar menu** (tvOS dropdowns): no scrim, 120 ms fade and scale both ways,
   mono spaced uppercase header, leading icons; library menus show the library column and the section flyout at once
   (flyout follows after 150 ms rest, Right enters it); For You order Watchlist, Favorites, Recommendations; Up at

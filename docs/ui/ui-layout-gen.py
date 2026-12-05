@@ -255,9 +255,20 @@ def backdrop(o, item):
     o.append(artwork(item.get("backdrop"), f"right:0;top:0;width:{BACKDROP_WIDTH}px;height:{BACKDROP_BOTTOM}px;object-fit:cover;object-position:right top", "a"))
     o.append(f"<div class=a style='inset:0;background:linear-gradient(90deg,{PAGE_BG} {BACKDROP_LEFT}px,{rgba(PAGE_BG, COLORS["backdrop"]["middle_alpha"])} {middle}px,{rgba(PAGE_BG, 0)} {clear}px)'></div>")
     o.append(f"<div class=a style='inset:0;background:linear-gradient(180deg,{rgba(PAGE_BG, 0)} {IB['details'][0]}px,{rgba(PAGE_BG, COLORS["backdrop"]["row_alpha"])} {LINE}px,{PAGE_BG} {BACKDROP_BOTTOM}px)'></div>")
+TOPBAR_FOCUS = os.environ.get("TOPBAR_FOCUS", "")  # render a tab focused (focus in the bar); unset = focus in the page
 def topbar(o,sel):
-    o.append(f"<div class='a' style='left:{L}px;top:{T}px;height:{BAR_H}px;line-height:{BAR_H}px;font-size:{TXT['body'][0]}px;font-weight:700;letter-spacing:{2*u}px'>BALE</div>")
-    tabs="".join(f"<div class=t style='height:{BAR_H}px;line-height:{BAR_H}px;padding:0 {6*u}px;border-radius:{BAR_H/2}px;{f"background:{TAB_FILL};font-weight:600" if t==sel else f"color:{SECONDARY}"}'>{t}</div>" for t in ['Home','Movies','Series','For You','Calendar'])
+    # B.4 Top bar: see-through pills, the current page marked by a firmer pill and a white label,
+    # focus by a white outline (the cursor). No fill, no bold, no accent.
+    tb = COLORS["top_bar"]; state = "focused" if TOPBAR_FOCUS else "rest"
+    ws = tb["wordmark_shadow"]
+    o.append(f"<div class='a' style='left:{L}px;top:{T}px;height:{BAR_H}px;line-height:{BAR_H}px;font-size:{TXT['body'][0]}px;font-weight:700;letter-spacing:{2*u}px;text-shadow:0 0 {TOK['top_bar_wordmark_shadow_blur']}px {rgba(ws['color'], ws['alpha'])}'>BALE</div>")
+    def tab(t):
+        current = t == sel
+        pill = rgba(tb["pill"]["color"], tb["current_pill" if current else "pill"][f"alpha_{state}"])
+        label = tb["label"]["color"] if current else rgba(tb["label"]["color"], tb["label"][f"other_alpha_{state}"])
+        cursor = f"box-shadow:inset 0 0 0 {TOK['top_bar_cursor']}px {tb['cursor']};" if t == TOPBAR_FOCUS else ""
+        return f"<div class=t style='height:{BAR_H}px;line-height:{BAR_H}px;padding:0 {6*u}px;border-radius:{BAR_H/2}px;background:{pill};color:{label};font-weight:400;{cursor}'>{t}</div>"
+    tabs="".join(tab(t) for t in ['Home','Movies','Series','For You','Calendar'])
     o.append(f"<div class=row style='left:{W/2}px;top:{T}px;transform:translateX(-50%);gap:{G_S}px'>{tabs}</div>")
     o.append(f"<div class=a style='left:{R-BAR_H}px;top:{T}px;width:{BAR_H}px;height:{BAR_H}px;border-radius:50%;background:#c77d3a;font-size:{TXT['body'][0]}px;font-weight:700;text-align:center;line-height:{BAR_H}px'>B</div>")
 def info(o, item, buttons=None, focus=None):
