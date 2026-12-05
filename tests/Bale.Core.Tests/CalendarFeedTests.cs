@@ -3,7 +3,6 @@ using System.Net;
 using Bale.Core.Api.Models;
 using Bale.Core.Browse;
 using Bale.Core.Connection;
-using Microsoft.Kiota.Abstractions;
 
 namespace Bale.Core.Tests;
 
@@ -23,28 +22,27 @@ public class CalendarFeedTests
     [InlineData(CalendarFilter.Following, "following")]
     [InlineData(CalendarFilter.Trending, "trending")]
     [InlineData(CalendarFilter.All, "all")]
-    public async Task RequestsMondayThroughSundayInTheViewerTimezone(CalendarFilter filter, string queryFilter)
+    public async Task RequestsOneCalendarMonthInTheViewerTimezone(CalendarFilter filter, string queryFilter)
     {
         var handler = new StubHandler().Enqueue("""{"events": []}""");
         var (connection, feed) = Create(handler);
         using var _ = connection;
         var timezone = TimeZoneInfo.FindSystemTimeZoneById("America/Chicago");
 
-        var week = await feed.LoadWeekAsync(Today, filter, timezone);
+        var month = await feed.LoadMonthAsync(Today, filter, timezone, English);
 
         var request = Assert.Single(handler.Requests).RequestUri!;
         Assert.Equal("/silo/api/v2/calendar", request.AbsolutePath);
         var query = Uri.UnescapeDataString(request.Query);
-        Assert.Contains("start=2026-10-26", query);
-        Assert.Contains("end=2026-11-01", query);
+        Assert.Contains("start=2026-10-01", query);
+        Assert.Contains("end=2026-10-31", query);
         Assert.Contains($"filter={queryFilter}", query);
         Assert.Contains("timezone=America/Chicago", query);
         Assert.DoesNotContain("library_id", query);
-        Assert.Equal(7, week.Days.Count);
-        Assert.Equal(new DateOnly(2026, 10, 26), week.Start);
-        Assert.Equal(new DateOnly(2026, 11, 1), week.End);
-        Assert.All(week.Days, day => Assert.Empty(day.Items));
-        Assert.False(week.HasItems);
+        Assert.Equal(31, month.Days.Count);
+        Assert.Equal(new DateOnly(2026, 10, 1), month.Start);
+        Assert.Equal(Today, month.Days[^1].Date);
+        Assert.All(month.Days, day => Assert.Empty(day.Items));
     }
 
     [Fact]
@@ -67,19 +65,18 @@ public class CalendarFeedTests
         var (connection, feed) = Create(handler);
         using var _ = connection;
 
-        var week = await feed.LoadWeekAsync(Today, CalendarFilter.Following, TimeZoneInfo.Utc);
+        var month = await feed.LoadMonthAsync(Today, CalendarFilter.Following, TimeZoneInfo.Utc, English);
 
-        Assert.True(week.HasItems);
-        Assert.Equal(["e2", "e1"], week.Days[5].Items.Select(item => item.ContentId));
-        var episode = week.Days[5].Items[0];
+        Assert.Equal(["e2", "e1"], month.Releases(Today).Select(item => item.ContentId));
+        var episode = month.Releases(Today)[0];
         Assert.Equal("S02E02 · Second", episode.Subtitle);
         Assert.Equal("https://example.com/silo/api/v2/artwork/poster.jpg?sig=example", episode.PosterUrl!.ToString());
         Assert.Equal("hash", episode.PosterThumbhash);
         Assert.True(episode.Watched);
         Assert.Equal(["PREMIERE", "NEW SEASON", "FINALE"], episode.Badges);
-        Assert.Equal("Movie", Assert.Single(week.Days[1].Items).Subtitle);
-        Assert.Empty(week.Days[6].Items);
-        Assert.Equal(3, week.Days.Sum(day => day.Items.Count));
+        Assert.Equal("Movie", Assert.Single(month.Releases(new DateOnly(2026, 10, 27))).Subtitle);
+        Assert.Empty(month.Releases(new DateOnly(2026, 11, 1)));
+        Assert.Equal(3, month.Days.Sum(day => day.Items.Count));
     }
 
     [Theory]
@@ -153,58 +150,28 @@ public class CalendarFeedTests
     public void LegacyAirTimeHidesDateOnlyMidnightAndDoesNotGuessItsTimezone(string? time, string? expected) =>
         Assert.Equal(expected, CalendarFeed.DisplayAirTime(null, time, TimeZoneInfo.FindSystemTimeZoneById("America/Chicago"), English));
 
+    [Theory]
+    [InlineData("de-DE", "21:15")]
+    [InlineData("en-GB", "21:15")]
+    [InlineData("en-US", "9:15 PM")]
+    public void AirTimeUsesTheViewerLanguagesPreferredClock(string locale, string expected) =>
+        Assert.Equal(expected, CalendarFeed.DisplayAirTime(null, "21:15", TimeZoneInfo.Utc, CultureInfo.GetCultureInfo(locale)));
+
     [Fact]
     public void WindowsTimezoneIdIsSentAsIana() =>
         Assert.Equal("America/Chicago", CalendarFeed.TimezoneId(TimeZoneInfo.FindSystemTimeZoneById("Central Standard Time")));
-
-    [Theory]
-    [InlineData("2026-11-01", "2026-10-26", "October 2026")]
-    [InlineData("2026-11-02", "2026-11-02", "November 2026")]
-    [InlineData("2027-01-01", "2026-12-28", "December 2026")]
-    public void WeekMathIsMondayFirstWithThursdayMonthLabel(string date, string monday, string month)
-    {
-        var today = DateOnly.Parse(date, English);
-        var week = CalendarWeek.Empty(today);
-        Assert.Equal(DateOnly.Parse(monday, English), week.Start);
-        Assert.Equal(month, week.MonthYear(English));
-        Assert.True(week.IsCurrentWeek(today));
-        Assert.Equal(today, week.InitialSelectedDay(today));
-        Assert.Equal(week.Start, week.InitialSelectedDay(today.AddDays(7)));
-        Assert.Equal("Today", new Bale.Core.Browse.CalendarDay(today, []).Header(today, English));
-        Assert.Equal("Monday, October 26", new Bale.Core.Browse.CalendarDay(new DateOnly(2026, 10, 26), []).Header(Today, English));
-    }
-
-    [Fact]
-    public async Task CachedWeekIsAvailableForRevalidationAndIsNotReplacedByAnError()
-    {
-        var handler = new StubHandler().Enqueue("""{"events": []}""")
-            .Enqueue(HttpStatusCode.BadRequest, """{"status":400,"title":"Bad Request","detail":"Calendar unavailable"}""");
-        var (connection, feed) = Create(handler);
-        using var _ = connection;
-        Assert.Null(feed.CachedWeek(Today, CalendarFilter.Following, TimeZoneInfo.Utc));
-
-        var week = await feed.LoadWeekAsync(Today, CalendarFilter.Following, TimeZoneInfo.Utc);
-        Assert.Same(week, feed.CachedWeek(Today.AddDays(-1), CalendarFilter.Following, TimeZoneInfo.Utc));
-        Assert.Null(feed.CachedWeek(Today, CalendarFilter.All, TimeZoneInfo.Utc));
-        Assert.Null(feed.CachedWeek(Today.AddDays(7), CalendarFilter.Following, TimeZoneInfo.Utc));
-        Assert.Null(feed.CachedWeek(Today, CalendarFilter.Following, TimeZoneInfo.FindSystemTimeZoneById("America/Chicago")));
-        await Assert.ThrowsAnyAsync<ApiException>(() => feed.LoadWeekAsync(Today, CalendarFilter.Following, TimeZoneInfo.Utc));
-        Assert.Same(week, feed.CachedWeek(Today, CalendarFilter.Following, TimeZoneInfo.Utc));
-        Assert.Equal(2, handler.Requests.Count);
-    }
 
     [Theory]
     [InlineData("{}")]
     [InlineData("{\"events\":[{\"date\":\"2026-10-31\"}]}")]
     [InlineData("{\"events\":[{\"items\":[]}]}")]
     [InlineData("{\"events\":[{\"date\":\"2026-10-31\",\"items\":[{\"content_id\":\" \"}]}]}")]
-    public async Task IncompleteResponsesAreNotSuccessfulEmptyWeeks(string response)
+    public async Task IncompleteResponsesAreNotSuccessfulEmptyMonths(string response)
     {
         var (connection, feed) = Create(new StubHandler().Enqueue(response));
         using var _ = connection;
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => feed.LoadWeekAsync(Today, CalendarFilter.Following, TimeZoneInfo.Utc));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => feed.LoadMonthAsync(Today, CalendarFilter.Following, TimeZoneInfo.Utc, English));
         Assert.Equal("The server returned an incomplete calendar response.", error.Message);
-        Assert.Null(feed.CachedWeek(Today, CalendarFilter.Following, TimeZoneInfo.Utc));
     }
 
     [Fact]
@@ -213,7 +180,7 @@ public class CalendarFeedTests
         var handler = new StubHandler().Enqueue("""{"events": []}""");
         var (connection, feed) = Create(handler);
         using var _ = connection;
-        Assert.False((await feed.LoadWeekAsync(Today, CalendarFilter.Following, TimeZoneInfo.Utc)).HasItems);
+        Assert.All((await feed.LoadMonthAsync(Today, CalendarFilter.Following, TimeZoneInfo.Utc, English)).Days, day => Assert.Empty(day.Items));
         Assert.Single(handler.Requests);
     }
 
@@ -234,15 +201,11 @@ public class CalendarFeedTests
     [InlineData("all", CalendarFilter.All)]
     [InlineData("trending", CalendarFilter.Trending)]
     [InlineData("unknown", CalendarFilter.Following)]
-    public void PreferencesAndEmptyLinksUseOnlyTheThreeTvViews(string? value, CalendarFilter expected)
+    public void PreferencesUseOnlyTheThreeTvViews(string? value, CalendarFilter expected)
     {
         var filter = CalendarFilters.FromPreference(value);
         Assert.Equal(expected, filter);
         Assert.Equal(filter, CalendarFilters.FromPreference(CalendarFilters.Preference(filter)));
-        var links = CalendarFilters.EmptyLinks(filter);
-        Assert.Equal(2, links.Count);
-        Assert.DoesNotContain(filter, links);
-        Assert.False(string.IsNullOrWhiteSpace(CalendarFilters.EmptyTitle(filter)));
-        Assert.False(string.IsNullOrWhiteSpace(CalendarFilters.EmptyCopy(filter)));
+        Assert.False(string.IsNullOrWhiteSpace(CalendarLocale.Filter(filter, English)));
     }
 }

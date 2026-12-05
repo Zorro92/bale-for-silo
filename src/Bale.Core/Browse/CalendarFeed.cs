@@ -6,37 +6,28 @@ using Microsoft.Kiota.Abstractions;
 
 namespace Bale.Core.Browse;
 
-/// <summary>
-/// The TV calendar's week buckets (shared CalendarViewModel / TvCalendarScreen). Create one per
-/// screen and profile: revisiting a week or filter displays its cached snapshot while revalidating.
-/// </summary>
+/// <summary>Reads a complete Calendar month in the viewer's time zone.</summary>
 public sealed class CalendarFeed
 {
     private readonly SiloApiClient _api;
     private readonly BrowseFeed _browse;
-    private readonly Dictionary<(DateOnly Start, CalendarFilter Filter, string Timezone), CalendarWeek> _cache = new();
-    private readonly object _cacheLock = new();
-
     public CalendarFeed(SiloApiClient api, BrowseFeed browse)
     {
         _api = api;
         _browse = browse;
     }
 
-    public CalendarWeek? CachedWeek(DateOnly date, CalendarFilter filter, TimeZoneInfo timezone)
+    public async Task<CalendarMonth> LoadMonthAsync(DateOnly date, CalendarFilter filter, TimeZoneInfo timezone,
+        CultureInfo culture, CancellationToken cancellationToken = default)
     {
-        lock (_cacheLock)
-        {
-            return _cache.GetValueOrDefault((CalendarWeek.StartOfWeek(date), filter, TimezoneId(timezone)));
-        }
+        var month = CalendarDayViewState.Month(date);
+        var days = await LoadRangeAsync(month.Start, month.End, filter, timezone, culture, cancellationToken).ConfigureAwait(false);
+        return new CalendarMonth(month.Start, days);
     }
 
-    /// <summary>Always revalidates; only successful, complete responses enter the screen's cache.</summary>
-    public async Task<CalendarWeek> LoadWeekAsync(DateOnly date, CalendarFilter filter, TimeZoneInfo timezone,
-        CancellationToken cancellationToken = default)
+    private async Task<CalendarDay[]> LoadRangeAsync(DateOnly start, DateOnly end, CalendarFilter filter,
+        TimeZoneInfo timezone, CultureInfo culture, CancellationToken cancellationToken)
     {
-        var start = CalendarWeek.StartOfWeek(date);
-        var end = start.AddDays(6);
         var zone = TimezoneId(timezone);
         var response = await _api.Api.V2.Calendar.GetAsync(config =>
         {
@@ -59,21 +50,13 @@ public sealed class CalendarFeed
         }
 
         // Keep the server's local-day buckets and item order; never regroup by the source air_date.
-        var days = Enumerable.Range(0, 7).Select(offset =>
+        return Enumerable.Range(0, end.DayNumber - start.DayNumber + 1).Select(offset =>
         {
             var day = start.AddDays(offset);
             var bucket = events.FirstOrDefault(value => value.Date is { } valueDate
                 && valueDate.Year == day.Year && valueDate.Month == day.Month && valueDate.Day == day.Day);
-            return new CalendarDay(day, bucket?.Items?.Select(item => ToItem(item, timezone)).ToArray() ?? []);
+            return new CalendarDay(day, bucket?.Items?.Select(item => ToItem(item, timezone, culture)).ToArray() ?? []);
         }).ToArray();
-        var week = new CalendarWeek(start, days);
-        cancellationToken.ThrowIfCancellationRequested();
-        lock (_cacheLock)
-        {
-            _cache[(start, filter, zone)] = week;
-        }
-
-        return week;
     }
 
     /// <summary>The API takes IANA zones; Windows/Xbox reports Windows timezone identifiers.</summary>
@@ -99,7 +82,7 @@ public sealed class CalendarFeed
         return exception is HttpRequestException ? "Network error. Check your connection." : "Failed to load calendar";
     }
 
-    internal CalendarItem ToItem(CalendarEvent item, TimeZoneInfo timezone) => new(
+    internal CalendarItem ToItem(CalendarEvent item, TimeZoneInfo timezone, CultureInfo? culture = null) => new(
         item.ContentId!,
         item.Type?.Trim().ToLowerInvariant() ?? string.Empty,
         item.Title ?? string.Empty,
@@ -111,7 +94,7 @@ public sealed class CalendarFeed
         item.PosterThumbhash,
         item.Watched == true,
         (item.Badges ?? []).Select(BadgeLabel).OfType<string>().ToArray(),
-        DisplayAirTime(item.AirAt, item.AirTime, timezone));
+        DisplayAirTime(item.AirAt, item.AirTime, timezone, culture));
 
     /// <summary>
     /// CalendarModels.kt calendarBadgeLabel (Android 64ae5f08c, Apple a82ff603): the web's labels; a movie is
@@ -130,10 +113,10 @@ public sealed class CalendarFeed
     /// <summary>CalendarTimeFormatter: authoritative instant first; legacy midnight means date-only.</summary>
     internal static string? DisplayAirTime(DateTimeOffset? airAt, string? airTime, TimeZoneInfo timezone, CultureInfo? culture = null)
     {
-        culture ??= CultureInfo.CurrentCulture;
+        culture ??= CultureInfo.CurrentUICulture;
         if (airAt is { } instant)
         {
-            return TimeZoneInfo.ConvertTime(instant, timezone).ToString("h:mm tt", culture);
+            return CalendarLocale.Time(TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, timezone).DateTime), culture);
         }
 
         if (string.IsNullOrWhiteSpace(airTime) || airTime == "00:00")
@@ -142,7 +125,7 @@ public sealed class CalendarFeed
         }
 
         return TimeOnly.TryParse(airTime, CultureInfo.InvariantCulture, DateTimeStyles.None, out var wallClock)
-            ? wallClock.ToString("h:mm tt", culture)
+            ? CalendarLocale.Time(wallClock, culture)
             : airTime;
     }
 }
