@@ -163,6 +163,10 @@ public sealed class LayoutTokens
     public double TabHeight => Scale(14);
     public double PillHeight => TabHeight;
     public double TopBarHeight => TabHeight;
+    public double TopBarIconSize => Scale(8);
+    public double TopBarLabelGap => Scale(3);
+    public double TopBarLabelEndPadding => Scale(6);
+    public double TopBarMarkHeight => Scale(0.75);
     public double TopBarCursor => Scale(1);
     public double TopBarWordmarkShadowBlur => Scale(1.5);
     public const int TopBarFadeMilliseconds = 150;
