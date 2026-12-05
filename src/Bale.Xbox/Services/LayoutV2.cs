@@ -62,7 +62,7 @@ internal static class LayoutV2
         button.Padding = new Thickness(Tokens.GapMedium, 0, Tokens.GapMedium, 0);
     }
 
-    private static Color FromArgb(uint argb) =>
+    internal static Color FromArgb(uint argb) =>
         Color.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb);
 
     internal static void SetLandingCaptionFocus(FrameworkElement root, bool focused)

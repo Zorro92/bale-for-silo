@@ -80,8 +80,10 @@
           <TextBlock x:Name="ClearLabel" Text="Clear filters" Style="{StaticResource SkylineLibraryControlLabelStyle}" />
         </StackPanel>
       </Button>
-      <Button x:Name="JumpButton" Content="Jump to letter" Style="{StaticResource SkylineLibraryControlStyle}"
-              Visibility="Collapsed" Click="OnJumpClick" />
+      <Button x:Name="JumpButton" Style="{StaticResource SkylineLibraryControlStyle}"
+              Visibility="Collapsed" Click="OnJumpClick">
+        <TextBlock x:Name="JumpLabel" Text="Jump to letter" FontWeight="SemiBold" />
+      </Button>
     </ItemsControl>
     <TextBlock x:Name="ItemCount" Grid.Column="1" Style="{StaticResource SkylinePersonalCountStyle}" Visibility="Collapsed" />
   </Grid>

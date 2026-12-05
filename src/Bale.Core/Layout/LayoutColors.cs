@@ -9,6 +9,9 @@ public static class LayoutColors
     public const uint TextTertiary = 0xFFC8CCD2;
     public const uint TextQuaternary = 0xFF8A8E96;
     public const uint Accent = 0xFF2BB3E8;
+    public static uint AccentText => Accent;
+    public const double AccentTintOpacity = 0.20;
+    public const double AzScrimOpacity = 0.85;
     public const uint DestructiveOnLight = 0xFFD22F3F;
     public const uint DestructiveOnDark = 0xFFFF6B78;
     public const uint DialogSurface = 0xFF1B1D22;

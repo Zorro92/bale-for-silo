@@ -236,6 +236,18 @@ public sealed class LayoutTokens
 
     public double Snap(double value) => Math.Floor(value / Platform.Step) * Platform.Step;
 
+    public double AzColumnWidth => Scale(20);
+    public double AzColumnLeft => ContentRight - AzColumnWidth;
+    public LayoutBand AzColumnBand => new(GridFirstArtTop, SafeBottom);
+    public double AzScrimStart => Poster.LeftPositions[Math.Max(0, Poster.Count - 2)];
+    public double AzChipRadius => Scale(7);
+    public LayoutText AzHighlightText => new(Scale(12), Scale(14));
+    public LayoutText AzAdjacentText => new(Scale(8), Scale(10));
+    public LayoutText AzNearText => new(Scale(6), Scale(8));
+    public LayoutText AzRestText => new(Scale(5), Scale(5));
+    public static TimeSpan AzFadeDuration => TimeSpan.FromMilliseconds(150);
+    public static TimeSpan AzMagnificationDuration => TimeSpan.FromMilliseconds(100);
+
     private double Scale(double units) => Snap(units * Unit);
 
     private double SnapToCanvasAndUnit(double value) => Snap(Math.Floor(value / Unit) * Unit);

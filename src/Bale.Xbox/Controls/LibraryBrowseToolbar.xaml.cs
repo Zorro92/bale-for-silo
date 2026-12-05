@@ -1,9 +1,11 @@
 using Bale.Core.Browse;
+using Bale.Core.Layout;
 using Bale.Core.Text;
 using Bale.Xbox.Services;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Media;
 
 namespace Bale.Xbox.Controls;
 
@@ -29,6 +31,8 @@ public sealed partial class LibraryBrowseToolbar : UserControl
     {
         _alignedCount = count;
         JumpButton.Visibility = showJump ? Visibility.Visible : Visibility.Collapsed;
+        LayoutV2.CenterButtonLabel(JumpLabel);
+        AutomationProperties.SetName(JumpButton, JumpLabel.Text);
         Loaded += (_, _) =>
         {
             // StackPanel.Spacing also counts collapsed pills (Clear, Jump), which left gaps; leading margins don't.
@@ -49,6 +53,25 @@ public sealed partial class LibraryBrowseToolbar : UserControl
                         icon.Width = icon.Height = LayoutV2.Tokens.ButtonIconSize;
                 }
             }
+        }
+    }
+
+    internal Control JumpFocusTarget => JumpButton;
+
+    internal void SetJumpSelected(bool selected)
+    {
+        if (selected)
+        {
+            JumpButton.Background = new SolidColorBrush(LayoutV2.FromArgb(LayoutColors.Accent))
+                { Opacity = LayoutColors.AccentTintOpacity };
+            JumpButton.BorderBrush = new SolidColorBrush(Windows.UI.Colors.Transparent);
+            JumpLabel.Foreground = new SolidColorBrush(LayoutV2.FromArgb(LayoutColors.AccentText));
+        }
+        else
+        {
+            JumpButton.ClearValue(Control.BackgroundProperty);
+            JumpButton.ClearValue(Control.BorderBrushProperty);
+            JumpLabel.ClearValue(TextBlock.ForegroundProperty);
         }
     }
 

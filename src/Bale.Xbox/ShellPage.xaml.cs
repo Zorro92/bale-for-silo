@@ -97,6 +97,11 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
     {
         try
         {
+            if (ContentFrame.Content is CatalogGridPage { IsAlphabetOpen: true })
+            {
+                args.Cancel = true;
+                return;
+            }
             if (!_restoringProfileFocus && !ReferenceEquals(args.NewFocusedElement, _cascadeDismissTarget)
                 && !IsInTopBar(args.OldFocusedElement) && IsInTopBar(args.NewFocusedElement)
                 && (ContentFrame.Content is RequestsPage ? AvatarButton : _searchSelected ? (Control?)SearchButton : ButtonFor(_selected)) is { } target

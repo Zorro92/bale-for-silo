@@ -51,6 +51,10 @@
                     GotFocus="OnAlphabetFocus" LostFocus="OnAlphabetBlur" ItemTemplateSelector="{StaticResource AlphabetTemplates}" />
     </ScrollViewer>
 
+    <!-- The router owns the highlight. This button holds modal focus and handles Select. -->
+    <Button x:Name="AzFocus" Content="All" Visibility="Collapsed" Opacity="0" IsHitTestVisible="False"
+            UseSystemFocusVisuals="False" Click="OnAzSelect" PreviewKeyDown="OnPanelKeyDown" />
+
     <!-- TvLibraryBrowseControls.kt: centered, modal 55% black scrim. All direction keys stay here. -->
     <Grid x:Name="Modal" Background="{StaticResource SkylineLibraryBrowseScrim}" Visibility="Collapsed" PreviewKeyDown="OnPanelKeyDown">
       <controls:SkylinePanel x:Name="Panel" Style="{StaticResource SkylineLibraryBrowsePanelStyle}">
