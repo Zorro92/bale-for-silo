@@ -139,14 +139,18 @@ def accent_set(stored):
     towards = ACCENT["lighten_toward"].lower()
     ratios = ACCENT["contrast"]
 
-    def lighten(need):
+    pill_grounds = [mix(color(surface), WHITE, opacity)
+                    for surface in ("page_background", "surface.panel")
+                    for opacity in (COLORS["fill"]["pill"]["alpha"], COLORS["pill"]["selected_alpha"])]
+
+    def lighten(need, backgrounds):
         for k in range(steps + 1):
             candidate = mix(base, towards, k / steps)
-            if all(contrast(candidate, ground) >= need for ground in grounds):
+            if all(contrast(candidate, ground) >= need for ground in backgrounds):
                 return candidate
         return towards
 
-    mark = lighten(ratios["mark"])
+    mark = lighten(ratios["mark"], grounds)
     light, dark, fallback = (ACCENT["ink"][key].lower() for key in ("light", "dark", "fallback"))
     w,d = contrast(light,mark),contrast(dark,mark)
     ink = light if w >= d else dark
@@ -160,7 +164,7 @@ def accent_set(stored):
     candidates = (mix(_to([x * 255 for x in clipped]), color(rule["mix_toward"]), k / steps)
                   for k in range(steps + 1))
     back = next(c for c in candidates if contrast(rule["text"], c) >= ratios["backdrop"])
-    return {'base':base,'text':lighten(ratios["text"]),'mark':mark,'tint':rgba(base, tint),'ink':ink,'backdrop':back}
+    return {'base':base,'text':lighten(ratios["text"], grounds + pill_grounds),'mark':mark,'tint':rgba(base, tint),'ink':ink,'backdrop':back}
 ACC=accent_set(os.environ.get('BALE_ACCENT',ACCENT_DEFAULT))
 
 BADGE_FS = fl(4*u)  # Experimental badge styles use their own metrics.
@@ -366,7 +370,7 @@ def row_mask():
        'safe':f"linear-gradient(90deg,{FADE_CLEAR} {SL}px,{FADE_OPAQUE} {SL}px,{FADE_OPAQUE} {SR}px,{FADE_CLEAR} {SR}px)"}.get(MODE,"none")
     return f"-webkit-mask-image:{m};"
 def grid_mask(header_bottom=None, first_art_top=None):
-    # Header-aligned grids use their own top fade; the historical calendar still uses the full canvas mask.
+    # Header-aligned grids use their own top fade.
     start = "0" if header_bottom is None else f"{header_bottom}px"
     opaque = T if first_art_top is None else first_art_top
     return f"-webkit-mask-image:linear-gradient(180deg,{FADE_CLEAR} {start},{FADE_OPAQUE} {opaque}px,{FADE_OPAQUE} {B}px,{FADE_CLEAR} {H}px);"

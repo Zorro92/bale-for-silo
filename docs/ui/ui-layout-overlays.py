@@ -1,3 +1,12 @@
+# /// script
+# dependencies = ["babel"]
+# ///
+from calendar import Calendar
+from datetime import date
+
+from babel import Locale
+from babel.dates import format_date, format_skeleton
+
 from importlib import import_module
 from pathlib import Path
 import json
@@ -5,6 +14,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 C = import_module("ui-layout-gen")
+PAGES = import_module("ui-layout-pages")
 fit_rows = import_module("ui-tokens").menu_fit
 
 # Dialogs and menus use the shared TV layout tokens.
@@ -120,6 +130,64 @@ def panel(header,rows,focus=0,back=False,first=0):
 def scroll_panel(header,rows,focus,first):
     return panel(header,rows,focus,back=True,first=first)
 
+def calendar_picker(level, shown, focus, *, locale=Locale("en")):
+    locale = Locale.parse(locale)
+    colors = C.COLORS["calendar"]
+    layout = C.P["calendar"]
+    day_gap = C.TOK["calendar_picker_cell_gap"]
+    y = layout["header_top"] + C.TAB_H + C.G_S
+    direction = "rtl" if locale.character_order == "right-to-left" else "ltr"
+
+    def pill(label, margin):
+        return (f"<div class=t style='margin:{margin};height:{C.TAB_H}px;line-height:{C.TAB_H}px;"
+                f"padding:0 {C.G_M}px;border-radius:{C.TAB_H/2}px;text-align:center;white-space:nowrap;"
+                f"{C.pill_style()};color:{C.WHITE}'>{C.E(label)}</div>")
+
+    def cell(label, key, *, dim=False, origin=False, today=False, release=False):
+        origin_fill = f"background:{C.rgba(C.WHITE, colors['picker_origin_alpha'])};" if origin else ""
+        look = C.pill_style(today, key == focus) if today or key == focus else ""
+        ink = f"color:{C.ACC['text']};" if release else ""
+        return (f"<div class=t style='height:{C.TAB_H}px;line-height:{C.TAB_H}px;text-align:center;"
+                f"border-radius:{C.TAB_H/2}px;white-space:nowrap;opacity:{colors['picker_dim_alpha'] if dim else 1};"
+                f"{look}{origin_fill}{ink}font-weight:600'>{C.E(label)}</div>")
+
+    if level == "days":
+        heading = format_skeleton("yMMMM", shown, locale=locale)
+        weeks = Calendar().monthdatescalendar(shown.year, shown.month)
+        weekdays = "".join(f"<div>{C.E(format_date(day, 'cccccc', locale=locale))}</div>" for day in weeks[0])
+        columns = f"repeat(7,{C.TOK['calendar_picker_cell_width']}px)"
+        body = (f"<div class=cap style='display:grid;grid-template-columns:{columns};gap:{day_gap}px;"
+                f"margin-top:{day_gap}px;text-align:center;color:{C.SECONDARY}'>{weekdays}</div>")
+        cells = "".join(
+            cell(format_date(day, "d", locale=locale), day, dim=day.month != shown.month,
+                 today=day == PAGES.CALENDAR_TODAY, release=day.month == shown.month and day in PAGES.CALENDAR_RELEASE_DAYS)
+            for week in weeks for day in week
+        )
+        gap = day_gap
+    else:
+        body = ""
+        columns = "repeat(3, 1fr)"
+        gap = C.G_S
+        if level == "months":
+            heading = format_date(shown, "y", locale=locale)
+            cells = "".join(cell(format_date(shown.replace(month=month, day=1), "LLL", locale=locale), month,
+                                 origin=month == shown.month) for month in range(1, 13))
+        else:
+            decade = shown.year // 10 * 10
+            heading = f"{decade} – {decade + 9}"
+            cells = "".join(cell(str(year), year, dim=not decade <= year <= decade + 9, origin=year == shown.year)
+                            for year in range(decade - 1, decade + 11))
+
+    grid = (f"<div style='display:grid;grid-template-columns:{columns};gap:{gap}px;margin-top:{C.G_S}px'>"
+            f"{cells}</div>")
+    return (f"<div class=a style='inset:0;background:{C.fill('scrim.menu')}'></div>"
+            f"<div class=a dir='{direction}' style='inset-inline-start:{C.L}px;top:{y}px;width:{layout['picker_width']}px;"
+            f"padding:{C.G_S}px;background:{C.color('surface.panel')};border-radius:{C.TOK['radius']['panel']}px;"
+            f"box-shadow:{FLOATING_SHADOW}'>"
+            f"<div style='display:flex;justify-content:center'>{pill(heading, '0')}</div>"
+            f"{body}{grid}{pill('Today', f'{C.G_S}px 0 0')}</div>")
+
+
 def main():
     background = base()
     body = (
@@ -154,6 +222,10 @@ def main():
     for name_, focus, first in (("o-subs-long-top", 0, 0), ("o-subs-long-mid", 7, 5)):
         html, fit, win = scroll_panel("Subtitles", tracks, focus, first)
         page(background + html, name_); numbers[name_]={'top':C.IB['buttons'][1]-fit['height'],**fit,'window':win}
+    calendar_background = PAGES.calendar_day(PAGES.CALENDAR_TODAY, focus="month")
+    for level, focus in (("days", date(2026, 12, 9)), ("months", 3), ("years", 2029)):
+        picker = calendar_picker(level, PAGES.CALENDAR_TODAY, focus)
+        page(calendar_background + picker, f"o-calendar-picker-{level}")
     print(json.dumps({'platform':C.name,'rows':[ROW1,ROW2],'menus':numbers}))
 
 

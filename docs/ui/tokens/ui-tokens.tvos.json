@@ -50,6 +50,14 @@
       "color": "#000000",
       "height_in_badges": 3
     },
+    "calendar": {
+      "day_next_alpha": 0.7,
+      "day_outer_alpha": 0.35,
+      "empty_icon_alpha": 0.5,
+      "picker_dim_alpha": 0.35,
+      "picker_origin_alpha": 0.07,
+      "weekday_alpha": 0.75
+    },
     "destructive": {
       "dark": "#FF6B78",
       "light": "#D22F3F"
@@ -314,9 +322,11 @@
       "width": 1394
     },
     "calendar": {
-      "first_row_top": 292,
-      "pitch": 364,
-      "resting_rows": 2
+      "grid_pitch": 342,
+      "grid_top": 340,
+      "header_top": 148,
+      "picker_width": 584,
+      "strip_top": 220
     },
     "card_progress": {
       "check_size": 24,
@@ -533,6 +543,16 @@
     "badge_reference_width": 185,
     "button_height": 80,
     "button_icon_size": 24,
+    "calendar_day_height": 72,
+    "calendar_day_label_max_width": 56,
+    "calendar_day_padding": 24,
+    "calendar_day_width": 104,
+    "calendar_empty_icon_size": 48,
+    "calendar_picker_cell_gap": 8,
+    "calendar_picker_cell_width": 72,
+    "calendar_today_bottom": 6,
+    "calendar_today_height": 3,
+    "calendar_today_width": 24,
     "card_minimum": {
       "calendar_wide": 288,
       "cast": 176,

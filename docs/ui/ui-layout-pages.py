@@ -1,3 +1,12 @@
+# /// script
+# dependencies = ["babel"]
+# ///
+from datetime import date, time, timedelta
+import re
+
+from babel import Locale
+from babel.dates import format_date, format_skeleton, format_time
+
 from importlib import import_module
 from pathlib import Path
 import sys
@@ -14,14 +23,6 @@ PERSON = C.sample("person", {
     "library": [(None, "Title 1", "center"), (None, "Title 2", "center")],
     "filmography": [(f"Title {i+1}", "2024", None, "center") for i in range(9)],
 })
-RELEASES = [(None, f"Title {i+1}", f"Release {i+1}") for i in range(5)]
-CALENDAR = C.sample("calendar", {
-    "agenda": {"Fri": RELEASES, "Sun": RELEASES[:2], "Mon": RELEASES[:1]},
-    "featured": RELEASES[:4],
-    "tiles": {"1": RELEASES[:1], "4": RELEASES[:4], "6": RELEASES[:1]},
-    "poster_captions": ["Fri · Release"] * 8,
-})
-
 TITLE = C.text("page_title")
 HDR_TOP = C.P["search"]["header_top"]
 def page(body,name):
@@ -129,7 +130,7 @@ def collection():
 def search():
     o=[]
     y=HDR_TOP
-    o.append(f"<div class=a style='left:{C.L}px;top:{C.T}px;height:{C.BAR_H}px;line-height:{C.BAR_H}px;font-size:{C.TXT['body'][0]}px;font-weight:700;letter-spacing:{2*C.u}px'>BALE</div>")
+    C.topbar(o, "Search")
     fw=C.P["search"]["field_width"]
     o.append(f"<div class='a ring' style='left:{C.L}px;top:{y}px;width:{fw}px;height:{C.BTN_H}px;border-radius:{C.BTN_H/2}px;background:{C.PILL_FILL};display:flex;align-items:center;gap:{C.G_S}px;padding:0 {8*C.u}px;font-size:{C.TXT['body'][0]}px'><svg width='{8*C.u}' height='{8*C.u}' viewBox='0 0 24 24'><circle cx='11' cy='11' r='6.5' fill='none' stroke='#fff' stroke-width='2.2'/><path d='M16 16l4.5 4.5' stroke='#fff' stroke-width='2.2' stroke-linecap='round'/></svg>{C.E(C.sample("search_query", "Title"))}<span style='width:{C.u}px;height:{8*C.u}px;background:#fff;opacity:.8'></span></div>")
     pills(o,['All','Movies','Series','People'],-1,y+(C.BTN_H-C.TAB_H)/2,right=True,chosen=0)
@@ -150,25 +151,116 @@ def person():
         o.append(f"{C.artwork(src, f"left:{xs[i]}px;top:{y}px;width:{w}px;height:{h}px;border-radius:{C.POSTER_RAD}px;object-fit:cover;object-position:{C.E(pos)}", f"a{' ring' if i==0 else ''}")}")
         o.append(f"<div class='a t' style='left:{xs[i]}px;top:{y+h+C.G_S}px;width:{w}px;{'' if i==0 else f"color:{C.TERTIARY}"}'>{C.E(t)}</div>")
     page("".join(o),'x-person')
-# ---------- Calendar ----------
-def calendar():
-    o=[]; C.topbar(o,'Calendar'); title(o,'This Week','Dec 1 – 7')
-    pills(o,['All','Movies','Series'],-1,HDR_TOP,right=True,chosen=0)
-    days=[('Mon','1'),('Tue','2'),('Wed','3'),('Thu','4'),('Fri','5'),('Sat','6'),('Sun','7')]
-    dw=(C.R-C.L-6*C.G_S)/7; y=HDR_TOP+TITLE[1]+C.G_M
-    for i,(d,n_) in enumerate(days):
-        sel=i==4
-        o.append(f"<div class=a style='left:{C.L+i*(dw+C.G_S)}px;top:{y}px;width:{dw}px;height:{C.BTN_H+C.G_M}px;border-radius:{6*C.u}px;{'background:#fff;color:#111' if sel else 'background:rgba(255,255,255,.07)'};text-align:center'><div class=cap style='margin-top:{C.G_S}px;{'color:#555' if sel else ''}'>{d}</div><div style='font-size:{8*C.u}px;line-height:{10*C.u}px;font-weight:700'>{n_}</div>{'' if i not in (1,4,6) else f'<div style=position:absolute;left:50%;bottom:{C.G_S}px;width:{2*C.u}px;height:{2*C.u}px;margin-left:-{C.u}px;border-radius:50%;background:{C.ACC['mark']}></div>'}</div>")
-    # day row: bottom-anchored landscape cards (same row height as everywhere)
-    n,w,xs=C.fit('land'); h=C.height("land"); rowh=C.TXT['head'][1]+C.G_M+h+C.G_S+C.TXT['body'][1]+C.TXT['cap'][1]
-    ry=C.B-rowh
-    o.append(f"<div class='a h' style='left:{C.L}px;top:{ry}px'>Friday, December 5</div>")
-    items = CALENDAR["featured"]
-    for i,(src,t,sub) in enumerate(items):
-        y2=ry+C.TXT['head'][1]+C.G_M
-        o.append(f"{C.artwork(src, f"left:{xs[i]}px;top:{y2}px;width:{w}px;height:{h}px;border-radius:{C.RAD}px;object-fit:cover", f"a{' ring' if i==0 else ''}")}")
-        o.append(f"<div class='a t' style='left:{xs[i]}px;top:{y2+h+C.G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>{C.E(t)}</div><div class='a cap' style='left:{xs[i]}px;top:{y2+h+C.G_S+C.TXT['body'][1]}px'>{C.E(sub)}</div>")
-    page("".join(o),'x-calendar')
+# ---------- Calendar day view (B.2 item 6) ----------
+CALENDAR_TODAY = date(2026, 12, 5)
+CALENDAR_QUIET = CALENDAR_TODAY + timedelta(days=1)
+CALENDAR_EMPTY = CALENDAR_TODAY + timedelta(days=2)
+CALENDAR_RELEASE_DAYS = {
+    date(2026, 12, day) for day in (2, 5, 6, 9, 12, 16, 18, 23, 25, 31)
+}
+CALENDAR_LAYOUT = C.P["calendar"]
+CALENDAR_COLORS = C.COLORS["calendar"]
+
+
+def calendar_fixtures(locale):
+    agenda = C.sample("calendar", {}).get("agenda")
+    if agenda:
+        # Reuse the supplied artwork and display captions to match the approved busy-day mock.
+        busy = agenda["Fri"] + agenda["Sun"] + agenda["Mon"]
+        quiet = agenda["Sun"][:2]
+        # The older fixture has eight releases. Use another sample card to show the fade on row three.
+        extra = GRID[len(busy) % len(GRID)]
+        busy = [*busy, (extra.get("image"), extra["title"], "Digital release")]
+    else:
+        episode_time = format_time(time(21), "short", locale=locale)
+        busy = [(None, f"Title {i + 1}", f"S3 E5 · {episode_time}" if i < 2 else "Digital release")
+                for i in range(9)]
+        quiet = busy[:2]
+    return {CALENDAR_TODAY: busy, CALENDAR_QUIET: quiet}
+
+
+def calendar_strip(selected, focused, locale):
+    width = C.TOK["calendar_day_width"]
+    height = C.TOK["calendar_day_height"]
+    color = CALENDAR_COLORS
+    fade = {3: color["day_outer_alpha"], 2: color["day_next_alpha"]}
+    mark_w = C.TOK["calendar_today_width"]
+    mark_h = C.TOK["calendar_today_height"]
+    mark_bottom = C.TOK["calendar_today_bottom"]
+    cells = []
+    for offset in range(-3, 4):
+        day = selected + timedelta(days=offset)
+        chosen = day == selected
+        weekday = format_date(day, "cccccc", locale=locale)
+        number = format_skeleton("d", day, locale=locale)
+        accent = f"color:{C.ACC['text']}" if day in CALENDAR_RELEASE_DAYS else ""
+        today = (f"<div class=a style='left:{(width-mark_w)/2}px;bottom:{mark_bottom}px;"
+                 f"width:{mark_w}px;height:{mark_h}px;border-radius:{mark_h/2}px;background:{C.WHITE}'></div>"
+                 if day == CALENDAR_TODAY else "")
+        cells.append(
+            f"<div style='position:relative;width:{width}px;height:{height}px;border-radius:{height/2}px;"
+            f"display:flex;flex-direction:column;align-items:center;justify-content:center;white-space:nowrap;"
+            f"opacity:{fade.get(abs(offset), 1)};{C.pill_style(chosen, chosen and focused)}'>"
+            f"<div style='font-size:{C.TXT['cap'][0]}px;opacity:{color['weekday_alpha']}'>{C.E(weekday)}</div>"
+            f"<div style='font-size:{C.TXT['body'][0]}px;font-weight:600;{accent}'>{C.E(number)}</div>{today}</div>"
+        )
+    return (f"<div class=row style='left:{C.W/2}px;top:{CALENDAR_LAYOUT['strip_top']}px;"
+            f"transform:translateX(-50%)'>{''.join(cells)}</div>")
+
+
+def calendar_day(selected, *, top_focus="", focus="strip", locale=Locale("en")):
+    locale = Locale.parse(locale)
+    rtl = locale.character_order == "right-to-left"
+    direction = "rtl" if rtl else "ltr"
+    o = []
+    C.topbar(o, "Calendar", focus=top_focus)
+    o.append(f"<div class=a dir='{direction}' style='inset:0'>")
+
+    y = CALENDAR_LAYOUT["header_top"]
+    month = format_skeleton("yMMM", selected, locale=locale)
+    month_icon = C.lucide("calendar-days", C.TXT["body"][0])
+    button_style = (f"top:{y}px;height:{C.TAB_H}px;border-radius:{C.TAB_H/2}px;padding:0 {C.G_M}px;"
+                    f"display:flex;align-items:center;gap:{C.G_S}px;white-space:nowrap")
+    o.append(f"<div class='a t' style='inset-inline-start:{C.L}px;{button_style};"
+             f"{C.pill_style(focused=focus == 'month')}'>{month_icon}<bdi>{C.E(month)}</bdi></div>")
+
+    # Shift the triangle by one sixth of its height to centre the ink on the pill's centre line.
+    triangle = (f"<svg aria-hidden='true' width='{3.6*C.u}px' height='{2*C.u}px' viewBox='0 0 3.6 2' "
+                f"style='transform:translateY({C.u/3}px)'><path fill='currentColor' d='M0 0H3.6L1.8 2Z'/></svg>")
+    o.append(f"<div class='a t' style='inset-inline-end:{C.W-C.R}px;{button_style};"
+             f"{C.pill_style(focused=focus == 'filter')}'>Following{triangle}</div>")
+    o.append(calendar_strip(selected, not top_focus and focus == "strip", locale))
+
+    grid_top = CALENDAR_LAYOUT["grid_top"]
+    cards = calendar_fixtures(locale).get(selected)
+    if cards:
+        count, width, xs = C.fit("land")
+        height = C.height("land")
+        parts = []
+        for i, (art, title, caption) in enumerate(cards):
+            row, col = divmod(i, count)
+            x = C.W - xs[col] - width if rtl else xs[col]
+            y = grid_top + row * CALENDAR_LAYOUT["grid_pitch"]
+            parts.append(C.artwork(art, f"left:{x}px;top:{y}px;width:{width}px;height:{height}px;"
+                                   f"border-radius:{C.RAD}px;object-fit:cover", "a"))
+            labels = f"left:{x}px;width:{width}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"
+            title_top = y + height + C.G_S
+            parts.append(f"<div class='a t' style='{labels};top:{title_top}px'>{C.E(title)}</div>")
+            parts.append(f"<div class='a cap' style='{labels};top:{title_top+C.TXT['body'][1]}px'>{C.E(caption)}</div>")
+        C.masked(o, parts, C.grid_mask(grid_top, grid_top))
+    else:
+        pattern = locale.datetime_skeletons.get("MMMMEEEEd") or locale.datetime_skeletons["MMMMEd"]
+        day = format_date(selected, re.sub(r"E+", "EEEE", pattern.pattern), locale=locale)
+        icon = C.lucide("calendar-x", C.TOK["calendar_empty_icon_size"], stroke=1.5,
+                        color=C.rgba(C.WHITE, CALENDAR_COLORS["empty_icon_alpha"]))
+        o.append(f"<div class='a cap' style='left:0;right:0;top:{grid_top}px;bottom:{C.H-C.B}px;"
+                 f"display:flex;flex-direction:column;align-items:center;justify-content:center;gap:{C.G_S}px;"
+                 f"color:{C.SECONDARY}'>{icon}<div>Nothing scheduled for "
+                 f"<strong style='color:{C.WHITE};font-weight:600'>{C.E(day)}</strong>.</div></div>")
+    o.append("</div>")
+    return "".join(o)
+
+
 # ---------- Settings ----------
 def settings():
     o=[]; C.topbar(o,''); title(o,'Settings')
@@ -184,36 +276,6 @@ def settings():
         o.append(f"<div class='a t{' ring' if f else ''}' style='left:{x}px;top:{y0+i*(C.BTN_H+C.G_S)}px;width:{rw}px;height:{C.BTN_H}px;padding:0 {8*C.u}px;border-radius:{6*C.u}px;display:flex;align-items:center;background:{'#fff;color:#111' if f else 'rgba(255,255,255,.06)'}'><span style='flex:1;font-weight:{600 if f else 500}'>{k}</span><span style='color:{'#555' if f else '#8a8e96'};margin-right:{C.G_S}px'>{v}</span>{'›'}</div>")
     o.append(f"<div class='a cap' style='left:{x}px;top:{y0+len(rows)*(C.BTN_H+C.G_S)+C.G_S}px;width:{rw}px;font-size:{C.TXT['body'][0]}px'>Auto picks the best version your connection and TV can play.</div>")
     page("".join(o),'x-settings')
-# ---------- Polish: Calendar v2 (week overview tiles fill the space above a bottom-anchored day row; next day fades below) ----------
-def calendar2():
-    o=[]; C.topbar(o,'Calendar'); title(o,'This Week','Dec 1 – 7')
-    pills(o,['All','Movies','Series'],-1,HDR_TOP,right=True,chosen=0)
-    n,w,xs=C.fit('land'); h=C.height("land"); rowh=C.TXT['head'][1]+C.G_M+h+C.G_S+C.TXT['body'][1]+C.TXT['cap'][1]
-    ry=C.B-C.G_M-rowh                         # day row ends one M gap above the safe bottom; the next day starts on it
-    ty=HDR_TOP+TITLE[1]+C.G_M; th=ry-C.G_L-ty  # week tiles take exactly the space between header and day row
-    dw=(C.R-C.L-6*C.G_S)/7
-    rel = CALENDAR["tiles"]
-    for i,(d,n_) in enumerate([('Mon','1'),('Tue','2'),('Wed','3'),('Thu','4'),('Fri','5'),('Sat','6'),('Sun','7')]):
-        sel=i==4; x=C.L+i*(dw+C.G_S); r=rel.get(str(i), [])
-        tw=dw-2*C.G_S; tth=C.fl(tw*9/16)
-        inner=f"<div class=cap style='position:absolute;left:{C.G_S}px;top:{C.G_S}px;{'color:#555' if sel else ''}'>{d}</div><div style='position:absolute;right:{C.G_S}px;top:{C.G_S}px;font-size:{8*C.u}px;line-height:{8*C.u}px;font-weight:700'>{n_}</div>"
-        if r:
-            inner+=f"{C.artwork(r[0][0], f"position:absolute;left:{C.G_S}px;bottom:{C.G_S+C.TXT['cap'][1]}px;width:{tw}px;height:{tth}px;border-radius:{C.POSTER_RAD}px;object-fit:cover")}"
-            inner+=f"<div class=cap style='position:absolute;left:{C.G_S}px;bottom:{C.G_S}px;width:{tw}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;{'color:#333' if sel else ''}'>{C.E(r[0][1])}{f' +{len(r)-1}' if len(r)>1 else ''}</div>"
-        else:
-            inner+=f"<div class=cap style='position:absolute;left:{C.G_S}px;bottom:{C.G_S}px;{'color:#555' if sel else ''}'>Nothing new</div>"
-        o.append(f"<div class=a style='left:{x}px;top:{ty}px;width:{dw}px;height:{th}px;border-radius:{6*C.u}px;{'background:#fff;color:#111' if sel else 'background:rgba(255,255,255,.07)'}'>{inner}</div>")
-    def dayrow(y,label,items,faded=False):
-        oo=[f"<div class='a h' style='left:{C.L}px;top:{y}px'>{label}</div>"]; y2=y+C.TXT['head'][1]+C.G_M
-        for i,(src,t,sub) in enumerate(items[:n]):
-            oo.append(f"{C.artwork(src, f"left:{xs[i]}px;top:{y2}px;width:{w}px;height:{h}px;border-radius:{C.RAD}px;object-fit:cover", f"a{' ring' if (i==0 and not faded) else ''}")}")
-            oo.append(f"<div class='a t' style='left:{xs[i]}px;top:{y2+h+C.G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>{C.E(t)}</div><div class='a cap' style='left:{xs[i]}px;top:{y2+h+C.G_S+C.TXT['body'][1]}px'>{C.E(sub)}</div>")
-        if faded:
-            mask=[]; C.masked(mask, oo, C.grid_mask()); return ''.join(mask)
-        return ''.join(oo)
-    o.append(dayrow(ry, 'Friday, December 5', CALENDAR["featured"]))
-    o.append(dayrow(C.B, 'Sunday, December 7', CALENDAR["agenda"]["Sun"][:1], faded=True))
-    page("".join(o),'x-calendar2')
 # ---------- Polish: Person v2 (filmography fills the row; titles not in the library are text cards) ----------
 def person2():
     o=[]; C.backdrop(o,C.MOVIE)
@@ -233,45 +295,6 @@ def person2():
         o.append(f"<div class='a t' style='left:{x}px;top:{y+h+C.G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;{'' if i==0 else f"color:{C.TERTIARY}" if src else f"color:{C.QUATERNARY}"}'>{C.E(t) if src else C.E(yr)}</div>")
     page("".join(o),'x-person2')
 # ---------- Calendar alternatives ----------
-REL = CALENDAR["agenda"]
-def daypills(o,sel):
-    days=[('Mon',1),('Tue',2),('Wed',3),('Thu',4),('Fri',5),('Sat',6),('Sun',7)]; has={'Tue','Fri','Sun'}
-    p=""
-    for d,n_ in days:
-        s_=d==sel
-        dot=f"<span style='display:inline-block;width:{2*C.u}px;height:{2*C.u}px;border-radius:50%;margin-left:{C.G_S}px;vertical-align:middle;background:{C.ACC['mark']};opacity:{1 if d in has else 0}'></span>"
-        p+=f"<div class=t style='height:{C.TAB_H}px;line-height:{C.TAB_H}px;padding:0 {C.G_M}px;border-radius:{C.TAB_H/2}px;{C.pill_style(s_)}'>{d} {n_}{dot}</div>"
-    p+=f"<div class=t style='height:{C.TAB_H}px;line-height:{C.TAB_H}px;padding:0 {C.G_M}px;border-radius:{C.TAB_H/2}px;margin-left:{C.G_M}px;{C.pill_style()}'>All types ▾</div>"
-    o.append(f"<div class=row style='right:{C.W-C.R}px;top:{HDR_TOP+(TITLE[1]-C.TAB_H)/2}px'>{p}</div>")
-def dayrows(o,kind,days):
-    # rows bottom-anchored like grids: last full row ends one M gap above the safe bottom, the next day fades below it
-    n,w,xs=C.fit('calendar' if kind=='land' else 'poster')
-    h=C.height("calendar" if kind=="land" else "poster")
-    rowh = C.D["rows"]["calendar"] if kind == "land" else C.D["rows"]["poster"] + h - C.D["art"]["poster_height"]
-    full=len(days)-1
-    top = (C.P["calendar"]["first_row_top"] if kind == "land" and full == C.P["calendar"]["resting_rows"]
-           else C.B-C.G_M-full*rowh-(full-1)*C.G_M)
-    for k,(label,items) in enumerate(days):
-        y=top+k*(rowh+C.G_M); fade=k==full; oo=[f"<div class='a h' style='left:{C.L}px;top:{y}px'>{label}</div>"]; y2=y+C.TXT['head'][1]+C.G_M
-        for i,(src,t,sub) in enumerate(items[:n]):
-            if kind=='land':
-                oo.append(f"{C.artwork(src, f"left:{xs[i]}px;top:{y2}px;width:{w}px;height:{h}px;border-radius:{C.RAD}px;object-fit:cover", f"a{' ring' if (k==0 and i==0) else ''}")}")
-                oo.append(f"<div class='a t' style='left:{xs[i]}px;top:{y2+h+C.G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>{C.E(t)}</div><div class='a cap' style='left:{xs[i]}px;top:{y2+h+C.G_S+C.TXT['body'][1]}px'>{C.E(sub)}</div>")
-            else:
-                oo.append(f"{C.artwork(src, f"left:{xs[i]}px;top:{y2}px;width:{w}px;height:{h}px;border-radius:{C.POSTER_RAD}px;object-fit:cover", f"a{' ring' if (k==0 and i==0) else ''}")}")
-                oo.append(f"<div class='a t' style='left:{xs[i]}px;top:{y2+h+C.G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>{C.E(sub)}</div>")
-        if fade: C.masked(o, oo, C.grid_mask())   # the next day fades across the bottom margin
-        else: o.append(''.join(oo))
-def calendarA():
-    o=[]; C.topbar(o,'Calendar'); title(o,'This Week'); daypills(o,'Fri')
-    dayrows(o,'land',[('Friday, December 5 · Today',REL['Fri']),('Sunday, December 7',REL['Sun']),('Monday, December 8',REL['Mon'])])
-    page("".join(o),'x-calendarA')
-def calendarB():
-    o=[]; C.topbar(o,'Calendar'); title(o,'This Week'); daypills(o,'Fri')
-    P = [(item.get("image"), item["title"], caption)
-         for item, caption in zip(GRID, CALENDAR["poster_captions"])]
-    dayrows(o,'poster',[('Friday, December 5 · Today',P),('Sunday, December 7',[(item.get("image"), item["title"], "Sun") for item in GRID[10:18]])])
-    page("".join(o),'x-calendarB')
 # ---------- Person options (library-only filmography, as Silo returns it) ----------
 def person_head(o,backdrop_on=True):
     if backdrop_on: C.backdrop(o,C.MOVIE)
@@ -312,12 +335,15 @@ if __name__ == "__main__":
     favorites_empty()
     search()
     person()
-    calendar()
+    for name, selected, top_focus in (
+        ("x-calendar", CALENDAR_TODAY, C.TOPBAR_FOCUS),
+        ("x-calendar-quiet", CALENDAR_QUIET, ""),
+        ("x-calendar-empty", CALENDAR_EMPTY, ""),
+        ("x-calendar-topbar", CALENDAR_TODAY, "Calendar"),
+    ):
+        page(calendar_day(selected, top_focus=top_focus), name)
     settings()
-    calendar2()
     person2()
-    calendarA()
-    calendarB()
     personP1()
     personP2()
     personP3()

@@ -60,6 +60,17 @@ tokens:
   # Part B's established app geometry. These sizes are used by the Core layout and renders.
   card_progress_height: 1.5
   watch_badge_size: 10
+  # Calendar (B.2 item 6).
+  calendar_day_label_max_width: 14
+  calendar_day_padding: 6
+  calendar_day_width: "calendar_day_label_max_width + 2 * calendar_day_padding"
+  calendar_day_height: "tab_height + gap.S"
+  calendar_today_width: 6
+  calendar_today_height: 0.75
+  calendar_today_bottom: 1.5
+  calendar_empty_icon_size: 12
+  calendar_picker_cell_width: 18
+  calendar_picker_cell_gap: 2
   top_bar_icon_size: 8
   top_bar_label_gap: 3
   top_bar_label_end_padding: 6
@@ -83,6 +94,13 @@ colors:
   pill: # B.4 Pills (owner 12-04): fill.pill at rest; cursor = focus_ring, focus.line wide, inside the pill.
     selected_alpha: 0.20
     label_alpha: 0.60
+  calendar:
+    day_outer_alpha: 0.35
+    day_next_alpha: 0.70
+    weekday_alpha: 0.75
+    empty_icon_alpha: 0.50
+    picker_dim_alpha: 0.35
+    picker_origin_alpha: 0.07
   progress_tint: "#C9CCD2"
   top_bar: # B.4 Top bar (owner 12-05). Rest = focus in the page; focused = focus in the bar.
     pill: {color: "#2A2C31", alpha_rest: 0.35, alpha_focused: 0.70}
@@ -219,9 +237,11 @@ pages:
     action_top: "empty.top + empty.height + gap.M"
   search: {header_top: "top_bar_bottom + gap.L", field_width: "snap(content_width / 2)"}
   calendar:
-    resting_rows: 2
-    pitch: "rows.calendar + gap.M"
-    first_row_top: "safe_bottom - calendar.resting_rows * calendar.pitch"
+    header_top: "top_bar_bottom + gap.M"
+    strip_top: "calendar.header_top + tab_height + gap.S"
+    grid_top: "calendar.strip_top + calendar_day_height + gap.L"
+    grid_pitch: "art.wide_height + art_to_caption_bottom + text.caption.line + gap.M"
+    picker_width: "7 * calendar_picker_cell_width + 6 * calendar_picker_cell_gap + 2 * gap.S"
   person: {photo_size: "info.logo.bottom - info.logo.top", name_left: "content_left + person.photo_size + gap.M"}
   menu:
     width: "menu_panel_width"
