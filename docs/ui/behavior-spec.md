@@ -176,9 +176,9 @@ Zones top to bottom. Entry rule in brackets. Edges not listed are `stop` (Left/R
   season when it was the season's last; Specials never come next. A partly watched episode keeps focus.
   (owner 12-03; Roku l.1797)
 
-### Calendar (Deviation: focus follows selection, owner 12-02; sliding strip and picker, owner 12-05)
+### Calendar (day view; sliding strip and picker, owner 12-05; provisional, see `ui-spec.md` B.2 item 6)
 Layout: `ui-spec.md` B.2 item 6.
-- **PM-Cal-1** top bar → button line [month button] → day strip [selected day] → day rows [remembered per row]
+- **PM-Cal-1** top bar → button line [month button] → day strip [selected day] → day grid [first card]
   (owner 12-05: two header lines). Down from the bar enters the strip (it is the page's entry place); Up from the
   strip goes to the month button, Left/Right on the button line move between the month button and the filter, Down
   returns to the strip, and Up from the button line goes to the top bar (TB-2).
@@ -190,20 +190,20 @@ Layout: `ui-spec.md` B.2 item 6.
   [variant] Week jump where the platform has shoulder buttons (Xbox LB/RB): the selection moves to the first
   selectable day 7 days or more ahead (or the last one 7 days or more back). TV remotes without them have no week
   jump; the picker covers long jumps (owner 12-05).
-- **PM-Cal-3** Down from the strip, or Select on it, focuses the first card of the selected day's row (or of the next
-  day with releases). Moving between rows makes the focused row's day the selected day: the strip slides with it.
+- **PM-Cal-3** Down from the strip, or Select on it, focuses the first card of the day grid; inside it the grid
+  pages' rules apply, and Up from its first row returns to the strip. Changing the day replaces the grid and
+  scrolls it to the top. An empty today has no grid: Down from the strip does nothing. Back from the grid returns
+  to the strip, then BK-1.
 - **PM-Cal-4** Today is selected when the page opens (TB-6) and after the picker's Today, with or without releases;
-  it is not kept across visits (the official apps open on the current week too). An empty today shows its heading
-  and a one-line note in its row (layout: `ui-spec.md` B.2 item 6); Down from the strip then focuses the next day
-  with releases. A filter change that leaves the selected day empty (and not today) selects the next selectable
+  it is not kept across visits (the official apps open on the current week too). An empty today shows the empty state
+  (`ui-spec.md` B.2 item 6). A filter change that leaves the selected day empty (and not today) selects the next selectable
   day.
 - **PM-Cal-5 Data** (Deviation, owner 12-05: no Monday–Sunday week pages). One `/api/v2/calendar` request per
   calendar month (`start` = the 1st, `end` = the last day, `timezone` and `filter` as the official apps send them; the server caps a window at 31 days, silo-server `cdf344f9d`
   `internal/apiv2/home.go`), for the current filter. Load the selected day's month; when any of the strip's seven
   days falls in the previous or next month, load that month too. Keep about three months (the selected day's and
-  its neighbours) and drop the farthest. The agenda continues into the next month as the viewer scrolls down,
-  loading it the same way. Selectable range 1900-01-01 to 2100-12-31: past either end the move does nothing. A
-  failed month shows the error state for the rows (ST-2) and keeps the strip usable.
+  its neighbours) and drop the farthest. Selectable range 1900-01-01 to 2100-12-31: past either end the move does nothing. A
+  failed month shows the error state in the grid's place (ST-2) and keeps the strip usable.
 - **PM-Cal-6 Picker** (opens on Select on the month button; ST/overlay rules of §8 apply).
   - Opens on the days level of the selected day's month, focus on the selected day.
   - Directions move between cells; Up from the first row reaches the title, Down from the last row the Today
@@ -330,7 +330,7 @@ from Roku/tvOS where Left/Right skip with hidden controls)
 
 | Rule | Ours | Theirs | Owner |
 |---|---|---|---|
-| PM-Cal-* | focus follows the selected pill/day; per-row memory | tvOS: geometric | 12-02 |
+| PM-Cal-* | day view: the strip selects one day, the grid shows only its releases; focus enters on the selected day | a week of day rows; the strip scrolls to a day; tvOS focus geometric | 12-02, 12-05 |
 | PM-Cal-2, PM-Cal-5 | sliding day strip, selected day in the middle; month requests | Monday–Sunday week pages with previous/next week | 12-05 |
 | PM-Cal-6 | month/year picker from the month button, with Today | none (week arrows only) | 12-05 |
 | ui-spec §2.2 | per-profile accent override in Settings | server accent only | 12-05 |

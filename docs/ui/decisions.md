@@ -76,6 +76,11 @@ generator outputs (not in Git). Newest decisions are added under their area.
   - Selectable days: only release days and today (owner 12-05). Empty today: a centred empty state (icon + line)
     in the row slot (option B) over a single line where the cards start (A, read as a failed load).
   - Week jump on LB/RB, gamepad only: TV remotes have no bumpers (owner 12-05).
+  - Rows: the agenda (selected day, then the following days, as the official apps list a week) gave way to a day
+    view (owner 12-05, renders e-busy / e-few): only the selected day's releases as a top-anchored grid, no day
+    heading, a white today bar in the strip. Bottom-anchored grids (d-head-busy, d-nohead-busy) left the header
+    floating. Kept as **provisional**: the official mobile app only offers Following and Trending, and the owner
+    judged the server's calendar unfinished, so the page may change with upstream.
   - RTL checked for size only (mirroring changes no sizes); the app-wide RTL pass is later.
 - **Person** (owner 12-02, option 2, render v15-person-options): plain background, no title backdrop.
 - **Search** (12-04): single header line; the People rail is a lead-in that scrolls away; result rows then rest on

@@ -24,7 +24,7 @@ approved. Pending = waiting on an owner decision. Open questions, known gaps and
 | B.1 Hero and rows | Approved, built |
 | B.2 items 1, 2, 4, 5 (header, grid pages, empty states, Search) | Approved (12-04), built |
 | B.2 item 3 A–Z column | Approved (12-04), built; All as grid glyph built, console-checked 12-05 |
-| B.2 item 6 Calendar (sliding strip, month picker) | Approved (12-05, renders); not built, generators not updated yet |
+| B.2 item 6 Calendar (day view, sliding strip, month picker) | Approved 12-05 as **provisional** (upstream calendar unsettled); not built, generators not updated yet |
 | B.2 item 7 Person | Concept approved (12-02); partly on v2 |
 | B.2 item 8 Settings | Draft |
 | B.3 Overlays | Approved (12-02/12-03); not on v2 yet |
@@ -364,14 +364,15 @@ Generator: `docs/ui/ui-layout-pages.py` (imports the tokens).
    when it fits), results grid with the grid pages' rows. The People rail, when there is one, sits between the
    header and the results and scrolls away with them (it fades out at the header stop like any grid content), after
    which result rows rest on the grid pages' two lines.
-6. **Calendar** (agenda, owner 12-05; renders: today, a later day sliding into January, the picker open, and the
+6. **Calendar** (day view, owner 12-05; renders: e-busy, e-few with the safe lines, the picker open, and the
    worst cases Bulgarian, Czech, Arabic, Latvian, Japanese). Focus and data: behavior-spec PM-Cal.
-   - **Header**, two lines, no page title or caption (the bar's Calendar tab names the page, the first row's
-     heading names the day, the month button the month; owner 12-05, render f-full with the safe lines). Line 1:
-     the month button on the content's left edge, the filter menu on its right edge. Line 2, one S under it: the
-     day strip, centred on the screen. The block (tab height + S + strip height; Xbox 28 + 8 + 36 = 72) is centred
-     between the top bar's bottom and the first row's top (Xbox: line 1 at 67.5, strip at 103.5, 12.5 epx above
-     and below). The rows don't move: the second full day still ends on the safe bottom.
+   **Provisional** (owner 12-05): Silo's calendar is still unsettled upstream (the official mobile app only offers
+   Following and Trending; what the server should list may change), so this page is a placeholder to build on and
+   may change with the server. Check upstream before building it, and again before release.
+   - **Header**, two lines, no page title, caption or day heading (the bar's Calendar tab names the page, the strip
+     the day, the month button the month). Line 1, one M under the top bar: the month button on the content's left
+     edge, the filter menu on its right edge. Line 2, one S under it: the day strip, centred on the screen (Xbox:
+     line 1 at 71, strip at 107).
    - **Day strip:** 7 day pills with an S gap, the selected day always in the middle slot; the strip slides one day
      per move, with no arrows. Each pill is two lines: the weekday
      (CLDR stand-alone short, `cccccc`: "Mo", "خميس"; caption size, 75 % of the label's opacity) over the day number (CLDR day number, weight 600). Pill height = tab height + S (Xbox
@@ -379,7 +380,8 @@ Generator: `docs/ui/ui-layout-pages.py` (imports the tokens).
      "27日" 27.5). The selected day has the selected pill and the focus ring when focus is on the strip; the two
      outer pills on each side fade (outermost 35 %, next 70 %) to show the strip goes on. A day with releases (under
      the current filter) has its number in accent text, in every pill state (named exception, §2.2); no dot.
-     Strip width on Xbox 7 × 52 + 6 × 8 = 412.
+     Today has a white bar under its number in every state (6u wide, 0.75u thick, round ends, its bottom 1.5u above
+     the pill's bottom): with no day heading, it is the only today mark. Strip width on Xbox 7 × 52 + 6 × 8 = 412.
    - **Month button:** a pill (B.4 Pills) with the Lucide `calendar-days` icon and the selected day's month: the
      shorter of CLDR `LLL` and `MMM` ("Dec", Vietnamese "thg 10"), or CLDR `yMMM` when the selected day is not in the
      current year ("Jan 2027"). Worst cases: Arabic "أغسطس" 42.5 epx (button ≈ 96), with the year Czech
@@ -388,16 +390,15 @@ Generator: `docs/ui/ui-layout-pages.py` (imports the tokens).
      (B.3 item 3) with Following, Trending, All (upstream strings `calendar_filter_*`). Worst case Bulgarian Trending
      "Набиращи популярност" 133.5 epx (pill ≈ 185). On its own line, the button and the menu may each take up to
      half the content width less M (Xbox 418).
-   - **Rows:** a continuous agenda: the selected day (only release days and today can be selected, behavior-spec
-     PM-Cal-2), then each following day with releases, as rows of 5 wide cards
-     (min width 72u → 157.5×88.5 on Xbox; title + "S3 E5 · 9:00 PM" caption). Day heading = CLDR `MMMMEEEEd` (or
-     `MMMMEd` with the weekday widened to `EEEE`), plus " · " and the upstream Today string on today. Rows always
-     start at the Calendar's `first_row_top` (Xbox 152), whatever the number of days left; two full days on screen,
-     the next fades in the bottom margin. An empty today keeps its heading and its whole row slot (owner 12-05,
-     option B of render f-empty-panel): an empty state centred on the screen and in the slot's card area, the
-     Lucide `calendar-x` icon at 12u (stroke 1.5, white 50 %) over one caption-size line in secondary text, an S
-     apart. Wording: Bale strings, one per filter (upstream's empty strings say "this week"; translations later,
-     §1 principle 8). It takes no focus. The next day with releases follows one row pitch lower, as usual.
+   - **Day grid:** only the selected day's releases (only release days and today can be selected, behavior-spec
+     PM-Cal-2), as a grid of 5 wide cards per row (min width 72u → 157.5×88.5 on Xbox; title + "S3 E5 · 9:00 PM"
+     caption), in the server's order. Top-anchored one L gap under the strip, like the grid pages (Xbox: first row
+     at 167, the second ends at 440); a third row fades in the bottom margin, and the grid scrolls by rows (grid
+     pages' rules). A quiet day is a short grid; the rest of the page stays empty.
+   - **Empty today** (owner 12-05, option B): an empty state centred on the screen in the grid's area, the Lucide
+     `calendar-x` icon at 12u (stroke 1.5, white 50 %) over one caption-size line in secondary text, an S apart. It
+     takes no focus. Wording: Bale strings, one per filter (upstream's empty strings say "this week"; translations
+     later, §1 principle 8).
    - **Picker** (opens from the month button): a menu panel (panel surface, corner 8u, 40 % menu scrim, the
      floating-surface shadow), its left edge on the content's left edge, its top one S under the month button
      (over the strip). Width = 7 cells + 6 gaps + 2 S of padding (Xbox 292); height follows its content (it's a popup, owner
