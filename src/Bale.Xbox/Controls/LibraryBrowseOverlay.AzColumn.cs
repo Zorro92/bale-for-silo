@@ -5,8 +5,10 @@ using Bale.Xbox.Services;
 using Windows.Foundation;
 using Windows.UI.Text;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Media;
+using Path = Windows.UI.Xaml.Shapes.Path;
 
 namespace Bale.Xbox.Controls;
 
@@ -19,7 +21,7 @@ public sealed partial class LibraryBrowseOverlay
 
     private Grid? _azSurface;
     private Canvas? _azColumn;
-    private readonly List<Border> _azEntries = [];
+    private readonly List<(Border Border, TextBlock? Label, Viewbox? GlyphBox, Path? Glyph)> _azEntries = [];
     private int _azChosen;
     private int _azHighlight;
     private AzColumnRow[]? _azFrom;
@@ -80,19 +82,42 @@ public sealed partial class LibraryBrowseOverlay
         var tokens = LayoutV2.Tokens;
         foreach (var letter in _letters)
         {
-            var entry = new Border
+            var entry = new Border { Width = tokens.AzColumnWidth };
+            if (letter.Letter == "All")
             {
-                Width = tokens.AzColumnWidth,
-                Child = new TextBlock
+                // Match the Browse glyph in ShellPage.xaml, including the margin in its 24-unit box.
+                var geometry = new GeometryGroup();
+                geometry.Children.Add(new RectangleGeometry { Rect = new Rect(3, 3, 8, 8) });
+                geometry.Children.Add(new RectangleGeometry { Rect = new Rect(13, 3, 8, 8) });
+                geometry.Children.Add(new RectangleGeometry { Rect = new Rect(3, 13, 8, 8) });
+                geometry.Children.Add(new RectangleGeometry { Rect = new Rect(13, 13, 8, 8) });
+                var glyph = new Path { Data = geometry, Stretch = Stretch.None };
+                var canvas = new Canvas { Width = 24, Height = 24 };
+                canvas.Children.Add(glyph);
+                var glyphBox = new Viewbox
+                {
+                    Child = canvas,
+                    Stretch = Stretch.Uniform,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                entry.Child = glyphBox;
+                AutomationProperties.SetName(entry, "All");
+                _azEntries.Add((entry, null, glyphBox, glyph));
+            }
+            else
+            {
+                var label = new TextBlock
                 {
                     Text = letter.Letter,
                     FontFamily = LayoutV2.Inter,
                     TextAlignment = TextAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                     TextLineBounds = TextLineBounds.Tight,
-                },
-            };
-            _azEntries.Add(entry);
+                };
+                entry.Child = label;
+                _azEntries.Add((entry, label, null, null));
+            }
             column.Children.Add(entry);
         }
         _azDisplayed = new AzColumnRow[_azEntries.Count];
@@ -116,18 +141,22 @@ public sealed partial class LibraryBrowseOverlay
         var accent = new SolidColorBrush(LayoutV2.FromArgb(LayoutColors.AccentText));
         for (int row = 0; row < _azEntries.Count; row++)
         {
-            var entry = _azEntries[row];
-            var label = (TextBlock)entry.Child;
+            var (entry, label, _, glyph) = _azEntries[row];
             var highlighted = row == index;
             var chosen = row == _azChosen;
             entry.Background = highlighted ? AzHighlightFill : null;
-            label.FontWeight = highlighted || chosen ? FontWeights.Bold : FontWeights.Medium;
-            label.Foreground = highlighted ? AzHighlightText : chosen ? accent : Math.Abs(row - index) switch
+            var foreground = highlighted ? AzHighlightText : chosen ? accent : Math.Abs(row - index) switch
             {
                 1 => AzPrimary,
                 2 => AzSecondary,
                 _ => LayoutV2.CaptionColor,
             };
+            if (label is not null)
+            {
+                label.FontWeight = highlighted || chosen ? FontWeights.Bold : FontWeights.Medium;
+                label.Foreground = foreground;
+            }
+            if (glyph is not null) glyph.Fill = foreground;
         }
 
         if (animate)
@@ -208,12 +237,14 @@ public sealed partial class LibraryBrowseOverlay
             var top = Lerp(from[index].Top, target[index].Top, fraction);
             var height = Lerp(from[index].Text.LineHeight, target[index].Text.LineHeight, fraction);
             var size = Lerp(from[index].Text.Size, target[index].Text.Size, fraction);
-            var entry = _azEntries[index];
+            var (entry, label, glyphBox, _) = _azEntries[index];
             Canvas.SetTop(entry, top);
             entry.Height = height;
             if (index == _azHighlight)
                 entry.CornerRadius = new CornerRadius(Math.Min(height / 2, LayoutV2.Tokens.AzChipRadius));
-            ((TextBlock)entry.Child).FontSize = size;
+            if (label is not null) label.FontSize = size;
+            if (glyphBox is not null)
+                glyphBox.Width = glyphBox.Height = size * LayoutTokens.AzGlyphBox;
             displayed[index] = new(top, new(size, height));
         }
     }

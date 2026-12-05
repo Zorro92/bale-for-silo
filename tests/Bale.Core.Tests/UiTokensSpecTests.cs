@@ -164,6 +164,7 @@ public sealed class UiTokensSpecTests
         Token(nameof(t.AzColumnLeft), "pages.az_column.left", t.AzColumnLeft);
         Token(nameof(t.AzScrimStart), "pages.az_column.scrim_start", t.AzScrimStart);
         Token(nameof(t.AzChipRadius), "tokens.az_chip_radius", t.AzChipRadius);
+        Token(nameof(LayoutTokens.AzGlyphBox), "tokens.az_glyph_box", LayoutTokens.AzGlyphBox);
         Token(nameof(LayoutTokens.AzFadeDuration), "pages.az_column.fade_ms", LayoutTokens.AzFadeDuration.TotalMilliseconds);
         Token(nameof(LayoutTokens.AzMagnificationDuration), "pages.az_column.magnification_ms", LayoutTokens.AzMagnificationDuration.TotalMilliseconds);
         Token(nameof(t.ButtonGap), "tokens.gap.S", t.ButtonGap);

@@ -247,6 +247,7 @@ public sealed class LayoutTokens
     public LayoutText AzAdjacentText => new(Scale(8), Scale(10));
     public LayoutText AzNearText => new(Scale(6), Scale(8));
     public LayoutText AzRestText => new(Scale(5), Scale(5));
+    public const double AzGlyphBox = 0.72;
     public static TimeSpan AzFadeDuration => TimeSpan.FromMilliseconds(150);
     public static TimeSpan AzMagnificationDuration => TimeSpan.FromMilliseconds(100);
 
