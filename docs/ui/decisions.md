@@ -87,7 +87,11 @@ generator outputs (not in Git). Newest decisions are added under their area.
     row (the agenda's 72u card; left a blank band once the day heading went), 7 per row for three full rows
     (r3-7: cut-off titles, tiny art), titles grouped by exact time (t-rails: sparse rows, most titles have no
     time) and by quarters of the day with rows of 5 (g-quarters: needs five new strings; on most days only
-    Evening + no time). The grid already reads in time order (server order).
+    Evening + no time). The grid already reads in time order (server order). Checked afterwards on the owner's
+    server (Oct–Nov 2026): almost every title has a time (14 of 610 without), a median day has 10 titles (max 25)
+    across 3–4 quarters, but 479 times are wall-clock only and can't be placed in the viewer's zone. Owner kept the
+    grid (12-05): 10 titles fit about one screen of the grid, quarter rows would be sparse, and quarters can't be
+    placed reliably without the zone.
   - Month button: month and year always (owner 12-05), CLDR yMMM; before, the year showed only outside the current
     year (the shorter of LLL/MMM otherwise).
   - RTL checked for size only (mirroring changes no sizes); the app-wide RTL pass is later.

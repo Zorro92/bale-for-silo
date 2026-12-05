@@ -391,8 +391,12 @@ Generator: `docs/ui/ui-layout-pages.py` (imports the tokens).
      "Набиращи популярност" 133.5 epx (pill ≈ 185). On its own line, the button and the menu may each take up to
      half the content width less M (Xbox 418).
    - **Day grid** (owner 12-05, render g-grid): only the selected day's releases, as a grid of the standard wide
-     card (slots `wide`: 4 per row, 201×113 on Xbox, as Home's wide rows); title + caption ("S3 E5 · 9:00 PM", the
-     time in the viewer's zone and CLDR time format; a movie's caption is its release kind). In the server's order:
+     card (slots `wide`: 4 per row, 201×113 on Xbox, as Home's wide rows); title + caption ("S3 E5 · 9:00 PM"; a movie's
+     caption is its release kind). The time follows the official apps (silo-android `CalendarTimeFormatter.kt`):
+     `air_at` converted to the viewer's zone when the server sends it; otherwise `air_time` shown as the wall-clock
+     time it is, unconverted (it can't be converted safely); "00:00" or none = no time shown. Format: CLDR `jmm`
+     for the viewer's language (9:00 PM, 21:00). Measured on the owner's server (Oct–Nov 2026, 610 titles): 14 had
+     no time, 479 had only a wall-clock time. In the server's order:
      by air time, titles without a time last, so the grid reads in time order without headings. Top-anchored one L
      gap under the strip, like the grid pages (Xbox: first row at 167, the second ends at 489); the third row's top
      shows in the bottom margin, and the grid scrolls by rows (grid pages' rules). A quiet day is a short grid; the
