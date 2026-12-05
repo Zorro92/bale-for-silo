@@ -46,6 +46,7 @@
       </VisualStateGroup>
     </VisualStateManager.VisualStateGroups>
     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+    <Button x:Name="V2PillTemplateSource" Template="{StaticResource SkylineLayoutV2PillTemplate}" Visibility="Collapsed" />
     <!-- rail-layout: non-card — TvLibraryBrowseControls.kt Sort / Filter / Clear filters pills. -->
     <ItemsControl x:Name="Controls" IsTabStop="False">
       <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Style="{StaticResource SkylineLibraryControlsRowStyle}" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>

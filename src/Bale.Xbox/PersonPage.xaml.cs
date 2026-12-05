@@ -164,6 +164,12 @@ public sealed partial class PersonPage : Page, IRestoresFocus
         Filters.ItemsSource = _filters;
     }
 
+    private void OnFilterLoaded(object sender, RoutedEventArgs e)
+    {
+        if (LayoutV2.Enabled && sender is ToggleButton filter)
+            LayoutV2Pill.Attach(filter, V2PillTemplateSource.Template);
+    }
+
     private async void OnFilterClick(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: PersonFilterView view })

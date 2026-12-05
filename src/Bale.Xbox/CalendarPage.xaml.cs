@@ -1,16 +1,19 @@
 using System.Collections.ObjectModel;
 using Bale.Core;
 using Bale.Core.Browse;
+using Bale.Core.Layout;
 using Bale.Xbox.Controls;
 using Bale.Xbox.Services;
 using Bale.Xbox.Views;
 using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Media.Imaging;
 using Windows.UI.Xaml.Navigation;
+using Windows.UI.Xaml.Shapes;
 
 namespace Bale.Xbox;
 
@@ -62,6 +65,11 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
             _days.Add(new CalendarDayView());
         }
 
+        if (LayoutV2.Enabled)
+        {
+            WeekDates.ItemTemplate = V2DayTemplateSource.ContentTemplate;
+            FilterCapsule.Background = null;
+        }
         Filters.ItemsSource = _filters;
         WeekDates.ItemsSource = DayShelves.ItemsSource = _days;
         // Deliberately follow Apple TV's CalendarFilterBar / CalendarWeekStrip defaultFocus
@@ -302,6 +310,25 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
         var load = LoadAsync();
         FocusSelectedDay();
         await load;
+    }
+
+    private void OnCalendarPillLoaded(object sender, RoutedEventArgs e)
+    {
+        if (!LayoutV2.Enabled || sender is not ToggleButton pill) return;
+        var template = V2PillTemplateSource.Template;
+        if (pill.Content is StackPanel day && day.Children[0] is TextBlock label && day.Children[1] is Ellipse dot)
+        {
+            var tokens = LayoutV2.Tokens;
+            day.Spacing = tokens.GapSmall;
+            // The reference keeps space for the 2u release mark even on days without releases.
+            dot.Width = dot.Height = tokens.GapSmall / 2;
+            dot.Fill = new SolidColorBrush(LayoutV2.FromArgb(LayoutColors.Accent));
+            LayoutV2Pill.Attach(pill, template, label);
+        }
+        else
+        {
+            LayoutV2Pill.Attach(pill, template);
+        }
     }
 
     private void OnDayClick(object sender, RoutedEventArgs e)

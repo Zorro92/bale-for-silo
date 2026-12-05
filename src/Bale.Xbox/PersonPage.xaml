@@ -13,13 +13,14 @@
       </Border>
     </DataTemplate>
     <DataTemplate x:Key="PersonFilterTemplate" x:DataType="views:PersonFilterView">
-      <ToggleButton Content="{x:Bind Label}" IsChecked="{x:Bind Selected}" Style="{StaticResource SkylinePersonFilterStyle}" Click="OnFilterClick" />
+      <ToggleButton Content="{x:Bind Label}" IsChecked="{x:Bind Selected}" Style="{StaticResource SkylinePersonFilterStyle}" Click="OnFilterClick" Loaded="OnFilterLoaded" />
     </DataTemplate>
   </Page.Resources>
 
   <!-- TvPersonDetailScreen.kt / PersonDetailView.swift:401-443: one scrolling MediaGrid (six columns of grid posters);
        identity and filters form its full-span header, 24 / 10 / 14 epx apart. -->
   <Grid x:Name="Root" SizeChanged="OnRootSizeChanged">
+    <Button x:Name="V2PillTemplateSource" Template="{StaticResource SkylineLayoutV2PillTemplate}" Visibility="Collapsed" />
     <GridView x:Name="Works" Style="{StaticResource SkylineMediaGridStyle}" Padding="{StaticResource SkylinePersonPagePadding}"
               ItemClick="OnWorkClick" Visibility="Collapsed">
       <GridView.Header>

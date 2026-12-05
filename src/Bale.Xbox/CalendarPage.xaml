@@ -9,7 +9,7 @@
   <Page.Resources>
     <DataTemplate x:Key="FilterTemplate" x:DataType="views:CalendarFilterView">
       <ToggleButton Content="{x:Bind Label}" IsChecked="{x:Bind Selected, Mode=OneWay}"
-                    Style="{StaticResource SkylineCalendarSegmentStyle}" Click="OnFilterClick" />
+                    Style="{StaticResource SkylineCalendarSegmentStyle}" Click="OnFilterClick" Loaded="OnCalendarPillLoaded" />
     </DataTemplate>
     <DataTemplate x:Key="DayTemplate" x:DataType="views:CalendarDayView">
       <Grid Width="{StaticResource SkylineCalendarDayWidth}" Height="{StaticResource SkylineCalendarDayHeight}">
@@ -20,6 +20,15 @@
         <Ellipse Style="{StaticResource SkylineCalendarEventDotStyle}" Visibility="{x:Bind RestingDotVisibility, Mode=OneWay}" />
         <Ellipse Style="{StaticResource SkylineCalendarSelectedDotStyle}" Visibility="{x:Bind InvertedDotVisibility, Mode=OneWay}" />
       </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="V2DayTemplate" x:DataType="views:CalendarDayView">
+      <ToggleButton IsChecked="{x:Bind Selected, Mode=OneWay}" AutomationProperties.Name="{x:Bind AccessibleDate, Mode=OneWay}"
+                    Click="OnDayClick" GotFocus="OnDayFocus" LostFocus="OnDayBlur" Loaded="OnCalendarPillLoaded">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock Text="{x:Bind PillLabel, Mode=OneWay}" />
+          <Ellipse Opacity="{x:Bind ReleaseDotOpacity, Mode=OneWay}" VerticalAlignment="Center" IsHitTestVisible="False" />
+        </StackPanel>
+      </ToggleButton>
     </DataTemplate>
     <DataTemplate x:Key="ShelfTemplate" x:DataType="views:CalendarDayView">
       <controls:MediaRail Title="{x:Bind Header, Mode=OneWay}" HeaderOpacity="{x:Bind HeaderOpacity, Mode=OneWay}"
@@ -72,6 +81,8 @@
       </VisualStateGroup>
     </VisualStateManager.VisualStateGroups>
 
+    <Button x:Name="V2PillTemplateSource" Template="{StaticResource SkylineLayoutV2PillTemplate}" Visibility="Collapsed" />
+    <ContentControl x:Name="V2DayTemplateSource" ContentTemplate="{StaticResource V2DayTemplate}" Visibility="Collapsed" />
     <Rectangle x:Name="Wash" Fill="{StaticResource SkylineCalendarBackdrop}" IsHitTestVisible="False" />
     <!-- TvCalendarScreen uses ONE vertical surface. Controls scroll away when a shelf snaps to
          the top; the page owns vertical scrolling and Rail suppresses card bring-into-view. -->
@@ -80,7 +91,7 @@
       <StackPanel x:Name="CalendarContent" Spacing="{StaticResource SkylineCalendarShelfGap}">
         <StackPanel x:Name="Controls" Margin="{StaticResource SkylineCalendarSafeInset}" MinHeight="{StaticResource SkylineCalendarControlsHeight}"
                     Spacing="{StaticResource SkylineCalendarControlGap}" GotFocus="OnControlsFocus">
-          <Border Background="{StaticResource SkylineCalendarCapsuleFill}" Padding="{StaticResource SkylineCalendarFilterPadding}"
+          <Border x:Name="FilterCapsule" Background="{StaticResource SkylineCalendarCapsuleFill}" Padding="{StaticResource SkylineCalendarFilterPadding}"
                   CornerRadius="{StaticResource SkylineCalendarFilterRadius}" HorizontalAlignment="Left">
             <!-- rail-layout: non-card — Calendar filter pills. -->
             <ItemsControl x:Name="Filters" ItemTemplate="{StaticResource FilterTemplate}" XYFocusKeyboardNavigation="Enabled" IsTabStop="False">

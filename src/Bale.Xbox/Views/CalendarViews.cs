@@ -35,6 +35,8 @@ public sealed partial class CalendarDayView : INotifyPropertyChanged
     public string Header { get; private set; } = string.Empty;
     public string Weekday => Date.ToString("ddd");
     public string Number => Date.Day.ToString();
+    public string PillLabel => $"{Weekday} {Number}";
+    public double ReleaseDotOpacity => Cards.Count > 0 ? 1 : 0;
     public string AccessibleDate => Date.ToString("D");
     public bool Selected { get; private set; }
     public bool Today { get; private set; }

@@ -7,7 +7,6 @@ using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Media;
 
 namespace Bale.Xbox;
@@ -206,25 +205,6 @@ public sealed partial class DetailPage
         var tokens = LayoutV2.Tokens;
         panel.Margin = new Thickness(tokens.ContentLeft, 0, tokens.Platform.Width - tokens.ContentRight, 0);
         panel.Spacing = tokens.GapSmall;
-    }
-
-    private void ConfigureV2SeasonTab(ToggleButton tab, string title)
-    {
-        var tokens = LayoutV2.Tokens;
-        var label = new TextBlock { Text = title, FontFamily = LayoutV2.Inter, VerticalAlignment = VerticalAlignment.Center };
-        LayoutV2.TextLine(label, tokens.Body);
-        tab.Height = tokens.TabHeight;
-        var chrome = LayoutV2.Button(tab, V2ButtonTemplateSource.Template, label, tokens.PillRadius, V2ActionFill,
-            new Thickness(tokens.GapMedium, 0, tokens.GapMedium, 0));
-        void Update()
-        {
-            var selected = tab.IsChecked == true;
-            chrome.Background = selected ? LayoutV2.White : V2ActionFill;
-            label.Foreground = selected ? V2PlayText : LayoutV2.White;
-        }
-        tab.Checked += (_, _) => Update();
-        tab.Unchecked += (_, _) => Update();
-        Update();
     }
 
     private void ShowV2Play(ItemDetail detail)

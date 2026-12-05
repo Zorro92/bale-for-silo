@@ -714,14 +714,11 @@ public sealed partial class DetailPage : Page, IBackHandler, IRestoresFocus, IPl
         }
     }
 
-    /// <summary>
-    /// Sets a season tab's label, its layout v2 pill (once) and its checked state. The label is set here, not bound in
-    /// XAML: the pill takes over the tab's Content, so nothing else may write that Content.
-    /// </summary>
+    /// <summary>Sets the realized season tab's label and selection.</summary>
     private void ApplySeasonTab(ToggleButton tab, SeasonView view)
     {
-        tab.Content ??= view.Title;
-        if (UsesLayoutV2 && tab.Content is string) ConfigureV2SeasonTab(tab, view.Title);
+        tab.Content = view.Title;
+        if (UsesLayoutV2) LayoutV2Pill.Attach(tab, V2PillTemplateSource.Template);
         tab.IsChecked = ReferenceEquals(view, _selectedTab);
     }
 

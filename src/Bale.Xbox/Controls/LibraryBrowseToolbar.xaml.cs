@@ -1,11 +1,9 @@
 using Bale.Core.Browse;
-using Bale.Core.Layout;
 using Bale.Core.Text;
 using Bale.Xbox.Services;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Media;
 
 namespace Bale.Xbox.Controls;
 
@@ -26,12 +24,13 @@ public sealed partial class LibraryBrowseToolbar : UserControl
     public event Action? ClearRequested;
     internal event Action? JumpRequested;
     private TextBlock? _alignedCount;
+    private LayoutV2Pill? _filterPill;
+    private LayoutV2Pill? _jumpPill;
 
     internal void UseAlignedHeader(TextBlock count, bool showJump)
     {
         _alignedCount = count;
         JumpButton.Visibility = showJump ? Visibility.Visible : Visibility.Collapsed;
-        LayoutV2.CenterButtonLabel(JumpLabel);
         AutomationProperties.SetName(JumpButton, JumpLabel.Text);
         Loaded += (_, _) =>
         {
@@ -40,40 +39,23 @@ public sealed partial class LibraryBrowseToolbar : UserControl
         };
         foreach (var pill in new[] { FilterButton, ClearButton, JumpButton })
             pill.Margin = new Thickness(LayoutV2.Tokens.GapSmall, 0, 0, 0);
-        foreach (var button in new[] { SortButton, FilterButton, ClearButton, JumpButton })
+        foreach (var button in new[] { SortButton, FilterButton, ClearButton })
         {
-            LayoutV2.SizePill(button);
-            if (button.Content is StackPanel row)
-            {
-                row.Spacing = LayoutV2.Tokens.GapSmall;
-                foreach (var element in row.Children)
-                {
-                    if (element is TextBlock label) LayoutV2.CenterButtonLabel(label);
-                    if (element is Viewbox icon)
-                        icon.Width = icon.Height = LayoutV2.Tokens.ButtonIconSize;
-                }
-            }
+            if (button.Content is not StackPanel row) continue;
+            row.Spacing = LayoutV2.Tokens.GapSmall;
+            foreach (var icon in row.Children.OfType<Viewbox>())
+                icon.Width = icon.Height = LayoutV2.Tokens.ButtonIconSize;
         }
+        var template = V2PillTemplateSource.Template;
+        LayoutV2Pill.Attach(SortButton, template, SortLabel, SortDirection);
+        _filterPill = LayoutV2Pill.Attach(FilterButton, template, FilterLabel);
+        LayoutV2Pill.Attach(ClearButton, template, ClearLabel);
+        _jumpPill = LayoutV2Pill.Attach(JumpButton, template, JumpLabel);
     }
 
     internal Control JumpFocusTarget => JumpButton;
 
-    internal void SetJumpSelected(bool selected)
-    {
-        if (selected)
-        {
-            JumpButton.Background = new SolidColorBrush(LayoutV2.FromArgb(LayoutColors.Accent))
-                { Opacity = LayoutColors.AccentTintOpacity };
-            JumpButton.BorderBrush = new SolidColorBrush(Windows.UI.Colors.Transparent);
-            JumpLabel.Foreground = new SolidColorBrush(LayoutV2.FromArgb(LayoutColors.AccentText));
-        }
-        else
-        {
-            JumpButton.ClearValue(Control.BackgroundProperty);
-            JumpButton.ClearValue(Control.BorderBrushProperty);
-            JumpLabel.ClearValue(TextBlock.ForegroundProperty);
-        }
-    }
+    internal void SetJumpSelected(bool selected) => _jumpPill?.SetActive(selected);
 
     internal void FocusJump() => FocusPill(JumpButton);
     internal void ShowJump(bool show) => JumpButton.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
@@ -88,7 +70,10 @@ public sealed partial class LibraryBrowseToolbar : UserControl
         if (_alignedCount is null)
             VisualStateManager.GoToState(this, active ? "FilterActive" : "FilterInactive", false);
         else
+        {
+            _filterPill?.SetActive(active);
             FilterBadge.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+        }
         ClearButton.Visibility = filter.Facets.ActiveCount > 0 ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetName(SortButton, $"{SortLabel.Text}, {SortDirection.Text}");
         AutomationProperties.SetName(FilterButton, filter.Facets.ActiveCount > 0 ? $"Filter, {filter.Facets.ActiveCount} active" : "Filter");
@@ -136,6 +121,7 @@ public sealed partial class LibraryBrowseToolbar : UserControl
 
     private void SetPillFocus(object sender, bool focused)
     {
+        if (_alignedCount is not null) return;
         var prefix = sender is FrameworkElement { Name: "SortButton" } ? "Sort"
             : sender is FrameworkElement { Name: "FilterButton" } ? "Filter" : "Clear";
         VisualStateManager.GoToState(this, prefix + (focused ? "Focused" : "Resting"), false);

@@ -63,7 +63,7 @@ public sealed partial class CatalogGridPage
         ToolbarSlot.Margin = new Thickness(0);
         PersonalMediaKinds.Margin = new Thickness(0);
         foreach (var button in new[] { PersonalMovies, PersonalTvShows })
-            LayoutV2.SizePill(button);
+            LayoutV2Pill.Attach(button, V2PillTemplateSource.Template);
         PersonalMediaKinds.Loaded += (_, _) =>
         {
             if (PersonalMediaKinds.ItemsPanelRoot is StackPanel panel) panel.Spacing = tokens.GapSmall;

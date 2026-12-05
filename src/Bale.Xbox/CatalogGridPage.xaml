@@ -107,6 +107,7 @@
       </StackPanel>
     </StackPanel>
 
+    <Button x:Name="V2PillTemplateSource" Template="{StaticResource SkylineLayoutV2PillTemplate}" Visibility="Collapsed" />
     <Grid x:Name="ContentArea" Grid.Row="1">
       <GridView x:Name="Cards" Style="{StaticResource SkylineMediaGridStyle}" Padding="{StaticResource SkylineCatalogPagePadding}"
                 ItemClick="OnCardClick" Visibility="Collapsed">
