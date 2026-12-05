@@ -23,7 +23,6 @@ public sealed class UiTokensSpecTests
         [nameof(LayoutTokens.LandingRowInnerHeight)] = "The XAML row uses this function for short or deferred rails.",
     };
 
-    // Server branding accent derivation is a draft in the spec. LayoutColors exposes the default only.
     [Theory]
     [InlineData("xbox")]
     [InlineData("tvos")]
@@ -116,6 +115,10 @@ public sealed class UiTokensSpecTests
         Token(nameof(t.TabHeight), "tokens.tab_height", t.TabHeight);
         Token(nameof(t.PillHeight), "tokens.pill_height", t.PillHeight);
         Token(nameof(t.TopBarHeight), "tokens.top_bar_height", t.TopBarHeight);
+        Token(nameof(t.TopBarIconSize), "tokens.top_bar_icon_size", t.TopBarIconSize);
+        Token(nameof(t.TopBarLabelGap), "tokens.top_bar_label_gap", t.TopBarLabelGap);
+        Token(nameof(t.TopBarLabelEndPadding), "tokens.top_bar_label_end_padding", t.TopBarLabelEndPadding);
+        Token(nameof(t.TopBarMarkHeight), "tokens.top_bar_mark_height", t.TopBarMarkHeight);
         Token(nameof(t.TopBarCursor), "tokens.top_bar_cursor", t.TopBarCursor);
         Token(nameof(t.TopBarWordmarkShadowBlur), "tokens.top_bar_wordmark_shadow_blur", t.TopBarWordmarkShadowBlur);
         Token(nameof(LayoutTokens.TopBarFadeMilliseconds), "tokens.top_bar_fade_ms", LayoutTokens.TopBarFadeMilliseconds);
