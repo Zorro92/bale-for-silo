@@ -56,7 +56,7 @@ tokens:
   az_adjacent_text: {size: "text.heading.size", line: "text.heading.line"}
   az_near_text: {size: "text.body.size", line: "text.body.line"}
   az_rest_text: {size: 5, line: 5}
-  az_glyph_box: 0.72 # All's grid glyph box, × the entry's text size (B.2.3).
+  az_glyph_box: "0.72" # Ratio, not scaled. All's grid glyph box, × the entry's text size (B.2.3).
   # Part B's established app geometry. These sizes are used by the Core layout and renders.
   card_progress_height: 1.5
   watch_badge_size: 10

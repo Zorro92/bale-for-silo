@@ -516,7 +516,7 @@
       "size": 32
     },
     "az_chip_radius": 28,
-    "az_glyph_box": 2,
+    "az_glyph_box": 0.72,
     "az_highlight_text": {
       "line": 56,
       "size": 48
