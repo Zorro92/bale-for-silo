@@ -389,9 +389,11 @@ Generator: `docs/ui/ui-layout-pages.py` (imports the tokens).
    - **Filter:** one menu pill, label + ▾ (the triangle optically centred, §1 principle 1), opening a menu
      (B.3 item 3) with Following, Trending, All (upstream strings `calendar_filter_*`). Worst case Bulgarian Trending
      "Набиращи популярност" 133.5 epx (pill ≈ 185). On its own line, the button and the menu may each take up to
-     half the content width less M (Xbox 418).
+     half the content width less M (Xbox 418). The menu opens below its pill (owner-approved 12-05, like the
+     picker): right-aligned on the content's right edge, top one S under the pill (the strip line, Xbox 107); B.3
+     item 3's bottom-level-with-the-button placement leaves no room for three rows under the top bar here.
    - **Day grid** (owner 12-05, render g-grid): only the selected day's releases, as a grid of the standard wide
-     card (slots `wide`: 4 per row, 201×113 on Xbox, as Home's wide rows); title + caption ("S3 E5 · 9:00 PM"; a movie's
+     card (slots `wide`: 4 per row, 201×113 on Xbox, as Home's wide rows); title + caption ("S03E05 · 9:00 PM", episode code as everywhere, `EpisodeCode.Format`; a movie's
      caption is its release kind). The time follows the official apps (silo-android `CalendarTimeFormatter.kt`):
      `air_at` converted to the viewer's zone when the server sends it; otherwise `air_time` shown as the wall-clock
      time it is, unconverted (it can't be converted safely); "00:00" or none = no time shown. Format: CLDR `jmm`

@@ -173,7 +173,7 @@ def calendar_fixtures(locale):
         busy = [*busy, (extra.get("image"), extra["title"], "Digital release")]
     else:
         episode_time = format_time(time(21), "short", locale=locale)
-        busy = [(None, f"Title {i + 1}", f"S3 E5 · {episode_time}" if i < 2 else "Digital release")
+        busy = [(None, f"Title {i + 1}", f"S03E05 · {episode_time}" if i < 2 else "Digital release")
                 for i in range(9)]
         quiet = busy[:2]
     return {CALENDAR_TODAY: busy, CALENDAR_QUIET: quiet}
