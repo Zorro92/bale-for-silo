@@ -7,19 +7,31 @@ public static class AccentMark
 {
     private static readonly uint[] Surfaces = [LayoutColors.PageBackground, LayoutColors.PanelSurface, LayoutColors.DialogSurface];
     private const int Steps = 20;
-    private const double MinimumContrast = 3;
 
-    public static uint FromServerColor(string? value)
+
+    public static uint FromServerColor(string? value) => Derive(value, 3, includePills: false);
+
+    /// <summary>Derives accent text against every surface and pill fill it can sit on.</summary>
+    public static uint TextFromServerColor(string? value) => Derive(value, 4.5, includePills: true);
+
+    private static uint Derive(string? value, double minimumContrast, bool includePills)
     {
         uint accent = Parse(value) ?? LayoutColors.Accent;
-        var grounds = Surfaces.SelectMany(surface => new[] { surface, Mix(surface, accent, LayoutColors.AccentTintOpacity) })
-            .Select(Luminance).ToArray();
+        IEnumerable<uint> surfaces = Surfaces.SelectMany(surface =>
+            new[] { surface, Mix(surface, accent, LayoutColors.AccentTintOpacity) });
+        if (includePills)
+        {
+            surfaces = surfaces.Concat(new[] { LayoutColors.PageBackground, LayoutColors.PanelSurface }
+                .SelectMany(surface => new[] { Mix(surface, LayoutColors.TextPrimary, 0.10),
+                    Mix(surface, LayoutColors.TextPrimary, 0.20) }));
+        }
+        var grounds = surfaces.Select(Luminance).ToArray();
         for (int step = 0; step <= Steps; step++)
         {
             uint candidate = Mix(accent, LayoutColors.TextPrimary, (double)step / Steps);
             double luminance = Luminance(candidate);
             if (grounds.All(ground => (Math.Max(luminance, ground) + 0.05)
-                / (Math.Min(luminance, ground) + 0.05) >= MinimumContrast))
+                / (Math.Min(luminance, ground) + 0.05) >= minimumContrast))
                 return candidate;
         }
         return LayoutColors.TextPrimary;
