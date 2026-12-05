@@ -140,6 +140,7 @@ public sealed partial class ShellPage
         var (left, centerX) = CascadePlacement(tabButton, cascadeWidth);
         LibraryMenu.Margin = new Thickness(left, 66, 0, 0);
         _libraryMenu.Open(centerX, newTab: switchingLibraryTabs);
+        UpdateTopBarFocus();
         LibraryMenu.UpdateLayout();
         var target = LibraryCascadeEntryTarget();
         if (!single && target is not null)

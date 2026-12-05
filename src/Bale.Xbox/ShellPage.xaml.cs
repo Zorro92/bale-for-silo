@@ -17,7 +17,7 @@ namespace Bale.Xbox;
 /// <summary>
 /// Skyline's root shell: the persistent top bar over whichever root screen is selected.
 /// Tabs are Home plus one per library type (guide §3.1); search and profile sit on the right.
-/// All styling lives in XAML: tabs are ToggleButtons whose Checked state is "selected".
+/// Tabs are ToggleButtons whose Checked state is the current destination.
 /// </summary>
 public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
 {
@@ -67,6 +67,8 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
             TopBar.Margin = new Thickness(tokens.ContentLeft, tokens.SafeTop,
                 tokens.Platform.Width - tokens.ContentRight, 0);
             TopBar.Height = tokens.TopBarHeight;
+            ConfigureTopBarWordmark();
+            Root.LostFocus += (_, _) => UpdateTopBarFocus();
         }
 
         _libraryMenu = new TopMenuPanelMotion(LibraryMenu, LibraryPanel, LibrarySectionPanel);
@@ -529,6 +531,7 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
             if (ButtonFor(tab) is { } button)
             {
                 button.IsChecked = !_searchSelected && tab == _selected;
+                if (LayoutV2.Enabled) UpdateTopBarTab(button, animate: false);
             }
         }
     }
@@ -587,17 +590,19 @@ public sealed partial class ShellPage : Page, IBackHandler, IRestoresFocus
         _libraryMenu.Close();
         _forYouMenu.Close();
         ProfilePanel.Visibility = Visibility.Collapsed;
+        UpdateTopBarFocus();
     }
 
-    /// <summary>Panels close when focus leaves the bar; the bar dims to 70% while focus is in content (guide §5.1).</summary>
+    /// <summary>Close panels when focus leaves the bar and refresh the bar visuals.</summary>
     private void OnAnyFocus(object sender, RoutedEventArgs e)
     {
         var inBar = IsInTopBar(e.OriginalSource as DependencyObject);
-        TopBar.Opacity = inBar ? 1 : 0.7;
+        if (!LayoutV2.Enabled) TopBar.Opacity = inBar ? 1 : 0.7;
         if (!inBar || ReferenceEquals(e.OriginalSource, SearchButton))
         {
             ClosePanels();
         }
+        else UpdateTopBarFocus();
     }
 
     private bool IsInTopBar(DependencyObject? element)

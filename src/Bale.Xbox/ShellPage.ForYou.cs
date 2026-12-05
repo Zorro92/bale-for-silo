@@ -60,6 +60,7 @@ public sealed partial class ShellPage
         var (left, centerX) = CascadePlacement(tabButton, ForYouPanel.Width);
         ForYouPanel.Margin = new Thickness(left, 66, 0, 0);
         _forYouMenu.Open(centerX);
+        UpdateTopBarFocus();
         tabButton.XYFocusDown = ForYouPanel.EntryTarget;
     }
 

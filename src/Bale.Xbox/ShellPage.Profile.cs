@@ -52,6 +52,7 @@ public sealed partial class ShellPage
         if (!_profileMenuEntered)
         {
             ProfilePanel.Visibility = Visibility.Collapsed;
+            UpdateTopBarFocus();
             AvatarButton.XYFocusDown = null;
         }
     }
@@ -63,6 +64,7 @@ public sealed partial class ShellPage
         ClosePanels();
         _profileMenuEntered = enter;
         ProfilePanel.Visibility = Visibility.Visible;
+        UpdateTopBarFocus();
         _ = RefreshRequestsCapabilityAsync();
         // TvProfileDropdown focuses its first row, History.
         AvatarButton.XYFocusDown = HistoryRow;

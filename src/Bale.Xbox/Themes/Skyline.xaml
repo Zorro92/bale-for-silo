@@ -418,6 +418,30 @@
     </Setter>
   </Style>
 
+  <!-- B.4 v2 pill chrome. Inside cursor is independent of the background and does not take layout space. -->
+  <ControlTemplate x:Key="SkylineLayoutV2PillTemplate" TargetType="ButtonBase">
+    <Grid>
+      <VisualStateManager.VisualStateGroups>
+        <VisualStateGroup x:Name="FocusStates">
+          <VisualState x:Name="Focused">
+            <VisualState.Setters><Setter Target="Cursor.Visibility" Value="Visible" /></VisualState.Setters>
+          </VisualState>
+          <VisualState x:Name="PointerFocused">
+            <VisualState.Setters><Setter Target="Cursor.Visibility" Value="Visible" /></VisualState.Setters>
+          </VisualState>
+          <VisualState x:Name="Unfocused" />
+        </VisualStateGroup>
+      </VisualStateManager.VisualStateGroups>
+      <Border x:Name="Pill" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" />
+      <ContentPresenter x:Name="Label" Content="{TemplateBinding Content}" Padding="{TemplateBinding Padding}"
+                        Foreground="{TemplateBinding Foreground}" FontFamily="{TemplateBinding FontFamily}"
+                        FontSize="{TemplateBinding FontSize}" FontWeight="{TemplateBinding FontWeight}"
+                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+      <Border x:Name="Cursor" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+              CornerRadius="{TemplateBinding CornerRadius}" Visibility="Collapsed" IsHitTestVisible="False" />
+    </Grid>
+  </ControlTemplate>
+
   <!-- TvTopMenuBar.kt: the avatar keeps its 18% white fill; only its ring changes on focus. -->
   <Style x:Key="SkylineAvatarStyle" TargetType="Button">
     <Setter Property="Width" Value="28" />

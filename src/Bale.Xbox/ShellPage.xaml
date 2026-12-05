@@ -43,12 +43,14 @@
   <!-- Root screens (Home, library tabs, Search) live in ContentFrame under the Skyline top bar (guide §5.1). -->
   <Grid x:Name="Root">
     <services:PageFrame x:Name="ContentFrame" />
+    <ToggleButton x:Name="V2TabTemplateSource" Template="{StaticResource SkylineLayoutV2PillTemplate}" Visibility="Collapsed" />
 
     <Grid x:Name="TopBar" Margin="{StaticResource SkylineTopBarInset}" Height="{StaticResource SkylineBarHeight}" VerticalAlignment="Top">
       <Grid.OpacityTransition>
         <ScalarTransition Duration="0:0:0.2" />
       </Grid.OpacityTransition>
-      <TextBlock Text="BALE" FontSize="{StaticResource SkylineWordmarkSize}" FontWeight="Black" CharacterSpacing="340"
+      <Border x:Name="WordmarkShadow" IsHitTestVisible="False" />
+      <TextBlock x:Name="Wordmark" Text="BALE" FontSize="{StaticResource SkylineWordmarkSize}" FontWeight="Black" CharacterSpacing="340"
                  Foreground="{StaticResource SkylinePrimary}" VerticalAlignment="Center" HorizontalAlignment="Left" />
       <!-- Center cluster (TvTopMenuBar): Search just left of Home, the tabs, and an invisible twin of the
            search icon after them so the tabs themselves stay centered on screen. -->
@@ -60,7 +62,7 @@
         <ItemsControl x:Name="Tabs" VerticalAlignment="Center" IsTabStop="False">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
-              <StackPanel Orientation="Horizontal" Spacing="{StaticResource SkylineTabGap}" />
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource SkylineTabGap}" Loaded="OnTabPanelLoaded" />
             </ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
