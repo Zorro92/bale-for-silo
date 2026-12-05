@@ -94,6 +94,8 @@ generator outputs (not in Git). Newest decisions are added under their area.
     placed reliably without the zone.
   - Month button: month and year always (owner 12-05), CLDR yMMM; before, the year showed only outside the current
     year (the shorter of LLL/MMM otherwise).
+  - No library filter (owner 12-05): the web client can narrow the calendar to one library (the server takes
+    `library_id`); the Android apps can't. Bale keeps the single Following / Trending / All menu, which is cleaner.
   - RTL checked for size only (mirroring changes no sizes); the app-wide RTL pass is later.
 - **Person** (owner 12-02, option 2, render v15-person-options): plain background, no title backdrop.
 - **Search** (12-04): single header line; the People rail is a lead-in that scrolls away; result rows then rest on
