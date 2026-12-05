@@ -74,6 +74,13 @@ take rules from there.
    place fixes every screen.
 6. **Playback owns memory.** Menus tear down during playback and rebuild on exit (owner 2026-11-30).
 7. **Fit the console.** Every design choice is checked against the measured memory and GPU limits.
+8. **Language neutral** (owner 2026-12-05). Every text-bearing element is designed for the worst case across all
+   languages the official apps ship (39 today: silo-android `values-*`, silo-apple `Localizable.xcstrings`), not
+   for English. Labels, dates and numbers come from upstream strings or CLDR formats, never from English word
+   order. A fixed width is sized from the widest string measured across those languages; a width that would only fit
+   English is a defect. A rule that relies on a fit cites the measured worst case (language, string, width), and
+   the render check covers it. Where a string can't fit, the layout changes (or a named fallback applies), never a
+   cut-off label. RTL mirroring is part of this principle (open: §B.7).
 
 # Part A: Foundation (any surface)
 
