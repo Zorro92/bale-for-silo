@@ -1,4 +1,4 @@
-# Rule-driven pages for any platform. Inputs: canvas, safe insets, rounding step. Everything else derives.
+# Render pages from the committed per-platform snapshot of ui-tokens.yaml.
 import html
 import json
 import math
@@ -31,28 +31,88 @@ def sample_cards(key, count):
     return sample(key, [{"title": f"Title {i+1}"} for i in range(count)])
 
 
-PLAT={'xbox':(960,540,48,27,0.5),'tvos':(1920,1080,80,60,1),'roku':(1920,1080,96,54,3)}
 name = sys.argv[1] if len(sys.argv) > 1 else "xbox"
-W,H,SX,SY,STEP = PLAT[name]
+snapshot = Path(__file__).resolve().with_name("tokens") / f"ui-tokens.{name}.json"
+if not name.isidentifier() or not snapshot.is_file():
+    raise SystemExit(f"No UI tokens for {name!r}. Run uv run docs/ui/ui-tokens.py all.")
+SPEC = json.loads(snapshot.read_text(encoding="utf-8"))
+TOK, D, P, COLORS, ACCENT = (SPEC[key] for key in ("tokens", "derived", "pages", "colors", "accent"))
+W,H = SPEC["platform"]["canvas"]
+STEP = SPEC["platform"]["step"]
+u = SPEC["unit"]
 MODE = sys.argv[2] if len(sys.argv) > 2 else "peek"
 PEEK = MODE in ("peek", "cut", "safe")
-u=H/270; fl=lambda v: math.floor(v/STEP)*STEP; sn=lambda v: math.floor(v/u)*u
-SL,SR,T,B=SX,W-SX,SY,H-SY
-FOCUS=float(fl(3*u))
-L,R=SL+FOCUS,SR-FOCUS
-G_S,G_M,G_L=fl(4*u),fl(8*u),fl(12*u)
-TXT={'cap':(fl(5*u),fl(8*u)),'body':(fl(6*u),fl(8*u)),'head':(fl(8*u),fl(10*u))}
-BTN_H=fl(20*u); TAB_H=fl(14*u); BAR_H=fl(14*u)
-RAD=fl(6*u); POSTER_RAD=fl(3*u); RING_OFF=fl(2*u); RING_W=fl(u)
-PROGRESS_TINT='#c9ccd2'
 
-# Accent (ui-spec §2.2 "Accent", draft 12-04): the server's branding.accent_color, derived per use so it always reads.
-ACCENT_DEFAULT='#2bb3e8'; SURFACES=('#0c0d10','#1c1e23','#1b1d22')
-def _hex(c):
-    c=c.strip().lower()
-    if len(c)==4 and c[0]=='#' and all(ch in '0123456789abcdef' for ch in c[1:]): return '#'+''.join(ch*2 for ch in c[1:])
-    return c if len(c)==7 and c[0]=='#' and all(ch in '0123456789abcdef' for ch in c[1:]) else None
-def _rgb(h): return [int(h[i:i+2],16) for i in (1,3,5)]
+
+def fl(value):
+    return math.floor(value / STEP) * STEP
+
+
+def text(kind):
+    style = TOK["text"][kind]
+    return style["size"], style["line"]
+
+
+def lookup(tree, path):
+    for key in path.split("."):
+        tree = tree[key]
+    return tree
+
+
+def color(path):
+    value = lookup(COLORS, path).lower()
+    if all(value[i] == value[i+1] for i in (1, 3, 5)):
+        return value[0] + value[1::2]
+    return value
+
+
+def _hex(value):
+    value = value.strip().lower()
+    if not value.startswith("#") or any(ch not in "0123456789abcdef" for ch in value[1:]):
+        return None
+    if len(value) == 4:
+        return "#" + "".join(ch * 2 for ch in value[1:])
+    return value if len(value) == 7 else None
+def _rgb(h):
+    h = _hex(h)
+    return [int(h[i:i+2],16) for i in (1,3,5)]
+
+
+def alpha(value):
+    return f"{value:g}".lstrip("0") or "0"
+
+
+def rgba(color, opacity):
+    return f'rgba({",".join(map(str, _rgb(color)))},{alpha(opacity)})'
+
+
+def fill(path):
+    value = lookup(COLORS, path)
+    return rgba(value["color"], value["alpha"])
+
+
+SL,SR,T,B = (int(x) if x % 1 == 0 else x for x in (D[key] for key in ("safe_left", "safe_right", "safe_top", "safe_bottom")))
+# Keep the original numeric formatting of canvas x coordinates in the HTML.
+L,R = float(D["content_left"]), float(D["content_right"])
+G_S,G_M,G_L = (TOK["gap"][key] for key in ("S", "M", "L"))
+TXT = {"cap": text("caption"), "body": text("body"), "head": text("heading")}
+BTN_H,TAB_H,BAR_H = (TOK[key] for key in ("button_height", "tab_height", "top_bar_height"))
+RAD,POSTER_RAD = (TOK["radius"][key] for key in ("card", "poster"))
+RING_OFF,RING_W = TOK["focus"]["offset"], TOK["focus"]["line"]
+PROGRESS_TINT = color("progress_tint")
+PAGE_BG, WHITE, INK = (color(key) for key in ("page_background", "text.primary", "fill.focused_text"))
+SECONDARY, TERTIARY, QUATERNARY = (color(f"text.{key}") for key in ("secondary", "tertiary", "quaternary"))
+FOCUSED_FILL = color("fill.focused")
+REST_FILL, PILL_FILL, TAB_FILL = (fill(f"fill.{kind}") for kind in ("rest", "pill", "selected_tab"))
+FOCUS_STYLE = f"background:{FOCUSED_FILL};color:{INK};font-weight:600"
+PILL_STYLE = f"background:{PILL_FILL};color:{SECONDARY}"
+FADE_CLEAR = rgba("#000000", COLORS["edge_fade"]["clear_alpha"])
+FADE_OPAQUE = "#000" if COLORS["edge_fade"]["opaque_alpha"] == 1 else rgba("#000000", COLORS["edge_fade"]["opaque_alpha"])
+
+
+# The accent sheet can preview a server accent. The contrast algorithm uses the draft rules in the snapshot.
+ACCENT_DEFAULT = ACCENT["default"].lower()
+SURFACES = tuple(color(path) for path in ACCENT["surfaces"])
 def _to(r): return '#'+''.join(f'{max(0,min(255,round(v))):02x}' for v in r)
 def luminance(h):
     f=lambda c: c/12.92 if c<=0.04045 else ((c+0.055)/1.055)**2.4
@@ -61,50 +121,100 @@ def contrast(a,b):
     x,y=sorted((luminance(a),luminance(b)),reverse=True); return (x+.05)/(y+.05)
 def mix(a,b,t): return _to([x+(y-x)*t for x,y in zip(_rgb(a),_rgb(b))])
 def accent_set(stored):
-    base=_hex(stored or '') or ACCENT_DEFAULT
-    grounds=list(SURFACES)+[mix(s,base,.2) for s in SURFACES]      # every surface, and the accent tint over each
+    base = _hex(stored or '') or ACCENT_DEFAULT
+    tint = ACCENT["tint_alpha"]
+    grounds = list(SURFACES)
+    if ACCENT["include_tinted_surfaces"]:
+        grounds.extend(mix(surface, base, tint) for surface in SURFACES)
+    steps = ACCENT["mix_steps"]
+    towards = ACCENT["lighten_toward"].lower()
+    ratios = ACCENT["contrast"]
+
     def lighten(need):
-        for k in range(21):
-            c=mix(base,'#ffffff',k/20)
-            if all(contrast(c,g)>=need for g in grounds): return c
-        return '#ffffff'
-    mark=lighten(3)                                                  # solid accent fills use the mark colour
-    w,d=contrast('#ffffff',mark),contrast('#141417',mark)
-    ink='#ffffff' if w>=d else '#141417'
-    if max(w,d)<4.5: ink='#000000'
+        for k in range(steps + 1):
+            candidate = mix(base, towards, k / steps)
+            if all(contrast(candidate, ground) >= need for ground in grounds):
+                return candidate
+        return towards
+
+    mark = lighten(ratios["mark"])
+    light, dark, fallback = (ACCENT["ink"][key].lower() for key in ("light", "dark", "fallback"))
+    w,d = contrast(light,mark),contrast(dark,mark)
+    ink = light if w >= d else dark
+    if max(w,d) < ratios["ink"]:
+        ink = fallback
     import colorsys
-    h_,s_,v_=colorsys.rgb_to_hsv(*(x/255 for x in _rgb(base)))
-    back=_to([x*255 for x in colorsys.hsv_to_rgb(h_,min(s_,.7),min(max(v_,.45),.8))])
-    back=next(c for c in (mix(back,SURFACES[0],k/20) for k in range(21)) if contrast('#ffffff',c)>=4.5)   # then darken until white text reads
-    return {'base':base,'text':lighten(4.5),'mark':mark,'tint':f'rgba({",".join(map(str,_rgb(base)))},.2)','ink':ink,'backdrop':back}
+    rule = ACCENT["backdrop"]
+    hue, saturation, value = colorsys.rgb_to_hsv(*(x/255 for x in _rgb(base)))
+    clipped = colorsys.hsv_to_rgb(hue, min(saturation, rule["max_saturation"]),
+                                 min(max(value, rule["min_value"]), rule["max_value"]))
+    candidates = (mix(_to([x * 255 for x in clipped]), color(rule["mix_toward"]), k / steps)
+                  for k in range(steps + 1))
+    back = next(c for c in candidates if contrast(rule["text"], c) >= ratios["backdrop"])
+    return {'base':base,'text':lighten(ratios["text"]),'mark':mark,'tint':rgba(base, tint),'ink':ink,'backdrop':back}
 ACC=accent_set(os.environ.get('BALE_ACCENT',ACCENT_DEFAULT))
-MENU_W=fl(128*u); BADGE_FS=fl(4*u)
-MINW={'poster':float(os.environ.get('POSTER_MIN','44'))*u,'land':96*u,'cast':44*u}
-CALENDAR_MIN=72*u
-BAND=os.environ.get('HOME_BAND','empty'); BADGES=os.environ.get('BADGES','all'); BSTYLE=os.environ.get('BSTYLE','pill'); FLOOR=os.environ.get('FLOOR','')=='1'; SYN=int(os.environ.get('SYN','2')); PILLFS=float(os.environ.get('PILLFS','0')); TAG=os.environ.get('TAG','')      # minimum card widths: counts derive from these
-def fit(minw):
-    n=int((R-L+G_M)//(fl(minw)+G_M)); w=fl((R-L-(n-1)*G_M)/n); used=n*w+(n-1)*G_M; e=fl((R-L-used)/2)
-    return n,w,[L+e+i*(w+G_M) for i in range(n)]
+
+BADGE_FS = fl(4*u)  # Experimental badge styles use their own metrics.
+BAND=os.environ.get('HOME_BAND','empty'); BADGES=os.environ.get('BADGES','all'); BSTYLE=os.environ.get('BSTYLE','pill'); FLOOR=os.environ.get('FLOOR','')=='1'; TAG=os.environ.get('TAG','')
+SYN=int(os.environ.get('SYN', TOK["count"]["synopsis_lines"]))
+SLOT_KINDS = {"poster": "poster", "land": "wide", "cast": "cast", "calendar": "calendar_wide"}
+POSTER_OVERRIDE = os.environ.get("POSTER_MIN")
+
+
+def fit(kind):
+    slot = D["slots"][SLOT_KINDS[kind]]
+    if kind != "poster" or POSTER_OVERRIDE is None:
+        return slot["count"], slot["width"], [float(x) for x in slot["left_positions"]]
+
+    # The historical render experiment may override only the poster minimum.
+    minimum = fl(float(POSTER_OVERRIDE) * u)
+    n = math.floor((R-L+G_M)/(minimum+G_M))
+    w = fl((R-L-(n-1)*G_M)/n)
+    left = L + fl((R-L-n*w-(n-1)*G_M)/2)
+    return n, w, [left + i*(w+G_M) for i in range(n)]
+
+
+def height(kind):
+    if kind == "poster" and POSTER_OVERRIDE is not None:
+        return fl(fit(kind)[1] / TOK["aspect"]["poster"])
+    return D["art"][SLOT_KINDS[kind] + "_height"]
+
+
+def pitch(kind):
+    if kind == "poster" and POSTER_OVERRIDE is not None:
+        return fit(kind)[1] + G_M
+    return D["slots"][SLOT_KINDS[kind]]["pitch"]
+
+
 def rows():
-    n,pw,_=fit(MINW['poster']); ph=fl(pw*1.5)
-    n2,lw,_=fit(MINW['land']); lh=fl(lw*9/16)
-    n3,cw,_=fit(MINW['cast']); cp=fl(sn(cw))
-    return {'poster':TXT['head'][1]+G_M+ph+G_S+TXT['body'][1],
-            'land':TXT['head'][1]+G_M+lh+G_S+TXT['body'][1],
-            'episodes':TAB_H+G_M+lh+G_S+TXT['body'][1],
-            'cast':TXT['head'][1]+G_M+cp+G_S+TXT['body'][1]+TXT['cap'][1]}
-LINE=B-max(rows().values())
-BACKDROP_LEFT=L+fl((R-L)/4)
-BACKDROP_WIDTH=W-BACKDROP_LEFT
-BACKDROP_BOTTOM=LINE+4*G_M
+    rows = D["rows"]
+    return {"poster": rows["poster"] + height("poster") - D["art"]["poster_height"],
+            "land": rows["wide"], "episodes": rows["episodes"], "cast": rows["cast"]}
+
+
+LINE = D["first_row_line"] if POSTER_OVERRIDE is None else B - max(rows().values())
+BACKDROP_LEFT = float(P["backdrop"]["left"])
+BACKDROP_WIDTH = float(P["backdrop"]["width"])
+BACKDROP_BOTTOM = P["backdrop"]["height"] + LINE - D["first_row_line"]
+
+
 def infobox():
-    y=LINE-G_L; ib={}
-    ib['buttons']=(y-BTN_H,y); y-=BTN_H+G_M
-    ib['details']=(y-TXT['body'][1],y); y-=TXT['body'][1]+G_S
-    ib['syn']=(y-SYN*TXT['body'][1],y); y-=SYN*TXT['body'][1]+G_S
-    ib['meta']=(y-TXT['body'][1],y); y-=TXT['body'][1]+G_M
-    top=max(T+BAR_H+G_M, y-40*u); top=y-fl(sn(y-top))       # logo slot: clears the top bar on every page, max 40u
-    ib['logo']=(top,y); return ib
+    bands = P["info"]
+    delta = LINE - D["first_row_line"]
+    syn_delta = (SYN - TOK["count"]["synopsis_lines"]) * TXT["body"][1]
+    source = {"buttons": ("buttons", delta, delta), "details": ("details", delta, delta),
+              "syn": ("synopsis", delta - syn_delta, delta), "meta": ("metadata", delta - syn_delta, delta - syn_delta),
+              "logo": ("logo", delta - syn_delta, delta - syn_delta)}
+    ib = {key: (bands[band]["top"] + top_shift, bands[band]["bottom"] + bottom_shift)
+          for key, (band, top_shift, bottom_shift) in source.items()}
+    if delta or syn_delta:
+        bottom = ib["logo"][1]
+        available = max(0, bottom - D["top_bar_bottom"] - G_M)
+        cap = min(available, TOK["logo_slot_max_height"])
+        ib["logo"] = (bottom - fl(math.floor(cap/u)*u), bottom)
+    return ib
+
+
 IB=infobox()
 S=1920/W
 FONTS=Path(__file__).resolve().parents[2]/'src'/'Bale.Xbox'/'Assets'/'Fonts'
@@ -112,7 +222,7 @@ FONTS=Path(__file__).resolve().parents[2]/'src'/'Bale.Xbox'/'Assets'/'Fonts'
 # Plus Jakarta Sans metrics (font units; Bale.Core CardOverlayMetrics, checked against the font by a test):
 JAKARTA_UPM, JAKARTA_ASC, JAKARTA_DESC, JAKARTA_CAP = 1000, 1038, 222, 745
 def badge_metrics(card_w):
-    k=card_w/185; f=10*k
+    k=card_w/TOK["badge_reference_width"]; f=10*k
     return dict(f=f, pad_b=2*k, pad_i=8*k, border=0.5, gap=4*k, inset=8*k, h=f+2*(2*k+0.5),
                 # "caps centred": the normal line box (ascent + descent) is pulled into the font-size-tall text box
                 # so the capitals' middle sits on the box's middle (same margins as the app).
@@ -134,75 +244,77 @@ def css():
     font_face = (f'@font-face{{font-family:Inter;src:url("{art_uri(font)}")}}' if font
                  else f'@font-face{{font-family:Inter;src:url("{(FONTS / "InterVariable.ttf").as_uri()}")}}')
     font_face += f'@font-face{{font-family:"Plus Jakarta Sans";src:url("{(FONTS / "PlusJakartaSans.ttf").as_uri()}")}}'
-    return f"""{font_face}*{{margin:0;padding:0;box-sizing:border-box}}body{{width:1920px;height:1080px;overflow:hidden;background:#0c0d10;font-family:Inter,system-ui,sans-serif}}#c{{position:absolute;left:0;top:0;width:{W}px;height:{H}px;transform:scale({S});transform-origin:0 0;overflow:hidden;color:#fff}}.a{{position:absolute}}.row{{position:absolute;display:flex;gap:{G_S}px;align-items:center}}
-.btn{{height:{BTN_H}px;border-radius:{BTN_H/2}px;padding:0 {8*u}px;display:flex;align-items:center;gap:{G_S}px;font-size:{TXT['body'][0]}px;font-weight:600;background:rgba(255,255,255,.06);white-space:nowrap}}.btn.p{{background:#fff;color:#111}}.btn.ic{{width:{BTN_H}px;padding:0;justify-content:center}}
-.ring{{outline:{RING_W}px solid #fff;outline-offset:{RING_OFF}px}}.t{{font-size:{TXT['body'][0]}px;line-height:{TXT['body'][1]}px}}.cap{{font-size:{TXT['cap'][0]}px;line-height:{TXT['cap'][1]}px;color:#8a8e96}}.h{{font-size:{TXT['head'][0]}px;line-height:{TXT['head'][1]}px;font-weight:600}}"""
+    return f"""{font_face}*{{margin:0;padding:0;box-sizing:border-box}}body{{width:1920px;height:1080px;overflow:hidden;background:{PAGE_BG};font-family:Inter,system-ui,sans-serif}}#c{{position:absolute;left:0;top:0;width:{W}px;height:{H}px;transform:scale({S});transform-origin:0 0;overflow:hidden;color:{WHITE}}}.a{{position:absolute}}.row{{position:absolute;display:flex;gap:{G_S}px;align-items:center}}
+.btn{{height:{BTN_H}px;border-radius:{BTN_H/2}px;padding:0 {8*u}px;display:flex;align-items:center;gap:{G_S}px;font-size:{TXT['body'][0]}px;font-weight:600;background:{REST_FILL};white-space:nowrap}}.btn.p{{background:{FOCUSED_FILL};color:{INK}}}.btn.ic{{width:{BTN_H}px;padding:0;justify-content:center}}
+.ring{{outline:{RING_W}px solid {color("focus_ring")};outline-offset:{RING_OFF}px}}.t{{font-size:{TXT['body'][0]}px;line-height:{TXT['body'][1]}px}}.cap{{font-size:{TXT['cap'][0]}px;line-height:{TXT['cap'][1]}px;color:{QUATERNARY}}}.h{{font-size:{TXT['head'][0]}px;line-height:{TXT['head'][1]}px;font-weight:600}}"""
 SVG={'play':"<path d='M7 4.5v15l12-7.5z' fill='currentColor'/>",'restart':"<path d='M12 5a7 7 0 1 1-6.6 4.7' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round'/><path d='M4 4v6h6' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/>",'trailer':"<rect x='3' y='6' width='13' height='12' rx='2' fill='none' stroke='currentColor' stroke-width='2'/><path d='M16 10l5-3v10l-5-3z' fill='currentColor'/>",'plus':"<path d='M12 5v14M5 12h14' stroke='currentColor' stroke-width='2.2' stroke-linecap='round'/>",'more':"<circle cx='5' cy='12' r='2' fill='currentColor'/><circle cx='12' cy='12' r='2' fill='currentColor'/><circle cx='19' cy='12' r='2' fill='currentColor'/>",'check':"<path d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='currentColor' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/>"}
-ico=lambda n,s=None: f"<svg width='{s or 8*u}' height='{s or 8*u}' viewBox='0 0 24 24' style='flex:none'>{SVG[n]}</svg>"
+ico=lambda n,s=None: f"<svg width='{s or TOK["button_icon_size"]}' height='{s or TOK["button_icon_size"]}' viewBox='0 0 24 24' style='flex:none'>{SVG[n]}</svg>"
 DOT=" &nbsp;·&nbsp; "
 def backdrop(o, item):
-    width = R-L
-    middle, clear = (L+fl(width*part/4) for part in (2, 3))
+    middle, clear = (float(P["backdrop"][key]) for key in ("middle_scrim_x", "clear_from_x"))
     o.append(artwork(item.get("backdrop"), f"right:0;top:0;width:{BACKDROP_WIDTH}px;height:{BACKDROP_BOTTOM}px;object-fit:cover;object-position:right top", "a"))
-    o.append(f"<div class=a style='inset:0;background:linear-gradient(90deg,#0c0d10 {BACKDROP_LEFT}px,rgba(12,13,16,.6) {middle}px,rgba(12,13,16,0) {clear}px)'></div>")
-    o.append(f"<div class=a style='inset:0;background:linear-gradient(180deg,rgba(12,13,16,0) {IB['details'][0]}px,rgba(12,13,16,.85) {LINE}px,#0c0d10 {BACKDROP_BOTTOM}px)'></div>")
+    o.append(f"<div class=a style='inset:0;background:linear-gradient(90deg,{PAGE_BG} {BACKDROP_LEFT}px,{rgba(PAGE_BG, COLORS["backdrop"]["middle_alpha"])} {middle}px,{rgba(PAGE_BG, 0)} {clear}px)'></div>")
+    o.append(f"<div class=a style='inset:0;background:linear-gradient(180deg,{rgba(PAGE_BG, 0)} {IB['details'][0]}px,{rgba(PAGE_BG, COLORS["backdrop"]["row_alpha"])} {LINE}px,{PAGE_BG} {BACKDROP_BOTTOM}px)'></div>")
 def topbar(o,sel):
     o.append(f"<div class='a' style='left:{L}px;top:{T}px;height:{BAR_H}px;line-height:{BAR_H}px;font-size:{TXT['body'][0]}px;font-weight:700;letter-spacing:{2*u}px'>BALE</div>")
-    tabs="".join(f"<div class=t style='height:{BAR_H}px;line-height:{BAR_H}px;padding:0 {6*u}px;border-radius:{BAR_H/2}px;{'background:rgba(255,255,255,.14);font-weight:600' if t==sel else 'color:#d6d6d6'}'>{t}</div>" for t in ['Home','Movies','Series','For You','Calendar'])
+    tabs="".join(f"<div class=t style='height:{BAR_H}px;line-height:{BAR_H}px;padding:0 {6*u}px;border-radius:{BAR_H/2}px;{f"background:{TAB_FILL};font-weight:600" if t==sel else f"color:{SECONDARY}"}'>{t}</div>" for t in ['Home','Movies','Series','For You','Calendar'])
     o.append(f"<div class=row style='left:{W/2}px;top:{T}px;transform:translateX(-50%);gap:{G_S}px'>{tabs}</div>")
     o.append(f"<div class=a style='left:{R-BAR_H}px;top:{T}px;width:{BAR_H}px;height:{BAR_H}px;border-radius:50%;background:#c77d3a;font-size:{TXT['body'][0]}px;font-weight:700;text-align:center;line-height:{BAR_H}px'>B</div>")
 def info(o, item, buttons=None, focus=None):
     top, bottom = IB["logo"]
-    max_width = (R-L)*.4
+    max_width = float(P["info"]["logo_max_width"])
     image = item.get("logo")
     size = f"max-width:{max_width}px" if image else f"width:{max_width}px;display:grid;place-items:center"
     o.append(artwork(image, f"left:{L}px;top:{top}px;{size};height:{bottom-top}px;object-fit:contain;object-position:left bottom;font-size:{12*u}px", "a", item["title"]))
     meta = DOT.join(map(E, item["meta"]))
     syn = item["synopsis"]
-    details = E(item["credits"]) + DOT + f"<span style='color:#c8ccd2'>{DOT.join(map(E, item['details']))}</span>"
-    o.append(f"<div class='a t' style='left:{L}px;top:{IB['meta'][0]}px;color:#d6d6d6;white-space:nowrap'>{meta}</div>")
-    o.append(f"<div class='a t' style='left:{L}px;top:{IB['syn'][0]}px;width:{fl((R-L)/2)}px;color:#fff;display:-webkit-box;-webkit-line-clamp:{SYN};-webkit-box-orient:vertical;overflow:hidden'>{E(syn)}</div>")
-    o.append(f"<div class='a t' style='left:{L}px;top:{IB['details'][0]}px;color:#8a8e96;white-space:nowrap'>{details}</div>")
+    details = E(item["credits"]) + DOT + f"<span style='color:{TERTIARY}'>{DOT.join(map(E, item['details']))}</span>"
+    o.append(f"<div class='a t' style='left:{L}px;top:{IB['meta'][0]}px;color:{SECONDARY};white-space:nowrap'>{meta}</div>")
+    o.append(f"<div class='a t' style='left:{L}px;top:{IB['syn'][0]}px;width:{P["info"]["synopsis_width"]}px;color:{WHITE};display:-webkit-box;-webkit-line-clamp:{SYN};-webkit-box-orient:vertical;overflow:hidden'>{E(syn)}</div>")
+    o.append(f"<div class='a t' style='left:{L}px;top:{IB['details'][0]}px;color:{QUATERNARY};white-space:nowrap'>{details}</div>")
     if buttons:
         bs=""
         for i,(k,l,ic,sub,prog) in enumerate(buttons):
             edge=f"{prog*100:g}%"
-            tint=f" style='background-image:linear-gradient(to right,{PROGRESS_TINT} {edge},#fff {edge})'" if k=='p' and prog else ""
-            bs+=f"<div class='btn {k}{' ic' if not l else ''}{' ring' if focus==i else ''}'{tint}>{ico(ic)}{f'<span>{E(l)}</span>' if l else ''}{f'<span style=font-weight:500;color:#555>{E(sub)}</span>' if sub else ''}</div>"
+            tint=f" style='background-image:linear-gradient(to right,{PROGRESS_TINT} {edge},{FOCUSED_FILL} {edge})'" if k=='p' and prog else ""
+            bs+=f"<div class='btn {k}{' ic' if not l else ''}{' ring' if focus==i else ''}'{tint}>{ico(ic)}{f'<span style=transform:translateY(-{D["label"]["margin_bottom"]/2}px)>{E(l)}</span>' if l else ''}{f'<span style=font-weight:500;color:#555>{E(sub)}</span>' if sub else ''}</div>"
         o.append(f"<div class=row style='left:{L}px;top:{IB['buttons'][0]}px'>{bs}</div>")
 # Edge fade (ui-spec §2.3 rule 4): one fixed mask per scrolling row or grid, opaque inside the safe area (focus rings end on
 # the safe lines), linear to 0 across the margin to every screen edge, the same on all four sides. EdgeFadeMaskTests mirror
 # these numbers.
 def edge_fade():
-    return {'row': {'start': [SL, 0], 'end': [SR, W]},   # [opaque, clear] in canvas px
-            'grid': {'start': [T, 0], 'end': [B, H]}}
+    # Keep the summary's axis and edge order. Pairs are [opaque, clear].
+    return {axis: {edge: [int(x) if x % 1 == 0 else x for x in D["fade"][axis][edge]]
+                   for edge in ("start", "end")} for axis in ("row", "grid")}
 def row_mask():
     # The row's layer spans the canvas, so the stops are canvas positions; the cards move under it.
-    m={'peek':f"linear-gradient(90deg,rgba(0,0,0,0) 0,#000 {SL}px,#000 {SR}px,rgba(0,0,0,0) {W}px)",'cut':"none",
-       'safe':f"linear-gradient(90deg,rgba(0,0,0,0) {SL}px,#000 {SL}px,#000 {SR}px,rgba(0,0,0,0) {SR}px)"}.get(MODE,"none")
+    m={'peek':f"linear-gradient(90deg,{FADE_CLEAR} 0,{FADE_OPAQUE} {SL}px,{FADE_OPAQUE} {SR}px,{FADE_CLEAR} {W}px)",'cut':"none",
+       'safe':f"linear-gradient(90deg,{FADE_CLEAR} {SL}px,{FADE_OPAQUE} {SL}px,{FADE_OPAQUE} {SR}px,{FADE_CLEAR} {SR}px)"}.get(MODE,"none")
     return f"-webkit-mask-image:{m};"
-def grid_mask():
-    # The grid's layer spans the canvas too: opaque from the safe top line to the safe bottom line, linear to 0 at both edges.
-    return f"-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,0) 0,#000 {T}px,#000 {B}px,rgba(0,0,0,0) {H}px);"
+def grid_mask(header_bottom=None, first_art_top=None):
+    # Header-aligned grids use their own top fade; the historical calendar still uses the full canvas mask.
+    start = "0" if header_bottom is None else f"{header_bottom}px"
+    opaque = T if first_art_top is None else first_art_top
+    return f"-webkit-mask-image:linear-gradient(180deg,{FADE_CLEAR} {start},{FADE_OPAQUE} {opaque}px,{FADE_OPAQUE} {B}px,{FADE_CLEAR} {H}px);"
 def masked(o, parts, mask):
     o.append(f"<div class=a style='left:0;top:0;width:{W}px;height:{H}px;{mask}'>{''.join(parts)}</div>")
 
 def cards(o,kind,heading,items,y,focus=None,prog=None,checks=(),numbered=False,remaining=None,scroll=0):
     # `scroll` whole pitches: the row has moved left, so the card before the first slot shows in the left margin.
-    n,w,xs=fit(MINW[kind]); h=fl(w*1.5) if kind=='poster' else fl(w*9/16); pitch=w+G_M
-    if heading: o.append(f"<div class='a h' style='left:{L}px;top:{y}px'>{E(heading)}</div>"); y+=TXT['head'][1]+G_M
+    n,w,xs=fit(kind); h=height(kind); stride=pitch(kind)
+    if heading: o.append(f"<div class='a h' style='left:{L}px;top:{y}px'>{E(heading)}</div>"); y+=D["heading_to_art"]
     def caption(i):
         text = E(items[i % len(items)]["title"])
         if numbered:
-            return f"<b style=color:#8a8e96>{i+1}</b>&nbsp; {text}"
+            return f"<b style=color:{QUATERNARY}>{i+1}</b>&nbsp; {text}"
         if remaining and i == 0:
-            return f"{text} <span style=color:#8a8e96>· {E(remaining)}</span>"
+            return f"{text} <span style=color:{QUATERNARY}>· {E(remaining)}</span>"
         return text
 
     row=o; o=[]
     slots=range(-1 if PEEK and scroll else 0, n+1 if PEEK and len(items)>n+scroll else n)  # the next card sits in its slot past the content edge
     for j in slots:
-        i=j+scroll; x=xs[0]+j*pitch; im=items[i % len(items)].get("image")
+        i=j+scroll; x=xs[0]+j*stride; im=items[i % len(items)].get("image")
         o.append(f"{artwork(im, f"left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:{RAD if kind!='poster' else POSTER_RAD}px;object-fit:cover", f"a{' ring' if focus==j else ''}")}")
         if kind=='poster' and BADGES!='none' and (BADGES=='all' or focus==j):
             top,bot=PB[i%len(PB)]; top=list(map(E, top)); bot=E(bot); ch=6*u; fs=BADGE_FS; ins=2*u
@@ -217,7 +329,9 @@ def cards(o,kind,heading,items,y,focus=None,prog=None,checks=(),numbered=False,r
                 continue_badges=True
             elif BSTYLE in ('band','minimal'):   # minimal under the floor gets the band's scrim: contrast floor                  # Silo "Edge band": bare text in one strip per edge over a scrim that fades into the poster
                 sh="text-shadow:0 1px 3px rgba(0,0,0,.75);font-size:%spx;font-weight:800;letter-spacing:.5px;color:#fff;line-height:%spx"%(fs,ch)
-                sc=lambda d: f"linear-gradient({d},rgba(0,0,0,.85) 0,rgba(0,0,0,.6) 55%,rgba(0,0,0,0) 100%)"
+                ground = COLORS["badge_ground"]
+                start, middle, end = (rgba(ground["color"], opacity) for opacity in ground["alphas"])
+                sc=lambda d: f"linear-gradient({d},{start} 0,{middle} 55%,{end} 100%)"
                 bh=ins+ch+3*ins
                 o.append(f"<div class=a style='left:{x}px;top:{y}px;width:{w}px;height:{bh}px;border-radius:{POSTER_RAD}px {3*u}px 0 0;background:{sc('180deg')}'><div style='position:absolute;left:{ins}px;top:{ins}px;display:flex;gap:{3*u}px;{sh}'>{''.join(f'<span>{t}</span>' for t in top)}</div></div>")
                 if bot: o.append(f"<div class=a style='left:{x}px;top:{y+h-bh}px;width:{w}px;height:{bh}px;border-radius:0 0 {3*u}px {3*u}px;background:{sc('0deg')}'><div style='position:absolute;left:{ins}px;bottom:{ins}px;{sh}'>{bot}</div></div>")
@@ -227,10 +341,10 @@ def cards(o,kind,heading,items,y,focus=None,prog=None,checks=(),numbered=False,r
             if not continue_badges:
                 o.append(f"<div class=a style='left:{x+ins}px;top:{y+ins}px;display:flex;flex-direction:column;gap:{u}px;align-items:flex-start'>{''.join(chip(t) for t in top)}</div>")
                 if bot: o.append(f"<div class=a style='left:{x+ins}px;top:{y+h-ins-ch}px'>{chip(bot)}</div>")
-        if prog and prog[i%len(prog)]: o.append(f"<div class=a style='left:{x+G_M}px;top:{y+h-G_M}px;width:{w-2*G_M}px;height:{1.5*u}px;border-radius:{u}px;background:rgba(255,255,255,.3)'><div style='width:{prog[i%len(prog)]*100:.0f}%;height:100%;background:#fff;border-radius:{u}px'></div></div>")
-        if i in checks: o.append(f"<div class=a style='left:{x+w-G_M-10*u}px;top:{y+G_M}px;width:{10*u}px;height:{10*u}px;border-radius:50%;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center'>{ico('check',6*u)}</div>")
+        if prog and prog[i%len(prog)]: o.append(f"<div class=a style='left:{x+G_M}px;top:{y+h-G_M}px;width:{w-2*G_M}px;height:{float(TOK["card_progress_height"])}px;border-radius:{u}px;background:rgba(255,255,255,.3)'><div style='width:{prog[i%len(prog)]*100:.0f}%;height:100%;background:#fff;border-radius:{u}px'></div></div>")
+        if i in checks: o.append(f"<div class=a style='left:{x+w-G_M-TOK["watch_badge_size"]}px;top:{y+G_M}px;width:{float(TOK["watch_badge_size"])}px;height:{float(TOK["watch_badge_size"])}px;border-radius:50%;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center'>{ico('check',float(P["card_progress"]["check_size"]))}</div>")
         t=caption(i)
-        o.append(f"<div class='a t' style='left:{x}px;top:{y+h+G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;{'' if focus==j else 'color:#c8ccd2'}'>{t}</div>")
+        o.append(f"<div class='a t' style='left:{x}px;top:{y+h+G_S}px;width:{w}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;{'' if focus==j else f"color:{TERTIARY}"}'>{t}</div>")
     masked(row, o, row_mask())
     return y+h+G_S+TXT['body'][1]
 def guides(o):
@@ -275,25 +389,25 @@ def library(g):
 def library_scrolled(g):
     # One pitch past the last slot: focus on the last slot, the card before the first slot fades in the left margin.
     o=[]; backdrop(o,MOVIE); topbar(o,'Movies'); info(o,MOVIE)
-    n,_,_=fit(MINW['poster'])
+    n,_,_=fit('poster')
     cards(o,'poster',sample("poster_heading", "Featured Titles"),POST,LINE,focus=n-1,scroll=1)
     if g: guides(o)
     return o
 def movie(g):
     o=[]; backdrop(o,MOVIE); info(o,MOVIE,[('p','Resume','play',MOVIE["remaining"],.46),('','Restart','restart',None,0),('','Trailer','trailer',None,0),('','Watchlist','plus',None,0),('','','more',None,0)],focus=0)
-    n,w,xs=fit(MINW['cast']); p=fl(sn(w)); y=LINE
-    o.append(f"<div class='a h' style='left:{L}px;top:{y}px'>Cast &amp; Crew<span style='margin-left:{G_S}px;font-size:{TXT['body'][0]}px;font-weight:500;color:#8a8e96'>24</span></div>"); y+=TXT['head'][1]+G_M
+    n,w,xs=fit('cast'); p=height('cast'); y=LINE
+    o.append(f"<div class='a h' style='left:{L}px;top:{y}px'>Cast &amp; Crew<span style='margin-left:{G_S}px;font-size:{TXT['body'][0]}px;font-weight:500;color:{TERTIARY}'>24</span></div>"); y+=D["heading_to_art"]
     row=[]
     for i in range(n+1 if PEEK else n):        # the next cast card sits in its slot past the content edge
-        x=xs[0]+i*(w+G_M); c=CAST[i%len(CAST)]
-        row.append(f"{artwork(c.get("image"), f"left:{x+fl((w-p)/2)}px;top:{y}px;width:{p}px;height:{p}px;border-radius:50%;object-fit:cover;object-position:center 20%", "a")}")
+        x=xs[0]+i*pitch("cast"); c=CAST[i%len(CAST)]
+        row.append(f"{artwork(c.get("image"), f"left:{x+D["art"]["cast_left_offset"]}px;top:{y}px;width:{p}px;height:{p}px;border-radius:50%;object-fit:cover;object-position:center 20%", "a")}")
         row.append(f"<div class='a t' style='left:{x}px;top:{y+p+G_S}px;width:{w}px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>{E(c["name"])}</div><div class='a cap' style='left:{x}px;top:{y+p+G_S+TXT['body'][1]}px;width:{w}px;text-align:center'>{E(c["role"])}</div>")
     masked(o, row, row_mask())
     if g: guides(o)
     return o
 def series(g):
     o=[]; backdrop(o,SERIES); info(o,SERIES,[('p','Continue S3 · E2','play',None,.35),('','Trailer','trailer',None,0),('','Watchlist','plus',None,0),('','','more',None,0)])
-    tabs="".join(f"<div class=t style='height:{TAB_H}px;line-height:{TAB_H}px;padding:0 {G_M}px;border-radius:{TAB_H/2}px;{'background:#fff;color:#111;font-weight:600' if i==2 else 'background:rgba(255,255,255,.1);color:#d6d6d6'}'>Season {i+1}</div>" for i in range(3))
+    tabs="".join(f"<div class=t style='height:{TAB_H}px;line-height:{TAB_H}px;padding:0 {G_M}px;border-radius:{TAB_H/2}px;{FOCUS_STYLE if i==2 else PILL_STYLE}'>Season {i+1}</div>" for i in range(3))
     o.append(f"<div class=row style='left:{L}px;top:{LINE}px'>{tabs}<div class=cap style='margin-left:{G_S}px;font-size:{TXT['body'][0]}px'>8 episodes</div></div>")
     cards(o,'land',None,EPISODES,LINE+TAB_H+G_M,focus=1,prog=[0,.35,0,0],checks=(0,),numbered=True)
     if g: guides(o)
@@ -306,11 +420,11 @@ def main():
     if name=='roku':                          # Roku authors FHD and scales to HD by 2/3: every position must be a multiple of 3
         vals={'L':L,'R':R,'line':LINE,'backdrop_left':BACKDROP_LEFT,'backdrop_width':BACKDROP_WIDTH,'backdrop_bottom':BACKDROP_BOTTOM,**{k+str(i):v for k,t in IB.items() for i,v in enumerate(t)},
               **{f'fade_{a}_{e}{i}':v for a,d in edge_fade().items() for e,pair in d.items() for i,v in enumerate(pair)}}
-        for k,m in {**MINW, 'calendar': CALENDAR_MIN}.items():
-            n,w,xs=fit(m); vals[k+'_w']=w; vals[k+'_h']=fl(w*1.5) if k=='poster' else fl(sn(w)) if k=='cast' else fl(w*9/16); vals.update({f'{k}_x{i}':x for i,x in enumerate(xs)})
+        for k in SLOT_KINDS:
+            n,w,xs=fit(k); vals[k+'_w']=w; vals[k+'_h']=height(k); vals.update({f'{k}_x{i}':x for i,x in enumerate(xs)})
         bad={k:v for k,v in vals.items() if abs(v/3-round(v/3))>1e-9}
         print('roku HD whole-pixel check:', 'all multiples of 3' if not bad else bad)
-    print(json.dumps({'platform':name,'u':u,'content':[L,R],'line':LINE,'backdrop':[BACKDROP_LEFT,BACKDROP_WIDTH,BACKDROP_BOTTOM],'rows':rows(),'info':IB,'counts':{k:fit(v)[:2] for k,v in MINW.items()},'edge_fade':edge_fade()}))
+    print(json.dumps({'platform':name,'u':u,'content':[L,R],'line':LINE,'backdrop':[BACKDROP_LEFT,BACKDROP_WIDTH,BACKDROP_BOTTOM],'rows':rows(),'info':IB,'counts':{k:fit(k)[:2] for k in SLOT_KINDS if k != 'calendar'},'edge_fade':edge_fade()}))
 
 
 if __name__ == "__main__":
