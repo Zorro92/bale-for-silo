@@ -83,6 +83,13 @@ generator outputs (not in Git). Newest decisions are added under their area.
     floating. Kept as **provisional** while the page shape is compared with the first-party apps (they show one week per page).
     A 12-05 note that the Android phone app lacks the All filter was wrong: it came from the demo account; the
     calendar works the same on Android mobile.
+  - Day grid cards (owner 12-05): 4 per row, the standard wide card (renders w4-busy, g-grid). Compared: 5 per
+    row (the agenda's 72u card; left a blank band once the day heading went), 7 per row for three full rows
+    (r3-7: cut-off titles, tiny art), titles grouped by exact time (t-rails: sparse rows, most titles have no
+    time) and by quarters of the day with rows of 5 (g-quarters: needs five new strings; on most days only
+    Evening + no time). The grid already reads in time order (server order).
+  - Month button: month and year always (owner 12-05), CLDR yMMM; before, the year showed only outside the current
+    year (the shorter of LLL/MMM otherwise).
   - RTL checked for size only (mirroring changes no sizes); the app-wide RTL pass is later.
 - **Person** (owner 12-02, option 2, render v15-person-options): plain background, no title backdrop.
 - **Search** (12-04): single header line; the People rail is a lead-in that scrolls away; result rows then rest on

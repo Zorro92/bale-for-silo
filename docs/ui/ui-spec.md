@@ -382,18 +382,21 @@ Generator: `docs/ui/ui-layout-pages.py` (imports the tokens).
      the current filter) has its number in accent text, in every pill state (named exception, §2.2); no dot.
      Today has a white bar under its number in every state (6u wide, 0.75u thick, round ends, its bottom 1.5u above
      the pill's bottom): with no day heading, it is the only today mark. Strip width on Xbox 7 × 52 + 6 × 8 = 412.
-   - **Month button:** a pill (B.4 Pills) with the Lucide `calendar-days` icon and the selected day's month: the
-     shorter of CLDR `LLL` and `MMM` ("Dec", Vietnamese "thg 10"), or CLDR `yMMM` when the selected day is not in the
-     current year ("Jan 2027"). Worst cases: Arabic "أغسطس" 42.5 epx (button ≈ 96), with the year Czech
-     "červenec 2027" 81.5 (≈ 135). Select opens the picker (below).
+   - **Month button:** a pill (B.4 Pills) with the Lucide `calendar-days` icon and the selected day's month and
+     year, always (owner 12-05), in CLDR `yMMM` ("Dec 2026", Japanese "2026年12月", Vietnamese "thg 12 2026";
+     Bulgarian's own format is numeric, "12.2026 г.", and is kept). Worst case Czech "červenec 2027" 81.5 epx
+     (button ≈ 135), far inside the 418 the button may take on its own line. Select opens the picker (below).
    - **Filter:** one menu pill, label + ▾ (the triangle optically centred, §1 principle 1), opening a menu
      (B.3 item 3) with Following, Trending, All (upstream strings `calendar_filter_*`). Worst case Bulgarian Trending
      "Набиращи популярност" 133.5 epx (pill ≈ 185). On its own line, the button and the menu may each take up to
      half the content width less M (Xbox 418).
-   - **Day grid:** only the selected day's releases, as a grid of 5 wide cards per row (min width 72u → 157.5×88.5 on Xbox; title + "S3 E5 · 9:00 PM"
-     caption), in the server's order. Top-anchored one L gap under the strip, like the grid pages (Xbox: first row
-     at 167, the second ends at 440); a third row fades in the bottom margin, and the grid scrolls by rows (grid
-     pages' rules). A quiet day is a short grid; the rest of the page stays empty.
+   - **Day grid** (owner 12-05, render g-grid): only the selected day's releases, as a grid of the standard wide
+     card (slots `wide`: 4 per row, 201×113 on Xbox, as Home's wide rows); title + caption ("S3 E5 · 9:00 PM", the
+     time in the viewer's zone and CLDR time format; a movie's caption is its release kind). In the server's order:
+     by air time, titles without a time last, so the grid reads in time order without headings. Top-anchored one L
+     gap under the strip, like the grid pages (Xbox: first row at 167, the second ends at 489); the third row's top
+     shows in the bottom margin, and the grid scrolls by rows (grid pages' rules). A quiet day is a short grid; the
+     rest of the page stays empty. The Calendar's own card size (`calendar_wide`, 72u) is no longer used.
    - **Empty day** (any day without releases under the current filter; owner 12-05, option B): an empty state centred on the screen in the grid's area, the Lucide
      `calendar-x` icon at 12u (stroke 1.5, white 50 %) over one caption-size line in secondary text, an S apart. It
      takes no focus. Wording: Bale strings, one per filter (upstream's empty strings say "this week"; translations
