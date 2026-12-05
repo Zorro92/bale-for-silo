@@ -275,7 +275,7 @@ public sealed partial class CalendarPage : Page, IRestoresFocus
     {
         ErrorLabel.Text = message;
         SetState(error: true);
-        if (_active && FocusManager.GetFocusedElement() == SelectedPill)
+        if (_active && ReferenceEquals(FocusManager.GetFocusedElement(), SelectedPill))
             RetryButton.Focus(FocusState.Programmatic);
     }
 
