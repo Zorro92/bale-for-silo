@@ -53,6 +53,39 @@ generator outputs (not in Git). Newest decisions are added under their area.
 - Loading state, caption scroll (as tvOS) and decoded artwork in menus: owner 12-03. Top-bar menu settled and
   console-checked 0.2.878 (tvOS dropdowns).
 
+## Open items and ideas
+
+Keep this list current: add an item when it comes up, remove it when it is decided (the decision goes above, the
+rule into the spec).
+
+**Pending decisions**
+
+- A–Z chooser: the A+D "magnified column" (render x-library-az), waiting for the owner's OK → ui-spec B.2 item 3,
+  behavior-spec PM-Grid-3.
+- Accent colour source (maintainer 12-04: "Accent color's should just be based on whatever the server/user has set").
+  Silo's only accent is the admin's `branding.accent_color` from `/api/v2/theme/branding` (per-profile themes were
+  retired in settings revision 12); Bale reads that document but drops the field and uses #2BB3E8. Proposal: server
+  accent when valid, else #2BB3E8; accent text lightened to 4.5:1 as the web does. Open: whether focus and the primary
+  button also take it (web: yes; tvOS and Android TV: white) → ui-spec §2.2 Colours.
+- Concerns 2, 3, 5, 6, 14 (table below).
+
+**Known gaps** (spec decided, not done or not checked)
+
+- Grid load-error panel still uses the v1 style (B.2 item 4).
+- Favorites: the selected "Movies" pill looks like it has focus (§2.2 fills).
+- Not yet checked on the console on v2: History (concern 13), Collection, Home empty state, the series episode gap
+  (concern 11).
+- Calendar, Settings and overlays not on layout v2 (ui-spec B.6); then the build check for literal XAML sizes.
+- Information architecture map (B.7) to fill in.
+- §2.5: Microsoft's GDK safe area (50 / 20 epx) vs the UWP 48 / 27 epx Bale uses; confirm which applies.
+- Machine-readable tokens (`ui-tokens.yaml`, resolver, C# check) planned after this cleanup is reviewed.
+
+**Ideas, not planned**
+
+- Y shortcut with an on-screen hint for the card "Details" reader (concern 16).
+- Display-resolution matching toggle in Settings (0.2.x).
+- Present the v2 layout system to Silo's UI/UX lead once it is final.
+
 ## Owner's design concerns (from v1; review)
 
 Add each concern as the owner raises it. Once decided, put the rule in the spec and mark it here.

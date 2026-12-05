@@ -12,6 +12,24 @@ The file has two layers:
 
 Code follows this file. When the two disagree, one is a bug: fix the code, or change this file on purpose.
 
+**Status** (updated with every spec change). Approved = the owner signed off; code may follow. Draft = written, not
+approved. Pending = waiting on an owner decision. Open questions, known gaps and ideas: `docs/ui/decisions.md`,
+"Open items and ideas". Which pages run on layout v2: §B.6.
+
+| Section | Status |
+|---|---|
+| §0 How to change the UI, §1 Principles | Approved (12-02) |
+| §2.1–§2.3 inputs, tokens, formulas | Approved; accent source pending (open items) |
+| §2.4 What each surface decides, §2.5 Porting notes | Reference notes; §2.5 has one open check |
+| B.1 Hero and rows | Approved, built |
+| B.2 items 1, 2, 4, 5 (header, grid pages, empty states, Search) | Approved (12-04), built |
+| B.2 item 3 A–Z | "Jump to letter" approved; the chooser column pending |
+| B.2 items 6, 7 Calendar, Person | Concept approved (12-02); Calendar not on v2, Person partly |
+| B.2 item 8 Settings | Draft |
+| B.3 Overlays | Approved (12-02/12-03); not on v2 yet |
+| B.4 Components, B.5 State and memory | Approved (12-03) |
+| B.7 Information architecture | Draft |
+
 ## 0. How to change the UI (owner rule 2026-12-02)
 
 1. **Spec first.** A UI change starts here: change a token or rule, never a number in XAML.
