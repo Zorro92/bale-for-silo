@@ -73,9 +73,10 @@ rule into the spec).
   Owner 12-04: no non-neutral colour behind text (a server may pick an accent that breaks readability), so accent
   fills under labels (tint, accent primary button) are out; accent may be text, a line, a dot, an outline or a glow
   on neutral fills. Owner 12-04 (later): no accent-coloured labels on tabs and pills either; accent text stays
-  where it marks a single item, such as the chosen A–Z letter. Remaining choice for tabs and filter pills: grey
-  (today), bar, dot, glow, all with white labels. Only bar and dot still mark the current tab when focus is on it
-  (bar then sits on white, so light accents would need a darker shade; dot always sits on the dark page).
+  where it marks a single item, such as the chosen A–Z letter. Bar under the label dropped (owner 12-04). Remaining
+  choice for tabs and filter pills, all with white labels: grey (today), dot, glow, outline. Dot and outline still
+  mark the current tab when focus is on it and sit on the dark page in every state; glow fades to a thin halo
+  there. Render: tab states (focus in page / on another tab / on the current tab).
 - Concerns 2, 3, 5, 6, 14 (table below).
 
 **Known gaps** (spec decided, not done or not checked)
