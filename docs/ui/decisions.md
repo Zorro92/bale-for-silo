@@ -76,6 +76,8 @@ generator outputs (not in Git). Newest decisions are added under their area.
   - Selectable days: first only release days and today; then every day (owner 12-05, later: the strip slides
     through every day, so each one loads, and an empty day shows the empty state). Empty state: centred icon + line
     (option B) over a single line where the cards start (A, read as a failed load).
+    Text: the web's per-day line "Nothing scheduled for {date}." for every filter (owner 12-05), over per-filter
+    lines (Android's say "this week"; two would have been new Bale strings); the web's filter buttons left out.
   - Week jump on LB/RB, gamepad only: TV remotes have no bumpers (owner 12-05).
   - Rows: the agenda (selected day, then the following days, as the official apps list a week) gave way to a day
     view (owner 12-05, renders e-busy / e-few): only the selected day's releases as a top-anchored grid, no day

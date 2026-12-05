@@ -401,10 +401,12 @@ Generator: `docs/ui/ui-layout-pages.py` (imports the tokens).
      gap under the strip, like the grid pages (Xbox: first row at 167, the second ends at 489); the third row's top
      shows in the bottom margin, and the grid scrolls by rows (grid pages' rules). A quiet day is a short grid; the
      rest of the page stays empty. The Calendar's own card size (`calendar_wide`, 72u) is no longer used.
-   - **Empty day** (any day without releases under the current filter; owner 12-05, option B): an empty state centred on the screen in the grid's area, the Lucide
-     `calendar-x` icon at 12u (stroke 1.5, white 50 %) over one caption-size line in secondary text, an S apart. It
-     takes no focus. Wording: Bale strings, one per filter (upstream's empty strings say "this week"; translations
-     later, §1 principle 8).
+   - **Empty day** (any day without releases under the current filter; owner 12-05, option B): an empty state
+     centred on the screen in the grid's area, the Lucide `calendar-x` icon at 12u (stroke 1.5, white 50 %) over one
+     caption-size line in secondary text, an S apart. It takes no focus and offers no filter buttons. Wording, the
+     same for every filter (owner 12-05): the web client's upstream string `web.calendar.nothingScheduledFor`
+     ("Nothing scheduled for **{date}**.", the date in primary text, weight 600), translated in all its languages;
+     {date} = CLDR `MMMMEEEEd` (or `MMMMEd` with the weekday widened to `EEEE`), e.g. "Saturday, December 5".
    - **Picker** (opens from the month button): a menu panel (panel surface, corner 8u, 40 % menu scrim, the
      floating-surface shadow), its left edge on the content's left edge, its top one S under the month button
      (over the strip). Width = 7 cells + 6 gaps + 2 S of padding (Xbox 292); height follows its content (it's a popup, owner
