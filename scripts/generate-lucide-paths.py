@@ -20,7 +20,14 @@ def path_data(element):
 
     if tag == "path":
         # Separate the compact SVG tokens for XAML's path markup parser.
-        return " ".join(re.findall(f"{NUMBER}|[a-zA-Z]", element.attrib["d"]))
+        commands = re.findall(f"{NUMBER}|[a-zA-Z]", element.attrib["d"])
+        # Each SVG element starts at the origin. A relative initial move in a
+        # combined path would start at the preceding element's last point.
+        if commands[0] == "m":
+            commands[0] = "M"
+            if len(commands) > 3 and re.fullmatch(NUMBER, commands[3]):
+                commands.insert(3, "l")
+        return " ".join(commands)
     if tag == "circle":
         x, y, r = (number(key) for key in ("cx", "cy", "r"))
         return f"M {x-r} {y} A {r} {r} 0 0 1 {x+r} {y} A {r} {r} 0 0 1 {x-r} {y} Z"
