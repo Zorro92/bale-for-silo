@@ -366,8 +366,8 @@ Generator: `docs/ui/ui-layout-pages.py` (imports the tokens).
    which result rows rest on the grid pages' two lines.
 6. **Calendar** (day view, owner 12-05; renders: e-busy, e-few with the safe lines, the picker open, and the
    worst cases Bulgarian, Czech, Arabic, Latvian, Japanese). Focus and data: behavior-spec PM-Cal.
-   **Provisional** (owner 12-05): Silo's calendar is still unsettled upstream (the official mobile app only offers
-   Following and Trending; what the server should list may change), so this page is a placeholder to build on and
+   **Provisional** (owner 12-05): Silo's calendar is still unsettled upstream (the Android phone app only offers
+   Following and Trending, while the TV apps and the server also have All; what the server lists may change), so this page is a placeholder to build on and
    may change with the server. Check upstream before building it, and again before release.
    - **Header**, two lines, no page title, caption or day heading (the bar's Calendar tab names the page, the strip
      the day, the month button the month). Line 1, one M under the top bar: the month button on the content's left
