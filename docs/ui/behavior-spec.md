@@ -178,8 +178,10 @@ Zones top to bottom. Entry rule in brackets. Edges not listed are `stop` (Left/R
 
 ### Calendar (Deviation: focus follows selection, owner 12-02; sliding strip and picker, owner 12-05)
 Layout: `ui-spec.md` B.2 item 6.
-- **PM-Cal-1** top bar → header line [day strip, on the selected day] → day rows [remembered per row]. The header
-  line holds the month button, the strip and the filter menu.
+- **PM-Cal-1** top bar → button line [month button] → day strip [selected day] → day rows [remembered per row]
+  (owner 12-05: two header lines). Down from the bar enters the strip (it is the page's entry place); Up from the
+  strip goes to the month button, Left/Right on the button line move between the month button and the filter, Down
+  returns to the strip, and Up from the button line goes to the top bar (TB-2).
 - **PM-Cal-2** Only days with releases (under the current filter) can be selected, plus today, which can always be
   selected even when empty (owner 12-05). On the strip, Left/Right move the selection to the previous or next
   selectable day; the strip slides by as many days as it skips, and the selected day stays in the middle slot.
@@ -187,8 +189,7 @@ Layout: `ui-spec.md` B.2 item 6.
   as it goes (PM-Cal-5) and stops 12 months from the selected day: with nothing found, the move does nothing.
   [variant] Week jump where the platform has shoulder buttons (Xbox LB/RB): the selection moves to the first
   selectable day 7 days or more ahead (or the last one 7 days or more back). TV remotes without them have no week
-  jump; the picker covers long jumps (owner 12-05). How focus reaches the month button and the filter from the
-  strip: open (§14).
+  jump; the picker covers long jumps (owner 12-05).
 - **PM-Cal-3** Down from the strip, or Select on it, focuses the first card of the selected day's row (or of the next
   day with releases). Moving between rows makes the focused row's day the selected day: the strip slides with it.
 - **PM-Cal-4** Today is selected when the page opens (TB-6) and after the picker's Today, with or without releases;
@@ -340,10 +341,7 @@ from Roku/tvOS where Left/Right skip with hidden controls)
 
 ## 14. Open questions for the owner
 
-- **PM-Cal-2** How does focus reach the month button and the filter, when Left/Right on the strip slide the days?
-  Options: (a) shortcuts, View = picker and Menu = filter, with an on-screen hint, Left/Right always slide; (b)
-  Left/Right move between the three stops, and Select on the strip takes hold of it so Left/Right slide until B or
-  Down; (c) LB/RB move focus to the month button and the filter, and the week jump moves elsewhere. Not decided; needs renders.
+None open.
 
 ## 15. Not covered yet
 

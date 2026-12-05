@@ -366,10 +366,12 @@ Generator: `docs/ui/ui-layout-pages.py` (imports the tokens).
    which result rows rest on the grid pages' two lines.
 6. **Calendar** (agenda, owner 12-05; renders: today, a later day sliding into January, the picker open, and the
    worst cases Bulgarian, Czech, Arabic, Latvian, Japanese). Focus and data: behavior-spec PM-Cal.
-   - **Header line**, one line, no page title or caption (the bar's Calendar tab names the page, the first row's
-     heading names the day, the month button the month): the month button on the content's left edge, the day strip
-     centred on the screen, the filter menu on the content's right edge. The line's block (the strip's height) is
-     centred between the top bar's bottom and the first row's top (Xbox: strip top 85.5, 30.5 epx above and below).
+   - **Header**, two lines, no page title or caption (the bar's Calendar tab names the page, the first row's
+     heading names the day, the month button the month; owner 12-05, render f-full with the safe lines). Line 1:
+     the month button on the content's left edge, the filter menu on its right edge. Line 2, one S under it: the
+     day strip, centred on the screen. The block (tab height + S + strip height; Xbox 28 + 8 + 36 = 72) is centred
+     between the top bar's bottom and the first row's top (Xbox: line 1 at 67.5, strip at 103.5, 12.5 epx above
+     and below). The rows don't move: the second full day still ends on the safe bottom.
    - **Day strip:** 7 day pills with an S gap, the selected day always in the middle slot; the strip slides one day
      per move, with no arrows. Each pill is two lines: the weekday
      (CLDR stand-alone short, `cccccc`: "Mo", "خميس"; caption size, 75 % of the label's opacity) over the day number (CLDR day number, weight 600). Pill height = tab height + S (Xbox
@@ -377,26 +379,28 @@ Generator: `docs/ui/ui-layout-pages.py` (imports the tokens).
      "27日" 27.5). The selected day has the selected pill and the focus ring when focus is on the strip; the two
      outer pills on each side fade (outermost 35 %, next 70 %) to show the strip goes on. A day with releases (under
      the current filter) has its number in accent text, in every pill state (named exception, §2.2); no dot.
-     Strip width on Xbox 7 × 52 + 6 × 8 = 412, leaving 204 epx on each side for the button and the menu
-     (an M gap from the strip).
+     Strip width on Xbox 7 × 52 + 6 × 8 = 412.
    - **Month button:** a pill (B.4 Pills) with the Lucide `calendar-days` icon and the selected day's month: the
      shorter of CLDR `LLL` and `MMM` ("Dec", Vietnamese "thg 10"), or CLDR `yMMM` when the selected day is not in the
      current year ("Jan 2027"). Worst cases: Arabic "أغسطس" 42.5 epx (button ≈ 96), with the year Czech
      "červenec 2027" 81.5 (≈ 135). Select opens the picker (below).
    - **Filter:** one menu pill, label + ▾ (the triangle optically centred, §1 principle 1), opening a menu
      (B.3 item 3) with Following, Trending, All (upstream strings `calendar_filter_*`). Worst case Bulgarian Trending
-     "Набиращи популярност" 133.5 epx (pill ≈ 185, fits the 204 epx side).
+     "Набиращи популярност" 133.5 epx (pill ≈ 185). On its own line, the button and the menu may each take up to
+     half the content width less M (Xbox 418).
    - **Rows:** a continuous agenda: the selected day (only release days and today can be selected, behavior-spec
      PM-Cal-2), then each following day with releases, as rows of 5 wide cards
      (min width 72u → 157.5×88.5 on Xbox; title + "S3 E5 · 9:00 PM" caption). Day heading = CLDR `MMMMEEEEd` (or
      `MMMMEd` with the weekday widened to `EEEE`), plus " · " and the upstream Today string on today. Rows always
      start at the Calendar's `first_row_top` (Xbox 152), whatever the number of days left; two full days on screen,
-     the next fades in the bottom margin. An empty today keeps its heading; its row holds one caption-size line,
-     secondary text, where the cards would start (wording: a Bale string, since upstream's empty strings say "this
-     week"; needs a render), and the next day with releases follows one row pitch lower.
+     the next fades in the bottom margin. An empty today keeps its heading and its whole row slot (owner 12-05,
+     option B of render f-empty-panel): an empty state centred on the screen and in the slot's card area, the
+     Lucide `calendar-x` icon at 12u (stroke 1.5, white 50 %) over one caption-size line in secondary text, an S
+     apart. Wording: Bale strings, one per filter (upstream's empty strings say "this week"; translations later,
+     §1 principle 8). It takes no focus. The next day with releases follows one row pitch lower, as usual.
    - **Picker** (opens from the month button): a menu panel (panel surface, corner 8u, 40 % menu scrim, the
-     floating-surface shadow), its left edge on the content's left edge, its top one S under the header line's
-     block. Width = 7 cells + 6 gaps + 2 S of padding (Xbox 292); height follows its content (it's a popup, owner
+     floating-surface shadow), its left edge on the content's left edge, its top one S under the month button
+     (over the strip). Width = 7 cells + 6 gaps + 2 S of padding (Xbox 292); height follows its content (it's a popup, owner
      12-05).
      - Title: a pill with the pill fill at rest and a white label (it is pressable), centred: CLDR `yMMMM` on the
        days level ("December 2026"; worst case Latvian "2026. gada septembris" 127 epx), the year on the months level,
@@ -411,7 +415,7 @@ Generator: `docs/ui/ui-layout-pages.py` (imports the tokens).
        band (white 7 %); no current-month or current-year mark.
      - Today: a full-width pill under the grid, pill fill with a white label (upstream `calendar_today`), one S
        under the last row.
-   - **RTL** (ar, iw): the header line, strip and picker mirror (the slide direction follows reading order); no size
+   - **RTL** (ar, iw): the header lines, strip and picker mirror (the slide direction follows reading order); no size
      changes. Part of the app-wide RTL pass (§B.7 open), not a Calendar-only change.
 7. **Person.** Plain background (no title backdrop, the page is about the person); the info box with the round
    photo in the logo slot and the name beside it, birth details, 2-line bio (opens in full), details line ("Actor ·

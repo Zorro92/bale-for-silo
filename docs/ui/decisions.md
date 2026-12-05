@@ -70,6 +70,12 @@ generator outputs (not in Git). Newest decisions are added under their area.
     pills", because the rows carry the same information without colour.
   - Data: one request per calendar month (server window ≤ 31 days); about three months in memory.
   - Filter: one menu pill with upstream strings (Following, Trending, All); icon fallback not needed.
+  - Reaching the month button and filter from the sliding strip: shortcuts (View/Menu), a "grab" mode on the strip
+    and bumpers were considered; the owner chose two header lines (buttons above the strip, 12.5 epx gaps, render
+    f-full with the safe lines; rows unchanged), so Up from the strip reaches them.
+  - Selectable days: only release days and today (owner 12-05). Empty today: a centred empty state (icon + line)
+    in the row slot (option B) over a single line where the cards start (A, read as a failed load).
+  - Week jump on LB/RB, gamepad only: TV remotes have no bumpers (owner 12-05).
   - RTL checked for size only (mirroring changes no sizes); the app-wide RTL pass is later.
 - **Person** (owner 12-02, option 2, render v15-person-options): plain background, no title backdrop.
 - **Search** (12-04): single header line; the People rail is a lead-in that scrolls away; result rows then rest on
@@ -137,10 +143,7 @@ rule into the spec).
   answer to that QA finding without a band.
 - Accent override (ui-spec B.2 item 8): list plus Custom decided (owner 12-05); palette (proposal: default blue +
   Okabe-Ito) still to confirm; Custom = a colour picker (owner 12-05, not hex entry), layout to render.
-- Calendar: how focus reaches the month button and the filter from the sliding strip (behavior-spec §14); a
-  two-line header (button line above the strip, 12.5 epx gaps) rendered 12-05. LB/RB week jump confirmed 12-05,
-  gamepad only (owner: TV remotes have no bumpers). Only release days and today are selectable (owner 12-05); the
-  empty-today row needs a render.
+
 - Concerns 2, 3, 5, 6, 14 (table below).
 
 **Known gaps** (spec decided, not done or not checked)
