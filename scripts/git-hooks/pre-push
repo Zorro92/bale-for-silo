@@ -15,16 +15,21 @@ export PATH="$HOME/.cargo/bin:$PATH"
 export CARGO_INCREMENTAL=0
 
 # Pushing only deletions or tags: nothing to check.
-needed=0 cswinrt=0 fxc=0 docs_only=1 core_tests=0 gpu_tests=0
+needed=0 cswinrt=0 fxc=0 docs_only=1 core_tests=0 gpu_tests=0 ui_tokens=0
+token_paths=(docs/ui/ui-tokens.yaml docs/ui/ui-tokens.py docs/ui/tokens/)
 while read -r _local_ref local_sha _remote_ref remote_sha; do
   [[ "$local_sha" =~ ^0+$ ]] && continue
   needed=1
   # CsWinRT/FXC pre-checks only when the pushed commits touch their inputs (or the remote ref is new).
   if [[ "$remote_sha" =~ ^0+$ ]] || ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
     cswinrt=1 fxc=1 docs_only=0 core_tests=1 gpu_tests=1
+    # With no old tip, look for token changes in commits new to the remote.
+    token_commit=$(git log -1 --format=%H "$local_sha" --not --remotes="${1:-*}" -- "${token_paths[@]}")
+    [[ -n "$token_commit" ]] && ui_tokens=1
     continue
   fi
   changed=$(git diff --name-only "$remote_sha" "$local_sha")
+  git diff --quiet "$remote_sha" "$local_sha" -- "${token_paths[@]}" || ui_tokens=1
   # Trailing whitespace, space-before-tab and conflict markers in the pushed changes (.editorconfig rules).
   if ! git diff --check "$remote_sha" "$local_sha" -- . ':!*.patch' ':!*.diff' >&2; then
     echo "pre-push: whitespace errors above; push stopped (git push --no-verify to override)." >&2
@@ -39,6 +44,17 @@ while read -r _local_ref local_sha _remote_ref remote_sha; do
   grep -qE '^(native/bale-gpu/(shaders/|tests/shaders/|build\.rs)|scripts/(check-fxc\.sh|fxc-wine\.sh|fxc-tool\.json|fxc/))' <<<"$changed" && fxc=1
 done
 [[ $needed -eq 1 ]] || exit 0
+if [[ $ui_tokens -eq 1 ]]; then
+  if command -v uv >/dev/null 2>&1; then
+    echo "pre-push: checking resolved UI tokens..." >&2
+    if ! uv run docs/ui/ui-tokens.py --check >&2; then
+      echo "pre-push: UI token check failed; push stopped (git push --no-verify to override)." >&2
+      exit 1
+    fi
+  else
+    echo "pre-push: uv not installed; UI token check skipped." >&2
+  fi
+fi
 if [[ $docs_only -eq 1 ]]; then
   echo "pre-push: docs only (Markdown, docs/, .claude/), checks skipped, as in CI." >&2
   exit 0
