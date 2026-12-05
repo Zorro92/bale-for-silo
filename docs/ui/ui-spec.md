@@ -23,7 +23,7 @@ approved. Pending = waiting on an owner decision. Open questions, known gaps and
 | §2.4 What each surface decides, §2.5 Porting notes | Reference notes; §2.5 has one open check |
 | B.1 Hero and rows | Approved, built |
 | B.2 items 1, 2, 4, 5 (header, grid pages, empty states, Search) | Approved (12-04), built |
-| B.2 item 3 A–Z column | Approved (12-04); not built |
+| B.2 item 3 A–Z column | Approved (12-04), built |
 | B.2 items 6, 7 Calendar, Person | Concept approved (12-02); Calendar not on v2, Person partly |
 | B.2 item 8 Settings | Draft |
 | B.3 Overlays | Approved (12-02/12-03); not on v2 yet |
@@ -43,6 +43,12 @@ approved. Pending = waiting on an owner decision. Open questions, known gaps and
 3. **Approve.** The owner approves the render.
 4. **Build.** Code reads every size from `LayoutTokens` (Bale.Core), computed from the platform inputs with
    the same formulas; tests compare it with the generator's numbers.
+
+**Token file.** Change numeric tokens and formulas in `docs/ui/ui-tokens.yaml` and record the design rules and reasons
+here. Run `uv run docs/ui/ui-tokens.py all` to refresh the committed platform JSON (`docs/ui/tokens/`), then re-render
+the affected pages for approval. The generators read that JSON, and Bale.Core tests (`UiTokensSpecTests`) check that
+the corresponding C# values match. `uv run docs/ui/ui-tokens.py --check` verifies that the committed JSON is current;
+the pre-push hook runs it when token files change.
 
 Units: epx (effective pixels, 960 × 540 canvas at 1080p). Sources: an owner decision (dated), platform guidance, or
 the official Silo apps (silo-apple/silo-android, file:line). Before copying something an official app removed or
