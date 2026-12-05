@@ -38,6 +38,7 @@ public sealed partial class OverlayMenuPanel : UserControl
     private string? _title;
     private bool _cardAnchor;
     private bool _backPressed;
+    private bool _belowAnchor;
     private int _firstRow;
     private int _focusedRow;
     private int _dividerBefore;
@@ -56,12 +57,13 @@ public sealed partial class OverlayMenuPanel : UserControl
     internal event Action? Dismissed;
 
     internal void Show(string? title, IReadOnlyList<OverlayMenuRow> rows, Func<Rect> anchor,
-        int initialRow = 0, bool drillIn = false, bool cardAnchor = false, int dividerBefore = 0)
+        int initialRow = 0, bool drillIn = false, bool cardAnchor = false, int dividerBefore = 0, bool belowAnchor = false)
     {
         Hide();
         _title = title;
         _anchor = anchor;
         _cardAnchor = cardAnchor;
+        _belowAnchor = belowAnchor;
         _dividerBefore = dividerBefore;
         var tokens = LayoutV2.Tokens;
         Scrim.Background = new SolidColorBrush(Colors.Black) { Opacity = LayoutTokens.MenuScrimOpacity };
@@ -126,6 +128,7 @@ public sealed partial class OverlayMenuPanel : UserControl
             var anchor = _anchor();
             _layout = _cardAnchor
                 ? OverlayMenuLayout.ForCard(tokens, anchor.Left, anchor.Top, anchor.Width, _rowHeights)
+                : _belowAnchor ? OverlayMenuLayout.ForCalendarFilter(tokens, anchor.Bottom, _rowHeights)
                 : OverlayMenuLayout.ForDetail(tokens, anchor.Bottom, _rowHeights, hasHeader: true,
                     dividerHeight: _dividerBefore > 0 ? tokens.GapSmall : 0);
             Header.Visibility = _title is not null || _layout.IsCapped ? Visibility.Visible : Visibility.Collapsed;

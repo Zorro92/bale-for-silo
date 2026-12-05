@@ -25,6 +25,14 @@ public readonly record struct OverlayMenuLayout(
         return size with { Left = tokens.MenuPanelLeft, Top = bottom - size.Height };
     }
 
+    public static OverlayMenuLayout ForCalendarFilter(LayoutTokens tokens, double openerBottom,
+        IReadOnlyList<double> rowHeights)
+    {
+        var top = tokens.Snap(openerBottom + tokens.GapSmall);
+        var size = Fit(tokens, tokens.SafeBottom - top, rowHeights, hasHeader: false, dividerHeight: 0);
+        return size with { Left = tokens.MenuPanelLeft, Top = top };
+    }
+
     public static OverlayMenuLayout ForCard(LayoutTokens tokens, double cardLeft, double cardTop, double cardWidth,
         IReadOnlyList<double> rowHeights)
     {
