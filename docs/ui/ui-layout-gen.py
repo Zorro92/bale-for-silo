@@ -275,6 +275,16 @@ def topbar(o,sel):
         label = tb["label"]["color"] if current else rgba(tb["label"]["color"], tb["label"][f"other_alpha_{state}"])
         cursor = f"box-shadow:inset 0 0 0 {TOK['top_bar_cursor']}px {tb['cursor']};" if t == TOPBAR_FOCUS else ""
         return f"<div class=t style='height:{BAR_H}px;line-height:{BAR_H}px;padding:0 {6*u}px;border-radius:{BAR_H/2}px;background:{pill};color:{label};font-weight:400;{cursor}'>{t}</div>"
+    def search():
+        # Search: a round pill of tab height beside the profile button (S gap), with the tab rules (B.4).
+        # The tabs alone are centred on screen (owner 12-05).
+        pill = rgba(tb["pill"]["color"], tb["pill"][f"alpha_{state}"])
+        ink = rgba(tb["label"]["color"], tb["label"][f"other_alpha_{state}"])
+        cursor = f"box-shadow:inset 0 0 0 {TOK['top_bar_cursor']}px {tb['cursor']};" if TOPBAR_FOCUS == "Search" else ""
+        icon = (f"<svg width='{8*u}' height='{8*u}' viewBox='0 0 24 24'><circle cx='10.5' cy='10.5' r='6.5' fill='none' "
+                f"stroke='{ink}' stroke-width='2.4'/><path d='M15.5 15.5l5 5' stroke='{ink}' stroke-width='2.4' stroke-linecap='round'/></svg>")
+        return f"<div class=a style='left:{R-2*BAR_H-G_S}px;top:{T}px;width:{BAR_H}px;height:{BAR_H}px;border-radius:50%;background:{pill};display:grid;place-items:center;{cursor}'>{icon}</div>"
+    o.append(search())
     tabs="".join(tab(t) for t in ['Home','Movies','Series','For You','Calendar'])
     o.append(f"<div class=row style='left:{W/2}px;top:{T}px;transform:translateX(-50%);gap:{G_S}px'>{tabs}</div>")
     o.append(f"<div class=a style='left:{R-BAR_H}px;top:{T}px;width:{BAR_H}px;height:{BAR_H}px;border-radius:50%;background:#c77d3a;font-size:{TXT['body'][0]}px;font-weight:700;text-align:center;line-height:{BAR_H}px'>B</div>")

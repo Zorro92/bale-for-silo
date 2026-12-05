@@ -390,12 +390,11 @@ Generator: `docs/ui/ui-layout-pages.py` (imports the tokens).
      (B.3 item 3) with Following, Trending, All (upstream strings `calendar_filter_*`). Worst case Bulgarian Trending
      "Набиращи популярност" 133.5 epx (pill ≈ 185). On its own line, the button and the menu may each take up to
      half the content width less M (Xbox 418).
-   - **Day grid:** only the selected day's releases (only release days and today can be selected, behavior-spec
-     PM-Cal-2), as a grid of 5 wide cards per row (min width 72u → 157.5×88.5 on Xbox; title + "S3 E5 · 9:00 PM"
+   - **Day grid:** only the selected day's releases, as a grid of 5 wide cards per row (min width 72u → 157.5×88.5 on Xbox; title + "S3 E5 · 9:00 PM"
      caption), in the server's order. Top-anchored one L gap under the strip, like the grid pages (Xbox: first row
      at 167, the second ends at 440); a third row fades in the bottom margin, and the grid scrolls by rows (grid
      pages' rules). A quiet day is a short grid; the rest of the page stays empty.
-   - **Empty today** (owner 12-05, option B): an empty state centred on the screen in the grid's area, the Lucide
+   - **Empty day** (any day without releases under the current filter; owner 12-05, option B): an empty state centred on the screen in the grid's area, the Lucide
      `calendar-x` icon at 12u (stroke 1.5, white 50 %) over one caption-size line in secondary text, an S apart. It
      takes no focus. Wording: Bale strings, one per filter (upstream's empty strings say "this week"; translations
      later, §1 principle 8).

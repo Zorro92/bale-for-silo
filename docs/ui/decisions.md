@@ -73,8 +73,9 @@ generator outputs (not in Git). Newest decisions are added under their area.
   - Reaching the month button and filter from the sliding strip: shortcuts (View/Menu), a "grab" mode on the strip
     and bumpers were considered; the owner chose two header lines (buttons above the strip, 12.5 epx gaps, render
     f-full with the safe lines; rows unchanged), so Up from the strip reaches them.
-  - Selectable days: only release days and today (owner 12-05). Empty today: a centred empty state (icon + line)
-    in the row slot (option B) over a single line where the cards start (A, read as a failed load).
+  - Selectable days: first only release days and today; then every day (owner 12-05, later: the strip slides
+    through every day, so each one loads, and an empty day shows the empty state). Empty state: centred icon + line
+    (option B) over a single line where the cards start (A, read as a failed load).
   - Week jump on LB/RB, gamepad only: TV remotes have no bumpers (owner 12-05).
   - Rows: the agenda (selected day, then the following days, as the official apps list a week) gave way to a day
     view (owner 12-05, renders e-busy / e-few): only the selected day's releases as a top-anchored grid, no day

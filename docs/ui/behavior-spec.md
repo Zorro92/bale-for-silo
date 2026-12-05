@@ -182,22 +182,18 @@ Layout: `ui-spec.md` B.2 item 6.
   (owner 12-05: two header lines). Down from the bar enters the strip (it is the page's entry place); Up from the
   strip goes to the month button, Left/Right on the button line move between the month button and the filter, Down
   returns to the strip, and Up from the button line goes to the top bar (TB-2).
-- **PM-Cal-2** Only days with releases (under the current filter) can be selected, plus today, which can always be
-  selected even when empty (owner 12-05). On the strip, Left/Right move the selection to the previous or next
-  selectable day; the strip slides by as many days as it skips, and the selected day stays in the middle slot.
-  Empty days stay visible in the strip but are passed over. The search for the next selectable day loads months
-  as it goes (PM-Cal-5) and stops 12 months from the selected day: with nothing found, the move does nothing.
-  [variant] Week jump where the platform has shoulder buttons (Xbox LB/RB): the selection moves to the first
-  selectable day 7 days or more ahead (or the last one 7 days or more back). TV remotes without them have no week
-  jump; the picker covers long jumps (owner 12-05).
+- **PM-Cal-2** Every day can be selected (owner 12-05: the strip slides through every day, so each one it stops on
+  loads; an empty day shows the empty state). On the strip, Left/Right move the selection one day; the strip
+  slides and the selected day stays in the middle slot. [variant] Week jump where the platform has shoulder
+  buttons (Xbox LB/RB): the selection moves 7 days. TV remotes without them have no week jump; the picker covers
+  long jumps (owner 12-05).
 - **PM-Cal-3** Down from the strip, or Select on it, focuses the first card of the day grid; inside it the grid
   pages' rules apply, and Up from its first row returns to the strip. Changing the day replaces the grid and
-  scrolls it to the top. An empty today has no grid: Down from the strip does nothing. Back from the grid returns
+  scrolls it to the top. An empty day has no grid: Down from the strip does nothing. Back from the grid returns
   to the strip, then BK-1.
 - **PM-Cal-4** Today is selected when the page opens (TB-6) and after the picker's Today, with or without releases;
-  it is not kept across visits (the official apps open on the current week too). An empty today shows the empty state
-  (`ui-spec.md` B.2 item 6). A filter change that leaves the selected day empty (and not today) selects the next selectable
-  day.
+  it is not kept across visits (the official apps open on the current week too). Any day without releases under the
+  current filter shows the empty state (`ui-spec.md` B.2 item 6).
 - **PM-Cal-5 Data** (Deviation, owner 12-05: no Monday–Sunday week pages). One `/api/v2/calendar` request per
   calendar month (`start` = the 1st, `end` = the last day, `timezone` and `filter` as the official apps send them; the server caps a window at 31 days, silo-server `cdf344f9d`
   `internal/apiv2/home.go`), for the current filter. Load the selected day's month; when any of the strip's seven
@@ -211,13 +207,12 @@ Layout: `ui-spec.md` B.2 item 6.
     month on the days level, a year on the
     months level, a decade on the years level (bounded by 1900–2100). Focus keeps its column when it pages.
   - Select on the title zooms out (days → months → years); Select on a month or year zooms back in to it.
-  - Every day can take focus (a grid that skips cells reads as broken). Select on a day selects it, or, when it
-    is empty and not today, the next selectable day after it; the picker closes and focus returns to the strip.
+  - Select on a day selects it (empty or not); the picker closes and focus returns to the strip.
   - Today selects today and closes, from any level.
   - B steps back one level (years → months → days); on the days level it closes the picker without a change and
     focus returns to the month button.
 - **PM-Cal-7 Filter** menu (B.3 item 3): Select on a choice reloads the loaded months for it and keeps the
-  selected day when it is still selectable (else PM-Cal-4).
+  selected day.
 
 ### Grids (Library Browse, History, Watchlist, Favorites, Collections, Section, Person)
 - **PM-Grid-1** header controls [first, Sort on Browse] → grid [remembered].
