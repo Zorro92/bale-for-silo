@@ -49,9 +49,12 @@
       <Grid.OpacityTransition>
         <ScalarTransition Duration="0:0:0.2" />
       </Grid.OpacityTransition>
-      <Border x:Name="WordmarkShadow" IsHitTestVisible="False" />
-      <TextBlock x:Name="Wordmark" Text="BALE" FontSize="{StaticResource SkylineWordmarkSize}" FontWeight="Black" CharacterSpacing="340"
-                 Foreground="{StaticResource SkylinePrimary}" VerticalAlignment="Center" HorizontalAlignment="Left" />
+      <!-- The shadow host shares the text's box: UiShadow draws at the host's origin, sized to the text. -->
+      <Grid VerticalAlignment="Center" HorizontalAlignment="Left">
+        <Border x:Name="WordmarkShadow" IsHitTestVisible="False" />
+        <TextBlock x:Name="Wordmark" Text="BALE" FontSize="{StaticResource SkylineWordmarkSize}" FontWeight="Black" CharacterSpacing="340"
+                   Foreground="{StaticResource SkylinePrimary}" />
+      </Grid>
       <!-- Center cluster (TvTopMenuBar): Search just left of Home, the tabs, and an invisible twin of the
            search icon after them so the tabs themselves stay centered on screen. -->
       <StackPanel Orientation="Horizontal" Spacing="{StaticResource SkylineTabGap}" HorizontalAlignment="Center" VerticalAlignment="Center" XYFocusKeyboardNavigation="Enabled">
