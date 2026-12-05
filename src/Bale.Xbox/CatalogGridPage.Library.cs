@@ -84,7 +84,9 @@ public sealed partial class CatalogGridPage : IBackHandler
         _libraryOverlay.PanelClosed += filter => { if (filter) _libraryToolbar.FocusFilter(); else _libraryToolbar.FocusSort(); };
         _libraryOverlay.OpenChanged += open =>
         {
-            Cards.IsEnabled = !open;
+            // A disabled GridView draws its cards at reduced opacity. The A–Z column has its own scrim (ui-spec B.2 item 3)
+            // and the focus router keeps focus in the column, so the cards stay enabled under it.
+            Cards.IsEnabled = !open || _libraryOverlay.IsAlphabetOpen;
             _libraryToolbar.IsEnabled = !open;
             if (LayoutV2.Enabled)
             {
