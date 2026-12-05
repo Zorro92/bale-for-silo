@@ -59,15 +59,28 @@ public sealed partial class ShellPage
         tab.Template = V2TabTemplateSource.Template;
         tab.IsChecked = !_searchSelected && item == _selected;
         tab.ApplyTemplate();
-        if (VisualTreeHelper.GetChildrenCount(tab) == 0 || VisualTreeHelper.GetChild(tab, 0) is not Grid root) return;
-        var fill = root.Children.OfType<Border>().FirstOrDefault(part => part.Name == "Pill");
-        var label = root.Children.OfType<FrameworkElement>().FirstOrDefault(part => part.Name == "Label");
-        if (fill is null || label is null) return;
+        if (TryAttachTabChrome(tab)) UpdateTopBarTab(tab, animate: false);
+    }
 
-        // ContentPresenter projects as FrameworkElement under Native AOT.
-        label.Margin = new Thickness(0, 0, 0, tokens.ButtonLabelMarginBottom);
+    // Finds the template's Pill and Label by name. Under Native AOT template parts can project as plain
+    // FrameworkElement (Border, ContentPresenter, Grid alike), so no type tests; a tab whose template isn't
+    // built yet is attached on its next update instead.
+    private bool TryAttachTabChrome(ToggleButton tab)
+    {
+        if (_tabChrome.TryGetValue(tab, out _)) return true;
+        if (VisualTreeHelper.GetChildrenCount(tab) == 0) return false;
+        var root = VisualTreeHelper.GetChild(tab, 0);
+        FrameworkElement? fill = null, label = null;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            if (VisualTreeHelper.GetChild(root, i) is not FrameworkElement part) continue;
+            if (part.Name == "Pill") fill = part;
+            else if (part.Name == "Label") label = part;
+        }
+        if (fill is null || label is null) return false;
+        label.Margin = new Thickness(0, 0, 0, LayoutV2.Tokens.ButtonLabelMarginBottom);
         _tabChrome.Add(tab, new TabChrome(fill, label));
-        UpdateTopBarTab(tab, animate: false);
+        return true;
     }
 
     private void UpdateTopBarFocus()
@@ -85,7 +98,7 @@ public sealed partial class ShellPage
 
     private void UpdateTopBarTab(ToggleButton tab, bool animate)
     {
-        if (!_tabChrome.TryGetValue(tab, out var chrome)) return;
+        if (!TryAttachTabChrome(tab) || !_tabChrome.TryGetValue(tab, out var chrome)) return;
         var current = tab.IsChecked == true;
         var fill = current
             ? (_topBarFocused ? LayoutColors.TopBarCurrentPillFocusedOpacity : LayoutColors.TopBarCurrentPillRestOpacity)
@@ -95,7 +108,7 @@ public sealed partial class ShellPage
         chrome.SetOpacity(fill, label, animate);
     }
 
-    private sealed class TabChrome(Border fill, FrameworkElement label)
+    private sealed class TabChrome(FrameworkElement fill, FrameworkElement label)
     {
         private Storyboard? _fade;
         private double _fillOpacity = double.NaN;
