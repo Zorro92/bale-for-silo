@@ -16,10 +16,10 @@ part Bale hasn't built yet; check when building it), **deviation** (Bale differs
 
 | Repo | Commit | Reviewed |
 |---|---|---|
-| silo-android | `b15d2be29393` | 2026-12-04 |
-| silo-apple | `2f34274e0be2` | 2026-12-04 |
-| silo-server | `a55887d319d5` | 2026-12-04 |
-| silo-roku | `8e8628ed9c14` | 2026-12-03 |
+| silo-android | `ecd342310d9a` | 2026-12-05 |
+| silo-apple | `d06d51e58b2a` | 2026-12-05 |
+| silo-server | `cdf344f9d238` | 2026-12-05 |
+| silo-roku | `cbdaf130ac9a` | 2026-12-05 |
 
 The first review (2026-11-10) started from the commit each local clone was made at.
 
@@ -41,7 +41,12 @@ Deferred for now: playback comes first (2026-11-10). Grouped by area, newest rev
   best class present compare their Auto files (fit, resolution, HDR, server order). Bale's
   `formatting::opening_edition` still compares quality first and uses the name only as a tiebreak, so a
   2160p HDR Extended Cut beats a 1080p Standard cut (Android `e15879514`, Apple `b54fefb1`, Roku
-  `3e7ee3a`, web `66105aa`).
+  `3e7ee3a`, web `66105aa`). Superseded 2026-12-05: the server now owns the order (server `94a3690f1`, Android
+  `ecd342310`, Apple `d06d51e5`, Roku `cbdaf13`). With no page pick or history the opening edition is
+  `playback_variants[0]` (else the first edition in `versions`), and Auto takes the first file in server order
+  inside it that fits the local cap; the clients dropped their name classes and their own version re-sort. Bale's
+  `formatting::opening_edition` still ranks by name class and quality, and `auto_file` re-sorts with
+  `server_order`; keep display matching inside the edition (deviation).
 - **Series page:** ~~Specials first as season zero~~ (done 2026-11-16: season tabs and the
   continuous episode row; a series still opens on a numbered season). ~~The last special continues
   into S1E1~~ (with Up Next, 2026-11-16) (Android `69e39ad45`, Apple `c466777f`, Roku
@@ -289,6 +294,58 @@ Deferred for now: playback comes first (2026-11-10). Grouped by area, newest rev
   `DetailFeed.LoadAsync` never sends `library_id`. Needs the contract bump (`Section.library_id`).
 
 ## Reviews
+### 2026-12-05
+
+One act item: the server is now the authority for the default edition and version order, and all four clients
+dropped their own ranking. `playback_variants[0]` is the recommended edition (an explicitly scoped file, then the
+viewer's remembered edition, then standard before theatrical before other cuts, then first-part quality), and
+`versions` comes in server preference order (resolution, HDR, size, first parts first). Clients keep only their
+local quality cap. Bale still ranks editions by name class and quality (`formatting::opening_edition`) and re-sorts
+versions (`server_order`). The contract changes in this batch are descriptions on generated schemas plus paths Bale
+doesn't generate or write (`listed_ids` on profile sections, issue-tracker messages, AI usage, history import).
+
+#### silo-android (`b15d2be29393..ecd342310d9a`, 2 commits, 1 none)
+
+- `ecd342310` act: trust server edition and version order. `selectPlaybackVersion` (direct starts: Continue
+  Watching, Up Next) takes `lastFileId` when listed, else the first file of the first edition in
+  `playback_variants` (else `versions`) that fits the quality cap, else the closest known resolution above it;
+  `DetailVersionSelector` loses its name classes and re-sort (server `94a3690f1`).
+
+None for Bale: 1 commit: a Media3 direct-passthrough AudioTrack wrapper against post-seek stalls on Android TV
+(`a167f0b02`, androidx/media#3407; Bale has no Media3).
+
+#### silo-apple (`2f34274e0be2..d06d51e58b2a`, 2 commits, 1 none)
+
+- `d06d51e5` act (with Android `ecd342310`): tvOS's port. Editions group in `playback_variants` order (merged
+  presentations keep `versions` order), Auto in an edition is the first first-part file in server order that fits
+  the cap; `openingFile`, `editionPreference` and `serverOrder` are gone. Also: `/playback/start` sends an audio
+  ordinal only for an explicit pick (or an unsettled local one), never the echoed `effective_audio_track_index`, so
+  the server can refine to an unconverted same-language track. Bale already omits audio for Auto
+  (`PlaybackSelection.AudioIndex` is null; `PlaybackStartBuilder`).
+
+None for Bale: 1 commit: iPhone foldable layouts (`4cb600af`).
+
+#### silo-server (`a55887d319d5..cdf344f9d238`, 33 commits, 32 none)
+
+- `94a3690f1` act (with Android `ecd342310`): the server orders `playback_variants` and `versions` and documents it
+  in the contract (descriptions only); `default_file_id` is the recommended file; omitting both audio fields means
+  "resolve for me", omitting both subtitle fields means Off. Regenerate with the pending bump.
+
+None for Bale: 32 commits. Server-side only, reaching Bale without client work: credits starting on a nearby chapter
+boundary and intro edges snapped to chapter edges (`e653b7375`, `9d9f6154f`), one collection order for every client
+with hidden-rating sorts skipped (`887d77475`), faster Recently Added TV and episode smart collections (`f7086e4c8`,
+`ef0b8564d`), damaged-file detection (`b95e521c7`), seek-preview samples past a bad H.264 packet (`c1e5ec05b`),
+chapter thumbnails, metadata, backup and shutdown fixes (`33d4f2349`, `749c8a597`, `272fdfd7d`, `06109eef7`).
+Paths Bale doesn't use: scoped profile section saves with `listed_ids` (`5fa38f19b`; Bale's Home layout is device
+local and never writes `profile/sections`), issue-tracker message relay (`8fb1a6b17`), request-router season data
+(`a88bccee6`), AI usage insights (`cdf344f9d`), history import mappings (`de31f9ec4`, `3d5acfd10`). The other 15
+are web UI fixes (CJK ASS in the web player, hero logos, RTL truncation, Cinema Dark, settings pages).
+
+#### silo-roku (`8e8628ed9c14..cbdaf130ac9a`, 1 commit)
+
+- `cbdaf13` act (with Android `ecd342310`): Roku's port; its choice and intent code take the server's first edition
+  and version.
+
 ### 2026-12-04
 
 No act items. Android TV and the web player now draw Arabic letters in text subtitles (SRT, WebVTT) in a bundled
