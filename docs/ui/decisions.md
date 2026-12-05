@@ -81,13 +81,17 @@ rule into the spec).
 - Calendar, Settings and overlays not on layout v2 (ui-spec B.6); then the build check for literal XAML sizes.
 - Information architecture map (B.7) to fill in.
 - §2.5: Microsoft's GDK safe area (50 / 20 epx) vs the UWP 48 / 27 epx Bale uses; confirm which applies.
-- Machine-readable tokens (`ui-tokens.yaml`, resolver, C# check) planned after this cleanup is reviewed.
 
 **Ideas, not planned**
 
 - Y shortcut with an on-screen hint for the card "Details" reader (concern 16).
 - Display-resolution matching toggle in Settings (0.2.x).
 - Present the v2 layout system to Silo's UI/UX lead once it is final.
+- After the first release (owner 12-04): a Rust effect layer over the XAML page, drawn by bale_gpu (D3D11, SM5).
+  XAML keeps structure, focus and text and reports item bounds; Rust draws analytic rounded-rect glows with the R2
+  dither in one layer above the rows, so cards can glow without row clipping or extra padding. A step towards a
+  Rust UI (FerroUI proof of concept). Until then a glow, if chosen, is limited to pills and tabs (it must fade
+  within the S gap; rows clip at the focus reach).
 
 ## Owner's design concerns (from v1; review)
 
