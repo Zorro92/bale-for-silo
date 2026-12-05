@@ -664,6 +664,28 @@ or All and returning to the departure card. Card menus and the Library Browse so
 directions while open. Pushed grids pop on Back. The shell retains its bar and Back handling on nested tabs.
 Search continues to use MediaGrid's legacy input handler.
 
+### Next candidates (review 2026-12-05, not scheduled)
+
+A read-only review of the C# at 2b04ba82 for what to move next. Owner (2026-12-05): the goal is moving away from
+C#, not memory; saved for later. Order by C# logic removed; line counts are approximate, gains unmeasured. Each
+slice follows the usual pattern: the C# wrapper keeps its API and the existing C# tests are the parity suite.
+
+| Order | Slice | C# moved | Main files | Notes |
+|---|---|---|---|---|
+| 1 | Intro/recap/credits skip | ~570 | Playback/IntroSkipPrompt.cs, PlaybackSkipMarkers.cs, PlaybackMarkers.cs | Handle with create/reset/update/select/dismiss/destroy, explicit clock, fixed-layout tick result; IntroSkipPromptTests and PlaybackSkipMarkersTests unchanged as parity |
+| 2 | Focus decisions | ~410 | Browse/FocusRouter.cs, FocusMap.cs | Next to the Rust focus-memory store; don't serialise the whole map per key |
+| 3 | Track preference matching | ~455 | Playback/PlayerTrackPreferences.cs, Detail/PlaybackTrackChoices*.cs | One policy for Detail and the player; duplicate tracks, ordinal vs stream index |
+| 4 | Remote/hold-key input state | ~310 | Playback/PlaybackControls.cs, PlaybackRemoteKeys.cs | Fixed-size events; tap/hold thresholds |
+| 5 | Seek maths and decisions | ~350 | Playback/PlaybackTimeline.cs, PlaybackSeek.cs, PlaybackReplanSeek.cs, branches of Xbox PlayerPage.Seek.cs | HLS origins, unknown duration, near-end rounding |
+| 6 | Production D3D11 decoder probe | ~200 | Xbox Services/HardwareDecodeProbe.cs | Hand-indexed vtable slots 11–14 and manual Release today; typed windows-rs in bale-gpu, versioned report + release |
+| 7 | Progress/stop receipt rules | ~340 | Playback/PlaybackProgressReporter.cs, PlaybackJournal.cs | Pure transitions only; C# keeps the writer, save-before-send order, HTTP. Highest risk |
+| later | Throughput evidence, PGS scheduling, layout formulas, subtitle/font staging, gradient staging | | | Subtitle staging is mainly a memory win (font bundles up to 46 MiB on the wire); gradients only if profiling says so |
+
+1 and 6 touch different files and can run in parallel. Rejected: DebugServer and debug probes, Kiota feeds/auth,
+artwork cache (values are XAML objects), LAN discovery, wholesale XAML view ports. Existing Rust: nothing should move
+back; when those files next change, share the counting allocator between the two crates and add layout checks to
+the debug frame record (defined in bale-gpu frames.rs, bale-core frames.rs and C# NativeFrameDelivery).
+
 ### Stays in C#
 
 - The XAML app (`src/Bale.Xbox`) and anything that drives XAML objects.
