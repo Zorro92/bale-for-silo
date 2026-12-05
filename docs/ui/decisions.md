@@ -173,8 +173,8 @@ rule into the spec).
 - Not yet checked on the console on v2: History (concern 13), Collection, Home empty state, the series episode gap
   (concern 11).
 - Calendar, Settings and overlays not on layout v2 (ui-spec B.6); then the build check for literal XAML sizes.
-- Generators not updated for 12-05: icon top bar, sliding Calendar strip, picker, rows always at `first_row_top`
-  (`dayrows` still bottom-anchors a short week).
+- Unused `calendar_wide` card tokens kept because Bale.Core and its tests still use them; remove when the Calendar
+  is built.
 - RTL (ar, iw) app-wide pass (ui-spec B.7).
 - Information architecture map (B.7) to fill in.
 - §2.5: Microsoft's GDK safe area (50 / 20 epx) vs the UWP 48 / 27 epx Bale uses; confirm which applies.

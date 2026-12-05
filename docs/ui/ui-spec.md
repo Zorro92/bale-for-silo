@@ -24,12 +24,12 @@ approved. Pending = waiting on an owner decision. Open questions, known gaps and
 | B.1 Hero and rows | Approved, built |
 | B.2 items 1, 2, 4, 5 (header, grid pages, empty states, Search) | Approved (12-04), built |
 | B.2 item 3 A–Z column | Approved (12-04), built; All as grid glyph built, console-checked 12-05 |
-| B.2 item 6 Calendar (day view, sliding strip, month picker) | Approved 12-05 as **provisional** (upstream calendar unsettled); not built, generators not updated yet |
+| B.2 item 6 Calendar (day view, sliding strip, month picker) | Approved 12-05 as **provisional** (upstream calendar unsettled); generators updated and renders approved (12-05), not built |
 | B.2 item 7 Person | Concept approved (12-02); partly on v2 |
 | B.2 item 8 Settings | Draft |
 | B.3 Overlays | Approved (12-02/12-03); not on v2 yet |
 | B.4 Components, B.5 State and memory | Approved (12-03); B.4 Pills built, console-checked 12-05 (fade timing not checked) |
-| B.4 Top bar (icon bar), B.4 Icons | Approved (12-05, renders); replaces the 12-04 text bar, which is what is built |
+| B.4 Top bar (icon bar), B.4 Icons | Approved (12-05, renders); generators updated (12-05); replaces the 12-04 text bar, which is what is built |
 | B.7 Information architecture | Draft |
 
 ## 0. How to change the UI (owner rule 2026-12-02)
