@@ -45,6 +45,39 @@ TXT={'cap':(fl(5*u),fl(8*u)),'body':(fl(6*u),fl(8*u)),'head':(fl(8*u),fl(10*u))}
 BTN_H=fl(20*u); TAB_H=fl(14*u); BAR_H=fl(14*u)
 RAD=fl(6*u); POSTER_RAD=fl(3*u); RING_OFF=fl(2*u); RING_W=fl(u)
 PROGRESS_TINT='#c9ccd2'
+
+# Accent (ui-spec §2.2 "Accent", draft 12-04): the server's branding.accent_color, derived per use so it always reads.
+ACCENT_DEFAULT='#2bb3e8'; SURFACES=('#0c0d10','#1c1e23','#1b1d22')
+def _hex(c):
+    c=c.strip().lower()
+    if len(c)==4 and c[0]=='#' and all(ch in '0123456789abcdef' for ch in c[1:]): return '#'+''.join(ch*2 for ch in c[1:])
+    return c if len(c)==7 and c[0]=='#' and all(ch in '0123456789abcdef' for ch in c[1:]) else None
+def _rgb(h): return [int(h[i:i+2],16) for i in (1,3,5)]
+def _to(r): return '#'+''.join(f'{max(0,min(255,round(v))):02x}' for v in r)
+def luminance(h):
+    f=lambda c: c/12.92 if c<=0.04045 else ((c+0.055)/1.055)**2.4
+    r,g,b=(f(v/255) for v in _rgb(h)); return .2126*r+.7152*g+.0722*b
+def contrast(a,b):
+    x,y=sorted((luminance(a),luminance(b)),reverse=True); return (x+.05)/(y+.05)
+def mix(a,b,t): return _to([x+(y-x)*t for x,y in zip(_rgb(a),_rgb(b))])
+def accent_set(stored):
+    base=_hex(stored or '') or ACCENT_DEFAULT
+    grounds=list(SURFACES)+[mix(s,base,.2) for s in SURFACES]      # every surface, and the accent tint over each
+    def lighten(need):
+        for k in range(21):
+            c=mix(base,'#ffffff',k/20)
+            if all(contrast(c,g)>=need for g in grounds): return c
+        return '#ffffff'
+    mark=lighten(3)                                                  # solid accent fills use the mark colour
+    w,d=contrast('#ffffff',mark),contrast('#141417',mark)
+    ink='#ffffff' if w>=d else '#141417'
+    if max(w,d)<4.5: ink='#000000'
+    import colorsys
+    h_,s_,v_=colorsys.rgb_to_hsv(*(x/255 for x in _rgb(base)))
+    back=_to([x*255 for x in colorsys.hsv_to_rgb(h_,min(s_,.7),min(max(v_,.45),.8))])
+    back=next(c for c in (mix(back,SURFACES[0],k/20) for k in range(21)) if contrast('#ffffff',c)>=4.5)   # then darken until white text reads
+    return {'base':base,'text':lighten(4.5),'mark':mark,'tint':f'rgba({",".join(map(str,_rgb(base)))},.2)','ink':ink,'backdrop':back}
+ACC=accent_set(os.environ.get('BALE_ACCENT',ACCENT_DEFAULT))
 MENU_W=fl(128*u); BADGE_FS=fl(4*u)
 MINW={'poster':float(os.environ.get('POSTER_MIN','44'))*u,'land':96*u,'cast':44*u}
 CALENDAR_MIN=72*u

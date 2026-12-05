@@ -62,11 +62,13 @@ rule into the spec).
 
 - A–Z chooser: the A+D "magnified column" (render x-library-az), waiting for the owner's OK → ui-spec B.2 item 3,
   behavior-spec PM-Grid-3.
-- Accent colour source (maintainer 12-04: "Accent color's should just be based on whatever the server/user has set").
-  Silo's only accent is the admin's `branding.accent_color` from `/api/v2/theme/branding` (per-profile themes were
-  retired in settings revision 12); Bale reads that document but drops the field and uses #2BB3E8. Proposal: server
-  accent when valid, else #2BB3E8; accent text lightened to 4.5:1 as the web does. Open: whether focus and the primary
-  button also take it (web: yes; tvOS and Android TV: white) → ui-spec §2.2 Colours.
+- Accent (draft in ui-spec §2.2, owner 12-04 "not final but for now yes"; maintainer 12-04: "Accent color's should
+  just be based on whatever the server/user has set"). Focus and the primary button stay white for now. Where the
+  first-party apps use the server accent: web primary buttons, focus ring, sidebar, progress bars, the player's
+  timeline and selected row; tvOS and Android TV only the sign-in/profile backdrop tint; Roku none. Still to decide,
+  ideas that no first-party app has: (1) selected-but-unfocused pills and tabs in accent tint + accent text (also
+  fixes the Favorites pill gap below), (2) Settings toggles and picker on-states, (3) loading indicators,
+  (4) the current top-bar tab while focus is in the page. Render: accent sheet (four accents).
 - Concerns 2, 3, 5, 6, 14 (table below).
 
 **Known gaps** (spec decided, not done or not checked)

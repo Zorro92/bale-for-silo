@@ -19,7 +19,7 @@ approved. Pending = waiting on an owner decision. Open questions, known gaps and
 | Section | Status |
 |---|---|
 | §0 How to change the UI, §1 Principles | Approved (12-02) |
-| §2.1–§2.3 inputs, tokens, formulas | Approved; accent source pending (open items) |
+| §2.1–§2.3 inputs, tokens, formulas | Approved, except §2.2 Accent: Draft (12-04) |
 | §2.4 What each surface decides, §2.5 Porting notes | Reference notes; §2.5 has one open check |
 | B.1 Hero and rows | Approved, built |
 | B.2 items 1, 2, 4, 5 (header, grid pages, empty states, Search) | Approved (12-04), built |
@@ -34,7 +34,7 @@ approved. Pending = waiting on an owner decision. Open questions, known gaps and
 
 1. **Spec first.** A UI change starts here: change a token or rule, never a number in XAML.
 2. **Render.** Re-render with the generators (`docs/ui/ui-layout-gen.py` for Home, library and Detail,
-   `docs/ui/ui-layout-pages.py` for the other pages, `docs/ui/ui-layout-overlays.py` for dialogs and menus;
+   `docs/ui/ui-layout-pages.py` for the other pages, `docs/ui/ui-layout-overlays.py` for dialogs and menus, `docs/ui/ui-layout-accent.py` for the accent sheet (`BALE_ACCENT=#rrggbb`);
    `uv run python -I docs/ui/ui-layout-gen.py xbox|tvos|roku [peek]`, with Python 3.12 or later). The generators
    write HTML to the current directory. Set `BALE_MOCK_DATA` to a private JSON file containing the sample
    artwork, titles, captions and other content. Artwork and font paths may be relative to that file.
@@ -115,7 +115,7 @@ wordmark is artwork, not UI text. Mixed-case labels next to icons use the optica
 |---|---|
 | Page background | #0C0D10 |
 | Text primary / secondary / tertiary (also picker details) / quaternary | #FFFFFF / #D6D6D6 / #C8CCD2 / #8A8E96 |
-| Accent (selection check, release dot) | #2BB3E8 |
+| Accent | the server's accent, derived per use (below); #2BB3E8 when the server sets none |
 | Destructive | #D22F3F on light, #FF6B78 on dark |
 | Surfaces: dialog / panel | #1B1D22 / #1C1E23 |
 | Floating-surface shadow (dialog card, menu panel; as in the approved renders) | black 50 %, offset 6u down, 20u blur (Xbox 12 / 40 epx) |
@@ -124,6 +124,32 @@ wordmark is artwork, not UI text. Mixed-case labels next to icons use the optica
 | Scrims: dialog / menu | black 62 % / 40 % |
 | Badge ground | the style's own fill; bare-text styles get the edge scrim (black 85 % → 60 % → 0 over 3 badge heights) |
 | Edge fade | one fixed mask per row/grid (§2.3 rule 4): opaque inside the safe area, linear to 0 across the margin to every screen edge, the same on all four sides; a capped menu's hint is half of the row it cuts, fading linearly from opaque to 0 |
+
+**Accent** (Draft 12-04, owner: "not final but for now yes"). One rule: the accent marks *what is chosen or done*
+(selected, played, on, new); white marks *where you are* (focus). The focus ring, primary buttons, body text,
+destructive red and card badges never take the accent.
+
+- Source: the server's `branding.accent_color` from `/api/v2/theme/branding` (admin setting; profiles have no accent
+  since Silo settings revision 12) when it is `#rgb` or `#rrggbb`, else #2BB3E8. Read with the branding Bale already
+  fetches, cached per server so nothing changes colour after launch (tvOS does the same).
+- Derived colours, each mixed from the stored accent toward white in steps of 1/20 until it passes its check against
+  every surface it can sit on (page #0C0D10, panel #1C1E23, dialog #1B1D22, and the accent tint over each); the web
+  client derives its accent text the same way (silo-server `web/src/lib/accentColor.ts`):
+
+| Name | Used for | Check |
+|---|---|---|
+| accent text | text drawn in the accent (selected pill label, chosen A–Z letter) | 4.5:1 (WCAG AA text) |
+| accent mark | dots, checks, progress fills, toggle tracks, the player's played timeline | 3:1 (WCAG non-text) |
+| accent tint | fill behind a selected, unfocused pill or tab | the stored accent at 20 % |
+| accent ink | a label or knob on a solid accent mark (toggle knob) | white or #141417, whichever contrasts more; black when neither reaches 4.5:1 |
+| accent backdrop | the sign-in and profile backdrop tint | hue kept, saturation ≤ 0.7, brightness 0.45–0.8 (tvOS/Android TV clamp), then mixed toward the page colour until white text over it reaches 4.5:1 |
+
+- Over video or artwork the accent sits on a panel or scrim, or gets a dark halo (as the web player's timeline).
+- Never colour alone: every accent state also has a shape cue (check, fill, dot, weight).
+- Xbox high contrast on: system colours replace the accent.
+- Uses: selection check, Calendar release dot, card and episode progress, the player's played timeline and selected
+  panel row, the sign-in/profile backdrop. Proposed, not decided (decisions.md open items): selected-but-unfocused
+  pills and tabs, Settings toggles, loading indicators, the current top-bar tab while focus is in the page.
 
 ### 2.3 Formulas
 

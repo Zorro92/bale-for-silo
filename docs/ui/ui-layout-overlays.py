@@ -68,7 +68,7 @@ def menu_row(r, f, x, y, w):
               f"<div class=cap style='white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400;color:{'#555' if f else '#c8ccd2'}'>{C.E(val)}</div></div>")
     else:
         text=f"<span class=t style='flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:{C.G_S if right else 0}px;{label}'>{C.E(t)}</span>"
-    mark=f"<span class=t style='width:{6*C.u}px;text-align:center;{'color:#2bb3e8;font-weight:700' if kind=='check' else 'color:#111' if f else ''}'>{right}</span>"
+    mark=f"<span class=t style='width:{6*C.u}px;text-align:center;{f'color:{C.ACC["mark"]};font-weight:700' if kind=='check' else 'color:#111' if f else ''}'>{right}</span>"
     return (f"<div class=a style='left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:{C.fl(h/2)}px;{'background:#fff;' if f else ''}"
             f"display:flex;align-items:center;padding:0 {C.G_M}px'>{text}{mark}</div>"), h
 def panel(header,rows,focus=0,back=False,first=0):

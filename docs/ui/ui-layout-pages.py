@@ -108,7 +108,7 @@ def calendar():
     dw=(C.R-C.L-6*C.G_S)/7; y=HDR_TOP+TITLE[1]+C.G_M
     for i,(d,n_) in enumerate(days):
         sel=i==4
-        o.append(f"<div class=a style='left:{C.L+i*(dw+C.G_S)}px;top:{y}px;width:{dw}px;height:{C.BTN_H+C.G_M}px;border-radius:{6*C.u}px;{'background:#fff;color:#111' if sel else 'background:rgba(255,255,255,.07)'};text-align:center'><div class=cap style='margin-top:{C.G_S}px;{'color:#555' if sel else ''}'>{d}</div><div style='font-size:{8*C.u}px;line-height:{10*C.u}px;font-weight:700'>{n_}</div>{'' if i not in (1,4,6) else f'<div style=position:absolute;left:50%;bottom:{C.G_S}px;width:{2*C.u}px;height:{2*C.u}px;margin-left:-{C.u}px;border-radius:50%;background:{chr(35)}2bb3e8></div>'}</div>")
+        o.append(f"<div class=a style='left:{C.L+i*(dw+C.G_S)}px;top:{y}px;width:{dw}px;height:{C.BTN_H+C.G_M}px;border-radius:{6*C.u}px;{'background:#fff;color:#111' if sel else 'background:rgba(255,255,255,.07)'};text-align:center'><div class=cap style='margin-top:{C.G_S}px;{'color:#555' if sel else ''}'>{d}</div><div style='font-size:{8*C.u}px;line-height:{10*C.u}px;font-weight:700'>{n_}</div>{'' if i not in (1,4,6) else f'<div style=position:absolute;left:50%;bottom:{C.G_S}px;width:{2*C.u}px;height:{2*C.u}px;margin-left:-{C.u}px;border-radius:50%;background:{C.ACC['mark']}></div>'}</div>")
     # day row: bottom-anchored landscape cards (same row height as everywhere)
     n,w,xs=C.fit(C.MINW['land']); h=C.fl(w*9/16); rowh=C.TXT['head'][1]+C.G_M+h+C.G_S+C.TXT['body'][1]+C.TXT['cap'][1]
     ry=C.B-rowh
@@ -189,7 +189,7 @@ def daypills(o,sel):
     p=""
     for d,n_ in days:
         s_=d==sel
-        dot=f"<span style='display:inline-block;width:{2*C.u}px;height:{2*C.u}px;border-radius:50%;margin-left:{C.G_S}px;vertical-align:middle;background:{'#111' if s_ else '#2bb3e8'};opacity:{1 if d in has else 0}'></span>"
+        dot=f"<span style='display:inline-block;width:{2*C.u}px;height:{2*C.u}px;border-radius:50%;margin-left:{C.G_S}px;vertical-align:middle;background:{'#111' if s_ else C.ACC['mark']};opacity:{1 if d in has else 0}'></span>"
         p+=f"<div class=t style='height:{C.TAB_H}px;line-height:{C.TAB_H}px;padding:0 {C.G_M}px;border-radius:{C.TAB_H/2}px;{'background:#fff;color:#111;font-weight:600' if s_ else 'background:rgba(255,255,255,.1);color:#d6d6d6'}'>{d} {n_}{dot}</div>"
     p+=f"<div class=t style='height:{C.TAB_H}px;line-height:{C.TAB_H}px;padding:0 {C.G_M}px;border-radius:{C.TAB_H/2}px;margin-left:{C.G_M}px;background:rgba(255,255,255,.1);color:#d6d6d6'>All types ▾</div>"
     o.append(f"<div class=row style='right:{C.W-C.R}px;top:{HDR_TOP+(TITLE[1]-C.TAB_H)/2}px'>{p}</div>")
