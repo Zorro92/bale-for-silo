@@ -23,11 +23,11 @@ approved. Pending = waiting on an owner decision. Open questions, known gaps and
 | §2.4 What each surface decides, §2.5 Porting notes | Reference notes; §2.5 has one open check |
 | B.1 Hero and rows | Approved, built |
 | B.2 items 1, 2, 4, 5 (header, grid pages, empty states, Search) | Approved (12-04), built |
-| B.2 item 3 A–Z column | Approved (12-04), built; All as grid glyph approved 12-04, not built |
+| B.2 item 3 A–Z column | Approved (12-04), built; All as grid glyph built, console-checked 12-05 |
 | B.2 items 6, 7 Calendar, Person | Concept approved (12-02); Calendar not on v2, Person partly |
 | B.2 item 8 Settings | Draft |
 | B.3 Overlays | Approved (12-02/12-03); not on v2 yet |
-| B.4 Components, B.5 State and memory | Approved (12-03); B.4 Top bar approved 12-04, not built |
+| B.4 Components, B.5 State and memory | Approved (12-03); B.4 Top bar and Pills built, console-checked 12-05 (fade timing not checked) |
 | B.7 Information architecture | Draft |
 
 ## 0. How to change the UI (owner rule 2026-12-02)
