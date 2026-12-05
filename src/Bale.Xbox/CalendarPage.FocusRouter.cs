@@ -1,6 +1,8 @@
 using Bale.Core.Browse;
 using Bale.Xbox.Services;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Input;
 
 namespace Bale.Xbox;
 
@@ -27,7 +29,8 @@ public sealed partial class CalendarPage
             });
         var grid = XamlFocusRouter.GridZone(CalendarFocus.DayZone(_selectedDay), _grid, remembered: null);
         var retry = XamlFocusRouter.Controls(FocusMap.CalendarStateActions,
-            LoadError.Visibility == Visibility.Visible && StateArea.Visibility == Visibility.Visible ? [RetryButton] : []);
+            LoadError.Visibility == Visibility.Visible && StateArea.Visibility == Visibility.Visible
+                ? new Control[] { RetryButton } : Array.Empty<Control>());
         var map = FocusMap.Calendar(topBar.Zone, header.Zone, strip.Zone, grid.Zone, retry.Zone);
         if (grid.Locate(source) is not null)
             map = map with { BackZone = FocusMap.CalendarDates };
