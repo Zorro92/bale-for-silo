@@ -1035,7 +1035,9 @@ mod tests {
     fn a_later_outage_after_sustained_progress_gets_a_fresh_window() {
         let _faults = media_fault::tests::exclusive();
         let data = payload(12 * MIB as usize);
-        // Each outage needs three waits (60 ms each); one window of 250 ms can't hold both.
+        // Each outage needs three or four waits of 60 ms (four when no prefetch used up one of the failures),
+        // plus request time. A 500 ms window holds one outage with room for a loaded machine, and the
+        // second outage starts at 800 ms, after the first window is spent, so only a fresh window can carry it.
         let server = server(
             &data,
             vec![
@@ -1044,7 +1046,7 @@ mod tests {
             ],
         );
         let policy = Policy {
-            window_ms: 250,
+            window_ms: 500,
             recovery_bytes: 2 * MIB,
             recovery_interval_ms: 40,
             backoff_ms: [60, 60, 60, 60],
@@ -1058,7 +1060,7 @@ mod tests {
             std::thread::sleep(Duration::from_millis(15));
             read_block(&stream, &data, block * MIB).expect("recovered");
         }
-        std::thread::sleep(Duration::from_millis(400).saturating_sub(started.elapsed()));
+        std::thread::sleep(Duration::from_millis(800).saturating_sub(started.elapsed()));
         read_block(&stream, &data, 9 * MIB).expect("the later outage got a window of its own");
         assert!(media_fault::RANGE_RENEWALS.load(Ordering::Relaxed) > renewals);
     }
