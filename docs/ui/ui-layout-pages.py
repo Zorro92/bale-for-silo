@@ -28,9 +28,11 @@ def page(body,name):
     open(name+'.html','w').write(f"<html><head><meta charset=utf-8><style>{C.css()}</style></head><body><div id=c style='background:#0c0d10'>{body}</div></body></html>")
 def title(o,t,sub=None,y=HDR_TOP):
     o.append(f"<div class=a style='left:{C.L}px;top:{y}px;height:{TITLE[1]}px;line-height:{TITLE[1]}px;font-size:{TITLE[0]}px;font-weight:700'>{C.E(t)}{f'<span class=t style=margin-left:{C.G_M}px;color:#8a8e96;font-weight:500>{C.E(sub)}</span>' if sub else ''}</div>")
-def pills(o,items,sel,y,x=None,right=False):
+def pills(o,items,sel,y,x=None,right=False,chosen=-1):
+    # sel = focused (white); chosen = selected without focus (accent tint and accent text, ui-spec §2.2 Accent)
     y=y+(TITLE[1]-C.TAB_H)/2 if y==HDR_TOP else y
-    p="".join(f"<div class=t style='height:{C.TAB_H}px;line-height:{C.TAB_H}px;padding:0 {C.G_M}px;border-radius:{C.TAB_H/2}px;{'background:#fff;color:#111;font-weight:600' if i==sel else 'background:rgba(255,255,255,.1);color:#d6d6d6'}'>{C.E(t)}</div>" for i,t in enumerate(items))
+    look=lambda i: 'background:#fff;color:#111;font-weight:600' if i==sel else f"background:{C.ACC['tint']};color:{C.ACC['text']};font-weight:600" if i==chosen else 'background:rgba(255,255,255,.1);color:#d6d6d6'
+    p="".join(f"<div class=t style='height:{C.TAB_H}px;line-height:{C.TAB_H}px;padding:0 {C.G_M}px;border-radius:{C.TAB_H/2}px;{look(i)}'>{C.E(t)}</div>" for i,t in enumerate(items))
     pos=f"right:{C.W-C.R}px" if right else f"left:{x if x is not None else C.L}px"
     o.append(f"<div class=row style='{pos};top:{y}px'>{p}</div>")
 # Grid pages (ui-spec B.2, owner 12-04 option G1): the header's title line ends on the landing's logo-slot bottom;
@@ -64,6 +66,34 @@ def library_grid(g=False):
     grid(o,GRID)
     if g: C.guides(o)
     page("".join(o),'x-library-grid'+('-g' if g else ''))
+# A–Z column (ui-spec B.2, owner 12-04 option A+D): fades in at the right edge over the grid. Sizes by distance from
+# the highlight; entries stack without gaps, centred in the grid band; the chosen letter (current filter) is accent text, bold.
+AZ_W=C.fl(20*C.u)
+AZ_ROWS={0:(C.fl(12*C.u),C.fl(14*C.u),'#111',700),1:(C.fl(8*C.u),C.fl(10*C.u),'#fff',500),
+         2:(C.fl(6*C.u),C.fl(8*C.u),'#d6d6d6',500)}
+AZ_REST=(C.fl(5*C.u),C.fl(5*C.u),'#8a8e96',500)
+def az_column(o,highlight,chosen):
+    entries=['All','#']+[chr(c) for c in range(65,91)]
+    n,w,xs=C.fit(C.MINW['poster']); left=C.R-AZ_W
+    o.append(f"<div class=a style='left:0;top:0;width:{C.W}px;height:{C.H}px;"
+             f"background:linear-gradient(90deg,rgba(0,0,0,0) {xs[n-2]}px,rgba(0,0,0,.85) {left}px,rgba(0,0,0,.85) {C.W}px)'></div>")
+    k=entries.index(highlight); rows=[AZ_ROWS.get(abs(i-k),AZ_REST) for i in range(len(entries))]
+    y=GRID_ROW1+(C.B-GRID_ROW1-sum(r[1] for r in rows))/2
+    for i,(e,(fs,lh,col,wt)) in enumerate(zip(entries,rows)):
+        if i==k:
+            o.append(f"<div class=a style='left:{left}px;top:{y}px;width:{AZ_W}px;height:{lh}px;border-radius:{C.fl(7*C.u)}px;background:#fff'></div>")
+        elif e==chosen: col=C.ACC['text']; wt=700      # accent text (§2.2 Accent) plus weight: never colour alone
+        o.append(f"<div class=a style='left:{left}px;top:{y}px;width:{AZ_W}px;height:{lh}px;line-height:{lh}px;font-size:{fs}px;font-weight:{wt};color:{col};text-align:center'>{C.E(e)}</div>")
+        y+=lh
+def library_az(g=False):
+    o=[]
+    grid(o,GRID,focus=-1)
+    az_column(o,'M','C')
+    C.topbar(o,'Movies')                           # the bar and the header stay above the scrim
+    title(o,'Movies','1,284 titles',y=GRID_HDR)
+    pills(o,['Sort: Recently added','Genre: All','Jump to letter'],-1,GRID_HDR+(TITLE[1]-C.TAB_H)/2,right=True,chosen=2)
+    if g: C.guides(o)
+    page("".join(o),'x-library-az'+('-g' if g else ''))
 def favorites_empty():
     o=[]; C.topbar(o,'For You'); title(o,'Favorites',y=GRID_HDR)
     pills(o,['Movies','Series'],0,GRID_HDR+(TITLE[1]-C.TAB_H)/2,right=True)
@@ -254,6 +284,8 @@ def personP3():
 if __name__ == "__main__":
     library_grid()
     library_grid(True)
+    library_az()
+    library_az(True)
     collection()
     favorites_empty()
     search()

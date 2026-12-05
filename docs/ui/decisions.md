@@ -36,7 +36,10 @@ generator outputs (not in Git). Newest decisions are added under their area.
 - **A–Z**: no side strip at rest, so grids keep the rail size; "Jump to letter" control (v12). Chooser as a
   right-edge column (owner 12-04, with input from people using the other clients: keep it on the right). Concepts
   compared 12-04: A edge column, B letter row in the header, C side sheet, D letter wheel, E column in the last grid
-  slot; picked A+D "magnified column" (render x-library-az; spec text pending the owner's final OK).
+  slot; picked A+D "magnified column" (render x-library-az); final OK 12-04 after the re-render on the cleaned spec
+  (chosen letter in derived accent text, bold). Rejected: a large preview letter beside the column (busier), top
+  letter row (B), side sheet (C), wheel (D: 7 letters visible, no overview), the last grid slot (E). Header above
+  the scrim with "Jump to letter" selected: proposed with the re-render, taken with the OK.
 - **Calendar** (owner 12-02, option A, render v14-calendar-A): agenda. Rejected: day tiles (v12), stretched tiles
   with thumbnails (v13), one poster row (v14-B). Owner 12-04 kept it over the hero/aligned options C1/C2.
 - **Person** (owner 12-02, option 2, render v15-person-options): plain background, no title backdrop.
@@ -60,8 +63,6 @@ rule into the spec).
 
 **Pending decisions**
 
-- A–Z chooser: the A+D "magnified column" (render x-library-az), waiting for the owner's OK → ui-spec B.2 item 3,
-  behavior-spec PM-Grid-3.
 - Accent (draft in ui-spec §2.2, owner 12-04 "not final but for now yes"; maintainer 12-04: "Accent color's should
   just be based on whatever the server/user has set"). Focus and the primary button stay white for now. Where the
   first-party apps use the server accent: web primary buttons, focus ring, sidebar, progress bars, the player's

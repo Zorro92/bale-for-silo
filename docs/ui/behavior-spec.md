@@ -181,9 +181,12 @@ Zones top to bottom. Entry rule in brackets. Edges not listed are `stop` (Left/R
   on the last row stops, except onto a shown "load more" Retry below the grid. In a grouped grid (Collections)
   only the grid's last row does this; a short row before a group heading stops. (all official clients; owner 12-02)
 - **PM-Grid-3** Library Browse: Right from the last card of a row (its last occupied column, so a short last row
-  counts) → the A–Z chooser, the same overlay "Jump to letter" opens (layout v2 has no side strip, ui-spec B.2);
-  Left or Back from the chooser returns to that card (named exception to FR-2). A–Z entry: the chosen letter, else
-  All (Roku; tvOS picks the nearest by position). (owner 12-04)
+  counts) → the A–Z column, the same one "Jump to letter" opens (ui-spec B.2, A–Z column);
+  Left or Back from the column returns to that card or button (named exception to FR-2). A–Z entry: the chosen
+  letter, else All (Roku; tvOS picks the nearest by position). Up/Down move one entry without wrapping (held keys
+  repeat); Right does nothing. A applies the letter and closes: the grid reloads at that letter, and focus goes to
+  its first card when the column was opened from a card, or back to "Jump to letter" when opened from it. The grid
+  changes only on A, never while the highlight moves (one server request per pick). (owner 12-04)
 
 ### Search
 - **PM-Search-1** field → filters → People rail → results grid. Empty results: focus stays in the field; a failed

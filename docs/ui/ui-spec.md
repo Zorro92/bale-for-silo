@@ -23,7 +23,7 @@ approved. Pending = waiting on an owner decision. Open questions, known gaps and
 | §2.4 What each surface decides, §2.5 Porting notes | Reference notes; §2.5 has one open check |
 | B.1 Hero and rows | Approved, built |
 | B.2 items 1, 2, 4, 5 (header, grid pages, empty states, Search) | Approved (12-04), built |
-| B.2 item 3 A–Z | "Jump to letter" approved; the chooser column pending |
+| B.2 item 3 A–Z column | Approved (12-04); not built |
 | B.2 items 6, 7 Calendar, Person | Concept approved (12-02); Calendar not on v2, Person partly |
 | B.2 item 8 Settings | Draft |
 | B.3 Overlays | Approved (12-02/12-03); not on v2 yet |
@@ -302,7 +302,26 @@ Generator: `docs/ui/ui-layout-pages.py` (imports the tokens).
    safe area and the next row starts in the bottom margin under the grid's edge fade. Nothing scrolls behind the
    header or the bar: the grid's one fixed mask (§2.3 rule 4) takes its top stop from the header, clear at the
    header line's bottom (Xbox 138.5) and opaque at row 1's art top (162.5), linear across that L gap.
-3. **A–Z.** No side strip at rest, so grids keep the rail size; the header carries a "Jump to letter" control.
+3. **A–Z column.** Nothing at rest, so grids keep the rail size; the header carries a "Jump to letter" control, and
+   Right from a row's last card opens the same column (behavior-spec PM-Grid-3). The column (All, #, A–Z) fades in
+   at the right edge over the grid, as on the other clients. Column 20u wide, right edge on the content edge
+   (Xbox 866–906), entries centred in it, kept in order and stacked without gaps; the column is centred vertically
+   in the grid band (row 1's art top to the bottom safe line, Xbox 162.5–513), so it shifts a little as the
+   magnification moves. Sizes by distance from the highlighted entry:
+
+   | Distance | Text | Line | Look |
+   |---|---|---|---|
+   | highlight | 12u, weight 700 | 14u | chip 20u wide, focused fill (white, #111 text), corner 7u |
+   | ±1 | 8u | 10u | text primary |
+   | ±2 | 6u | 8u | text secondary |
+   | others | 5u | 5u | text quaternary |
+
+   The chosen letter (the grid's current filter), when not highlighted, is accent text (§2.2 Accent), weight 700.
+   Behind the column a black scrim, 0 % at the second-last grid column's left edge to 85 % at the A–Z column's left
+   edge, 85 % to the screen's right edge, full height. The top bar and the page header are drawn above the scrim;
+   while the column is open, "Jump to letter" shows selected (accent tint and accent text). Motion: the column and
+   scrim fade in and out over 150 ms; sizes ease over 100 ms as the highlight moves; nothing slides. No large preview
+   letter beside the column.
 4. **Empty states.** The message (heading, and its one-line hint in caption colour) is centred on the screen
    (W/2, H/2), not in the area under the header; the header stays as on the full page. An empty state's one action
    (e.g. Clear filters) sits one M under the centred text block, which stays centred on the screen.
