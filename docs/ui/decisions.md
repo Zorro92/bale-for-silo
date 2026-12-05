@@ -72,9 +72,10 @@ rule into the spec).
   (4) the current top-bar tab while focus is in the page. Render: accent sheet (four accents).
   Owner 12-04: no non-neutral colour behind text (a server may pick an accent that breaks readability), so accent
   fills under labels (tint, accent primary button) are out; accent may be text, a line, a dot, an outline or a glow
-  on neutral fills. Remaining choice for tabs and filter pills: grey, grey + accent text, bar, dot, outline, glow.
-  Accent text on the 14 % grey pill fill needs that fill added to the derivation's surfaces (red and violet
-  accents fall under 4.5:1 today).
+  on neutral fills. Owner 12-04 (later): no accent-coloured labels on tabs and pills either; accent text stays
+  where it marks a single item, such as the chosen A–Z letter. Remaining choice for tabs and filter pills: grey
+  (today), bar, dot, glow, all with white labels. Only bar and dot still mark the current tab when focus is on it
+  (bar then sits on white, so light accents would need a darker shade; dot always sits on the dark page).
 - Concerns 2, 3, 5, 6, 14 (table below).
 
 **Known gaps** (spec decided, not done or not checked)
