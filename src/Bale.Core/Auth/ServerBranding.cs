@@ -4,7 +4,7 @@ using Bale.Core.Connection;
 namespace Bale.Core.Auth;
 
 /// <summary>ServerBranding.kt: optional public branding, with same-origin assets resolved under the server path.</summary>
-public sealed record ServerBranding(string? ServerName = null, Uri? MarkUrl = null)
+public sealed record ServerBranding(string? ServerName = null, Uri? MarkUrl = null, string? AccentColor = null)
 {
     public static Uri? ResolveAsset(Uri server, string? value)
     {
@@ -39,7 +39,8 @@ public sealed record ServerBranding(string? ServerName = null, Uri? MarkUrl = nu
             using var json = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (json.RootElement.ValueKind != JsonValueKind.Object) return null;
             return new ServerBranding(ReadText(json.RootElement, "server_name"),
-                ResolveAsset(server, ReadText(json.RootElement, "mark_url")));
+                ResolveAsset(server, ReadText(json.RootElement, "mark_url")),
+                ReadText(json.RootElement, "accent_color"));
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

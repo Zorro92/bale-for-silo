@@ -6,14 +6,15 @@ namespace Bale.Core.Tests;
 public class ServerBrandingTests
 {
     [Fact]
-    public async Task PublicBrandingIncludesTheResolvedMarkWithoutCredentials()
+    public async Task PublicBrandingIncludesTheAccentAndResolvedMarkWithoutCredentials()
     {
-        var stub = new StubHandler().Enqueue("""{"server_name":" Family Media ","mark_url":" /assets/mark.png "}""");
+        var stub = new StubHandler().Enqueue("""{"server_name":" Family Media ","mark_url":" /assets/mark.png ","accent_color":"#123"}""");
 
         var branding = await ServerBranding.FetchAsync(new Uri("https://media.example.com/silo/"), transport: stub);
 
         Assert.Equal("Family Media", branding!.ServerName);
         Assert.Equal("https://media.example.com/silo/assets/mark.png", branding.MarkUrl!.AbsoluteUri);
+        Assert.Equal("#123", branding.AccentColor);
         var request = Assert.Single(stub.Requests);
         Assert.Equal("https://media.example.com/silo/api/v2/theme/branding", request.RequestUri!.AbsoluteUri);
         Assert.Null(request.Headers.Authorization);

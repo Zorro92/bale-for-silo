@@ -202,7 +202,8 @@ internal static class AppSettings
     public static ServerBranding GetServerBranding(Uri server)
     {
         var url = ServerAddress.ToBaseUrl(server);
-        return new ServerBranding(GetServerName(url), ServerBranding.ResolveAsset(server, Local.Values[$"ServerMark.{url}"] as string));
+        return new ServerBranding(GetServerName(url), ServerBranding.ResolveAsset(server, Local.Values[$"ServerMark.{url}"] as string),
+            Local.Values[$"ServerAccent.{url}"] as string);
     }
 
     public static void SetServerBranding(string server, ServerBranding branding)
@@ -213,6 +214,7 @@ internal static class AppSettings
             if (Servers.Active?.Url == server) Servers.UpdateActive(s => s with { FetchedName = name });
         }
         Local.Values[$"ServerMark.{server}"] = branding.MarkUrl?.AbsoluteUri;
+        Local.Values[$"ServerAccent.{server}"] = branding.AccentColor;
     }
 
     // Each account has its own vault slot (its CredentialKey); a migrated account keeps the old per-server one.
